@@ -1,6 +1,8 @@
 # Test profile: non-default, valid-length values for all A0 secrets. The
 # property names are the ones RequiredSecretsEnvironmentPostProcessor reads.
 spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/testmigration
   datasource:
     password: test-db-password
   data:
