@@ -37,37 +37,32 @@ class ShedLockIT extends IntegrationTest {
         LockingTaskExecutor first = new DefaultLockingTaskExecutor(lockProvider);
         LockingTaskExecutor second = new DefaultLockingTaskExecutor(lockProvider);
         AtomicInteger executions = new AtomicInteger();
-        CountDownLatch start = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch winnerStarted = new CountDownLatch(1);
+        CountDownLatch releaseWinner = new CountDownLatch(1);
         Runnable task = () -> {
             executions.incrementAndGet();
+            winnerStarted.countDown();
             try {
-                release.await(2, TimeUnit.SECONDS);
+                releaseWinner.await(10, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
         };
         LockConfiguration config = new LockConfiguration(
-                Instant.now(), "a0-probe", Duration.ofSeconds(5), Duration.ZERO);
+                Instant.now(), "a0-probe", Duration.ofSeconds(30), Duration.ZERO);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            Future<?> a = pool.submit(() -> {
-                start.await();
-                first.executeWithLock(task, config);
-                return null;
-            });
-            Future<?> b = pool.submit(() -> {
-                start.await();
-                second.executeWithLock(task, config);
-                return null;
-            });
-            start.countDown();
-            Thread.sleep(500); // the winner holds the lock while the loser tries
-            release.countDown();
-            a.get(10, TimeUnit.SECONDS);
-            b.get(10, TimeUnit.SECONDS);
+            Future<?> winner = pool.submit(() -> first.executeWithLock(task, config));
+            assertThat(winnerStarted.await(10, TimeUnit.SECONDS)).isTrue();
+            // The winner is inside the task and holds the lock; the loser must return without running it.
+            Future<?> loser = pool.submit(() -> second.executeWithLock(task, config));
+            loser.get(10, TimeUnit.SECONDS);
+            assertThat(winner.isDone()).as("winner still holding the lock").isFalse();
+            releaseWinner.countDown();
+            winner.get(10, TimeUnit.SECONDS);
         } finally {
+            releaseWinner.countDown();
             pool.shutdownNow();
         }
 

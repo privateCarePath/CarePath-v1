@@ -17,7 +17,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 /** Scheduled jobs must be cluster-safe: every one takes a named ShedLock. */
 class ArchitectureTest {
 
-    private static List<Class<?>> mainClasses() {
+    /** Every class under com.carepath on the test classpath (main and test), minus this class's fixtures. */
+    private static List<Class<?>> carepathClasses() {
         var provider = new ClassPathScanningCandidateComponentProvider(false) {
             @Override
             protected boolean isCandidateComponent(AnnotatedBeanDefinition definition) {
@@ -28,7 +29,7 @@ class ArchitectureTest {
         List<Class<?>> classes = new ArrayList<>();
         for (var bd : provider.findCandidateComponents("com.carepath")) {
             try {
-                Class<?> c = Class.forName(bd.getBeanClassName());
+                Class<?> c = Class.forName(bd.getBeanClassName(), false, ArchitectureTest.class.getClassLoader());
                 if (c.getEnclosingClass() != ArchitectureTest.class) { // skip rule fixtures
                     classes.add(c);
                 }
@@ -63,12 +64,12 @@ class ArchitectureTest {
 
     @Test
     void scanSeesMainClasses() {
-        assertThat(mainClasses()).extracting(Class::getName).contains("com.carepath.CarePathApplication");
+        assertThat(carepathClasses()).extracting(Class::getName).contains("com.carepath.CarePathApplication");
     }
 
     @Test
     void everyScheduledMethodHasSchedulerLock() {
-        for (Class<?> c : mainClasses()) {
+        for (Class<?> c : carepathClasses()) {
             assertThat(scheduledLockViolations(c)).as("scheduled methods of " + c.getName()).isEmpty();
         }
     }
