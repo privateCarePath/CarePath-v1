@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.util.List;
 
+import com.carepath.security.CarePathSecurityProperties;
 import io.lettuce.core.RedisURI;
 
 import org.junit.jupiter.api.Test;
@@ -57,6 +58,48 @@ class RateLimitConfigTest {
         assertThat(uri.getUsername()).isEqualTo("user");
         assertThat(new String(uri.getPassword())).isEqualTo("secret");
         assertThat(uri.getTimeout()).isEqualTo(TIMEOUT);
+    }
+
+    @Test
+    void aUrlWithoutCredentialsDoesNotPickUpThePasswordProperty() {
+        RedisProperties props = new RedisProperties();
+        props.setUrl("redis://cache.example:6379");
+        props.setPassword("from-property");
+
+        assertThat(RateLimitConfig.redisUri(props, TIMEOUT).getPassword()).isNull();
+    }
+
+    @Test
+    void aUrlWithCredentialsKeepsThemAndSslEnabledStillAppliesToPlainRedis() {
+        RedisProperties props = new RedisProperties();
+        props.setUrl("redis://user:secret@cache.example:6379");
+        props.setPassword("from-property");
+        props.getSsl().setEnabled(true);
+
+        RedisURI uri = RateLimitConfig.redisUri(props, TIMEOUT);
+
+        assertThat(new String(uri.getPassword())).isEqualTo("secret");
+        assertThat(uri.isSsl()).isTrue();
+    }
+
+    @Test
+    void nonPositiveTimeoutsAndBackoffAreRefusedAtStartup() {
+        CarePathSecurityProperties.RateLimit limit = new CarePathSecurityProperties().getRateLimit();
+        RateLimitConfig.requireValid(limit);
+
+        limit.setRequestTimeout(Duration.ZERO);
+        assertThatThrownBy(() -> RateLimitConfig.requireValid(limit))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("request-timeout");
+        limit.setRequestTimeout(Duration.ofSeconds(1));
+
+        limit.setConnectBackoff(Duration.ofMillis(-1));
+        assertThatThrownBy(() -> RateLimitConfig.requireValid(limit))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("connect-backoff");
+        limit.setConnectBackoff(Duration.ofSeconds(2));
+
+        limit.setCommandTimeout(Duration.ZERO);
+        assertThatThrownBy(() -> RateLimitConfig.requireValid(limit))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("command-timeout");
     }
 
     @Test

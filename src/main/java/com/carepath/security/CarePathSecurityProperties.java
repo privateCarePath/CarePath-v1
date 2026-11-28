@@ -57,6 +57,20 @@ public class CarePathSecurityProperties {
          */
         private Duration requestTimeout = Duration.ofSeconds(1);
 
+        /**
+         * After a failed connect to Redis, how long to go without retrying: callers apply
+         * the bucket's fail mode immediately instead of queueing behind connect attempts.
+         */
+        private Duration connectBackoff = Duration.ofSeconds(2);
+
+        public Duration getConnectBackoff() {
+            return connectBackoff;
+        }
+
+        public void setConnectBackoff(Duration connectBackoff) {
+            this.connectBackoff = connectBackoff;
+        }
+
         public Duration getRequestTimeout() {
             return requestTimeout;
         }

@@ -4,6 +4,7 @@ import java.time.Duration;
 
 import com.carepath.security.CarePathSecurityProperties;
 import com.carepath.security.ClientAddressResolver;
+import com.carepath.security.GuardedProxyManager;
 import com.carepath.security.RateLimitKeys;
 import com.carepath.security.RateLimiter;
 import com.carepath.security.RedisRateLimiter;
@@ -49,12 +50,29 @@ import org.springframework.util.StringUtils;
 @EnableConfigurationProperties(CarePathSecurityProperties.class)
 public class RateLimitConfig {
 
-    private final ObjectProvider<LettuceBasedProxyManager<String>> proxyManager;
+    private final GuardedProxyManager proxyManager;
 
-    public RateLimitConfig(ObjectProvider<LettuceBasedProxyManager<String>> proxyManager, RedisProperties redis) {
+    public RateLimitConfig(ObjectProvider<LettuceBasedProxyManager<String>> proxyManager, RedisProperties redis,
+                           CarePathSecurityProperties properties) {
         // Fail at startup, with a clear message, rather than on the first limited request.
         requireSupported(redis);
-        this.proxyManager = proxyManager;
+        requireValid(properties.getRateLimit());
+        // One shared guard: a single reconnect attempt per backoff window for every limiter.
+        this.proxyManager = new GuardedProxyManager(proxyManager::getObject,
+                properties.getRateLimit().getConnectBackoff());
+    }
+
+    /** Refuses non-positive timeouts and backoff at startup. */
+    public static void requireValid(CarePathSecurityProperties.RateLimit limit) {
+        requirePositive("command-timeout", limit.getCommandTimeout());
+        requirePositive("request-timeout", limit.getRequestTimeout());
+        requirePositive("connect-backoff", limit.getConnectBackoff());
+    }
+
+    private static void requirePositive(String name, Duration value) {
+        if (value == null || value.isZero() || value.isNegative()) {
+            throw new IllegalStateException("carepath.security.rate-limit." + name + " must be a positive duration");
+        }
     }
 
     /**
@@ -64,7 +82,7 @@ public class RateLimitConfig {
     public RateLimiter limiter(String bucketName, int capacity, Duration window, FailMode failMode) {
         // Resolved per call inside the limiter's guarded block: building a limiter never
         // connects, and an unreachable Redis at first use maps to the bucket's fail mode.
-        return new RedisRateLimiter(proxyManager::getObject, bucketName, capacity, window, failMode);
+        return new RedisRateLimiter(proxyManager, bucketName, capacity, window, failMode);
     }
 
     @Bean
@@ -130,9 +148,11 @@ public class RateLimitConfig {
         requireSupported(redis);
         RedisURI uri;
         if (StringUtils.hasText(redis.getUrl())) {
+            // Credentials come from the url only (Spring semantics); a separate password
+            // property is never injected into it.
             uri = RedisURI.create(redis.getUrl());
-            if (uri.getPassword() == null && uri.getUsername() == null && StringUtils.hasText(redis.getPassword())) {
-                uri.setPassword(redis.getPassword().toCharArray());
+            if (redis.getSsl().isEnabled()) {
+                uri.setSsl(true);
             }
         } else {
             uri = RedisURI.builder()

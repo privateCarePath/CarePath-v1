@@ -2,6 +2,10 @@ package com.carepath.security;
 
 import java.time.Duration;
 import java.io.IOException;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import io.github.bucket4j.Bandwidth;
@@ -16,6 +20,7 @@ import io.lettuce.core.RedisException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeansException;
 
 /**
  * A Redis-backed rate limiter shared by every application instance. Each key is
@@ -49,7 +54,20 @@ public class RedisRateLimiter implements RateLimiter {
 
     private static final Logger log = LoggerFactory.getLogger(RedisRateLimiter.class);
 
+    /** How a failure is treated; see {@link #classify}. */
+    enum Failure {
+        /** The store cannot be reached or is not ready: the fail mode applies. */
+        UNAVAILABLE,
+        /** The store refused our credentials: misconfiguration; the fail mode applies, loudly. */
+        CREDENTIALS,
+        /** Anything else: a bug or corrupt data; propagates. */
+        OTHER
+    }
+
+    private static final String CREDENTIALS_REJECTED = "Rate-limit store rejected credentials";
+
     private final Supplier<? extends ProxyManager<String>> proxy;
+    private final BooleanSupplier credentialLogGate;
     private final String bucketName;
     private final FailMode failMode;
     private final BucketConfiguration configuration;
@@ -65,6 +83,17 @@ public class RedisRateLimiter implements RateLimiter {
      */
     public RedisRateLimiter(Supplier<? extends ProxyManager<String>> proxy, String bucketName, int capacity,
                             Duration window, FailMode failMode) {
+        this(proxy, new OncePerWindow(Duration.ofSeconds(2))::tryClaim, bucketName, capacity, window, failMode);
+    }
+
+    /** As above, sharing the guard's backoff and its once-per-window credential error. */
+    public RedisRateLimiter(GuardedProxyManager guard, String bucketName, int capacity, Duration window,
+                            FailMode failMode) {
+        this(guard, guard::claimCredentialLog, bucketName, capacity, window, failMode);
+    }
+
+    private RedisRateLimiter(Supplier<? extends ProxyManager<String>> proxy, BooleanSupplier credentialLogGate,
+                             String bucketName, int capacity, Duration window, FailMode failMode) {
         if (bucketName == null || bucketName.isBlank()) {
             throw new IllegalArgumentException("bucketName is required");
         }
@@ -75,6 +104,7 @@ public class RedisRateLimiter implements RateLimiter {
             throw new IllegalArgumentException("window must be positive");
         }
         this.proxy = proxy;
+        this.credentialLogGate = credentialLogGate;
         this.bucketName = bucketName;
         this.failMode = failMode == null ? FailMode.CLOSED : failMode;
         this.configuration = BucketConfiguration.builder()
@@ -90,61 +120,116 @@ public class RedisRateLimiter implements RateLimiter {
         try {
             return proxy.get().builder().build("rl:" + bucketName + ":" + key, () -> configuration).tryConsume(1);
         } catch (RuntimeException e) {
-            if (!isStoreUnavailable(e)) {
+            Failure failure = classify(e);
+            if (failure == Failure.OTHER) {
                 throw e;
+            }
+            if (failure == Failure.CREDENTIALS) {
+                // Misconfiguration: say so loudly, once per backoff window; never the key or password.
+                if (credentialLogGate.getAsBoolean()) {
+                    log.error(CREDENTIALS_REJECTED);
+                }
             }
             if (failMode == FailMode.CLOSED) {
                 throw new RateLimitUnavailableException();
             }
-            // Bucket name is a fixed label; the key and the exception detail stay out of the log.
-            log.warn("Rate limit store unavailable; failing open for bucket '{}' ({})", bucketName,
-                    rootCauseType(e));
+            if (failure == Failure.UNAVAILABLE) {
+                // Bucket name is a fixed label; the key and the exception detail stay out of the log.
+                log.warn("Rate limit store unavailable; failing open for bucket '{}' ({})", bucketName,
+                        rootCauseType(e));
+            }
             return true;
         }
     }
 
     /**
-     * Whether {@code failure} means the store cannot be reached, as opposed to a bug
-     * or misconfiguration. Walks the cause chain and decides on the first
+     * Classifies {@code failure} by walking its cause chain, deciding on the first
      * recognisable link:
      * <ul>
-     *   <li>unavailable: {@link RedisConnectionException}, {@link RedisCommandTimeoutException},
-     *       Bucket4j's {@link TimeoutException}, an {@link IOException}, a plain
-     *       {@link RedisException} with no cause (Lettuce's "not connected, commands rejected"),
-     *       and server replies LOADING, BUSY, MASTERDOWN, NOAUTH;</li>
-     *   <li>not unavailable, stop: any other {@link RedisCommandExecutionException}
-     *       (WRONGTYPE, ERR, OOM, READONLY, ...);</li>
-     *   <li>otherwise keep walking through wrappers ({@code CompletionException},
-     *       Bucket4j's "unexpected exception" {@link RedisException}, bean-creation
-     *       errors); a chain that ends without a match is not a store failure.</li>
+     *   <li>{@link Failure#UNAVAILABLE}: {@link RedisConnectionException},
+     *       {@link RedisCommandTimeoutException}, Bucket4j's {@link TimeoutException}, an
+     *       {@link IOException} that is the failure itself or the direct cause of a
+     *       {@link RedisException}, a plain {@link RedisException} with no cause (Lettuce's
+     *       "not connected, commands rejected"), and server replies LOADING, BUSY, MASTERDOWN;</li>
+     *   <li>{@link Failure#CREDENTIALS}: a WRONGPASS or NOAUTH reply, anywhere under a
+     *       {@link RedisConnectionException} or on its own;</li>
+     *   <li>{@link Failure#OTHER}, stop: any other {@link RedisCommandExecutionException}
+     *       (WRONGTYPE, ERR, OOM, READONLY, ...), and any non-Redis wrapper such as
+     *       {@code IllegalStateException}. Bucket4j rethrows a deserialisation
+     *       {@code IOException} as one, so corrupt stored state is never mistaken for an
+     *       unreachable store.</li>
      * </ul>
+     * Only transparent wrappers are walked through: {@code CompletionException},
+     * {@code ExecutionException}, Spring's {@code BeansException} (bean creation), and
+     * a {@link RedisException} that has a cause (Bucket4j wraps unexpected failures in one).
      */
-    static boolean isStoreUnavailable(Throwable failure) {
+    static Failure classify(Throwable failure) {
         for (Throwable t = failure; t != null; t = t.getCause() == t ? null : t.getCause()) {
-            if (t instanceof RedisConnectionException || t instanceof RedisCommandTimeoutException
-                    || t instanceof TimeoutException || t instanceof IOException) {
-                return true;
+            if (t instanceof RedisConnectionException) {
+                return underConnection(t) ? Failure.CREDENTIALS : Failure.UNAVAILABLE;
+            }
+            if (t instanceof RedisCommandTimeoutException || t instanceof TimeoutException
+                    || t instanceof IOException) {
+                return Failure.UNAVAILABLE;
             }
             if (t instanceof RedisCommandExecutionException) {
-                return isTransientServerState(t.getMessage());
+                return classifyReply(t.getMessage());
             }
-            if (t instanceof RedisException && t.getCause() == null) {
+            if (t instanceof RedisException) {
+                Throwable cause = t.getCause();
+                if (cause == null || cause instanceof IOException) {
+                    return Failure.UNAVAILABLE;
+                }
+                continue;
+            }
+            if (t instanceof CompletionException || t instanceof ExecutionException || t instanceof BeansException) {
+                continue;
+            }
+            return Failure.OTHER;
+        }
+        return Failure.OTHER;
+    }
+
+    /** Whether a WRONGPASS/NOAUTH reply sits anywhere under {@code connectionFailure}. */
+    private static boolean underConnection(Throwable connectionFailure) {
+        for (Throwable c = connectionFailure.getCause(); c != null; c = c.getCause() == c ? null : c.getCause()) {
+            if (c instanceof RedisCommandExecutionException
+                    && classifyReply(c.getMessage()) == Failure.CREDENTIALS) {
                 return true;
             }
         }
         return false;
     }
 
-    private static boolean isTransientServerState(String reply) {
-        if (reply == null) {
-            return false;
-        }
-        for (String state : new String[] {"LOADING", "BUSY", "MASTERDOWN", "NOAUTH"}) {
-            if (reply.startsWith(state)) {
-                return true;
+    private static Failure classifyReply(String reply) {
+        if (reply != null) {
+            if (reply.startsWith("WRONGPASS") || reply.startsWith("NOAUTH")) {
+                return Failure.CREDENTIALS;
+            }
+            for (String state : new String[] {"LOADING", "BUSY", "MASTERDOWN"}) {
+                if (reply.startsWith(state)) {
+                    return Failure.UNAVAILABLE;
+                }
             }
         }
-        return false;
+        return Failure.OTHER;
+    }
+
+    /** A lock-free "at most once per window" gate. */
+    static final class OncePerWindow {
+
+        private final long windowNanos;
+        private final AtomicLong claimedAt = new AtomicLong();
+
+        OncePerWindow(Duration window) {
+            this.windowNanos = window.toNanos();
+        }
+
+        boolean tryClaim() {
+            long now = System.nanoTime() | 1L;
+            long last = claimedAt.get();
+            return (last == 0L || now - last >= windowNanos) && claimedAt.compareAndSet(last, now);
+        }
     }
 
     private static String rootCauseType(Throwable failure) {

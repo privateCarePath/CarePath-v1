@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.io.UTFDataFormatException;
 import java.time.Duration;
 import java.util.concurrent.CompletionException;
 import java.util.function.Supplier;
@@ -23,6 +24,7 @@ import io.lettuce.core.RedisException;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
+import org.springframework.beans.factory.BeanCreationException;
 
 /**
  * Which failures count as "the store is unavailable" (fail mode applies) and which
@@ -74,8 +76,7 @@ class RedisRateLimiterFailureTest {
     @Test
     void transientServerStatesApplyTheFailMode() {
         for (String reply : new String[] {"LOADING Redis is loading the dataset in memory",
-                "BUSY Redis is busy running a script", "MASTERDOWN Link with MASTER is down",
-                "NOAUTH Authentication required."}) {
+                "BUSY Redis is busy running a script", "MASTERDOWN Link with MASTER is down"}) {
             assertUnavailable(new RedisCommandExecutionException(reply));
         }
     }
@@ -103,6 +104,64 @@ class RedisRateLimiterFailureTest {
     }
 
     @Test
+    void aCorruptedStoredStatePropagatesInBothModes() {
+        // Bucket4j rethrows an IOException from deserialising stored state as an
+        // IllegalStateException; that is corrupt data, not an unreachable store.
+        assertPropagates(new IllegalStateException(new UTFDataFormatException("malformed")));
+        assertPropagates(new RedisException("Unexpected exception while processing command",
+                new IllegalStateException(new UTFDataFormatException("malformed"))));
+    }
+
+    @Test
+    void anIoExceptionCountsOnlyWhenItIsTheFailureOrTheDirectCauseOfARedisException() {
+        assertUnavailable(new CompletionException(new IOException("reset")));
+        assertUnavailable(new RedisException("Connection closed", new IOException("reset")));
+        assertPropagates(new IllegalArgumentException(new IOException("reset")));
+    }
+
+    @Test
+    void rejectedCredentialsApplyTheFailModeAndLogOneDistinctErrorPerWindow() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(RedisRateLimiter.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            String password = "hunter2-redis-password";
+            String key = "0123456789abcdef-key-material";
+            Throwable[] rejections = {
+                new RedisConnectionException("Unable to connect",
+                        new RedisCommandExecutionException("WRONGPASS invalid username-password pair")),
+                new RedisConnectionException("Unable to connect",
+                        new RedisCommandExecutionException("NOAUTH Authentication required.")),
+                new RedisCommandExecutionException("NOAUTH Authentication required.")};
+            for (Throwable rejection : rejections) {
+                appender.list.clear();
+                RedisRateLimiter closed = limiter(rejection, FailMode.CLOSED);
+                RedisRateLimiter open = limiter(rejection, FailMode.OPEN);
+
+                assertThatThrownBy(() -> closed.tryConsume(key)).isInstanceOf(RateLimitUnavailableException.class);
+                assertThat(open.tryConsume(key)).isTrue();
+                assertThat(open.tryConsume(key)).isTrue();
+
+                var errors = appender.list.stream()
+                        .filter(e -> e.getLevel() == ch.qos.logback.classic.Level.ERROR).toList();
+                // The two limiters share nothing here, so one ERROR each; the repeat call
+                // on the same limiter inside the window adds none.
+                assertThat(errors).hasSize(2);
+                assertThat(errors).allSatisfy(e -> assertThat(e.getFormattedMessage())
+                        .isEqualTo("Rate-limit store rejected credentials"));
+                assertThat(appender.list).allSatisfy(e -> assertThat(e.getFormattedMessage())
+                        .doesNotContain(key).doesNotContain(password));
+            }
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
     void aNullOrBlankKeyIsRejected() {
         RedisRateLimiter limiter = limiter(new RedisConnectionException("unused"), FailMode.OPEN);
 
@@ -114,7 +173,7 @@ class RedisRateLimiterFailureTest {
     @Test
     void aProxyManagerThatCannotBeResolvedAppliesTheFailMode() {
         Supplier<ProxyManager<String>> broken = () -> {
-            throw new IllegalStateException("bean creation failed",
+            throw new BeanCreationException("rateLimitProxyManager", "bean creation failed",
                     new RedisConnectionException("Unable to connect to localhost:6379"));
         };
 

@@ -99,6 +99,8 @@ carepath:
       command-timeout: ${RATE_LIMIT_COMMAND_TIMEOUT:500ms}
       # Cap on one whole bucket operation (retries included); past it the bucket's fail mode applies.
       request-timeout: ${RATE_LIMIT_REQUEST_TIMEOUT:1s}
+      # After a failed Redis connect, no retry for this long; callers get the bucket's fail mode at once.
+      connect-backoff: ${RATE_LIMIT_CONNECT_BACKOFF:2s}
     cors:
       # Comma-separated exact frontend origins allowed to call the API from a
       # browser. NO wildcard is ever accepted. Empty (the base default) means "no
