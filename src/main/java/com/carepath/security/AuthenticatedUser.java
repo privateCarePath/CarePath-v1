@@ -13,7 +13,7 @@ import java.util.Set;
  *
  * <p>This is the single source of "who is asking" for the request. It is set as
  * the Spring Security {@code Authentication} principal by
- * {@link JwtAuthenticationFilter}, and its {@code facilityId} is what
+ * {@code JwtAuthenticationFilter}, and its {@code facilityId} is what
  * {@link com.carepath.tenant.TenantFilter} binds as the tenant — so the facility
  * scope always comes from a verified token, never from client-supplied input.
  *

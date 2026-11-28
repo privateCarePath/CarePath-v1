@@ -46,7 +46,7 @@ public class TenantFilter extends OncePerRequestFilter {
      * several) and must never populate {@link TenantContext} — its visibility
      * is resolved from account links, not from a facility scope. A platform-admin
      * request is not scoped to any facility at all — see
-     * {@link com.carepath.security.PlatformAdminPrincipal}. Neither token carries
+     * {@code PlatformAdminPrincipal}. Neither token carries
      * a facility to bind. This is belt-and-braces in both cases: neither
      * principal is an {@link AuthenticatedUser}, so no facility would be derived
      * even if this ran.

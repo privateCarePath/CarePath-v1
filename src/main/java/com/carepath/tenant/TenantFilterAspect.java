@@ -3,7 +3,9 @@ package com.carepath.tenant;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
+import org.hibernate.Filter;
 import org.hibernate.Session;
+import org.hibernate.internal.FilterImpl;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -71,14 +73,28 @@ public class TenantFilterAspect {
         Throwable[] thrown = new Throwable[1];
 
         transactionTemplate.executeWithoutResult(status -> {
-            entityManager.unwrap(Session.class)
-                    .enableFilter(TenantScopedEntity.FILTER_NAME)
+            Session session = entityManager.unwrap(Session.class);
+            // Capture the filter state before touching it: the session may be a
+            // longer-lived transaction whose outer scope already enabled the filter.
+            // The previous value is read before enableFilter, which returns (and
+            // mutates) the same Filter instance when it is already enabled.
+            Filter existing = session.getEnabledFilter(TenantScopedEntity.FILTER_NAME);
+            Object previous = existing == null ? null
+                    : ((FilterImpl) existing).getParameter(TenantScopedEntity.FILTER_PARAM);
+            session.enableFilter(TenantScopedEntity.FILTER_NAME)
                     .setParameter(TenantScopedEntity.FILTER_PARAM, facilityId);
             try {
                 result[0] = joinPoint.proceed();
             } catch (Throwable ex) {
                 thrown[0] = ex;
                 status.setRollbackOnly();
+            } finally {
+                if (previous != null) {
+                    session.enableFilter(TenantScopedEntity.FILTER_NAME)
+                            .setParameter(TenantScopedEntity.FILTER_PARAM, previous);
+                } else {
+                    session.disableFilter(TenantScopedEntity.FILTER_NAME);
+                }
             }
         });
 
