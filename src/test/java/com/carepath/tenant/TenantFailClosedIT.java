@@ -38,6 +38,28 @@ class TenantFailClosedIT extends IntegrationTest {
                 .hasMessageContaining("findAll");
     }
 
+    static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> scopedCalls() {
+        return java.util.stream.Stream.of(
+                call("count", r -> r.count()),
+                call("findByLabel", r -> r.findByLabel("x")),
+                call("findAllPageable", r -> r.findAll(org.springframework.data.domain.PageRequest.of(0, 5))),
+                call("deleteById", r -> r.deleteById(1L)),
+                call("flush", r -> r.flush()),
+                call("jpql", r -> r.findByLabelJpql("x")));
+    }
+
+    private static org.junit.jupiter.params.provider.Arguments call(
+            String name, java.util.function.Consumer<TenantProbeRepository> action) {
+        return org.junit.jupiter.params.provider.Arguments.of(name, action);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0} without tenant throws")
+    @org.junit.jupiter.params.provider.MethodSource("scopedCalls")
+    void everyScopedCallWithoutTenantThrows(String name,
+            java.util.function.Consumer<TenantProbeRepository> action) {
+        assertThatThrownBy(() -> action.accept(probes)).isInstanceOf(TenantIsolationException.class);
+    }
+
     @Test
     void findByIdWithoutTenantThrows() {
         assertThatThrownBy(() -> probes.findById(1L))

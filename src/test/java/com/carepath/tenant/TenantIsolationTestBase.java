@@ -7,6 +7,8 @@ import com.carepath.domain.TenantProbe;
 import com.carepath.repository.TenantProbeRepository;
 import com.carepath.support.IntegrationTest;
 
+import jakarta.persistence.EntityNotFoundException;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,6 +93,69 @@ abstract class TenantIsolationTestBase extends IntegrationTest {
         TenantContext.set(facilityB);
         assertThat(probes.findByLabel(SHARED_LABEL)).extracting(TenantProbe::getId).containsExactly(probeB1);
         assertThat(probes.findByLabel("a-only")).isEmpty();
+    }
+
+    @Test
+    void jpqlQueryAndCount_areScopedPerFacility() {
+        TenantContext.set(facilityA);
+        assertThat(probes.findByLabelJpql(SHARED_LABEL)).extracting(TenantProbe::getId).containsExactly(probeA1);
+        assertThat(probes.count()).isEqualTo(2);
+
+        TenantContext.set(facilityB);
+        assertThat(probes.findByLabelJpql(SHARED_LABEL)).extracting(TenantProbe::getId).containsExactly(probeB1);
+        assertThat(probes.count()).isEqualTo(1);
+    }
+
+    @Test
+    void getReferenceByIdOfOtherFacilityThrows() {
+        TenantContext.set(facilityB);
+        assertThatThrownBy(() -> probes.getReferenceById(probeA1)).hasRootCauseInstanceOf(EntityNotFoundException.class);
+        assertThat(probes.getReferenceById(probeB1).getId()).isEqualTo(probeB1);
+    }
+
+    @Test
+    void deleteEntityOfOtherFacilityThrowsAndRowSurvives() {
+        TenantProbe other;
+        TenantContext.set(facilityA);
+        other = probes.findById(probeA1).orElseThrow();
+
+        TenantContext.set(facilityB);
+        assertThatThrownBy(() -> probes.delete(other)).hasRootCauseInstanceOf(EntityNotFoundException.class);
+        assertThat(rowCount(probeA1)).isEqualTo(1);
+    }
+
+    @Test
+    void deleteAllWithOtherFacilityEntityThrows() {
+        TenantProbe other;
+        TenantContext.set(facilityA);
+        other = probes.findById(probeA1).orElseThrow();
+
+        TenantContext.set(facilityB);
+        assertThatThrownBy(() -> probes.deleteAll(java.util.List.of(other)))
+                .hasRootCauseInstanceOf(EntityNotFoundException.class);
+        assertThat(rowCount(probeA1)).isEqualTo(1);
+    }
+
+    @Test
+    void detachedSpoofSaveCannotOverwriteOtherFacilityRow() {
+        TenantProbe detached;
+        TenantContext.set(facilityA);
+        detached = probes.findById(probeA1).orElseThrow();
+
+        // Attacker in B presents A's id but claims facility B, so @PreUpdate would pass.
+        TenantContext.set(facilityB);
+        detached.setFacilityId(facilityB);
+        detached.setLabel("hijacked");
+        assertThatThrownBy(() -> probes.saveAndFlush(detached)).isInstanceOf(TenantIsolationException.class);
+
+        assertThat(jdbc.queryForObject("SELECT label FROM tenant_probe WHERE id = ?", String.class, probeA1))
+                .isEqualTo(SHARED_LABEL);
+        assertThat(jdbc.queryForObject("SELECT facility_id FROM tenant_probe WHERE id = ?", Long.class, probeA1))
+                .isEqualTo(facilityA);
+    }
+
+    private int rowCount(long id) {
+        return jdbc.queryForObject("SELECT count(*) FROM tenant_probe WHERE id = ?", Integer.class, id);
     }
 
     @Test

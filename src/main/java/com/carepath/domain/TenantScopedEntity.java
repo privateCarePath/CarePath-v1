@@ -6,6 +6,7 @@ import com.carepath.tenant.TenantIsolationException;
 import jakarta.persistence.Column;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreRemove;
 import jakarta.persistence.PreUpdate;
 
 /**
@@ -77,6 +78,16 @@ public abstract class TenantScopedEntity {
         if (tenant != null && !tenant.equals(this.facilityId)) {
             throw new TenantIsolationException(
                     "Refusing to move " + getClass().getSimpleName() + " across facilities (context="
+                            + tenant + ", entity=" + this.facilityId + ")");
+        }
+    }
+
+    @PreRemove
+    void guardTenantOnRemove() {
+        Long tenant = TenantContext.get();
+        if (tenant != null && !tenant.equals(this.facilityId)) {
+            throw new TenantIsolationException(
+                    "Refusing to delete " + getClass().getSimpleName() + " of another facility (context="
                             + tenant + ", entity=" + this.facilityId + ")");
         }
     }

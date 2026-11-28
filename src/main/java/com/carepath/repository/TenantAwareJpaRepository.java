@@ -5,7 +5,12 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.support.JpaEntityInformation;
 import org.springframework.data.jpa.repository.support.SimpleJpaRepository;
 
+import com.carepath.tenant.TenantIsolationException;
+
+import org.springframework.transaction.annotation.Transactional;
+
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Root;
@@ -51,6 +56,69 @@ public class TenantAwareJpaRepository<T, ID> extends SimpleJpaRepository<T, ID> 
         String idAttribute = entityInformation.getIdAttribute().getName();
         query.select(root).where(builder.equal(root.get(idAttribute), id));
         return entityManager.createQuery(query).getResultList().stream().findFirst();
+    }
+
+    /** Reference loads bypass the filter in Hibernate; route them through the filtered lookup. */
+    @Override
+    public T getReferenceById(ID id) {
+        return findById(id).orElseThrow(() -> new EntityNotFoundException(
+                getDomainClass().getSimpleName() + " not found: " + id));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public T getById(ID id) {
+        return getReferenceById(id);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public T getOne(ID id) {
+        return getReferenceById(id);
+    }
+
+    /**
+     * SimpleJpaRepository.delete uses em.find, which ignores the filter. An entity
+     * not visible to the current tenant is refused, and the row is left alone.
+     * deleteAll(Iterable) delegates here.
+     */
+    @Override
+    @Transactional
+    public void delete(T entity) {
+        if (entityInformation.isNew(entity)) {
+            return;
+        }
+        requireVisible(entity);
+        super.delete(entity);
+    }
+
+    /**
+     * A detached entity carrying another facility's id and a spoofed facility_id
+     * would otherwise be merged into that row (merge loads by primary key, ignoring
+     * the filter, and the spoofed value then satisfies the @PreUpdate guard).
+     */
+    @Override
+    @Transactional
+    public <S extends T> S save(S entity) {
+        if (!entityInformation.isNew(entity)) {
+            if (findById(idOf(entity)).isEmpty()) {
+                throw new TenantIsolationException("Refusing to save " + getDomainClass().getSimpleName()
+                        + " " + idOf(entity) + ": not visible to the current tenant");
+            }
+        }
+        return super.save(entity);
+    }
+
+    private void requireVisible(T entity) {
+        ID id = idOf(entity);
+        if (findById(id).isEmpty()) {
+            throw new EntityNotFoundException(getDomainClass().getSimpleName() + " not found: " + id);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private ID idOf(T entity) {
+        return (ID) entityInformation.getId(entity);
     }
 
     @Override
