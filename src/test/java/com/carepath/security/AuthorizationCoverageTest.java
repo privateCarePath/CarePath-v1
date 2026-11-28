@@ -202,6 +202,14 @@ class AuthorizationCoverageTest {
             if (!isApplicationClass(controller)) {
                 continue;
             }
+            // The container's error fallback (/error) is framework plumbing, not an API
+            // endpoint: the filter chains permit the ERROR dispatch so it can render, and
+            // it is reachable only by an internal dispatch from a failed request. Like
+            // Boot's BasicErrorController it is not subject to this per-method rule or to
+            // the /api/v1 prefix; its own IT (ContainerErrorShapeIT) covers its behaviour.
+            if (org.springframework.boot.web.servlet.error.ErrorController.class.isAssignableFrom(controller)) {
+                continue;
+            }
             for (Method method : controller.getDeclaredMethods()) {
                 RequestMapping mapping = AnnotatedElementUtils.findMergedAnnotation(method, RequestMapping.class);
                 if (mapping == null) {

@@ -15,17 +15,24 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -108,6 +115,25 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Malformed or unreadable request body");
     }
 
+    /**
+     * Method-level validation of a request parameter, header or path variable
+     * ({@code @RequestParam @Size ...}). The keys are the declared parameter names
+     * and the values are fixed: the constraint's own message is not read.
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleHandlerMethodValidation(HandlerMethodValidationException ex) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        ex.getParameterValidationResults().forEach(result -> fieldErrors.putIfAbsent(
+                safeKey(snakeCase(result.getMethodParameter().getParameterName())), INVALID_VALUE));
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed", fieldErrors);
+    }
+
+    /** A missing header or other required request value (a missing request parameter has its own handler). */
+    @ExceptionHandler(ServletRequestBindingException.class)
+    public ResponseEntity<ErrorResponse> handleRequestBinding(ServletRequestBindingException ex) {
+        return build(HttpStatus.BAD_REQUEST, "MISSING_PARAMETER", "A required request value is missing");
+    }
+
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         return build(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "A request parameter has an invalid value");
@@ -130,6 +156,28 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException ex) {
         return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE",
                 "Unsupported content type for this endpoint");
+    }
+
+    /** Always answered as JSON, whatever the client's Accept header said. */
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<ErrorResponse> handleNotAcceptable(HttpMediaTypeNotAcceptableException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE).contentType(MediaType.APPLICATION_JSON)
+                .body(ErrorResponse.withCode(406, HttpStatus.NOT_ACCEPTABLE.getReasonPhrase(),
+                        ErrorCodes.messageFor(406), "NOT_ACCEPTABLE"));
+    }
+
+    /** The status is kept; the reason (free text, often built from input) is dropped. */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex) {
+        HttpStatusCode raw = ex.getStatusCode();
+        HttpStatus status = ErrorCodes.statusOrInternal(raw.value());
+        return build(status, ErrorCodes.codeFor(status.value()), ErrorCodes.messageFor(status.value()));
+    }
+
+    /** Authentication required, raised by method security rather than the filter chain. */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
+        return build(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Authentication is required");
     }
 
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
@@ -169,7 +217,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex) {
-        log.warn("Data integrity violation: {}", describe(ex));
+        log.warn("Data integrity violation [constraint={}]: {}", constraintName(ex), describe(ex));
         return build(HttpStatus.CONFLICT, "CONFLICT", "The request conflicts with existing data");
     }
 
@@ -203,6 +251,17 @@ public class GlobalExceptionHandler {
             }
         }
         return LogSanitizer.mask(out.toString());
+    }
+
+    /** The violated constraint's name (schema metadata, not data), masked, or "unknown". */
+    private static String constraintName(Throwable throwable) {
+        for (Throwable current = throwable; current != null; current = current.getCause()) {
+            if (current instanceof org.hibernate.exception.ConstraintViolationException violation
+                    && violation.getConstraintName() != null) {
+                return LogSanitizer.mask(violation.getConstraintName());
+            }
+        }
+        return "unknown";
     }
 
     /** A field name worth echoing, or {@link #UNSAFE_KEY}. */

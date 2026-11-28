@@ -106,6 +106,24 @@ class ErrorResponseInvariantsTest {
         responses.add(mvc.perform(get(base + "/denied").param("detail", MARKER)).andReturn().getResponse());
         // DataIntegrityViolationException, with the marker in its message and cause.
         responses.add(mvc.perform(get(base + "/integrity").param("detail", MARKER)).andReturn().getResponse());
+        // A typed header: the marker fails conversion.
+        responses.add(mvc.perform(get(base + "/header").header("X-Count", MARKER)).andReturn().getResponse());
+        // A missing header; the marker rides in another header.
+        responses.add(mvc.perform(get(base + "/header").header("X-Other", MARKER)).andReturn().getResponse());
+        // A typed path variable.
+        responses.add(mvc.perform(get(base + "/item/" + MARKER + "x")).andReturn().getResponse());
+        // A constraint message that interpolates ${validatedValue}, through the real validator.
+        responses.add(mvc.perform(post(base + "/validate").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"abc\",\"tag\":\"" + MARKER + "\"}")).andReturn().getResponse());
+        // Method validation of a request parameter, same interpolation.
+        responses.add(mvc.perform(get(base + "/short").param("q", MARKER)).andReturn().getResponse());
+        // Not acceptable: the client asks for XML from a JSON-only endpoint.
+        responses.add(mvc.perform(get(base + "/json-only").accept(MediaType.TEXT_XML)
+                .header("X-Other", MARKER)).andReturn().getResponse());
+        // ResponseStatusException with the marker in its reason.
+        responses.add(mvc.perform(get(base + "/status").param("detail", MARKER)).andReturn().getResponse());
+        // AuthenticationException with the marker in its message.
+        responses.add(mvc.perform(get(base + "/auth").param("detail", MARKER)).andReturn().getResponse());
         return responses;
     }
 
@@ -113,7 +131,7 @@ class ErrorResponseInvariantsTest {
     private ResponseEntity<ErrorResponse> constraintViolation() {
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         Set<ConstraintViolation<ErrorProbeController.ProbeRequest>> violations =
-                validator.validate(new ErrorProbeController.ProbeRequest(MARKER, null));
+                validator.validate(new ErrorProbeController.ProbeRequest(MARKER, null, null));
         assertThat(violations).isNotEmpty();
         return handler.handleConstraintViolation(new ConstraintViolationException(violations));
     }
@@ -140,7 +158,9 @@ class ErrorResponseInvariantsTest {
                 "400 MALFORMED_REQUEST", "400 INVALID_PARAMETER", "400 MISSING_PARAMETER",
                 "405 METHOD_NOT_ALLOWED", "415 UNSUPPORTED_MEDIA_TYPE", "404 NOT_FOUND",
                 "500 INTERNAL_ERROR", "500 INTERNAL_ERROR", "503 RATE_LIMIT_UNAVAILABLE", "403 FORBIDDEN",
-                "409 CONFLICT");
+                "409 CONFLICT", "400 INVALID_PARAMETER", "400 MISSING_PARAMETER", "400 INVALID_PARAMETER",
+                "400 VALIDATION_ERROR", "400 VALIDATION_ERROR", "406 NOT_ACCEPTABLE", "409 CONFLICT",
+                "401 UNAUTHORIZED");
         List<String> actual = new ArrayList<>();
         for (MockHttpServletResponse response : responses) {
             ErrorResponse body = mapper.readValue(response.getContentAsString(), ErrorResponse.class);
@@ -172,6 +192,22 @@ class ErrorResponseInvariantsTest {
             assertThat(body).doesNotContain(MARKER);
         }
         assertThat(output.getAll()).doesNotContain(MARKER);
+    }
+
+    @Test
+    void aValidatedValueInterpolatedIntoAMessageIsReplaced() throws Exception {
+        MockHttpServletResponse response = mvc.perform(post("/api/v1/error-probe/validate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"abc\",\"tag\":\"" + MARKER + "\"}")).andReturn().getResponse();
+        ErrorResponse body = mapper.readValue(response.getContentAsString(), ErrorResponse.class);
+
+        assertThat(body.fieldErrors()).containsEntry("tag", "Invalid value");
+        assertThat(response.getContentAsString()).doesNotContain(MARKER);
+
+        MockHttpServletResponse param = mvc.perform(get("/api/v1/error-probe/short").param("q", MARKER))
+                .andReturn().getResponse();
+        ErrorResponse paramBody = mapper.readValue(param.getContentAsString(), ErrorResponse.class);
+        assertThat(paramBody.fieldErrors()).containsEntry("q", "Invalid value");
     }
 
     @Test
