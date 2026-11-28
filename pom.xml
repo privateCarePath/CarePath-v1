@@ -20,6 +20,8 @@
     <properties>
         <java.version>21</java.version>
         <jjwt.version>0.12.6</jjwt.version>
+        <!-- 8.22.0 (2026-11-03): newest release at least two weeks old; 8.23.0 is under two weeks. -->
+        <bucket4j.version>8.22.0</bucket4j.version>
         <!--
             Overrides the Testcontainers version the Spring Boot BOM manages.
             Older 1.20.x clients talk to Docker with API version 1.32, which current
@@ -78,6 +80,19 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
+        <!-- Distributed rate limiting on Redis (Lettuce). lettuce-core itself comes from
+             spring-boot-starter-data-redis; the module declares it provided. -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+            <version>${bucket4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-lettuce</artifactId>
+            <version>${bucket4j.version}</version>
         </dependency>
 
         <dependency>

@@ -1,5 +1,6 @@
 package com.carepath.security;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -7,16 +8,108 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Externalised security settings, bound from {@code carepath.security.*} (see
- * {@code application.yml}). A0 binds only the CORS policy; the JWT, rate-limit,
- * lockout, Cloudflare and Turnstile sections return with their consumers (A1/A2).
+ * {@code application.yml}). A0 binds the CORS policy, the Cloudflare client-address
+ * settings and the rate limiter's key secret and timeout; the JWT, lockout and
+ * Turnstile sections return with their consumers (A1/A2).
  */
 @ConfigurationProperties(prefix = "carepath.security")
 public class CarePathSecurityProperties {
 
     private final Cors cors = new Cors();
 
+    private final Cloudflare cloudflare = new Cloudflare();
+
+    private final RateLimit rateLimit = new RateLimit();
+
     public Cors getCors() {
         return cors;
+    }
+
+    public Cloudflare getCloudflare() {
+        return cloudflare;
+    }
+
+    public RateLimit getRateLimit() {
+        return rateLimit;
+    }
+
+    /**
+     * Rate-limiter settings. Per-bucket capacities arrive with the A2 bucket table.
+     */
+    public static class RateLimit {
+
+        /**
+         * HMAC key for rate-limit bucket keys ({@code RATE_LIMIT_KEY_SECRET}, at least
+         * 32 characters, checked at startup). No usable default exists.
+         */
+        private String keySecret;
+
+        /**
+         * Redis command timeout for the limiter's dedicated connection. Short, so a
+         * down Redis fails a request fast (per the bucket's fail mode) instead of
+         * hanging it.
+         */
+        private Duration commandTimeout = Duration.ofMillis(500);
+
+        public String getKeySecret() {
+            return keySecret;
+        }
+
+        public void setKeySecret(String keySecret) {
+            this.keySecret = keySecret;
+        }
+
+        public Duration getCommandTimeout() {
+            return commandTimeout;
+        }
+
+        public void setCommandTimeout(Duration commandTimeout) {
+            this.commandTimeout = commandTimeout;
+        }
+    }
+
+    /**
+     * Running behind Cloudflare: key per-IP rate limits on {@code CF-Connecting-IP},
+     * believed only on connections from {@link #getIpRanges() Cloudflare's ranges}.
+     * See {@link ClientAddressResolver}.
+     */
+    public static class Cloudflare {
+
+        /** Off by default: the header means nothing unless Cloudflare is really in front. */
+        private boolean enabled = false;
+
+        /**
+         * Cloudflare's published edge ranges (https://www.cloudflare.com/ips/).
+         * Cloudflare changes them rarely; override with {@code CLOUDFLARE_IP_RANGES}
+         * when it does.
+         */
+        private List<String> ipRanges = List.of(
+                "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22",
+                "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20",
+                "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+                "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+                "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32",
+                "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32");
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public List<String> getIpRanges() {
+            return ipRanges;
+        }
+
+        /** An unset or blank override keeps the built-in list rather than emptying it. */
+        public void setIpRanges(List<String> ipRanges) {
+            if (ipRanges == null || ipRanges.stream().allMatch(range -> range == null || range.isBlank())) {
+                return;
+            }
+            this.ipRanges = ipRanges;
+        }
     }
 
     /**
