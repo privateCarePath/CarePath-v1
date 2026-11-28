@@ -19,7 +19,8 @@ public abstract class IntegrationTest {
 
     protected static final String REDIS_PASSWORD = "it-redis-password-0123456789";
 
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+            .withInitScript("db/test-init-roles.sql");
 
     static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7-alpine")
             .withCommand("redis-server", "--requirepass", REDIS_PASSWORD)
