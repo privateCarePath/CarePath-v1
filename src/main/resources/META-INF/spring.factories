@@ -7,3 +7,8 @@
 # scheduled job. See RequiredSecretsEnvironmentPostProcessor.
 org.springframework.boot.env.EnvironmentPostProcessor=\
 com.carepath.config.RequiredSecretsEnvironmentPostProcessor
+
+# Refuses to start a real environment whose logging would write request or
+# response bodies, or rejected values. See ProductionLoggingGuard.
+org.springframework.context.ApplicationListener=\
+com.carepath.config.ProductionLoggingGuard

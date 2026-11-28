@@ -62,6 +62,13 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
+  error:
+    # Never leak internal details to clients. The global @RestControllerAdvice
+    # renders structured errors; these settings ensure even a fallthrough to the
+    # container error page carries no message or stack trace.
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
 
 carepath:
   # Credentials for the non-health Actuator endpoints. Secret: no working default.

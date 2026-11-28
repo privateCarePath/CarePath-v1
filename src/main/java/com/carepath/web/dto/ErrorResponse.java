@@ -15,6 +15,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * machine-readable tag some failures carry so the client can react to a specific
  * case — e.g. a patient lookup miss returns {@code PATIENT_NOT_FOUND}, which the
  * UI turns into a "register new patient" prompt — rather than parsing prose.
+ *
+ * <p>In A0 {@code code} is always set (D7), and {@code message} is a fixed server
+ * string that never contains submitted input.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ErrorResponse(

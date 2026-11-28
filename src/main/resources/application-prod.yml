@@ -1,0 +1,47 @@
+# Production profile. Carries NO secret literals; every secret comes from the
+# environment (see application.yml), and RequiredSecretsEnvironmentPostProcessor
+# refuses to start the app if any required one is missing.
+#
+# This profile pins the production-hardened posture explicitly, even where it
+# matches a base default, so the guarantee is visible in one place and cannot be
+# silently weakened elsewhere. Only the settings A0 owns are here (error detail,
+# actuator surface, logging); the datasource, Redis TLS and Flyway posture arrive
+# with the deployment work.
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+management:
+  endpoints:
+    access:
+      # Every endpoint is off unless it is switched on below, so a newly added
+      # endpoint cannot reach production by being on the classpath.
+      default: none
+      max-permitted: read-only
+    web:
+      exposure:
+        # Health only. info and the Prometheus scrape are exposed in the other
+        # profiles; here the scrape goes through the platform's own channel.
+        include: health
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      access: read-only
+      probes:
+        enabled: true
+      show-details: never
+      show-components: never
+
+logging:
+  level:
+    root: INFO
+    # No SQL or bound-parameter logging in production: that is how diagnosis,
+    # notes, national_id and full_name would otherwise leak into logs.
+    org.hibernate.SQL: 'OFF'
+    org.hibernate.orm.jdbc.bind: 'OFF'
+    # DEBUG here logs rejected values; ProductionLoggingGuard refuses to start
+    # with it raised.
+    org.springframework.web: WARN
