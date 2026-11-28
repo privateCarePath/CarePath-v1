@@ -10,10 +10,12 @@
 | # | Decision | Effect |
 |---|---|---|
 | D1 | **Port the legacy scope first, then build the design.** | Track A ports the legacy areas onto this repo along with their tests. Track B adds the design's new contract on top. |
-| D2 | **Stack:** Java 21, Spring Boot 3.5.x, Maven, Postgres 16, Flyway, Testcontainers. Frontend: React + TypeScript + Vite. | Legacy code and tests port class-for-class. |
+| D2 | **Stack:** Java 21, Spring Boot 3.5.x (upgraded from legacy 3.4.5), jjwt 0.12.x, Maven, Postgres 16, Flyway, Testcontainers. Package **`com.carepath`**, the same as legacy. Frontend: React + TypeScript + Vite. | Legacy code and tests port class-for-class with no renames. |
 | D3 | **Minors are blocked in Beta.** Registering a patient under 21 or `INTERDICTED` returns `422 MINOR_NOT_SUPPORTED_IN_BETA`. A visit for a non-full-capacity patient is refused the same way. | Closes STOP (ج) rows 1–3 and Unknown #4. Guardianship, the companion and `visit.companion_*` are not ported. |
 | D4 | **Redis, multi-instance from day one.** | The rate limiter runs on Redis, which fixes the ADR-002 in-memory gap. The session revalidation and lookup caches are ported and stay fail-open. ShedLock uses JDBC. |
-| D5 | **Tenant filter fails closed.** A query without a tenant throws an error. The portal and platform use explicit `Unscoped*` repositories. | Closes TEN-R7. This is the default I chose; flag it in Phase 0 review if you disagree. |
+| D5 | **Tenant filter fails closed** (default — confirm). `TenantFilterAspect` throws `TenantIsolationException` when no tenant is bound, instead of proceeding unscoped. Everything else keeps the legacy names and behaviour. Nested binding goes through the new `TenantScope` (save/restore). The portal and platform read through repositories that aren't `TenantScopedRepository`. | Closes TEN-R7 and the ADR-002 `clear()` gap. |
+| D7 | **Error shape** (default — confirm). Track A keeps the legacy `ErrorResponse` `{timestamp,status,error,message,code,fieldErrors}` with the legacy codes, plus two rules: `code` is always set, and `message` is a fixed server string that never contains input. The code-only shape moves to B1. | Frontend port (A9) needs no error-parsing change. |
+| D8 | **Rate-limit key secret** (default — confirm). A new required secret, `RATE_LIMIT_KEY_SECRET` (min 32), keys HMAC-SHA256 account buckets for **all three realms** (staff, patient, platform). Login buckets fail closed (`503 RATE_LIMIT_UNAVAILABLE`) and the rest fail open. | Closes Unknown #7 and AUTH-R1's key half. |
 | D6 | **Every phase adds its own Flyway migration** (`V1` foundation, `V2` staff, …). There is no single 48-table V1. Each migration writes its `carepath_app` grants. | Closes the §3.4 grants gap one phase at a time. |
 
 ## Track A — Port (closed Beta)
@@ -22,17 +24,21 @@ Each phase is its own plan file. A phase is done when every `[ ]` row for its ar
 
 | Phase | Area (checklist §) | Depends on | Blocking decisions still open |
 |---|---|---|---|
-| **A0 Foundation** | Skeleton, CI, secrets, Security §3 (chains, coverage, error shape), Tenant §2, Redis limiter, ShedLock | — | none. **Plan: `2026-11-28-phase-a0-foundation.md`** |
-| A1 Facility + staff core | §5 (facility, department, app_user, staff_role, licensing, platform admin) | A0 | Unknown #5: how the first clinic and admin get created (seed or a new platform-admin endpoint). Unknown #13: whether the pending queue stays. Unknown #14: which legacy columns to drop. |
-| A2 Auth | §1 | A1 | Unknown #7: the source of the HMAC key, and which realms it covers. Unknown #8: invite TTL and delivery. Unknown #9: whether password reset ships without an email provider. |
+| **A0 Foundation** | Skeleton, CI, secrets, Security §3 (chains, headers, coverage, error shape), Tenant §2, `ClientAddressResolver` (AUTH-R5), Redis limiter, ShedLock | — | none. **Plan: `2026-11-28-phase-a0-foundation.md`** |
+| A1 Facility + staff core | §5 (facility, department, app_user, staff_role, licensing, platform admin), `FacilityVerificationFilter` + `FacilityVerificationGateIT` (13), `PLATFORM_ADMIN_PASSWORD` secret | A0 | Unknown #5: how the first clinic and admin get created (seed or a new platform-admin endpoint). Unknown #13: whether the pending queue stays. Unknown #14: which legacy columns to drop. |
+| A2 Auth | §1. Wire the JWT, session-revalidation, `RateLimitFilter` (full bucket table) and Turnstile filters, plus the conditional `TURNSTILE_SECRET_KEY` | A1 | ~~Unknown #7~~ (closed by D8). Unknown #8: invite TTL and delivery. Unknown #9: whether password reset ships without an email provider. |
 | A3 Audit / access_log | §6 | A1 | Unknown #19: audit commit ordering. Write the test first. |
-| A4 Identity | §4 | A2, A3 | Unknown #15: SHA-256(pepper‖id) or HMAC. Change it now, while there's no data. Unknown #16: `EMERGENCY_UNIDENTIFIED`. Unknown #2: clinical facts (allergies). |
+| A4 Identity | §4 + SEC-R11 PHI log masking | A2, A3 | Unknown #15: SHA-256(pepper‖id) or HMAC. Change it now, while there's no data. Unknown #16: `EMERGENCY_UNIDENTIFIED`. Unknown #2: clinical facts (allergies). |
 | A5 Visits | §7 | A4 | Unknown #17: whether the idempotency layer ships. |
 | A6 Review / dispute | §8 | A5 | Unknown #11: dispute/void UI. Fix the superseded-visit rule (STOP ب). |
 | A7 Portal | §9 | A6 | Unknown #12: whether visits from suspended facilities stay visible. |
 | A8 Patient PDF | §10 | A7 | Unknown #10: PDFBox with an Arabic font (new dependency). |
 | A9 Frontend port | §x.7 rows + PR #119–#121 | A2… | Mock mode must be impossible in a production build (PR #121). |
-| A10 Doctor-credential gate | PR #117 | A1, A4 | Unknown #6: no grace period, and no `enabled` switch in prod. |
+| A10 Doctor-credential gate | PR #117, `CredentialCleanupService` (with `@SchedulerLock`) | A1, A4 | Unknown #6: no grace period, and no `enabled` switch in prod. |
+| A11 Release hardening | resilience4j tests (SEC-R14), OpenAPI spec + `ApiDocsSecurityTest` (SEC-R15), `AuthorizationNegativeIT` (26), `PreProductionVerificationIT` / `FinalVerificationIT`, ZAP scan, two-account IDOR retest, backup restore test | A1–A10 | — |
+
+**Unassigned:** Unknown #3, data export (`/api/v1/export/**`). It isn't in any phase until scoped, and it conflicts with SEC-R5 (ADMIN has no clinical read).
+**Closed:** Unknown #7 by D8, Unknown #18 (Redis in Beta) by D4.
 
 ## Track B — Design contract (after Beta port)
 
