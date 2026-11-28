@@ -116,7 +116,7 @@ public class SecurityConfig {
     // REMOVED in A0 (restored with the clinical-document phase, after A0):
     // STAFF_AND_PATIENT_ROLES, the roles admitted to /api/v1/documents/**.
 
-    /** Realm roles. The legacy PatientPrincipal/PlatformAdminPrincipal constants return in A1/A2. */
+    /** Realm roles. The legacy PatientPrincipal/PlatformAdminPrincipal constants return with the A2 auth surface. */
     private static final String PATIENT_ROLE = "PATIENT";
 
     private static final String PLATFORM_ADMIN_ROLE = "PLATFORM_ADMIN";
@@ -369,8 +369,8 @@ public class SecurityConfig {
      * {@code ROLE_PLATFORM_ADMIN}; a staff or patient token is authenticated but
      * then denied here for lacking that role, yielding a clean 403.
      *
-     * <p>No rate limiter is attached — the platform-admin surface is a single
-     * seeded operator account, not a public or high-traffic endpoint.
+     * <p>The rate limiter (AUTH-R3) is not wired in A0; A2 restores the
+     * {@code rateLimitFilter} on this chain (see the note on the filter order below).
      */
     @Bean
     @Order(2)
@@ -398,7 +398,7 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
-                        // A0: no platform login yet. Legacy entry, restored in A1:
+                        // A0: no platform login yet. Legacy entry, restored in A2 (§1.1):
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/login").permitAll()
                         // Every other platform-admin endpoint requires the role. A staff
                         // or patient token is authenticated but lacks ROLE_PLATFORM_ADMIN,
@@ -474,15 +474,17 @@ public class SecurityConfig {
                         // ---- Legacy public entries, NOT active in A0 ----
                         // Each returns with its controller; restore the line (and the
                         // matching AuthorizationCoverageTest.PUBLIC_ENDPOINTS entry) then.
-                        // A1 (staff auth, facilities, signup, persons):
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/register-facility").permitAll()
+                        // A2 (PORT-CHECKLIST 1.1, staff auth and facility search):
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/accept-invite").permitAll()
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll()
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/facilities/search").permitAll()
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/staff/signup").permitAll()
+                        // A4 (PORT-CHECKLIST 4):
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/persons/preview").permitAll()
+                        // OUT of Beta scope (checklist 1.1 note, 12) — do not restore:
+                        //   POST /api/v1/auth/register-facility
+                        //   POST /api/v1/staff/signup
                         // SPA shell phase (after A0): the six static files, listed
                         // individually and never as a prefix:
                         //   GET /, /index.html, /app.js, /styles.css, /carepath-api.js, /favicon.ico

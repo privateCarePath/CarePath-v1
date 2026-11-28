@@ -76,10 +76,13 @@ class AuthorizationCoverageTest {
     private static final Set<String> PUBLIC_ENDPOINTS = Set.of(
             // Liveness. Returns {status, time} and nothing else.
             "GET /api/v1/health");
-    // The legacy public endpoints (staff auth, facilities/search, staff/signup,
-    // persons/preview, portal auth, platform login) return with their controllers
-    // in A1; add each "METHOD /path" here in the same change that adds its
-    // permitAll() matcher in SecurityConfig.
+    // The legacy public endpoints return with their controllers; add each
+    // "METHOD /path" here in the same change that adds its permitAll() matcher in
+    // SecurityConfig:
+    //   A2 (checklist 1.1): staff auth/login, accept-invite, refresh, logout;
+    //       facilities/search; all portal/auth/*; platform/auth/login.
+    //   A4 (checklist 4): persons/preview.
+    //   OUT of Beta scope, do not restore: auth/register-facility, staff/signup.
 
     /** The annotations that count as a method stating its own rule. */
     private static final List<Class<? extends Annotation>> AUTHORIZATION_ANNOTATIONS =
