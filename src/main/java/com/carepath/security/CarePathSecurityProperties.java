@@ -51,6 +51,20 @@ public class CarePathSecurityProperties {
          */
         private Duration commandTimeout = Duration.ofMillis(500);
 
+        /**
+         * Upper bound on one bucket operation end to end (retries included), so a slow
+         * Redis cannot hold a request longer than this.
+         */
+        private Duration requestTimeout = Duration.ofSeconds(1);
+
+        public Duration getRequestTimeout() {
+            return requestTimeout;
+        }
+
+        public void setRequestTimeout(Duration requestTimeout) {
+            this.requestTimeout = requestTimeout;
+        }
+
         public String getKeySecret() {
             return keySecret;
         }

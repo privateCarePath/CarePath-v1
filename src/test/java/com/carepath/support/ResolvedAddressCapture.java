@@ -24,16 +24,34 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @TestConfiguration
 public class ResolvedAddressCapture {
 
-    public static final AtomicReference<String> RESOLVED = new AtomicReference<>();
+    /** Holds the last resolved address; one per application context, not a static. */
+    public static class Recorder {
+
+        private final AtomicReference<String> resolved = new AtomicReference<>();
+
+        public String get() {
+            return resolved.get();
+        }
+
+        public void reset() {
+            resolved.set(null);
+        }
+    }
 
     @Bean
-    FilterRegistrationBean<OncePerRequestFilter> captureResolvedAddress(ClientAddressResolver resolver) {
+    Recorder resolvedAddressRecorder() {
+        return new Recorder();
+    }
+
+    @Bean
+    FilterRegistrationBean<OncePerRequestFilter> captureResolvedAddress(ClientAddressResolver resolver,
+                                                                       Recorder recorder) {
         FilterRegistrationBean<OncePerRequestFilter> registration = new FilterRegistrationBean<>(
                 new OncePerRequestFilter() {
                     @Override
                     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                             FilterChain chain) throws ServletException, IOException {
-                        RESOLVED.set(resolver.clientAddress(request));
+                        recorder.resolved.set(resolver.clientAddress(request));
                         chain.doFilter(request, response);
                     }
                 });

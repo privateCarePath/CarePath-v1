@@ -19,6 +19,7 @@ import io.github.bucket4j.redis.lettuce.cas.LettuceBasedProxyManager;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.api.StatefulRedisConnection;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +46,17 @@ class RedisRateLimiterIT extends IntegrationTest {
 
     @Autowired
     private GlobalExceptionHandler exceptionHandler;
+
+    private final Logger limiterLogger = (Logger) LoggerFactory.getLogger(RedisRateLimiter.class);
+    private ListAppender<ILoggingEvent> appender;
+
+    @AfterEach
+    void detachAppender() {
+        if (appender != null) {
+            limiterLogger.detachAppender(appender);
+            appender.stop();
+        }
+    }
 
     @Test
     void limitIsSharedAcrossTwoInstances() {
@@ -127,11 +139,39 @@ class RedisRateLimiterIT extends IntegrationTest {
         }
     }
 
-    private static ListAppender<ILoggingEvent> captureLimiterLogs() {
-        Logger logger = (Logger) LoggerFactory.getLogger(RedisRateLimiter.class);
-        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    @Test
+    void aRedisThatIsAlreadyDownBeforeFirstUse_appliesTheFailMode() {
+        // Stopped before the limiter's connection is ever opened: building must not
+        // throw, and the first use maps to the fail mode within the timeout bound.
+        String key = "0123456789abcdef-secret-key-material";
+        try (GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379)) {
+            redis.start();
+            RedisProperties props = redisProperties(redis.getHost(), redis.getMappedPort(6379), null);
+            redis.stop();
+
+            RedisClient client = RateLimitConfig.newClient(RateLimitConfig.redisUri(props, Duration.ofMillis(500)));
+            try {
+                java.util.function.Supplier<LettuceBasedProxyManager<String>> lazy = () ->
+                        RateLimitConfig.proxyManager(RateLimitConfig.connect(client), Duration.ofSeconds(1));
+                String bucket = "it-cold-" + UUID.randomUUID();
+                RateLimiter closed = new RedisRateLimiter(lazy, bucket, 5, Duration.ofMinutes(1), FailMode.CLOSED);
+                RateLimiter open = new RedisRateLimiter(lazy, bucket + "-open", 5, Duration.ofMinutes(1),
+                        FailMode.OPEN);
+
+                long started = System.nanoTime();
+                assertThatThrownBy(() -> closed.tryConsume(key)).isInstanceOf(RateLimitUnavailableException.class);
+                assertThat(open.tryConsume(key)).isTrue();
+                assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(5));
+            } finally {
+                client.shutdown(Duration.ZERO, Duration.ofSeconds(1));
+            }
+        }
+    }
+
+    private ListAppender<ILoggingEvent> captureLimiterLogs() {
+        appender = new ListAppender<>();
         appender.start();
-        logger.addAppender(appender);
+        limiterLogger.addAppender(appender);
         return appender;
     }
 

@@ -9,6 +9,7 @@ import com.carepath.security.RateLimiter;
 import com.carepath.security.RedisRateLimiter;
 import com.carepath.security.RedisRateLimiter.FailMode;
 import io.github.bucket4j.distributed.ExpirationAfterWriteStrategy;
+import io.github.bucket4j.distributed.proxy.ClientSideConfig;
 import io.github.bucket4j.redis.lettuce.cas.LettuceBasedProxyManager;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisClient;
@@ -50,7 +51,9 @@ public class RateLimitConfig {
 
     private final ObjectProvider<LettuceBasedProxyManager<String>> proxyManager;
 
-    public RateLimitConfig(ObjectProvider<LettuceBasedProxyManager<String>> proxyManager) {
+    public RateLimitConfig(ObjectProvider<LettuceBasedProxyManager<String>> proxyManager, RedisProperties redis) {
+        // Fail at startup, with a clear message, rather than on the first limited request.
+        requireSupported(redis);
         this.proxyManager = proxyManager;
     }
 
@@ -59,7 +62,9 @@ public class RateLimitConfig {
      * FailMode.CLOSED)}: login buckets are {@code CLOSED}, the rest {@code OPEN}.
      */
     public RateLimiter limiter(String bucketName, int capacity, Duration window, FailMode failMode) {
-        return new RedisRateLimiter(proxyManager.getObject(), bucketName, capacity, window, failMode);
+        // Resolved per call inside the limiter's guarded block: building a limiter never
+        // connects, and an unreachable Redis at first use maps to the bucket's fail mode.
+        return new RedisRateLimiter(proxyManager::getObject, bucketName, capacity, window, failMode);
     }
 
     @Bean
@@ -90,26 +95,61 @@ public class RateLimitConfig {
     @Bean
     @Lazy
     LettuceBasedProxyManager<String> rateLimitProxyManager(
-            StatefulRedisConnection<String, byte[]> rateLimitRedisConnection) {
-        return proxyManager(rateLimitRedisConnection);
+            StatefulRedisConnection<String, byte[]> rateLimitRedisConnection,
+            CarePathSecurityProperties properties) {
+        return proxyManager(rateLimitRedisConnection, properties.getRateLimit().getRequestTimeout());
     }
 
-    /** The connection URI for {@code redis} with {@code commandTimeout} as the command timeout. */
+    /**
+     * Refuses Redis topologies and TLS setups the limiter's own connection does not
+     * implement, so a deployment that configures one fails at startup rather than
+     * silently limiting against the wrong (or an insecure) connection.
+     */
+    public static void requireSupported(RedisProperties redis) {
+        if (redis.getSentinel() != null) {
+            throw new IllegalStateException("Rate limiting does not support spring.data.redis.sentinel; "
+                    + "use a standalone Redis (host/port or url) or extend RateLimitConfig");
+        }
+        if (redis.getCluster() != null) {
+            throw new IllegalStateException("Rate limiting does not support spring.data.redis.cluster; "
+                    + "use a standalone Redis (host/port or url) or extend RateLimitConfig");
+        }
+        if (StringUtils.hasText(redis.getSsl().getBundle())) {
+            throw new IllegalStateException("Rate limiting does not support spring.data.redis.ssl.bundle; "
+                    + "use ssl.enabled (JVM trust store) or a rediss:// url, or extend RateLimitConfig");
+        }
+    }
+
+    /**
+     * The connection URI for {@code redis} with {@code commandTimeout} as the command
+     * timeout. A {@code spring.data.redis.url} ({@code redis://} or {@code rediss://}
+     * for TLS) takes precedence over host, port, user, password, database and
+     * {@code ssl.enabled}, as in Spring Data Redis.
+     */
     public static RedisURI redisUri(RedisProperties redis, Duration commandTimeout) {
-        RedisURI.Builder builder = RedisURI.builder()
-                .withHost(redis.getHost())
-                .withPort(redis.getPort())
-                .withDatabase(redis.getDatabase())
-                .withSsl(redis.getSsl().isEnabled())
-                .withTimeout(commandTimeout);
-        if (StringUtils.hasText(redis.getPassword())) {
-            if (StringUtils.hasText(redis.getUsername())) {
-                builder.withAuthentication(redis.getUsername(), redis.getPassword().toCharArray());
-            } else {
-                builder.withPassword(redis.getPassword().toCharArray());
+        requireSupported(redis);
+        RedisURI uri;
+        if (StringUtils.hasText(redis.getUrl())) {
+            uri = RedisURI.create(redis.getUrl());
+            if (uri.getPassword() == null && uri.getUsername() == null && StringUtils.hasText(redis.getPassword())) {
+                uri.setPassword(redis.getPassword().toCharArray());
+            }
+        } else {
+            uri = RedisURI.builder()
+                    .withHost(redis.getHost())
+                    .withPort(redis.getPort())
+                    .withDatabase(redis.getDatabase())
+                    .withSsl(redis.getSsl().isEnabled())
+                    .build();
+            if (StringUtils.hasText(redis.getPassword())) {
+                if (StringUtils.hasText(redis.getUsername())) {
+                    uri.setUsername(redis.getUsername());
+                }
+                uri.setPassword(redis.getPassword().toCharArray());
             }
         }
-        return builder.build();
+        uri.setTimeout(commandTimeout);
+        return uri;
     }
 
     /**
@@ -140,12 +180,21 @@ public class RateLimitConfig {
 
     /**
      * Bucket4j on {@code connection}. A bucket's Redis key expires once it has had
-     * time to refill completely, so idle keys do not accumulate.
+     * time to refill completely, so idle keys do not accumulate. {@code requestTimeout}
+     * caps the total time of one bucket operation, retries included; past it Bucket4j
+     * throws a {@code TimeoutException}, which the limiter treats as "unavailable".
      */
-    public static LettuceBasedProxyManager<String> proxyManager(StatefulRedisConnection<String, byte[]> connection) {
+    public static LettuceBasedProxyManager<String> proxyManager(StatefulRedisConnection<String, byte[]> connection,
+                                                                Duration requestTimeout) {
         return LettuceBasedProxyManager.builderFor(connection)
                 .withExpirationStrategy(
                         ExpirationAfterWriteStrategy.basedOnTimeForRefillingBucketUpToMax(Duration.ofSeconds(30)))
+                .withClientSideConfig(ClientSideConfig.getDefault().withRequestTimeout(requestTimeout))
                 .build();
+    }
+
+    /** As above with the default one-second request timeout. */
+    public static LettuceBasedProxyManager<String> proxyManager(StatefulRedisConnection<String, byte[]> connection) {
+        return proxyManager(connection, Duration.ofSeconds(1));
     }
 }
