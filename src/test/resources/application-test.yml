@@ -1,0 +1,19 @@
+# Test profile: non-default, valid-length values for all A0 secrets. The
+# startup validation that consumes them arrives in Task 2.
+spring:
+  datasource:
+    password: test-db-password
+  data:
+    redis:
+      password: test-redis-password
+
+carepath:
+  actuator:
+    password: test-management-password
+  security:
+    jwt:
+      secret: test-jwt-secret-0123456789-abcdefghijklmnop
+    national-id-pepper: test-national-id-pepper-0123
+    national-id-encryption-key: test-national-id-encryption-key-0123
+    rate-limit:
+      key-secret: test-rate-limit-key-secret-0123456789-abcdef
