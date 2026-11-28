@@ -21,3 +21,6 @@ carepath:
     national-id-encryption-key: dev-only-national-id-encryption-key-change-me
     rate-limit:
       key-secret: dev-only-rate-limit-key-secret-change-me-0123456789
+    cors:
+      # Local frontend dev servers.
+      allowed-origins: http://localhost:3000,http://localhost:5173,http://localhost:8080

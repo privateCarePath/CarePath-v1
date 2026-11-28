@@ -77,3 +77,53 @@ carepath:
     rate-limit:
       # Keys the rate-limit buckets (HMAC). Secret: no working default.
       key-secret: ${RATE_LIMIT_KEY_SECRET:}
+    cors:
+      # Comma-separated exact frontend origins allowed to call the API from a
+      # browser. NO wildcard is ever accepted. Empty (the base default) means "no
+      # browser origin allowed"; dev and each real environment set this explicitly.
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
+# Actuator surface (ported from legacy). Restored in A0 Task 5 with the actuator chain.
+management:
+  endpoints:
+    web:
+      # Only health (liveness/readiness), info, and the Prometheus scrape are
+      # exposed. Everything else (env, heapdump, loggers, threaddump, ...) stays
+      # off, so no configuration or diagnostic surface is reachable.
+      exposure:
+        include: health,info,prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      # Liveness + readiness probe groups. Readiness includes the DB check, so an
+      # instance that cannot reach Postgres is taken out of the load-balancer
+      # rotation rather than serving 5xx.
+      probes:
+        enabled: true
+      # Never leak component details (DB URLs, versions) to an unauthenticated
+      # prober; the aggregate UP/DOWN is all a probe needs.
+      show-details: never
+      show-components: never
+      group:
+        readiness:
+          include: readinessState,db
+        liveness:
+          include: livenessState
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+    redis:
+      # OFF, deliberately. The starter registers a Redis health indicator by
+      # default, which would make /actuator/health report DOWN when the cache is
+      # unreachable. But the application is fully correct without Redis — lookups
+      # fall through to the database — so a down cache must not present as a sick
+      # instance: it would page on-call for a degradation, and (if the check were
+      # ever added to the readiness group) pull healthy instances out of the load
+      # balancer over a cache outage. Cache availability is monitored as a metric
+      # instead, carepath_patient_lookup_cache_errors_total.
+      enabled: false
+  metrics:
+    tags:
+      application: carepath-backend
