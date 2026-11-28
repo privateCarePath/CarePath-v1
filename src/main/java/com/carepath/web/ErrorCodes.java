@@ -25,7 +25,7 @@ final class ErrorCodes {
             case 415 -> "UNSUPPORTED_MEDIA_TYPE";
             case 429 -> "RATE_LIMITED";
             case 503 -> "SERVICE_UNAVAILABLE";
-            default -> "INTERNAL_ERROR";
+            default -> status >= 400 && status < 500 ? "MALFORMED_REQUEST" : "INTERNAL_ERROR";
         };
     }
 

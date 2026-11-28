@@ -207,7 +207,7 @@ class AuthorizationCoverageTest {
             // it is reachable only by an internal dispatch from a failed request. Like
             // Boot's BasicErrorController it is not subject to this per-method rule or to
             // the /api/v1 prefix; its own IT (ContainerErrorShapeIT) covers its behaviour.
-            if (org.springframework.boot.web.servlet.error.ErrorController.class.isAssignableFrom(controller)) {
+            if (controller == com.carepath.web.ApiErrorController.class) {
                 continue;
             }
             for (Method method : controller.getDeclaredMethods()) {

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -16,13 +17,14 @@ import org.junit.jupiter.api.Test;
  */
 class ErrorSourceHygieneTest {
 
+    /** Any {@code ${validatedValue...} } interpolation, in any file, however the message is laid out. */
+    private static final Pattern VALIDATED_VALUE = Pattern.compile("\\$\\{\\s*validatedValue");
+
     private static final Path MAIN = Path.of("src/main");
 
     private static List<Path> mainSources() throws IOException {
         try (Stream<Path> files = Files.walk(MAIN)) {
             return files.filter(Files::isRegularFile)
-                    .filter(p -> p.toString().endsWith(".java") || p.toString().endsWith(".properties")
-                            || p.toString().endsWith(".yml"))
                     .toList();
         }
     }
@@ -30,8 +32,7 @@ class ErrorSourceHygieneTest {
     @Test
     void noConstraintMessageInterpolatesTheValidatedValue() throws IOException {
         List<String> offenders = mainSources().stream()
-                .filter(p -> read(p).lines().anyMatch(line -> line.contains("message")
-                        && line.contains("${validatedValue}")))
+                .filter(p -> VALIDATED_VALUE.matcher(read(p)).find())
                 .map(Path::toString).toList();
 
         assertThat(offenders)

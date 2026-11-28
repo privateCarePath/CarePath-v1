@@ -92,6 +92,7 @@ class ContainerErrorShapeIT extends IntegrationTest {
         assertShape(get(PREFIX + MARKER + "?status=400"), 400, "MALFORMED_REQUEST");
         assertShape(get(PREFIX + MARKER + "?status=404"), 404, "NOT_FOUND");
         assertShape(get(PREFIX + MARKER + "?status=429"), 429, "RATE_LIMITED");
+        assertShape(get(PREFIX + MARKER + "?status=422"), 422, "MALFORMED_REQUEST");
         assertShape(get(PREFIX + MARKER + "?status=502"), 502, "INTERNAL_ERROR");
         assertThat(output.getAll()).doesNotContain(MARKER);
     }
