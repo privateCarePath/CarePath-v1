@@ -1,5 +1,5 @@
 # Test profile: non-default, valid-length values for all A0 secrets. The
-# startup validation that consumes them arrives in Task 2.
+# property names are the ones RequiredSecretsEnvironmentPostProcessor reads.
 spring:
   datasource:
     password: test-db-password

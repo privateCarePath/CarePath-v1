@@ -1,7 +1,7 @@
 # CarePath base configuration. Settings common to every environment and NO usable
 # secret: every secret is read from an environment variable with an EMPTY
-# fallback (an empty value means "secret absent"; startup validation arrives in
-# Task 2).
+# fallback (an empty value means "secret absent"; RequiredSecretsEnvironmentPostProcessor
+# refuses to start without them outside the explicit dev/test profiles).
 spring:
   application:
     name: carepath-backend
@@ -20,7 +20,16 @@ spring:
       pool-name: carepath-pool
       maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
       minimum-idle: ${DB_POOL_MIN_IDLE:10}
+      # Fail a checkout that waits too long instead of hanging the request thread.
       connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT_MS:30000}
+      idle-timeout: ${DB_POOL_IDLE_TIMEOUT_MS:600000}
+      # Keep below Postgres/proxy idle-connection reapers so Hikari retires a
+      # connection before the server does.
+      max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1800000}
+      validation-timeout: ${DB_POOL_VALIDATION_TIMEOUT_MS:5000}
+      keepalive-time: ${DB_POOL_KEEPALIVE_MS:120000}
+      # 0 = off by default; set to a few thousand ms in prod to log connection leaks.
+      leak-detection-threshold: ${DB_POOL_LEAK_DETECTION_MS:0}
 
   jpa:
     hibernate:
@@ -45,6 +54,7 @@ spring:
         enabled: ${REDIS_SSL:false}
       timeout: ${REDIS_TIMEOUT:250ms}
       connect-timeout: ${REDIS_CONNECT_TIMEOUT:250ms}
+      client-name: carepath-lookup-cache
 
   lifecycle:
     timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:30s}

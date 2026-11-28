@@ -1,0 +1,9 @@
+# Registers the required-secrets check as an EnvironmentPostProcessor so it runs
+# immediately after the environment is prepared and BEFORE any bean is created.
+#
+# That ordering is deliberate: it means a missing secret always produces the clear
+# error ("JWT_SECRET is not set") rather than whatever downstream bean happens to
+# fail first, and the process gives up before opening a datasource or starting a
+# scheduled job. See RequiredSecretsEnvironmentPostProcessor.
+org.springframework.boot.env.EnvironmentPostProcessor=\
+com.carepath.config.RequiredSecretsEnvironmentPostProcessor
