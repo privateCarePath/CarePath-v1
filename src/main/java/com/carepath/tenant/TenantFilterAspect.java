@@ -8,6 +8,8 @@ import org.hibernate.Session;
 import org.hibernate.internal.FilterImpl;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.carepath.domain.TenantScopedEntity;
@@ -52,6 +54,8 @@ public class TenantFilterAspect {
     @PersistenceContext
     private EntityManager entityManager;
 
+    private static final Object TX_TENANT_KEY = new Object();
+
     private final TransactionTemplate transactionTemplate;
 
     public TenantFilterAspect(PlatformTransactionManager transactionManager) {
@@ -73,6 +77,23 @@ public class TenantFilterAspect {
         Throwable[] thrown = new Throwable[1];
 
         transactionTemplate.executeWithoutResult(status -> {
+            // One persistence context serves one tenant: the first scoped call in a
+            // transaction pins its facility; a later call for a different facility
+            // (sequential bind/close/bind, or a raw TenantContext.set) is refused,
+            // because the first tenant's entities are still in the session cache.
+            Object pinned = TransactionSynchronizationManager.getResource(TX_TENANT_KEY);
+            if (pinned == null) {
+                TransactionSynchronizationManager.bindResource(TX_TENANT_KEY, facilityId);
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        TransactionSynchronizationManager.unbindResourceIfPossible(TX_TENANT_KEY);
+                    }
+                });
+            } else if (!pinned.equals(facilityId)) {
+                throw new TenantIsolationException("Refusing scoped call for facility " + facilityId
+                        + " in a transaction already bound to facility " + pinned);
+            }
             Session session = entityManager.unwrap(Session.class);
             // Capture the filter state before touching it: the session may be a
             // longer-lived transaction whose outer scope already enabled the filter.

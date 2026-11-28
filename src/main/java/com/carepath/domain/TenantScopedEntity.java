@@ -26,6 +26,8 @@ import jakarta.persistence.PreUpdate;
  * filter is enabled for the session, queries only ever see the current tenant's
  * rows. The condition each subclass uses is {@link #TENANT_FILTER_CONDITION}.
  */
+// Id rule: subclasses must use @GeneratedValue, or implement Persistable / a nullable
+// @Version; TenantAwareJpaRepository.save refuses non-new entities invisible to the tenant.
 @MappedSuperclass
 public abstract class TenantScopedEntity {
 

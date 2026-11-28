@@ -34,6 +34,12 @@ import jakarta.persistence.criteria.Root;
  * The filter itself is switched on per call by
  * {@link com.carepath.tenant.TenantFilterAspect}.
  */
+/*
+ * Id rule: tenant-scoped entities must use a generated id ({@code @GeneratedValue})
+ * or implement {@code Persistable}/a nullable {@code @Version}, so that
+ * {@code isNew} is true on insert. {@link #save} treats a non-new entity as an
+ * update and requires it to be visible, so an app-assigned id would be refused.
+ */
 public class TenantAwareJpaRepository<T, ID> extends SimpleJpaRepository<T, ID> {
 
     private final EntityManager entityManager;

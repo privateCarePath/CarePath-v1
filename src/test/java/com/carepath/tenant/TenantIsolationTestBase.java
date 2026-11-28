@@ -154,6 +154,43 @@ abstract class TenantIsolationTestBase extends IntegrationTest {
                 .isEqualTo(facilityA);
     }
 
+    @Test
+    void getByIdAndGetOneOfOtherFacilityThrow() {
+        TenantContext.set(facilityB);
+        assertThatThrownBy(() -> probes.getById(probeA1)).hasRootCauseInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> probes.getOne(probeA1)).hasRootCauseInstanceOf(EntityNotFoundException.class);
+    }
+
+    @Test
+    void bulkDeletesUnderOtherTenantLeaveFacilityARowsIntact() {
+        TenantProbe a1;
+        TenantContext.set(facilityA);
+        a1 = probes.findById(probeA1).orElseThrow();
+
+        TenantContext.set(facilityB);
+        // Each bulk operation either throws or is filtered to B's rows; A must survive all of them.
+        tryIgnoring(() -> probes.deleteAllInBatch(java.util.List.of(a1)));
+        assertThat(totalRowsOf(facilityA)).as("deleteAllInBatch(Iterable)").isEqualTo(2);
+        tryIgnoring(() -> probes.deleteAllByIdInBatch(java.util.List.of(probeA1, probeA2)));
+        assertThat(totalRowsOf(facilityA)).as("deleteAllByIdInBatch").isEqualTo(2);
+        tryIgnoring(() -> probes.deleteAllInBatch());
+        assertThat(totalRowsOf(facilityA)).as("deleteAllInBatch()").isEqualTo(2);
+        tryIgnoring(() -> probes.deleteAll());
+        assertThat(totalRowsOf(facilityA)).as("deleteAll()").isEqualTo(2);
+    }
+
+    private static void tryIgnoring(Runnable r) {
+        try {
+            r.run();
+        } catch (RuntimeException expectedIfRefused) {
+            // refusing is acceptable; the assertion that follows is what matters
+        }
+    }
+
+    private int totalRowsOf(long facilityId) {
+        return jdbc.queryForObject("SELECT count(*) FROM tenant_probe WHERE facility_id = ?", Integer.class, facilityId);
+    }
+
     private int rowCount(long id) {
         return jdbc.queryForObject("SELECT count(*) FROM tenant_probe WHERE id = ?", Integer.class, id);
     }

@@ -72,6 +72,45 @@ class TenantScopeIT extends IntegrationTest {
     }
 
     @Test
+    void sequentialTenantSwitchInsideTransactionIsRefused() {
+        // The refusal marks the surrounding transaction rollback-only: it cannot commit.
+        assertThatThrownBy(() -> new TransactionTemplate(txManager).executeWithoutResult(status -> {
+            try (var s = TenantScope.bind(facilityA)) {
+                assertThat(probes.findAll()).hasSize(1);
+            }
+            try (var s = TenantScope.bind(facilityB)) {
+                assertThatThrownBy(() -> probes.findAll()).isInstanceOf(TenantIsolationException.class);
+            }
+            // Same for a raw set, no scope involved.
+            TenantContext.set(facilityB);
+            assertThatThrownBy(() -> probes.count()).isInstanceOf(TenantIsolationException.class);
+            TenantContext.clear();
+        })).isInstanceOf(org.springframework.transaction.UnexpectedRollbackException.class);
+    }
+
+    @Test
+    void separateTransactionsWithDifferentTenantsOnSameThreadWork() {
+        var tx = new TransactionTemplate(txManager);
+        tx.executeWithoutResult(status -> {
+            try (var s = TenantScope.bind(facilityA)) {
+                assertThat(probes.findAll()).extracting(TenantProbe::getLabel).containsExactly("a");
+            }
+        });
+        tx.executeWithoutResult(status -> {
+            try (var s = TenantScope.bind(facilityB)) {
+                assertThat(probes.findAll()).extracting(TenantProbe::getLabel).containsExactly("b");
+            }
+        });
+        // Non-transactional calls too (each is its own transaction).
+        try (var s = TenantScope.bind(facilityA)) {
+            assertThat(probes.count()).isEqualTo(1);
+        }
+        try (var s = TenantScope.bind(facilityB)) {
+            assertThat(probes.count()).isEqualTo(1);
+        }
+    }
+
+    @Test
     void switchingTenantOutsideTransactionStillWorks() {
         TenantContext.set(facilityA);
         try (var s = TenantScope.bind(facilityB)) {

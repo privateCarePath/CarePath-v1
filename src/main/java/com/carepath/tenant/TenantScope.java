@@ -1,5 +1,7 @@
 package com.carepath.tenant;
 
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
 /**
  * Binds a tenant for a block of code and restores whatever was bound before.
  *
@@ -12,8 +14,6 @@ package com.carepath.tenant;
  * (acceptInvite, refreshStaff, provisioning, seeding) must use
  * {@code try (var s = TenantScope.bind(id)) { ... }}.
  */
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-
 public final class TenantScope implements AutoCloseable {
 
     private final Long previous;

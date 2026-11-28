@@ -2,20 +2,28 @@ package com.carepath.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.carepath.domain.TenantProbe;
 import com.carepath.domain.TenantScopedEntity;
 import com.carepath.repository.TenantScopedRepository;
+
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
 
 import org.hibernate.annotations.Filter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.ResolvableType;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.type.filter.AssignableTypeFilter;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.NativeQuery;
+import org.springframework.data.domain.Persistable;
 import org.springframework.data.repository.Repository;
 
 /**
@@ -35,7 +43,10 @@ class TenantArchitectureTest {
         List<Class<?>> classes = new ArrayList<>();
         for (var bd : provider.findCandidateComponents("com.carepath")) {
             try {
-                classes.add(Class.forName(bd.getBeanClassName()));
+                Class<?> c = Class.forName(bd.getBeanClassName());
+                if (c.getEnclosingClass() != TenantArchitectureTest.class) { // skip rule fixtures
+                    classes.add(c);
+                }
             } catch (ClassNotFoundException e) {
                 throw new IllegalStateException(e);
             }
@@ -56,7 +67,8 @@ class TenantArchitectureTest {
         for (Class<?> entity : entities) {
             Filter[] filters = entity.getAnnotationsByType(Filter.class);
             assertThat(filters).as(entity.getName() + " must carry @Filter(facilityFilter)")
-                    .anyMatch(f -> f.name().equals(TenantScopedEntity.FILTER_NAME));
+                    .anyMatch(f -> f.name().equals(TenantScopedEntity.FILTER_NAME)
+                            && f.condition().equals(TenantScopedEntity.TENANT_FILTER_CONDITION));
         }
     }
 
@@ -80,17 +92,63 @@ class TenantArchitectureTest {
         assertThat(checked).as("at least the probe repository is checked").isPositive();
     }
 
+    /** Rule checker, exposed so a fixture can prove it catches meta-annotated native queries. */
+    static List<String> nativeQueryViolations(Class<?> repo) {
+        List<String> violations = new ArrayList<>();
+        for (Method m : repo.getMethods()) { // includes inherited interface methods
+            Query q = AnnotatedElementUtils.findMergedAnnotation(m, Query.class);
+            if (q != null && q.nativeQuery()) {
+                violations.add(repo.getName() + "#" + m.getName());
+            }
+        }
+        return violations;
+    }
+
     @Test
     void noNativeQueryOnTenantScopedRepositories() {
         // Native SQL bypasses the Hibernate filter. Banned for now; A1/A2 revisit with
         // the rule "native SQL must carry an explicit facility predicate".
         for (Class<?> repo : scan(TenantScopedRepository.class)) {
-            for (Method m : repo.getDeclaredMethods()) {
-                Query q = m.getAnnotation(Query.class);
-                assertThat(q != null && q.nativeQuery())
-                        .as(repo.getName() + "#" + m.getName() + " uses a native query")
-                        .isFalse();
+            assertThat(nativeQueryViolations(repo)).as("native queries on " + repo.getName()).isEmpty();
+        }
+    }
+
+    /** Never a bean: lives outside Spring's repository scanning because it is a nested test type. */
+    interface BadNativeFixture extends TenantScopedRepository<TenantProbe, Long> {
+        @NativeQuery("select * from tenant_probe")
+        List<TenantProbe> everything();
+    }
+
+    interface BadQueryFixture extends TenantScopedRepository<TenantProbe, Long> {
+        @Query(value = "select * from tenant_probe", nativeQuery = true)
+        List<TenantProbe> everything();
+    }
+
+    interface InheritingFixture extends BadNativeFixture {
+    }
+
+    @Test
+    void nativeQueryRuleCatchesNativeQueryAnnotationAndInheritedMethods() {
+        assertThat(nativeQueryViolations(BadNativeFixture.class)).isNotEmpty();
+        assertThat(nativeQueryViolations(BadQueryFixture.class)).isNotEmpty();
+        assertThat(nativeQueryViolations(InheritingFixture.class)).isNotEmpty();
+    }
+
+    @Test
+    void everyTenantScopedEntityHasAGeneratedIdOrIsPersistable() {
+        for (Class<?> entity : tenantEntities()) {
+            boolean persistable = Persistable.class.isAssignableFrom(entity);
+            boolean generated = false;
+            for (Class<?> c = entity; c != null; c = c.getSuperclass()) {
+                for (Field f : c.getDeclaredFields()) {
+                    if (f.isAnnotationPresent(Id.class) && f.isAnnotationPresent(GeneratedValue.class)) {
+                        generated = true;
+                    }
+                }
             }
+            assertThat(persistable || generated)
+                    .as(entity.getName() + " needs @GeneratedValue on its @Id, or Persistable")
+                    .isTrue();
         }
     }
 }
