@@ -4,9 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -129,6 +134,44 @@ class RequiredSecretsEnvironmentPostProcessorTest {
 
         assertThatCode(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
                 .doesNotThrowAnyException();
+    }
+
+    private static final Map<String, Object> ENV_VARS = Map.of(
+            "JWT_SECRET", "env-jwt-secret-0123456789-abcdefghijklmnop",
+            "NATIONAL_ID_PEPPER", "env-national-id-pepper-0123",
+            "NATIONAL_ID_ENCRYPTION_KEY", "env-national-id-encryption-key-0123",
+            "DB_PASSWORD", "env-db-password",
+            "MANAGEMENT_PASSWORD", "env-management-password",
+            "REDIS_PASSWORD", "env-redis-password",
+            "RATE_LIMIT_KEY_SECRET", "env-rate-limit-key-secret-0123456789-abcdef");
+
+    /** application.yml resolved against the given env vars, as a real environment would see it. */
+    private static StandardEnvironment baseYmlWith(Map<String, Object> envVars) throws Exception {
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        environment.getPropertySources().addFirst(new MapPropertySource("env", envVars));
+        for (org.springframework.core.env.PropertySource<?> source : new YamlPropertySourceLoader()
+                .load("application", new ClassPathResource("application.yml"))) {
+            environment.getPropertySources().addLast(source);
+        }
+        environment.setActiveProfiles("prod");
+        return environment;
+    }
+
+    @Test
+    void baseYmlBindsEveryA0SecretFromItsEnvVar() throws Exception {
+        assertThatCode(() -> processor.postProcessEnvironment(baseYmlWith(ENV_VARS), new SpringApplication()))
+                .doesNotThrowAnyException();
+
+        for (String name : ENV_VARS.keySet()) {
+            Map<String, Object> withoutOne = new HashMap<>(ENV_VARS);
+            withoutOne.remove(name);
+            StandardEnvironment environment = baseYmlWith(withoutOne);
+            assertThatThrownBy(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
+                    .as(name)
+                    .isInstanceOf(MissingSecretException.class)
+                    .hasMessageContaining(name + " (");
+        }
     }
 
     @Test

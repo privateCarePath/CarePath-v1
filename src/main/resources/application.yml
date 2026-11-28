@@ -62,3 +62,18 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
+
+carepath:
+  # Credentials for the non-health Actuator endpoints. Secret: no working default.
+  actuator:
+    username: ${MANAGEMENT_USERNAME:carepath-monitor}
+    password: ${MANAGEMENT_PASSWORD:}
+  security:
+    jwt:
+      # HS256 signing secret, >= 32 bytes. Secret: no working default.
+      secret: ${JWT_SECRET:}
+    national-id-pepper: ${NATIONAL_ID_PEPPER:}
+    national-id-encryption-key: ${NATIONAL_ID_ENCRYPTION_KEY:}
+    rate-limit:
+      # Keys the rate-limit buckets (HMAC). Secret: no working default.
+      key-secret: ${RATE_LIMIT_KEY_SECRET:}
