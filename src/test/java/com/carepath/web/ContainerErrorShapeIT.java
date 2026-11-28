@@ -8,6 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
+import com.carepath.security.RateLimitUnavailableException;
 import com.carepath.support.IntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -57,6 +58,10 @@ class ContainerErrorShapeIT extends IntegrationTest {
                 @Override
                 protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                                 FilterChain chain) throws ServletException, IOException {
+                    if ("rate-limit".equals(request.getParameter("throw"))) {
+                        throw new ServletException("wrapped",
+                                new RateLimitUnavailableException());
+                    }
                     String status = request.getParameter("status");
                     if (status == null) {
                         throw new IllegalStateException("filter failed for " + request.getRequestURI());
@@ -102,5 +107,31 @@ class ContainerErrorShapeIT extends IntegrationTest {
         HttpResponse<String> response = get(PREFIX + MARKER);
         assertShape(response, 500, "INTERNAL_ERROR");
         assertThat(response.body()).doesNotContain("filter failed");
+    }
+
+    @Test
+    void aFailClosedRateLimitFromAFilterIsRenderedAs503RateLimitUnavailable(CapturedOutput output) throws Exception {
+        HttpResponse<String> response = get(PREFIX + MARKER + "?throw=rate-limit");
+        assertShape(response, 503, "RATE_LIMIT_UNAVAILABLE");
+        assertThat(response.body()).doesNotContain("Rate limiting is unavailable").doesNotContain("wrapped");
+        assertThat(output.getAll()).doesNotContain(MARKER);
+    }
+
+    /**
+     * DOCUMENTED GAP: an error raised by a filter that runs before the security chain
+     * (here HIGHEST_PRECEDENCE) is rendered by the /error dispatch, and that dispatch is
+     * not covered by the security header writers, so the response carries none of the
+     * browser security headers. Header writing is deliberately not moved; this pins the
+     * current behaviour so a change is noticed. Only error paths are affected: every
+     * request that reaches the chain (SecurityHeadersIT) has the headers.
+     */
+    @Test
+    void preChainErrorsCarryNoSecurityHeaders_documentedGap() throws Exception {
+        HttpResponse<String> response = get(PREFIX + MARKER);
+        assertShape(response, 500, "INTERNAL_ERROR");
+        for (String header : new String[] {"Strict-Transport-Security", "X-Frame-Options",
+                "X-Content-Type-Options", "Referrer-Policy", "Content-Security-Policy"}) {
+            assertThat(response.headers().firstValue(header)).as(header).isEmpty();
+        }
     }
 }

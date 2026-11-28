@@ -11,12 +11,13 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * 500 says only that something went wrong, with the specifics logged server-side.
  *
  * <p>{@code fieldErrors} is present only for validation failures and is omitted
- * from the JSON otherwise (see {@code @JsonInclude}). {@code code} is an optional
- * machine-readable tag some failures carry so the client can react to a specific
- * case — e.g. a patient lookup miss returns {@code PATIENT_NOT_FOUND}, which the
- * UI turns into a "register new patient" prompt — rather than parsing prose.
+ * from the JSON otherwise (see {@code @JsonInclude}). {@code code} is the
+ * machine-readable tag that lets the client react to a specific case (e.g. a
+ * patient lookup miss returns {@code PATIENT_NOT_FOUND}, which the UI turns into
+ * a "register new patient" prompt) rather than parsing prose. It is always set in
+ * v1 (D7).
  *
- * <p>In A0 {@code code} is always set (D7), and {@code message} is a fixed server
+ * <p>{@code message} is a fixed server
  * string that never contains submitted input.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)

@@ -1,5 +1,6 @@
 package com.carepath.web;
 
+import com.carepath.security.RateLimitUnavailableException;
 import com.carepath.web.dto.ErrorResponse;
 
 import jakarta.servlet.RequestDispatcher;
@@ -30,6 +31,14 @@ public class ApiErrorController implements ErrorController {
     @RequestMapping("${server.error.path:${error.path:/error}}")
     @ResponseBody
     public ResponseEntity<ErrorResponse> error(HttpServletRequest request) {
+        if (isRateLimitUnavailable(request.getAttribute(RequestDispatcher.ERROR_EXCEPTION))) {
+            // A fail-closed bucket tripped inside a servlet filter: same answer as the advice gives.
+            HttpStatus unavailable = HttpStatus.SERVICE_UNAVAILABLE;
+            return ResponseEntity.status(unavailable)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(ErrorResponse.withCode(unavailable.value(), unavailable.getReasonPhrase(),
+                            ErrorCodes.RATE_LIMIT_UNAVAILABLE_MESSAGE, ErrorCodes.RATE_LIMIT_UNAVAILABLE_CODE));
+        }
         Object attribute = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
         int status = attribute instanceof Integer code ? code : 500;
         HttpStatus resolved = ErrorCodes.statusOrInternal(status);
@@ -37,5 +46,18 @@ public class ApiErrorController implements ErrorController {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(ErrorResponse.withCode(resolved.value(), resolved.getReasonPhrase(),
                         ErrorCodes.messageFor(resolved.value()), ErrorCodes.codeFor(resolved.value())));
+    }
+
+    /** Only the type is inspected, along the cause chain (bounded, cycle-safe); never a message. */
+    private static boolean isRateLimitUnavailable(Object error) {
+        Throwable current = error instanceof Throwable t ? t : null;
+        for (int depth = 0; current != null && depth < 16; depth++) {
+            if (current instanceof RateLimitUnavailableException) {
+                return true;
+            }
+            Throwable cause = current.getCause();
+            current = cause == current ? null : cause;
+        }
+        return false;
     }
 }

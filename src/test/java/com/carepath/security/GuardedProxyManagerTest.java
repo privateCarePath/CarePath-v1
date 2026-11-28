@@ -4,8 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import io.github.bucket4j.distributed.proxy.ProxyManager;
 import io.lettuce.core.RedisCommandExecutionException;
@@ -80,6 +83,50 @@ class GuardedProxyManagerTest {
 
         assertThatThrownBy(guard::get).isInstanceOf(RedisConnectionException.class);
         assertThatThrownBy(guard::get).isInstanceOf(RedisConnectionException.class);
+        assertThat(attempts).hasValue(1);
+    }
+
+    @Test
+    void aCallerThatReadNoBackoffBeforeTheFailure_doesNotRetryAfterWinningTheLock() throws Exception {
+        CountDownLatch loserReadRetryAfter = new CountDownLatch(1);
+        CountDownLatch releaseLoser = new CountDownLatch(1);
+        AtomicReference<Thread> loserRef = new AtomicReference<>();
+        // The loser's first clock read happens right after it read retryAfter==0: park it there.
+        GuardedProxyManager guard = new GuardedProxyManager(() -> {
+            attempts.incrementAndGet();
+            throw new RedisConnectionException("refused");
+        }, Duration.ofSeconds(2), () -> {
+            if (Thread.currentThread() == loserRef.get() && loserReadRetryAfter.getCount() > 0) {
+                loserReadRetryAfter.countDown();
+                try {
+                    releaseLoser.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            return now.get();
+        });
+        AtomicReference<Throwable> loserFailure = new AtomicReference<>();
+        Thread loser = new Thread(() -> {
+            try {
+                guard.get();
+            } catch (Throwable t) {
+                loserFailure.set(t);
+            }
+        });
+        loserRef.set(loser);
+        loser.start();
+        assertThat(loserReadRetryAfter.await(10, TimeUnit.SECONDS)).isTrue();
+
+        // The winner now fails its connect and starts the backoff, then releases the lock.
+        assertThatThrownBy(guard::get).isInstanceOf(RedisConnectionException.class);
+        assertThat(attempts).hasValue(1);
+
+        releaseLoser.countDown();
+        loser.join(10_000);
+
+        assertThat(loserFailure.get()).isInstanceOf(RedisConnectionException.class)
+                .hasMessageContaining("backing off");
         assertThat(attempts).hasValue(1);
     }
 }

@@ -207,8 +207,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(RateLimitUnavailableException.class)
     public ResponseEntity<ErrorResponse> handleRateLimitUnavailable(RateLimitUnavailableException ex) {
         log.warn("Rate limiting unavailable: {}", describe(ex));
-        return build(HttpStatus.SERVICE_UNAVAILABLE, "RATE_LIMIT_UNAVAILABLE",
-                "The service is temporarily unavailable; please try again shortly");
+        return build(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodes.RATE_LIMIT_UNAVAILABLE_CODE,
+                ErrorCodes.RATE_LIMIT_UNAVAILABLE_MESSAGE);
     }
 
     /**

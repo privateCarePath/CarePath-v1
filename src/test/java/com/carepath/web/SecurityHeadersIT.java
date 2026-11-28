@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
@@ -49,5 +50,37 @@ class SecurityHeadersIT extends IntegrationTest {
             assertThat(csp.replace("style-src-attr 'unsafe-inline'", "")).as(path).doesNotContain("unsafe-inline");
             assertThat(response.getHeader("Permissions-Policy")).as(path).contains("camera=()");
         }
+    }
+
+    private static void assertBaselineHeaders(MockHttpServletResponse response, String what) {
+        assertThat(response.getHeader("Strict-Transport-Security")).as(what + " HSTS").contains("max-age=");
+        assertThat(response.getHeader("X-Frame-Options")).as(what + " X-Frame-Options").isEqualTo("DENY");
+        assertThat(response.getHeader("X-Content-Type-Options")).as(what + " nosniff").isEqualTo("nosniff");
+        assertThat(response.getHeader("Referrer-Policy")).as(what + " Referrer-Policy").isEqualTo("no-referrer");
+        assertThat(response.getHeader("Content-Security-Policy")).as(what + " CSP").isNotBlank();
+    }
+
+    @Test
+    void health_carriesTheBaselineSecurityHeaders() throws Exception {
+        assertBaselineHeaders(mockMvc.perform(get("/api/v1/health").secure(true)).andReturn().getResponse(), "health");
+    }
+
+    @Test
+    void anAnonymous401_carriesTheBaselineSecurityHeaders() throws Exception {
+        MockHttpServletResponse response = mockMvc.perform(get("/api/v1/there-is-no-such-route").secure(true))
+                .andReturn().getResponse();
+
+        assertThat(response.getStatus()).isEqualTo(401);
+        assertBaselineHeaders(response, "401");
+    }
+
+    @Test
+    @WithMockUser(roles = "DOCTOR")
+    void a404FromTheErrorDispatch_carriesTheBaselineSecurityHeaders() throws Exception {
+        MockHttpServletResponse response = mockMvc.perform(get("/api/v1/there-is-no-such-route").secure(true))
+                .andReturn().getResponse();
+
+        assertThat(response.getStatus()).isEqualTo(404);
+        assertBaselineHeaders(response, "404");
     }
 }

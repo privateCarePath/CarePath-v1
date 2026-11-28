@@ -49,8 +49,7 @@ public class GuardedProxyManager implements Supplier<ProxyManager<String>> {
         if (cached != null) {
             return cached;
         }
-        long until = retryAfter.get();
-        if (until != 0L && nanoClock.getAsLong() - until < 0) {
+        if (backingOff()) {
             throw new RedisConnectionException("Rate-limit store connect is backing off");
         }
         if (!attempt.tryLock()) {
@@ -59,6 +58,11 @@ public class GuardedProxyManager implements Supplier<ProxyManager<String>> {
         try {
             if (resolved != null) {
                 return resolved;
+            }
+            // A caller that read retryAfter==0 before another thread's attempt failed can win the
+            // lock after that failure; re-check so the backoff window is honoured (one attempt only).
+            if (backingOff()) {
+                throw new RedisConnectionException("Rate-limit store connect is backing off");
             }
             try {
                 ProxyManager<String> created = delegate.get();
@@ -74,6 +78,12 @@ public class GuardedProxyManager implements Supplier<ProxyManager<String>> {
         } finally {
             attempt.unlock();
         }
+    }
+
+    private boolean backingOff() {
+        long until = retryAfter.get();
+        long now = nanoClock.getAsLong();
+        return until != 0L && now - until < 0;
     }
 
     /** At most once per backoff window: whether the caller should log the credential error. */

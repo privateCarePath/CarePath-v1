@@ -40,7 +40,7 @@ class RedisRateLimiterBackoffIT {
                 connectAttempts.incrementAndGet();
                 return RateLimitConfig.proxyManager(RateLimitConfig.connect(client));
             }
-        }, Duration.ofSeconds(2));
+        }, Duration.ofSeconds(30)); // long enough that exactly one attempt is guaranteed
         RateLimiter closed = new RedisRateLimiter(guard, "cold-closed", 5, Duration.ofMinutes(1), FailMode.CLOSED);
         RateLimiter open = new RedisRateLimiter(guard, "cold-open", 5, Duration.ofMinutes(1), FailMode.OPEN);
 
@@ -48,31 +48,40 @@ class RedisRateLimiterBackoffIT {
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch start = new CountDownLatch(1);
         List<Future<Boolean>> results = new ArrayList<>();
+        List<Duration> durations = new java.util.concurrent.CopyOnWriteArrayList<>();
         try {
             for (int i = 0; i < threads; i++) {
                 boolean useOpen = i % 2 == 0;
                 Callable<Boolean> call = () -> {
                     start.await();
-                    if (useOpen) {
-                        return open.tryConsume("k");
-                    }
+                    long begun = System.nanoTime();
                     try {
-                        closed.tryConsume("k");
-                        return true;
-                    } catch (RateLimitUnavailableException e) {
-                        return false;
+                        if (useOpen) {
+                            return open.tryConsume("k");
+                        }
+                        try {
+                            closed.tryConsume("k");
+                            return true;
+                        } catch (RateLimitUnavailableException e) {
+                            return false;
+                        }
+                    } finally {
+                        durations.add(Duration.ofNanos(System.nanoTime() - begun));
                     }
                 };
                 results.add(pool.submit(call));
             }
-            long begun = System.nanoTime();
             start.countDown();
             for (int i = 0; i < threads; i++) {
                 boolean useOpen = i % 2 == 0;
                 // OPEN calls return true; CLOSED calls throw (reported here as false).
                 assertThat(results.get(i).get(5, TimeUnit.SECONDS)).isEqualTo(useOpen);
             }
-            assertThat(Duration.ofNanos(System.nanoTime() - begun)).isLessThan(Duration.ofSeconds(2));
+            // Per-call bound on the losers: the winner's first connect may be slow (cold class
+            // loading), so every call but the slowest one (the winner) must return within 1s.
+            List<Duration> sorted = durations.stream().sorted().toList();
+            assertThat(sorted).hasSize(threads);
+            assertThat(sorted.get(threads - 2)).isLessThan(Duration.ofSeconds(1));
             assertThat(connectAttempts).hasValue(1);
         } finally {
             pool.shutdownNow();

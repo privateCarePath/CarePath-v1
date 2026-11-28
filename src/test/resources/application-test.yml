@@ -5,6 +5,9 @@ spring:
     locations: classpath:db/migration,classpath:db/testmigration
   datasource:
     password: test-db-password
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 0
   data:
     redis:
       password: test-redis-password

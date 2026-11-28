@@ -10,6 +10,10 @@ import org.springframework.http.HttpStatus;
  */
 final class ErrorCodes {
 
+    /** Fail-closed rate limiting (store unreachable): shared by the advice and the container fallback. */
+    static final String RATE_LIMIT_UNAVAILABLE_CODE = "RATE_LIMIT_UNAVAILABLE";
+    static final String RATE_LIMIT_UNAVAILABLE_MESSAGE = "The service is temporarily unavailable; please try again shortly";
+
     private ErrorCodes() {
     }
 
