@@ -46,7 +46,7 @@ runs end to end, but it needs the same SMS provider as L3.
 
 ## Content Security Policy
 
-The backend serves the SPA shell under a `'self'`-only CSP (`SecurityConfig.SHELL_CONTENT_SECURITY_POLICY`).
+The backend serves the SPA shell under a `'self'`-only CSP (`SecurityConfig.shellContentSecurityPolicy`).
 To stay inside it:
 
 - Fonts are bundled from `@fontsource` (`src/styles/fonts.ts`), not loaded from Google Fonts.
@@ -54,6 +54,34 @@ To stay inside it:
 - No inline `<script>`, no `<style>` elements, no `style={{…}}` props: use classes.
 - `src/csp.test.ts` fails if `index.html` gains an external origin or inline script.
 
+The one exception is Cloudflare Turnstile (below): with it on, `https://challenges.cloudflare.com`
+joins `script-src` and `frame-src`, and nothing else changes.
+
 `npm run build:live && npm run preview` serves the build with the same CSP header, so violations
 show up in the browser console before deploy. If you change the policy, change it in both
-`vite.config.ts` and `SecurityConfig`.
+`src/shellCsp.ts` and `SecurityConfig`. `src/turnstile.test.tsx` and `ShellCspTurnstileTest`
+pin the same literal strings, so a one-sided change fails a test.
+
+## Cloudflare Turnstile
+
+Sign-in, recovery and signup are protected by Turnstile when the build sets a site key:
+
+| Side | Setting |
+|---|---|
+| frontend build | `VITE_TURNSTILE_SITE_KEY=<site key>` |
+| backend | `TURNSTILE_ENABLED=true` (admits the widget origin to the shell CSP) |
+
+Set both or neither. A key without the backend switch gets the script blocked by the CSP (the form
+then says it couldn't verify the browser). The switch without a key shows no widget, and once A2's
+filter is in, every protected call is refused.
+
+- `src/components/Turnstile.tsx` (`useTurnstile`) renders one explicit widget per form, removes it
+  on unmount (StrictMode-safe) and gates the submit button until a token arrives.
+- The token goes in `X-Turnstile-Token` on the three entry points: `POST /auth/login`,
+  `/auth/recovery/request` and `/signup/start`. The two resend buttons call the same endpoints, so
+  they get a widget too.
+- Tokens are single-use and expire after 5 minutes: the widget is reset after every request, and an
+  expired token disables the form until the widget refreshes it.
+- Local dev: `VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA npm run dev` uses Cloudflare's
+  always-pass test key. With a key set, the mock refuses protected calls that carry no token, as the
+  backend will.

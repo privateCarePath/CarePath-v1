@@ -623,3 +623,10 @@ a:hover {
 .auth-dimmed {
   opacity: 0.5;
 }
+
+/* Cloudflare Turnstile widget (src/components/Turnstile.tsx). Flexible size fills the form width;
+   the reserved height keeps the submit button from jumping when the challenge appears. */
+.auth-turnstile {
+  min-height: 65px;
+  width: 100%;
+}

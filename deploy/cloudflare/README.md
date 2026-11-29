@@ -33,8 +33,10 @@ reviewing Security Events, because clinical free-text fields can trip it.
    ```
 4. Set the `name_servers` output as the domain's nameservers at your registrar.
 5. `terraform output -raw tunnel_token` → `TUNNEL_TOKEN` for cloudflared.
-6. `terraform output -raw turnstile_secret_key` → `TURNSTILE_SECRET_KEY` on the
-   backend (phase A2). The site key goes to the frontend.
+6. `terraform output -raw turnstile_site_key` → `VITE_TURNSTILE_SITE_KEY` for the
+   frontend build, together with `TURNSTILE_ENABLED=true` on the backend (see
+   `frontend/README.md`). `terraform output -raw turnstile_secret_key` →
+   `TURNSTILE_SECRET_KEY` on the backend once A2's filter verifies tokens.
 
 State contains the tunnel token and the Turnstile secret: use an encrypted remote
 backend (see `versions.tf`) and never commit `*.tfstate`.

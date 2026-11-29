@@ -9,8 +9,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * Externalised security settings, bound from {@code carepath.security.*} (see
  * {@code application.yml}). A0 binds the CORS policy, the Cloudflare client-address
- * settings and the rate limiter's key secret and timeout; the JWT, lockout and
- * Turnstile sections return with their consumers (A1/A2).
+ * settings, the rate limiter's key secret and timeout, and the Turnstile switch
+ * (which A0 uses only to widen the SPA shell's CSP); the JWT and lockout sections,
+ * and the Turnstile secret, return with their consumers (A1/A2).
  */
 @ConfigurationProperties(prefix = "carepath.security")
 public class CarePathSecurityProperties {
@@ -20,6 +21,8 @@ public class CarePathSecurityProperties {
     private final Cloudflare cloudflare = new Cloudflare();
 
     private final RateLimit rateLimit = new RateLimit();
+
+    private final Turnstile turnstile = new Turnstile();
 
     public Cors getCors() {
         return cors;
@@ -31,6 +34,33 @@ public class CarePathSecurityProperties {
 
     public RateLimit getRateLimit() {
         return rateLimit;
+    }
+
+    public Turnstile getTurnstile() {
+        return turnstile;
+    }
+
+    /**
+     * Cloudflare Turnstile on the public auth forms.
+     *
+     * <p>In A0 the switch only admits the widget's origin to the SPA shell's CSP
+     * ({@link SecurityConfig#shellContentSecurityPolicy(boolean)}); nothing verifies
+     * a token yet. A2's {@code TurnstileFilter} reads the same switch, and with it
+     * the secret key becomes a required secret. Turn it on together with a frontend
+     * built with {@code VITE_TURNSTILE_SITE_KEY}, never one without the other.
+     */
+    public static class Turnstile {
+
+        /** Off by default: the widget's origin is not admitted unless Turnstile is in use. */
+        private boolean enabled = false;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
     }
 
     /**

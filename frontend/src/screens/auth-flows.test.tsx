@@ -36,7 +36,7 @@ describe('Login (L1)', () => {
     await user.type(field('كلمة المرور'), 'demo1234');
     await user.click(screen.getByRole('button', { name: 'دخول' }));
 
-    expect(login).toHaveBeenCalledWith('01012345678', 'demo1234');
+    expect(login).toHaveBeenCalledWith('01012345678', 'demo1234', undefined); // Turnstile off: no token
     await waitFor(() => expect(path()).toBe('/app'));
   });
 
@@ -123,7 +123,7 @@ describe('Recovery (R1–R3)', () => {
 
     await user.type(field('الموبايل أو الإيميل أو الكود'), '٠١٠ ١٢٣٤ ٥٦٧٨');
     await user.click(screen.getByRole('button', { name: 'ابعت الرمز' }));
-    expect(request).toHaveBeenCalledWith('01012345678');
+    expect(request).toHaveBeenCalledWith('01012345678', undefined);
 
     // No masked destination is ever shown.
     expect(await screen.findByText(/لو البيانات دي مسجّلة عندنا/)).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe('Signup (S1)', () => {
     expect(screen.getByText(/كتبته:/)).toHaveTextContent('010 1234 5678');
 
     await user.click(screen.getByRole('button', { name: 'صح، ابعت الرمز' }));
-    expect(start).toHaveBeenCalledWith({ national_id: '29803150123456', phone: '01012345678', password: 'goodpass1' });
+    expect(start).toHaveBeenCalledWith({ national_id: '29803150123456', phone: '01012345678', password: 'goodpass1' }, undefined);
     await waitFor(() => expect(path()).toBe('/signup/verify'));
     // S1e never shows phone digits, masked or otherwise.
     expect(screen.queryByText(/5678|•/)).not.toBeInTheDocument();

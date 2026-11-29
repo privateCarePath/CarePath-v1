@@ -12,6 +12,7 @@ import {
   Title,
 } from '../../components/auth';
 import { CODE_LENGTH, CodeField } from '../../components/CodeField';
+import { useTurnstile } from '../../components/Turnstile';
 import { T, useI18n } from '../../i18n/I18n';
 import { formatCountdown, spellUserCode } from '../../lib/normalize';
 import { useCountdown } from '../../lib/useCountdown';
@@ -30,6 +31,7 @@ export function SignupVerify() {
   const [error, setError] = useState<'invalid' | 'network' | null>(null);
   const [attempt, setAttempt] = useState(0);
   const resendLeft = useCountdown(flow.resendAfter);
+  const turnstile = useTurnstile('signup');
 
   if (!flow.signupId) return <Navigate to="/signup" replace />;
   const signupId = flow.signupId;
@@ -52,13 +54,16 @@ export function SignupVerify() {
   }
 
   async function resend() {
-    if (!flow.signupRequest) return;
+    if (!flow.signupRequest || !turnstile.ready) return;
     try {
-      const res = await api.signupStart(flow.signupRequest);
+      // Resend is a new /signup/start, so it needs a fresh Turnstile token.
+      const res = await api.signupStart(flow.signupRequest, turnstile.token);
       update({ signupId: res.signup_id, resendAfter: { seconds: res.otp.resend_after, at: Date.now() } });
       setError(null);
     } catch {
       setError('network');
+    } finally {
+      turnstile.reset();
     }
   }
 
@@ -85,12 +90,16 @@ export function SignupVerify() {
         <PrimaryButton busy={busy} disabled={code.length !== CODE_LENGTH}>
           {t('recovery.code.confirm')}
         </PrimaryButton>
+        {turnstile.failed && <Alert>{t('auth.error.turnstile')}</Alert>}
+        {turnstile.widget}
         {resendLeft > 0 ? (
           <div className="auth-note auth-note--md">
             <T k="recovery.code.resendIn" vars={{ time: formatCountdown(resendLeft) }} />
           </div>
         ) : (
-          <SecondaryButton onClick={resend}>{t('recovery.code.resend')}</SecondaryButton>
+          <SecondaryButton onClick={resend} disabled={!turnstile.ready}>
+            {t('recovery.code.resend')}
+          </SecondaryButton>
         )}
       </form>
       <div className="auth-group auth-group--tight auth-end">

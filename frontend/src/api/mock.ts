@@ -8,6 +8,7 @@
 // Recovery code: 123456. Signup SMS code: 123456.
 
 import { normalizeIdentifier } from '../lib/normalize';
+import { turnstileSiteKey } from '../lib/turnstile';
 import { ApiError, type AuthApi, type Facility } from './types';
 
 const LATENCY_MS = 500;
@@ -70,8 +71,13 @@ function recordFailure(key: string) {
   failures.set(key, entry);
 }
 
+/** Like the backend's TurnstileFilter: with a site key configured, a protected call needs a token. */
+const missingTurnstile = (turnstileToken: string | undefined) =>
+  turnstileSiteKey() !== undefined && !turnstileToken;
+
 export const mockApi: AuthApi = {
-  login(identifier, password) {
+  login(identifier, password, turnstileToken) {
+    if (missingTurnstile(turnstileToken)) return reject(new ApiError(403, 'forbidden'));
     const key = normalizeIdentifier(identifier).toLowerCase();
     const locked = lockState(key);
     if (locked) return reject(new ApiError(429, 'locked', locked));
@@ -100,7 +106,8 @@ export const mockApi: AuthApi = {
     return wait({ next: 'done' as const });
   },
 
-  recoveryRequest() {
+  recoveryRequest(_identifier, turnstileToken) {
+    if (missingTurnstile(turnstileToken)) return reject(new ApiError(403, 'forbidden'));
     // Always 202 with a reset_id, found or not (decoy for unknown identifiers).
     const reset_id = token('rst');
     resets.set(reset_id, { attempts: 0 });
@@ -132,7 +139,8 @@ export const mockApi: AuthApi = {
     return wait({ sessions_revoked: true });
   },
 
-  signupStart() {
+  signupStart(_body, turnstileToken) {
+    if (missingTurnstile(turnstileToken)) return reject(new ApiError(403, 'forbidden'));
     // Always 202, same shape, for a new person, an existing record or an existing account.
     const signup_id = token('sgn');
     signups.add(signup_id);

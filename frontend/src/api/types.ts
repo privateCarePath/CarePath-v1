@@ -97,16 +97,21 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * login, recoveryRequest and signupStart are the Turnstile-protected entry points (AUTH-CONTRACT
+ * B1/B3). Each takes the widget's token, sent as X-Turnstile-Token; it is undefined when the build
+ * has no Turnstile site key.
+ */
 export interface AuthApi {
-  login(identifier: string, password: string): Promise<LoginResponse>;
+  login(identifier: string, password: string, turnstileToken: string | undefined): Promise<LoginResponse>;
   facilities(preAuthToken: string): Promise<Facility[]>;
   selectFacility(preAuthToken: string, facilityId: string): Promise<{ next: 'setup' | 'done' }>;
 
-  recoveryRequest(identifier: string): Promise<RecoveryRequestResponse>;
+  recoveryRequest(identifier: string, turnstileToken: string | undefined): Promise<RecoveryRequestResponse>;
   recoveryVerify(resetId: string, code: string): Promise<{ reset_token: string }>;
   recoveryComplete(resetToken: string, newPassword: string): Promise<{ sessions_revoked: boolean }>;
 
-  signupStart(body: SignupStartRequest): Promise<SignupStartResponse>;
+  signupStart(body: SignupStartRequest, turnstileToken: string | undefined): Promise<SignupStartResponse>;
   signupVerify(signupId: string, code: string): Promise<{ signup_token: string }>;
   platformConsent(): Promise<PlatformConsentText>;
   recordConsent(body: ConsentDecisionRequest): Promise<ConsentReceipt>;

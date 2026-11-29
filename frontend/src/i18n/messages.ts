@@ -29,6 +29,7 @@ const ar = {
   'auth.error.locked': 'جرّب تاني بعد {time} دقيقة.',
   'auth.error.network': 'معرفناش نوصل للسيرفر. اتأكد من النت وجرّب تاني.',
   'auth.error.otpUnavailable': 'الدخول برمز الموبايل لسه مش متاح.',
+  'auth.error.turnstile': 'معرفناش نتأكد إن المتصفح سليم. حدّث الصفحة وجرّب تاني.',
 
   'auth.facility.greeting': 'أهلًا',
   'auth.facility.title': 'هتشتغل فين النهارده؟',
@@ -207,6 +208,7 @@ const en: Messages = {
   'auth.error.locked': 'Try again in {time} minutes.',
   'auth.error.network': "We couldn't reach the server. Check your connection and try again.",
   'auth.error.otpUnavailable': 'Signing in with a mobile code is not available yet.',
+  'auth.error.turnstile': "We couldn't verify your browser. Refresh the page and try again.",
 
   'auth.facility.greeting': 'Welcome',
   'auth.facility.title': 'Where are you working today?',

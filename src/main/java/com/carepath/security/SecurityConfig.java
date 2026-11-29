@@ -100,6 +100,13 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @EnableConfigurationProperties(CarePathSecurityProperties.class)
 public class SecurityConfig {
 
+    /** The shell documents' CSP for this deployment: Turnstile's origin is admitted only when Turnstile is on. */
+    private final String shellContentSecurityPolicy;
+
+    public SecurityConfig(CarePathSecurityProperties properties) {
+        this.shellContentSecurityPolicy = shellContentSecurityPolicy(properties.getTurnstile().isEnabled());
+    }
+
     /**
      * Staff roles — the only principals the staff chain admits.
      *
@@ -161,19 +168,40 @@ public class SecurityConfig {
      * ({@code style-src-elem}); the shell uses no {@code <style>} element (audit
      * finding L6).
      */
-    static final String SHELL_CONTENT_SECURITY_POLICY =
-            "default-src 'self'; "
-            + "script-src 'self'; "
-            + "style-src 'self'; "
-            + "style-src-elem 'self'; "
-            + "style-src-attr 'unsafe-inline'; "
-            + "img-src 'self' data:; "
-            + "font-src 'self'; "
-            + "connect-src 'self'; "
-            + "object-src 'none'; "
-            + "base-uri 'self'; "
-            + "form-action 'self'; "
-            + "frame-ancestors 'none'";
+    static final String SHELL_CONTENT_SECURITY_POLICY = shellContentSecurityPolicy(false);
+
+    /** Where Cloudflare Turnstile loads its script and renders its challenge iframe. */
+    static final String TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+
+    /**
+     * The shell policy, optionally admitting Cloudflare Turnstile.
+     *
+     * <p>With Turnstile on, the widget's origin is added to {@code script-src} (for
+     * {@code api.js}) and to a {@code frame-src} that otherwise stays {@code 'self'}
+     * (for the challenge iframe), the two values Cloudflare documents
+     * (https://developers.cloudflare.com/turnstile/reference/content-security-policy/).
+     * Only the shell's documents get it: API responses keep {@link #CONTENT_SECURITY_POLICY},
+     * so no JSON response ever admits a third-party script. With Turnstile off the
+     * policy is exactly {@code 'self'}-only, as before.
+     *
+     * <p>Keep in step with {@code shellContentSecurityPolicy} in {@code frontend/vite.config.ts}.
+     */
+    static String shellContentSecurityPolicy(boolean turnstileEnabled) {
+        String scriptSrc = turnstileEnabled ? "'self' " + TURNSTILE_ORIGIN : "'self'";
+        return "default-src 'self'; "
+                + "script-src " + scriptSrc + "; "
+                + "style-src 'self'; "
+                + "style-src-elem 'self'; "
+                + "style-src-attr 'unsafe-inline'; "
+                + "img-src 'self' data:; "
+                + "font-src 'self'; "
+                + "connect-src 'self'; "
+                + (turnstileEnabled ? "frame-src 'self' " + TURNSTILE_ORIGIN + "; " : "")
+                + "object-src 'none'; "
+                + "base-uri 'self'; "
+                + "form-action 'self'; "
+                + "frame-ancestors 'none'";
+    }
 
     /**
      * Powerful browser features nothing here uses, switched off for this origin and
@@ -542,14 +570,14 @@ public class SecurityConfig {
      *       be clickjacked. {@code frame-ancestors 'none'} in the CSP says the same
      *       thing to modern browsers.</li>
      *   <li><b>Content-Security-Policy</b> — see {@link #CONTENT_SECURITY_POLICY}, and
-     *       {@link #SHELL_CONTENT_SECURITY_POLICY} for the SPA shell's documents.</li>
+     *       {@link #shellContentSecurityPolicy(boolean)} for the SPA shell's documents.</li>
      *   <li><b>Permissions-Policy</b> — see {@link #PERMISSIONS_POLICY}.</li>
      *   <li><b>Referrer-Policy: no-referrer</b> — the strictest option, chosen
      *       because URLs here contain patient ids: no referrer is ever sent, so an
      *       id cannot leak to a third-party host via a click-out or asset load.</li>
      * </ul>
      */
-    private static void applyCommonHardening(HttpSecurity http) throws Exception {
+    private void applyCommonHardening(HttpSecurity http) throws Exception {
         http.headers(headers -> headers
                 .httpStrictTransportSecurity(hsts -> hsts
                         .includeSubDomains(true)
@@ -559,7 +587,7 @@ public class SecurityConfig {
                 // One CSP per response, chosen by what the response is: the shell's
                 // two HTML documents get the shell policy, everything else the strict one.
                 .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(SHELL_DOCUMENTS,
-                        new StaticHeadersWriter("Content-Security-Policy", SHELL_CONTENT_SECURITY_POLICY)))
+                        new StaticHeadersWriter("Content-Security-Policy", shellContentSecurityPolicy)))
                 .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(new NegatedRequestMatcher(SHELL_DOCUMENTS),
                         new StaticHeadersWriter("Content-Security-Policy", CONTENT_SECURITY_POLICY)))
                 .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy", PERMISSIONS_POLICY))

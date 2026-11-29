@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { Alert, AuthFrame, BRAND, BrandBar, Field, PasswordField, PrimaryButton, Title } from '../../components/auth';
+import { useTurnstile } from '../../components/Turnstile';
 import { T, useI18n } from '../../i18n/I18n';
 import { formatCountdown, identifierPreview, normalizeIdentifier } from '../../lib/normalize';
 import { useCountdown } from '../../lib/useCountdown';
@@ -20,6 +21,7 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const turnstile = useTurnstile('login');
 
   const lockLeft = useCountdown(flow.lock ? { seconds: flow.lock.retryAfter, at: flow.lock.at } : undefined);
   const locked = lockLeft > 0;
@@ -38,11 +40,11 @@ export function Login() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy || locked || !identifier.trim() || !password) return;
+    if (busy || locked || !turnstile.ready || !identifier.trim() || !password) return;
     setBusy(true);
     setFailure(null);
     try {
-      const res = await api.login(normalizeIdentifier(identifier), password);
+      const res = await api.login(normalizeIdentifier(identifier), password, turnstile.token);
       update({ preAuthToken: res.pre_auth_token, lock: undefined });
       if (res.next === 'facility') navigate('/login/facility');
       else if (res.next === 'otp') setFailure('otp'); // L3 is BLOCKED on the SMS Sender ID.
@@ -59,6 +61,7 @@ export function Login() {
         setFailure('network');
       }
     } finally {
+      turnstile.reset(); // single-use: the next attempt needs a fresh token
       setBusy(false);
     }
   }
@@ -83,6 +86,8 @@ export function Login() {
           <Alert>{t('auth.error.network')}</Alert>
         ) : failure === 'otp' ? (
           <Alert>{t('auth.error.otpUnavailable')}</Alert>
+        ) : turnstile.failed ? (
+          <Alert>{t('auth.error.turnstile')}</Alert>
         ) : null}
 
         <Field
@@ -129,7 +134,9 @@ export function Login() {
           }}
         />
 
-        <PrimaryButton busy={busy} disabled={locked}>
+        {turnstile.widget}
+
+        <PrimaryButton busy={busy} disabled={locked || !turnstile.ready}>
           {busy ? t('auth.login.submitting') : t('auth.login.submit')}
         </PrimaryButton>
 

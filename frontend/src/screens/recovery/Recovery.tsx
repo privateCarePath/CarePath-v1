@@ -13,6 +13,7 @@ import {
   Title,
 } from '../../components/auth';
 import { CODE_LENGTH, CodeField } from '../../components/CodeField';
+import { useTurnstile } from '../../components/Turnstile';
 import { T, useI18n } from '../../i18n/I18n';
 import { checkPassword, formatCountdown, normalizeIdentifier } from '../../lib/normalize';
 import { useCountdown } from '../../lib/useCountdown';
@@ -26,20 +27,22 @@ export function RecoveryRequest() {
   const [identifier, setIdentifier] = useState('');
   const [busy, setBusy] = useState(false);
   const [networkError, setNetworkError] = useState(false);
+  const turnstile = useTurnstile('recovery');
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy || !identifier.trim()) return;
+    if (busy || !turnstile.ready || !identifier.trim()) return;
     setBusy(true);
     setNetworkError(false);
     try {
       const normalized = normalizeIdentifier(identifier);
-      const res = await api.recoveryRequest(normalized);
+      const res = await api.recoveryRequest(normalized, turnstile.token);
       update({ resetIdentifier: normalized, resetId: res.reset_id, resendAfter: { seconds: res.resend_after, at: Date.now() }, lock: undefined });
       navigate('/recover/code');
     } catch {
       setNetworkError(true);
     } finally {
+      turnstile.reset();
       setBusy(false);
     }
   }
@@ -50,7 +53,11 @@ export function RecoveryRequest() {
       <Title k="recovery.request.title" />
       <p className="auth-p">{t('recovery.request.body')}</p>
       <form onSubmit={submit} noValidate className="auth-form">
-        {networkError && <Alert>{t('auth.error.network')}</Alert>}
+        {networkError ? (
+          <Alert>{t('auth.error.network')}</Alert>
+        ) : turnstile.failed ? (
+          <Alert>{t('auth.error.turnstile')}</Alert>
+        ) : null}
         <Field
           label={t('recovery.request.label')}
           input={{
@@ -64,7 +71,10 @@ export function RecoveryRequest() {
             readOnly: busy,
           }}
         />
-        <PrimaryButton busy={busy}>{t('recovery.request.send')}</PrimaryButton>
+        {turnstile.widget}
+        <PrimaryButton busy={busy} disabled={!turnstile.ready}>
+          {t('recovery.request.send')}
+        </PrimaryButton>
       </form>
       <div className="auth-links auth-links--tight auth-end">
         <span>{t('recovery.request.remembered')}</span>
@@ -86,6 +96,7 @@ export function RecoveryCode() {
   const [networkError, setNetworkError] = useState(false);
   const resendLeft = useCountdown(flow.resendAfter);
   const lockLeft = useCountdown(lock);
+  const turnstile = useTurnstile('recovery');
 
   if (!flow.resetId) return <Navigate to="/recover" replace />;
   const resetId = flow.resetId;
@@ -108,14 +119,17 @@ export function RecoveryCode() {
   }
 
   async function resend() {
+    if (!turnstile.ready) return;
     try {
       // Resend is the same /request call; the new code invalidates the old one.
-      const res = await api.recoveryRequest(flow.resetIdentifier ?? '');
+      const res = await api.recoveryRequest(flow.resetIdentifier ?? '', turnstile.token);
       update({ resetId: res.reset_id, resendAfter: { seconds: res.resend_after, at: Date.now() } });
       setCode('');
       setWrong(0);
     } catch {
       setNetworkError(true);
+    } finally {
+      turnstile.reset();
     }
   }
 
@@ -163,9 +177,12 @@ export function RecoveryCode() {
         <PrimaryButton busy={busy} disabled={code.length !== CODE_LENGTH}>
           {t('recovery.code.confirm')}
         </PrimaryButton>
+        {/* Resend is a new /recovery/request, so it needs its own Turnstile token. */}
+        {turnstile.failed && <Alert>{t('auth.error.turnstile')}</Alert>}
+        {turnstile.widget}
         {wrong > 0 ? (
           <>
-            <SecondaryButton onClick={resend} disabled={resendLeft > 0}>
+            <SecondaryButton onClick={resend} disabled={resendLeft > 0 || !turnstile.ready}>
               {t('recovery.code.resend')}
             </SecondaryButton>
             <p className="auth-note">{t('recovery.code.lockNotice')}</p>
@@ -175,7 +192,9 @@ export function RecoveryCode() {
             <T k="recovery.code.resendIn" vars={{ time: formatCountdown(resendLeft) }} />
           </div>
         ) : (
-          <SecondaryButton onClick={resend}>{t('recovery.code.resend')}</SecondaryButton>
+          <SecondaryButton onClick={resend} disabled={!turnstile.ready}>
+            {t('recovery.code.resend')}
+          </SecondaryButton>
         )}
       </form>
       {wrong === 0 && (

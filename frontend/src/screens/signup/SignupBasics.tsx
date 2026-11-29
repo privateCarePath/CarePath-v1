@@ -13,6 +13,7 @@ import {
   StepBar,
   Title,
 } from '../../components/auth';
+import { useTurnstile } from '../../components/Turnstile';
 import { T, useI18n } from '../../i18n/I18n';
 import {
   checkEmail,
@@ -62,6 +63,7 @@ export function SignupBasics() {
   const [reviewing, setReviewing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [networkError, setNetworkError] = useState(false);
+  const turnstile = useTurnstile('signup');
   const refs = {
     national_id: useRef<HTMLInputElement>(null),
     phone: useRef<HTMLInputElement>(null),
@@ -115,11 +117,11 @@ export function SignupBasics() {
   }
 
   async function send() {
-    if (busy) return;
+    if (busy || !turnstile.ready) return;
     setBusy(true);
     setNetworkError(false);
     try {
-      const res = await api.signupStart(request);
+      const res = await api.signupStart(request, turnstile.token);
       update({
         signupDraft: values,
         signupRequest: request,
@@ -138,6 +140,7 @@ export function SignupBasics() {
         setNetworkError(true);
       }
     } finally {
+      turnstile.reset();
       setBusy(false);
     }
   }
@@ -155,7 +158,11 @@ export function SignupBasics() {
           }
         />
         <Title k="signup.review.title" />
-        {networkError && <Alert>{t('auth.error.network')}</Alert>}
+        {networkError ? (
+          <Alert>{t('auth.error.network')}</Alert>
+        ) : turnstile.failed ? (
+          <Alert>{t('auth.error.turnstile')}</Alert>
+        ) : null}
         {busy ? (
           <div className="auth-skel" aria-hidden="true" />
         ) : (
@@ -192,7 +199,8 @@ export function SignupBasics() {
           </>
         )}
         <div className="auth-form auth-end">
-          <PrimaryButton type="button" busy={busy} onClick={send}>
+          {turnstile.widget}
+          <PrimaryButton type="button" busy={busy} disabled={!turnstile.ready} onClick={send}>
             {busy ? t('signup.review.sending') : t('signup.review.confirm')}
           </PrimaryButton>
           {!busy && <SecondaryButton onClick={() => setReviewing(false)}>{t('signup.review.edit')}</SecondaryButton>}

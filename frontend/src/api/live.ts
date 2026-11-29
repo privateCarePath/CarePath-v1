@@ -4,6 +4,7 @@ import {
   type AuthApi,
   type FieldError,
 } from './types';
+import { TURNSTILE_HEADER } from '../lib/turnstile';
 
 const BASE = '/api/v1';
 const TIMEOUT_MS = 30_000; // L1e: slow networks can take up to 30 s; past that it is a network error.
@@ -24,7 +25,7 @@ function currentLocale(): string {
 async function request<T>(
   method: 'GET' | 'POST',
   path: string,
-  options: { body?: unknown; token?: string } = {},
+  options: { body?: unknown; token?: string; turnstileToken?: string } = {},
 ): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -39,6 +40,7 @@ async function request<T>(
         'Accept-Language': currentLocale(),
         ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+        ...(options.turnstileToken ? { [TURNSTILE_HEADER]: options.turnstileToken } : {}),
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
@@ -64,18 +66,20 @@ async function request<T>(
 }
 
 export const liveApi: AuthApi = {
-  login: (identifier, password) => request('POST', '/auth/login', { body: { identifier, password } }),
+  login: (identifier, password, turnstileToken) =>
+    request('POST', '/auth/login', { body: { identifier, password }, turnstileToken }),
   facilities: async (token) =>
     (await request<{ facilities: Awaited<ReturnType<AuthApi['facilities']>> }>('GET', '/auth/facilities', { token }))
       .facilities,
   selectFacility: (token, facility_id) => request('POST', '/auth/facility', { token, body: { facility_id } }),
 
-  recoveryRequest: (identifier) => request('POST', '/auth/recovery/request', { body: { identifier } }),
+  recoveryRequest: (identifier, turnstileToken) =>
+    request('POST', '/auth/recovery/request', { body: { identifier }, turnstileToken }),
   recoveryVerify: (reset_id, code) => request('POST', '/auth/recovery/verify', { body: { reset_id, code } }),
   recoveryComplete: (reset_token, new_password) =>
     request('POST', '/auth/recovery/complete', { body: { reset_token, new_password } }),
 
-  signupStart: (body) => request('POST', '/signup/start', { body }),
+  signupStart: (body, turnstileToken) => request('POST', '/signup/start', { body, turnstileToken }),
   signupVerify: (signup_id, code) => request('POST', '/signup/verify', { body: { signup_id, code } }),
   platformConsent: () => request('GET', '/consent/platform/current'),
   recordConsent: (body) => request('POST', '/consent/platform', { body }),
