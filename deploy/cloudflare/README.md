@@ -7,7 +7,7 @@ here is applied yet: CarePath has no domain and no deployment. Apply it once bot
 |---|---|
 | `zone.tf` | The zone; TLS Full (strict), Always HTTPS, TLS ≥ 1.2, HSTS, 0-RTT off; Bot Fight Mode |
 | `tunnel.tf` | Cloudflare Tunnel to the app (no inbound ports), `api.<domain>` DNS, `/actuator` → 404 |
-| `waf.tf` | Custom rules (block Actuator, odd methods, non-`/api/` paths, optional geo); auth rate limit; managed rulesets on paid plans |
+| `waf.tf` | Custom rules (block Actuator, odd methods, scanner probes like `/.env`, optional geo); auth rate limit; managed rulesets on paid plans |
 | `turnstile.tf` | Turnstile widget for the public auth forms |
 | `access.tf` | Optional Zero Trust Access login for staging and admin hostnames |
 

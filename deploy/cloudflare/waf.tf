@@ -1,8 +1,14 @@
 locals {
-  # Public, unauthenticated endpoints (docs/port/PORT-CHECKLIST.md). Each also gets
-  # Turnstile and the app's Redis rate limit in phase A2.
+  # Public, unauthenticated endpoints: the legacy list (docs/port/PORT-CHECKLIST.md)
+  # plus the new frontend's B1/B3 flows (frontend/src/api). Each also gets Turnstile
+  # and the app's Redis rate limit in phase A2.
   auth_paths = [
     "/api/v1/auth/login",
+    "/api/v1/auth/recovery/request",
+    "/api/v1/auth/recovery/verify",
+    "/api/v1/auth/recovery/complete",
+    "/api/v1/signup/start",
+    "/api/v1/signup/verify",
     "/api/v1/portal/auth/register",
     "/api/v1/portal/auth/login",
     "/api/v1/portal/auth/forgot-password",
@@ -33,8 +39,10 @@ locals {
       enabled     = true
     },
     {
-      description = "Block paths outside /api/ on the API host (scanners: /.env, /wp-admin, ...)"
-      expression  = "(${local.on_api_host} and not starts_with(http.request.uri.path, \"/api/\"))"
+      # The backend also serves the SPA shell and its client routes (/, /signup/...),
+      # so only well-known probe targets are blocked, not every non-/api/ path.
+      description = "Block scanner probes (/.env, /.git, WordPress, PHP)"
+      expression  = "(starts_with(http.request.uri.path, \"/.env\") or starts_with(http.request.uri.path, \"/.git\") or starts_with(http.request.uri.path, \"/wp-\") or ends_with(http.request.uri.path, \".php\"))"
       action      = "block"
       enabled     = true
     },
