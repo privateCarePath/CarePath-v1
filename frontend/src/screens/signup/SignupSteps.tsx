@@ -232,7 +232,7 @@ export function PlatformConsent() {
           <span className="tag tag-neutral">{t('consent.platform.legalTag')}</span>
           <span className="auth-p--sm">{t('consent.platform.declinedConsequencePlaceholder')}</span>
         </div>
-        <div className="auth-form auth-end" style={{ gap: 10 }}>
+        <div className="auth-form auth-form--gap10 auth-end">
           <SecondaryButton
             onClick={() => {
               setDecision(undefined);
@@ -285,7 +285,7 @@ export function PlatformConsent() {
             {t('consent.platform.readFull')}
           </a>
         ) : (
-          <span className="auth-p--xs" style={{ color: 'var(--color-accent-700)' }}>
+          <span className="auth-p--xs auth-accent">
             {t('consent.platform.readFull')}
           </span>
         )}
@@ -293,7 +293,7 @@ export function PlatformConsent() {
       <div className="auth-note">
         <T k="consent.platform.versionLabel" vars={{ version }} />
       </div>
-      <div className="auth-form auth-end" style={{ gap: 10 }}>
+      <div className="auth-form auth-form--gap10 auth-end">
         <PrimaryButton type="button" busy={busy} disabled={!text} onClick={() => decide('accept')}>
           {t('consent.platform.accept')}
         </PrimaryButton>

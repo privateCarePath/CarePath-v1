@@ -43,3 +43,17 @@ roadmap's cross-cutting rule. The contract itself says `/api/`.
 Not built yet, per the design's BLOCKED markers: L3 login OTP (SMS Sender ID), S3 ID photos
 (data residency) and S5 passkey (optional, smartphone only). S1e is built so the signup flow
 runs end to end, but it needs the same SMS provider as L3.
+
+## Content Security Policy
+
+The backend serves the SPA shell under a `'self'`-only CSP (`SecurityConfig.SHELL_CONTENT_SECURITY_POLICY`).
+To stay inside it:
+
+- Fonts are bundled from `@fontsource` (`src/styles/fonts.ts`), not loaded from Google Fonts.
+- `build.assetsInlineLimit: 0`: no `data:` URIs, which `font-src 'self'` would block.
+- No inline `<script>`, no `<style>` elements, no `style={{…}}` props: use classes.
+- `src/csp.test.ts` fails if `index.html` gains an external origin or inline script.
+
+`npm run build:live && npm run preview` serves the build with the same CSP header, so violations
+show up in the browser console before deploy. If you change the policy, change it in both
+`vite.config.ts` and `SecurityConfig`.

@@ -127,7 +127,7 @@ export function RecoveryCode() {
         <p className="auth-p">
           <T k="recovery.code.locked" vars={{ time: formatCountdown(lockLeft) }} />
         </p>
-        <div aria-disabled="true" className="auth-form" style={{ opacity: 0.5 }}>
+        <div aria-disabled="true" className="auth-form auth-dimmed">
           <CodeField value={code} onChange={() => {}} disabled />
           <PrimaryButton type="button" disabled>
             {t('recovery.code.confirm')}
