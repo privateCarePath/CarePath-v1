@@ -41,7 +41,7 @@ export function Lockout() {
           {formatCountdown(left)}
         </bdi>
       </div>
-      <div className="auth-group auth-group--gap10" style={{ marginTop: 8 }}>
+      <div className="auth-group auth-group--gap10 auth-mt8">
         <h2 className="auth-h2 auth-h2--lg">{t('auth.lock.helpTitle')}</h2>
         <p className="auth-p auth-p--sm">{t('auth.lock.helpBody')}</p>
         <ButtonLink to="/recover">{t('auth.lock.helpCta')}</ButtonLink>

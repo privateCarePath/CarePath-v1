@@ -609,3 +609,17 @@ a:hover {
 :root[dir='rtl'] .auth-dl__value {
   text-align: right;
 }
+
+/* Utilities that replace inline style props, so the app runs under a CSP without style-src-attr. */
+.auth-form--gap10 {
+  gap: 10px;
+}
+.auth-accent {
+  color: var(--color-accent-700);
+}
+.auth-mt8 {
+  margin-top: 8px;
+}
+.auth-dimmed {
+  opacity: 0.5;
+}
