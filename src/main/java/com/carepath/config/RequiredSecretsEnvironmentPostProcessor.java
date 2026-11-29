@@ -1,0 +1,113 @@
+package com.carepath.config;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.env.EnvironmentPostProcessor;
+import org.springframework.core.env.ConfigurableEnvironment;
+
+/**
+ * Refuses to start the application if a required secret is absent, too short, or
+ * still a committed development default — in every environment except an
+ * explicitly local one.
+ *
+ * <h2>Why an EnvironmentPostProcessor and not a bean</h2>
+ * This runs immediately after the environment is prepared and <strong>before any
+ * bean is created</strong>. That ordering is the whole point:
+ *
+ * <ul>
+ *   <li><b>The error is the real one.</b> As an ordinary {@code InitializingBean},
+ *       this check races the beans that consume the secrets. An empty
+ *       {@code JWT_SECRET}, for instance, makes the {@code JwtService} bean blow up
+ *       with a {@code WeakKeyException} about key length — technically correct and
+ *       almost useless to the operator at 3am. Running first means the failure is
+ *       always the clear one: <em>"JWT_SECRET is not set"</em>.</li>
+ *   <li><b>Nothing is half-started.</b> No datasource is opened, no pool is filled,
+ *       no scheduled job is registered before the process gives up.</li>
+ * </ul>
+ *
+ * <h2>Fail closed: enforced unless only local profiles are explicitly active</h2>
+ * The check used to run only under {@code staging} or {@code prod}, and the
+ * default profile was {@code dev}. A container started without
+ * {@code SPRING_PROFILES_ACTIVE} therefore booted on the committed development
+ * secrets — including the JWT signing key, which anyone can read in this
+ * repository and use to forge a platform-admin or staff token. Forgetting one
+ * environment variable must not do that. The check now runs everywhere unless
+ * the active profiles are <em>explicitly</em> {@code dev} and/or {@code test} and
+ * nothing else; there is no default
+ * profile, so a bare start has no development secrets to fall back on and
+ * stops here with the list of what is missing.
+ *
+ * <p>Local workflows set the profile explicitly: {@code mvn spring-boot:run}
+ * through the plugin configuration, and the test suite through
+ * {@code src/test/resources/config/application.properties}.
+ *
+ * <p>Registered via {@code META-INF/spring.factories}. The rules themselves live in
+ * {@link RequiredSecrets}, which is framework-free and unit-tested directly.
+ */
+public class RequiredSecretsEnvironmentPostProcessor implements EnvironmentPostProcessor {
+
+    /** The only profiles allowed to run on development-only secrets. */
+    private static final Set<String> LOCAL_PROFILES = Set.of("dev", "test");
+
+    @Override
+    public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
+        if (!isEnforced(environment)) {
+            return;
+        }
+
+        List<RequiredSecrets.Secret> secrets = new ArrayList<>(List.of(
+                // The JWT HMAC secret must be at least 32 bytes for HS256.
+                new RequiredSecrets.Secret("JWT_SECRET (carepath.security.jwt.secret)",
+                        environment.getProperty("carepath.security.jwt.secret"), 32),
+                new RequiredSecrets.Secret("NATIONAL_ID_PEPPER (carepath.security.national-id-pepper)",
+                        environment.getProperty("carepath.security.national-id-pepper"), 16),
+                // Without this key the encrypted national IDs in person.national_id_enc
+                // are unreadable, and starting on the wrong one makes every reveal fail
+                // its AAD check. Both are better caught at boot than at a clinic desk.
+                new RequiredSecrets.Secret(
+                        "NATIONAL_ID_ENCRYPTION_KEY (carepath.security.national-id-encryption-key)",
+                        environment.getProperty("carepath.security.national-id-encryption-key"), 16),
+                new RequiredSecrets.Secret("DB_PASSWORD (spring.datasource.password)",
+                        environment.getProperty("spring.datasource.password"), 1),
+                new RequiredSecrets.Secret("MANAGEMENT_PASSWORD (carepath.actuator.password)",
+                        environment.getProperty("carepath.actuator.password"), 1),
+                // The lookup cache holds peppered hashes and patient ids rather than
+                // numbers, so an unauthenticated Redis is not a plaintext disclosure —
+                // but it is still a per-patient identifier and a facility-scoped
+                // patient-id oracle, readable and writable by anyone who can reach the
+                // port. The default was empty, and nothing failed without it, so an
+                // environment could ship with an open cache and look healthy.
+                new RequiredSecrets.Secret("REDIS_PASSWORD (spring.data.redis.password)",
+                        environment.getProperty("spring.data.redis.password"), 1),
+                // Keys the rate-limit buckets (HMAC), so a guessable value would let
+                // an attacker predict or collide bucket keys.
+                new RequiredSecrets.Secret("RATE_LIMIT_KEY_SECRET (carepath.security.rate-limit.key-secret)",
+                        environment.getProperty("carepath.security.rate-limit.key-secret"), 32)));
+
+        RequiredSecrets.validate(secrets);
+    }
+
+    /**
+     * Whether this environment must have real secrets: always, unless at least one
+     * profile is active and <em>every</em> active profile is a local one. Nothing
+     * is active by default, so an environment that names no profile is treated as
+     * a real one; and a local profile cannot switch the check off for a real one
+     * started alongside it ({@code prod,dev} is enforced), so a stray {@code dev}
+     * in {@code SPRING_PROFILES_ACTIVE} never puts production on the dev secrets.
+     */
+    static boolean isEnforced(ConfigurableEnvironment environment) {
+        String[] active = environment.getActiveProfiles();
+        if (active.length == 0) {
+            return true;
+        }
+        for (String profile : active) {
+            if (!LOCAL_PROFILES.contains(profile)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
