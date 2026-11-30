@@ -80,6 +80,15 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void facilitySearch_isLimitedPerIp() throws Exception {
+        for (int i = 0; i < 30; i++) {
+            assertThat(post("/api/v1/facilities/search", "{\"name\":\"a\"}", "203.0.113.90").getStatus())
+                    .isEqualTo(200);
+        }
+        assertThat(post("/api/v1/facilities/search", "{\"name\":\"a\"}", "203.0.113.90").getStatus()).isEqualTo(429);
+    }
+
+    @Test
     void oversizedBody_is413_notABypass() throws Exception {
         String big = "{\"email\":\"" + "x".repeat(9000) + "@b.test\",\"facility_id\":1}";
         MockHttpServletResponse response = post("/api/v1/auth/login", big, "203.0.113.40");

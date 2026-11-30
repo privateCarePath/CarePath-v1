@@ -26,6 +26,7 @@ import org.springframework.stereotype.Component;
  *   <tr><td>{@code POST /api/v1/platform/auth/login}</td><td>same budget, separate buckets</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/auth/accept-invite}</td><td>IP 10/10min</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/auth/refresh}</td><td>IP 60/min</td><td>open</td></tr>
+ *   <tr><td>{@code POST /api/v1/facilities/search}</td><td>IP 30/min</td><td>open</td></tr>
  * </table>
  *
  * <p>Keys come from {@link RateLimitKeys}: the client address (Cloudflare-aware),
@@ -81,7 +82,9 @@ public class RateLimitPolicy {
                 "/api/v1/auth/accept-invite", new Route("/api/v1/auth/accept-invite", List.of(
                         limit(factory, "accept-invite-ip", config.getAcceptInviteIp(), FailMode.CLOSED, KeyKind.IP))),
                 "/api/v1/auth/refresh", new Route("/api/v1/auth/refresh", List.of(
-                        limit(factory, "refresh-ip", config.getRefreshIp(), FailMode.OPEN, KeyKind.IP))));
+                        limit(factory, "refresh-ip", config.getRefreshIp(), FailMode.OPEN, KeyKind.IP))),
+                "/api/v1/facilities/search", new Route("/api/v1/facilities/search", List.of(
+                        limit(factory, "facility-search-ip", config.getFacilitySearchIp(), FailMode.OPEN, KeyKind.IP))));
     }
 
     private static Limit limit(LimiterFactory factory, String name, CarePathSecurityProperties.RateLimit.Bucket bucket,

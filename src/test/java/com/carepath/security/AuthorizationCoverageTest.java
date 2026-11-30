@@ -84,7 +84,10 @@ class AuthorizationCoverageTest {
             // A2: invite acceptance; the invite token in the body is the credential.
             "POST /api/v1/auth/accept-invite",
             // A2: platform sign-in.
-            "POST /api/v1/platform/auth/login");
+            "POST /api/v1/platform/auth/login",
+            // A2: the login form's facility lookup; id, name, type and address of
+            // VERIFIED facilities only.
+            "POST /api/v1/facilities/search");
     // The legacy public endpoints return with their controllers; add each
     // "METHOD /path" here in the same change that adds its permitAll() matcher in
     // SecurityConfig:

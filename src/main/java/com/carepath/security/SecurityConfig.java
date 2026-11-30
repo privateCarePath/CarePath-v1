@@ -525,8 +525,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll()
                         // A2: invite acceptance (the token in the body is the credential).
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/accept-invite").permitAll()
-                        // A2, later tasks:
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/facilities/search").permitAll()
+                        // A2: the login form's facility lookup (VERIFIED facilities, safe fields).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/facilities/search").permitAll()
                         // A4 (PORT-CHECKLIST 4):
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/persons/preview").permitAll()
                         // OUT of Beta scope (checklist 1.1 note, 12) — do not restore:
