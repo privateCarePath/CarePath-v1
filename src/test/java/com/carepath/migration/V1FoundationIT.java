@@ -35,22 +35,6 @@ class V1FoundationIT extends IntegrationTest {
                         + "VALUES ('CLINIC', 'With reason', 'REJECTED', 'incomplete licence')")).isEqualTo(1);
     }
 
-    @Test
-    void appRoleHasNoDelete() {
-        for (String table : new String[] {"facility", "platform_admin", "shedlock"}) {
-            assertThat(privilege(table, "DELETE")).as(table + " DELETE").isFalse();
-            assertThat(privilege(table, "SELECT")).as(table + " SELECT").isTrue();
-            assertThat(privilege(table, "INSERT")).as(table + " INSERT").isTrue();
-            assertThat(privilege(table, "UPDATE")).as(table + " UPDATE").isTrue();
-        }
-        assertThat(jdbc.queryForObject(
-                "SELECT has_sequence_privilege('carepath_app','facility_id_seq','USAGE')", Boolean.class)).isTrue();
-        assertThat(jdbc.queryForObject(
-                "SELECT has_sequence_privilege('carepath_app','platform_admin_id_seq','USAGE')", Boolean.class)).isTrue();
-    }
-
-    private boolean privilege(String table, String privilege) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT has_table_privilege('carepath_app', ?, ?)", Boolean.class, table, privilege));
-    }
+    // Privileges (no DELETE on any table, platform_admin without UPDATE) are
+    // asserted across every table in V2FacilityStaffIT.
 }
