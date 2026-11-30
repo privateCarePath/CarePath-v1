@@ -31,6 +31,10 @@ public class InviteService {
 
     public InviteService(InviteTokenRepository invites, CarePathSecurityProperties security, AppProperties app,
                          EmailNotifier emailNotifier, NotificationDispatcher notifications) {
+        if (app.getBaseUrl() == null || app.getBaseUrl().isBlank()) {
+            // ${APP_BASE_URL:} resolves to "", which would make a relative link (A0 carry).
+            throw new IllegalStateException("carepath.app.base-url (APP_BASE_URL) must be set");
+        }
         this.invites = invites;
         this.security = security;
         this.app = app;

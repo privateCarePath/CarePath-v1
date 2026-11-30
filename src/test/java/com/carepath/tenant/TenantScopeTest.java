@@ -48,4 +48,18 @@ class TenantScopeTest {
         assertThatThrownBy(() -> TenantScope.bind(null)).isInstanceOf(IllegalArgumentException.class);
         assertThat(TenantContext.isSet()).isFalse();
     }
+
+    /** A0 carry: closing an outer scope while an inner one is still open is a bug, and says so. */
+    @Test
+    void anOutOfOrderClose_isDetected() {
+        TenantScope outer = TenantScope.bind(1L);
+        TenantScope inner = TenantScope.bind(2L);
+
+        assertThatThrownBy(outer::close).isInstanceOf(TenantIsolationException.class)
+                .hasMessageContaining("out of order");
+        // Fail closed: the context is cleared, never left on facility 2 or restored to a stale 1.
+        assertThat(TenantContext.get()).isNull();
+        assertThatThrownBy(inner::close).isInstanceOf(TenantIsolationException.class);
+        assertThat(TenantContext.get()).isNull();
+    }
 }

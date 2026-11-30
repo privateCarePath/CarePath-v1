@@ -23,16 +23,21 @@ import org.springframework.web.bind.annotation.ResponseBody;
  * container-level rejection.
  *
  * <p>The code and message come from the status alone ({@link ErrorCodes}). The
- * servlet error message, the exception and the request URI are never read.
+ * servlet error message and the request URI are never read; the exception is read
+ * only to recognise a fail-closed rate limit (503 RATE_LIMIT_UNAVAILABLE), and its
+ * message never reaches the response or the log.
  */
 @Controller
 public class ApiErrorController implements ErrorController {
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ApiErrorController.class);
 
     @RequestMapping("${server.error.path:${error.path:/error}}")
     @ResponseBody
     public ResponseEntity<ErrorResponse> error(HttpServletRequest request) {
         if (isRateLimitUnavailable(request.getAttribute(RequestDispatcher.ERROR_EXCEPTION))) {
             // A fail-closed bucket tripped inside a servlet filter: same answer as the advice gives.
+            log.warn("Rate limiting unavailable inside a servlet filter; answered 503");
             HttpStatus unavailable = HttpStatus.SERVICE_UNAVAILABLE;
             return ResponseEntity.status(unavailable)
                     .contentType(MediaType.APPLICATION_JSON)

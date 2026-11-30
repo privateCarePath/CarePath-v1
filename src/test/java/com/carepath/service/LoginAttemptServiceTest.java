@@ -50,4 +50,14 @@ class LoginAttemptServiceTest {
 
         assertThat(key).matches("[0-9a-f]{64}").doesNotContain("mona");
     }
+
+    /** A0 carry (${X:} is "", not null): a blank key secret is refused by name, not with an opaque JCE error. */
+    @Test
+    void aBlankKeySecret_isRefusedAtConstruction() {
+        CarePathSecurityProperties blank = properties();
+        blank.getRateLimit().setKeySecret("");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new LoginAttemptService(null, blank))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("carepath.security.rate-limit.key-secret");
+    }
 }

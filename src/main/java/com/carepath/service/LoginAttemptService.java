@@ -77,8 +77,12 @@ public class LoginAttemptService {
     public LoginAttemptService(NamedParameterJdbcTemplate jdbc, CarePathSecurityProperties properties) {
         this.jdbc = jdbc;
         this.config = properties.getLockout();
-        this.keySecret = new SecretKeySpec(
-                properties.getRateLimit().getKeySecret().getBytes(StandardCharsets.UTF_8), HMAC);
+        String secret = properties.getRateLimit().getKeySecret();
+        if (secret == null || secret.isBlank()) {
+            // ${RATE_LIMIT_KEY_SECRET:} resolves to "", not null (A0 carry).
+            throw new IllegalStateException("carepath.security.rate-limit.key-secret must be set");
+        }
+        this.keySecret = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), HMAC);
     }
 
     /** Staff emails are unique per facility, so the facility is part of the key. */

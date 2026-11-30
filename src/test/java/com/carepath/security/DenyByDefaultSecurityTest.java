@@ -264,6 +264,36 @@ class DenyByDefaultSecurityTest {
         assertThat(statusOf(post(path))).isEqualTo(401);
     }
 
+    @ParameterizedTest(name = "anonymous POST {0} is 401")
+    @ValueSource(strings = {
+            "/api/v1/users/invite",
+            "/api/v1/users/1/invite",
+            "/api/v1/clinic/staff/1/cancel"})
+    @DisplayName("every A2 admin route refuses an anonymous caller")
+    void a2AdminRoutesRefuseAnonymous(String path) throws Exception {
+        assertThat(statusOf(post(path))).isEqualTo(401);
+    }
+
+    @ParameterizedTest(name = "POST {0} is reachable without a credential")
+    @ValueSource(strings = {
+            "/api/v1/auth/login",
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/logout",
+            "/api/v1/auth/accept-invite",
+            "/api/v1/facilities/search",
+            "/api/v1/platform/auth/login"})
+    @DisplayName("the A2 public routes are permitted (no controller in this slice: 404, never 401/403)")
+    void a2PublicRoutesArePermitted(String path) throws Exception {
+        assertThat(statusOf(post(path))).isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName("only POST is public on the A2 auth routes")
+    void a2PublicRoutesArePostOnly() throws Exception {
+        assertThat(statusOf(get("/api/v1/auth/login"))).isEqualTo(401);
+        assertThat(statusOf(get("/api/v1/platform/auth/login"))).isEqualTo(401);
+    }
+
     @Test
     @WithMockUser(roles = "PATIENT")
     @DisplayName("a patient is refused on the staff routes")
