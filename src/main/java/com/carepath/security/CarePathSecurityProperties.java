@@ -27,6 +27,46 @@ public class CarePathSecurityProperties {
 
     private final Jwt jwt = new Jwt();
 
+    private final Lockout lockout = new Lockout();
+
+    public Lockout getLockout() {
+        return lockout;
+    }
+
+    /** Sign-in lockout (AUTH-R6): legacy schedule. */
+    public static class Lockout {
+
+        private int maxFailures = 5;
+
+        private Duration baseLockout = Duration.ofMinutes(1);
+
+        private Duration maxLockout = Duration.ofMinutes(30);
+
+        public int getMaxFailures() {
+            return maxFailures;
+        }
+
+        public void setMaxFailures(int maxFailures) {
+            this.maxFailures = maxFailures;
+        }
+
+        public Duration getBaseLockout() {
+            return baseLockout;
+        }
+
+        public void setBaseLockout(Duration baseLockout) {
+            this.baseLockout = baseLockout;
+        }
+
+        public Duration getMaxLockout() {
+            return maxLockout;
+        }
+
+        public void setMaxLockout(Duration maxLockout) {
+            this.maxLockout = maxLockout;
+        }
+    }
+
     public Jwt getJwt() {
         return jwt;
     }
