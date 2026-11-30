@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+account_id = "your-cloudflare-account-id"
+domain     = "carepath.example"
+plan       = "free"
+
+frontend_hostnames = ["app.carepath.example"]
+# allowed_countries = ["EG"]
+
+# enable_access         = true
+# access_hostnames      = ["staging.carepath.example"]
+# access_allowed_emails = ["you@example.com"]

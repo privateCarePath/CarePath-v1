@@ -1,0 +1,191 @@
+package com.carepath.security;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * Externalised security settings, bound from {@code carepath.security.*} (see
+ * {@code application.yml}). A0 binds the CORS policy, the Cloudflare client-address
+ * settings, the rate limiter's key secret and timeout, and the Turnstile switch
+ * (which A0 uses only to widen the SPA shell's CSP); the JWT and lockout sections,
+ * and the Turnstile secret, return with their consumers (A1/A2).
+ */
+@ConfigurationProperties(prefix = "carepath.security")
+public class CarePathSecurityProperties {
+
+    private final Cors cors = new Cors();
+
+    private final Cloudflare cloudflare = new Cloudflare();
+
+    private final RateLimit rateLimit = new RateLimit();
+
+    private final Turnstile turnstile = new Turnstile();
+
+    public Cors getCors() {
+        return cors;
+    }
+
+    public Cloudflare getCloudflare() {
+        return cloudflare;
+    }
+
+    public RateLimit getRateLimit() {
+        return rateLimit;
+    }
+
+    public Turnstile getTurnstile() {
+        return turnstile;
+    }
+
+    /**
+     * Cloudflare Turnstile on the public auth forms.
+     *
+     * <p>In A0 the switch only admits the widget's origin to the SPA shell's CSP
+     * ({@link SecurityConfig#shellContentSecurityPolicy(boolean)}); nothing verifies
+     * a token yet. A2's {@code TurnstileFilter} reads the same switch, and with it
+     * the secret key becomes a required secret. Turn it on together with a frontend
+     * built with {@code VITE_TURNSTILE_SITE_KEY}, never one without the other.
+     */
+    public static class Turnstile {
+
+        /** Off by default: the widget's origin is not admitted unless Turnstile is in use. */
+        private boolean enabled = false;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+
+    /**
+     * Rate-limiter settings. Per-bucket capacities arrive with the A2 bucket table.
+     */
+    public static class RateLimit {
+
+        /**
+         * HMAC key for rate-limit bucket keys ({@code RATE_LIMIT_KEY_SECRET}, at least
+         * 32 characters, checked at startup). No usable default exists.
+         */
+        private String keySecret;
+
+        /**
+         * Redis command timeout for the limiter's dedicated connection. Short, so a
+         * down Redis fails a request fast (per the bucket's fail mode) instead of
+         * hanging it.
+         */
+        private Duration commandTimeout = Duration.ofMillis(500);
+
+        /**
+         * Upper bound on one bucket operation end to end (retries included), so a slow
+         * Redis cannot hold a request longer than this.
+         */
+        private Duration requestTimeout = Duration.ofSeconds(1);
+
+        /**
+         * After a failed connect to Redis, how long to go without retrying: callers apply
+         * the bucket's fail mode immediately instead of queueing behind connect attempts.
+         */
+        private Duration connectBackoff = Duration.ofSeconds(2);
+
+        public Duration getConnectBackoff() {
+            return connectBackoff;
+        }
+
+        public void setConnectBackoff(Duration connectBackoff) {
+            this.connectBackoff = connectBackoff;
+        }
+
+        public Duration getRequestTimeout() {
+            return requestTimeout;
+        }
+
+        public void setRequestTimeout(Duration requestTimeout) {
+            this.requestTimeout = requestTimeout;
+        }
+
+        public String getKeySecret() {
+            return keySecret;
+        }
+
+        public void setKeySecret(String keySecret) {
+            this.keySecret = keySecret;
+        }
+
+        public Duration getCommandTimeout() {
+            return commandTimeout;
+        }
+
+        public void setCommandTimeout(Duration commandTimeout) {
+            this.commandTimeout = commandTimeout;
+        }
+    }
+
+    /**
+     * Running behind Cloudflare: key per-IP rate limits on {@code CF-Connecting-IP},
+     * believed only on connections from {@link #getIpRanges() Cloudflare's ranges}.
+     * See {@link ClientAddressResolver}.
+     */
+    public static class Cloudflare {
+
+        /** Off by default: the header means nothing unless Cloudflare is really in front. */
+        private boolean enabled = false;
+
+        /**
+         * Cloudflare's published edge ranges (https://www.cloudflare.com/ips/).
+         * Cloudflare changes them rarely; override with {@code CLOUDFLARE_IP_RANGES}
+         * when it does.
+         */
+        private List<String> ipRanges = List.of(
+                "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22",
+                "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20",
+                "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+                "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+                "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32",
+                "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32");
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public List<String> getIpRanges() {
+            return ipRanges;
+        }
+
+        /** An unset or blank override keeps the built-in list rather than emptying it. */
+        public void setIpRanges(List<String> ipRanges) {
+            if (ipRanges == null || ipRanges.stream().allMatch(range -> range == null || range.isBlank())) {
+                return;
+            }
+            this.ipRanges = ipRanges;
+        }
+    }
+
+    /**
+     * Cross-origin policy. Origins are listed exactly; a wildcard is never
+     * accepted (the API allows credentials, so {@code *} would be unsafe and is in
+     * any case forbidden alongside credentials).
+     */
+    public static class Cors {
+
+        /** Exact allowed origins, e.g. {@code https://app.carepath.example}. Empty = none. */
+        private List<String> allowedOrigins = new ArrayList<>();
+
+        public List<String> getAllowedOrigins() {
+            return allowedOrigins;
+        }
+
+        public void setAllowedOrigins(List<String> allowedOrigins) {
+            this.allowedOrigins = allowedOrigins;
+        }
+    }
+}

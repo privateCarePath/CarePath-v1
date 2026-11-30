@@ -110,7 +110,7 @@
 | [ ] | AUTH-R2 | كل الـ keys بيتعملها consume (الأشد هو اللي بيكسب)؛ 429 `RATE_LIMITED` قبل الـ controller | `RateLimitFilter.allow/reject` | `RateLimitIT.login_isRateLimited_afterTheConfiguredNumberOfAttempts` | ✅ |
 | [ ] | AUTH-R3 | Portal login 5/min، portal register 3/10min (key = IP + email)، forgot 3/15min (IP + email)، reset 3/15min (IP بس)، platform login = budget الـ staff login بـ buckets منفصلة | `RateLimitFilter.doFilterInternal` + `application.yml carepath.security.rate-limit.*` | `RateLimitIT.portalForgotAndResetPassword_areRateLimited` | ⚠️ register/portal-login/platform-login مالهمش test rate-limit |
 | [ ] | AUTH-R4 | الرقم القومي **عمره ما بيبقى** rate-limit key (عشان الـ counter ميبقاش record للأرقام اللي اتجربت) | `RateLimitFilter` (comments على كل branch) | — | ⚠️ |
-| [ ] | AUTH-R5 | Client IP: `CF-Connecting-IP` يتصدق بس من Cloudflare ranges | `ClientAddressResolver` | `ClientAddressResolverTest`، `RateLimitClientAddressTest` | ✅ |
+| [x] | AUTH-R5 | Client IP: `CF-Connecting-IP` يتصدق بس من Cloudflare ranges | `ClientAddressResolver` | `ClientAddressResolverTest`، `RateLimitClientAddressTest` | ✅ |
 | [ ] | AUTH-R6 | Lockout: بعد 5 failures → 1 دقيقة، بيتضاعف لحد 30 دقيقة؛ النجاح بيمسح العداد | `LoginAttemptService.recordFailure/lockoutFor/recordSuccess` | `LoginAttemptServiceTest` (8) | ✅ |
 | [ ] | AUTH-R7 | الـ lockout بيتشيك **قبل** الـ password، ويعد failures لـ emails مش موجودة كمان (مش enumeration oracle) | `AuthService.login`، `LoginAttemptService.assertNotLocked` | `LoginAttemptServiceTest.countsFailuresForAddressesThatDoNotExist` | ✅ |
 | [ ] | AUTH-R8 | الـ failure counter بيتكتب في `REQUIRES_NEW` عشان يعيش بعد rollback الـ login | `LoginAttemptService` | — | ⚠️ |
@@ -205,10 +205,10 @@ platform_admin
 | Rate limiter | `RateLimiter` (class، in-memory) | ❌ concrete class — شوف ADR-002 |
 
 ### 1.6 ADR-002 gaps في الكود ده
-- [ ] **in-memory rate limiter** — `RateLimiter` = `ConcurrentHashMap` per-instance. مع N instances الـ limit بيبقى N×. (`application.yml` نفسه بيقول كده.)
+- [x] **in-memory rate limiter** — `RateLimiter` = `ConcurrentHashMap` per-instance. مع N instances الـ limit بيبقى N×. (`application.yml` نفسه بيقول كده.) (RedisRateLimiter A0; filter wired A2)
 - [ ] **`recordFailure`** — `LoginAttemptService.recordFailure` read-modify-write من غير lock ولا atomic increment: اتنين failures في نفس الوقت على row موجود → الاتنين يقروا N ويكتبوا N+1 (lost update). ولو الـ row لسه مش موجود، الـ `DataIntegrityViolationException` بيتبلع والـ failure التاني بيضيع.
-- [ ] **`TenantContext.clear()`** — `AuthService.acceptInvite` و `RefreshTokenService.refreshStaff` بيعملوا `set` وبعدين `clear()` في `finally` من غير ما يرجّعوا القيمة اللي كانت قبلهم. (شوف Tenant §2.6.)
-- [ ] **ShedLock** — `CredentialCleanupService.scheduledCleanup` (`@Scheduled` 03:30) بيشتغل على **كل** instance.
+- [x] **`TenantContext.clear()`** — `AuthService.acceptInvite` و `RefreshTokenService.refreshStaff` بيعملوا `set` وبعدين `clear()` في `finally` من غير ما يرجّعوا القيمة اللي كانت قبلهم. (شوف Tenant §2.6.) (TenantScope in A0; call sites A2)
+- [x] **ShedLock** — `CredentialCleanupService.scheduledCleanup` (`@Scheduled` 03:30) بيشتغل على **كل** instance. (infrastructure A0; jobs A10/A5)
 - [ ] **seeder race** — `PlatformAdminSeeder.run`: `count() > 0` وبعدين `save` — check-then-insert. اتنين instances بيبدأوا مع بعض → التاني يقع على `ux_platform_admin_email` وده `CommandLineRunner` يعني الـ startup نفسه يفشل. وكمان بيعمل log للـ email بـ INFO.
 - [ ] (مش في الجدول بس لاحظته) `RefreshTokenService.refreshStaff` **مش بيشيك** إن الـ facility لسه VERIFIED؛ الـ `FacilityVerificationFilter` هو اللي بيمسكها في الـ request الجاي.
 
@@ -228,13 +228,13 @@ platform_admin
 
 | ✓ | # | Rule | Class#method | Test | |
 |---|---|---|---|---|---|
-| [ ] | TEN-R1 | الـ tenant = `facility_id` من الـ staff JWT، بيتربط في `ThreadLocal` وبيتمسح في `finally` حتى لو الـ handler رمى exception | `TenantFilter.doFilterInternal` | `TenantFilterTest` (4) | ✅ |
-| [ ] | TEN-R2 | `set(null)` ممنوع؛ "مفيش tenant" = `clear()` بس (`ThreadLocal.remove`) | `TenantContext.set/clear` | `TenantContextTest` (3) | ✅ |
-| [ ] | TEN-R3 | كل `TenantScopedRepository` بيشغّل Hibernate filter بالـ facility | `TenantFilterAspect.enableTenantFilter` | `TenantIsolationIT` (4، في `TenantIsolationTestBase`) | ✅ |
-| [ ] | TEN-R4 | `findById` مقفول هو كمان (الـ "by-ID hole") — cross-facility = 404 مش 403 | `TenantAwareJpaRepository` | `TenantIsolationTestBase.findById_seesOwnRows_andNeverAnotherFacilitys`، `AuthIT.jwtFromFacilityA_cannotReadFacilityBUser`، `PatientIT.profile_ofAnotherFacilitysPatient_is404_notALeak` | ✅ |
-| [ ] | TEN-R5 | الـ insert بيتختم بـ `facility_id` من الـ context؛ أي قيمة spoofed بتتكتب فوقها | `TenantScopedEntity` | `TenantIsolationTestBase.save_withSpoofedFacilityId_isOverriddenByTenantContext` | ✅ |
+| [x] | TEN-R1 | الـ tenant = `facility_id` من الـ staff JWT، بيتربط في `ThreadLocal` وبيتمسح في `finally` حتى لو الـ handler رمى exception | `TenantFilter.doFilterInternal` | `TenantFilterTest` (4) | ✅ |
+| [x] | TEN-R2 | `set(null)` ممنوع؛ "مفيش tenant" = `clear()` بس (`ThreadLocal.remove`) | `TenantContext.set/clear` | `TenantContextTest` (3) | ✅ |
+| [x] | TEN-R3 | كل `TenantScopedRepository` بيشغّل Hibernate filter بالـ facility | `TenantFilterAspect.enableTenantFilter` | `TenantIsolationIT` (4، في `TenantIsolationTestBase`) | ✅ |
+| [x] | TEN-R4 | `findById` مقفول هو كمان (الـ "by-ID hole") — cross-facility = 404 مش 403 | `TenantAwareJpaRepository` | `TenantIsolationTestBase.findById_seesOwnRows_andNeverAnotherFacilitys`، `AuthIT.jwtFromFacilityA_cannotReadFacilityBUser`، `PatientIT.profile_ofAnotherFacilitysPatient_is404_notALeak` | ✅ (A0: TenantIsolationIT; endpoint 404 tests A1/A2/A4) |
+| [x] | TEN-R5 | الـ insert بيتختم بـ `facility_id` من الـ context؛ أي قيمة spoofed بتتكتب فوقها | `TenantScopedEntity` | `TenantIsolationTestBase.save_withSpoofedFacilityId_isOverriddenByTenantContext` | ✅ |
 | [ ] | TEN-R6 | `/api/v1/portal/**` و `/api/v1/platform/**` مش بيتربطلهم tenant؛ الـ visibility في الـ portal من `patient_account_link` بس | `TenantFilter.shouldNotFilter` | `PatientPortalIT` | ✅ |
-| [ ] | TEN-R7 | **Fail-open:** لو مفيش tenant، الـ aspect بيشغّل الـ query **من غير filter** | `TenantFilterAspect.enableTenantFilter` (`if (facilityId == null) return proceed()`) | `TenantFilterTest.noAuthenticationProceedsUnscoped` (على الـ filter، مش الـ aspect) | 🔀 الـ portal معتمد على السلوك ده (`visits.findById` unscoped + فلترة بالـ links). محتاج قرار: نخليه fail-closed ونعمل repository unscoped صريح للـ portal |
+| [x] | TEN-R7 | **Fail-open:** لو مفيش tenant، الـ aspect بيشغّل الـ query **من غير filter** | `TenantFilterAspect.enableTenantFilter` (`if (facilityId == null) return proceed()`) | `TenantFilterTest.noAuthenticationProceedsUnscoped` (على الـ filter، مش الـ aspect) | 🔀 الـ portal معتمد على السلوك ده (`visits.findById` unscoped + فلترة بالـ links). محتاج قرار: نخليه fail-closed ونعمل repository unscoped صريح للـ portal (fail-closed per D5; TenantFailClosedIT) |
 | [ ] | TEN-R8 | الـ repositories اللي **مش** tenant-scoped (`StaffRoleRepository`، `PatientAccountRepository`، `PatientAccountLinkRepository`، `InviteTokenRepository`، `RefreshTokenRepository`، `PersonRepository`، الـ doctor-credential repos) معتمدة إن كل query تاخد `clinicId`/`personId` صريح | convention (مثلاً `StaffRoleRepository.findByIdAndClinicId`) | `StaffJoinFlowIT.theApprovalQueue_neverCrossesClinics` | ⚠️ convention مش enforcement (`HOW-IT-WORKS.md` §9 weak point 5) |
 | [ ] | TEN-R9 | **Verified clinics بس:** أي authenticated request على facility مش `VERIFIED` → `403 FACILITY_NOT_VERIFIED`، حتى لو الـ token اتعمل قبل الـ suspension | `FacilityVerificationFilter.doFilterInternal` | `FacilityVerificationGateIT.aTokenMintedBeforeSuspension_isRejectedByTheRequestFilterAfterSuspension` | ✅ (الـ portal مش بيعدي على الـ filter ده — شوف Unknowns) |
 
@@ -257,8 +257,8 @@ platform_admin
 مفيش.
 
 ### 2.6 ADR-002 gaps
-- [ ] **`TenantContext.clear()`** — `AuthService.acceptInvite` (`:277`/`:301`) و `RefreshTokenService.refreshStaff` (`:153`/`:168`) بيعملوا `TenantContext.set(x)` … `finally { TenantContext.clear(); }`. لو فيه tenant كان متربط قبلهم، بيتمسح بدل ما يرجع. النهارده الاتنين على public endpoints فمفيش outer tenant، بس الـ pattern نفسه هش. الصح: save/restore (أو scope object).
-- [ ] **TEN-R7 fail-open** (فوق).
+- [x] **`TenantContext.clear()`** — `AuthService.acceptInvite` (`:277`/`:301`) و `RefreshTokenService.refreshStaff` (`:153`/`:168`) بيعملوا `TenantContext.set(x)` … `finally { TenantContext.clear(); }`. لو فيه tenant كان متربط قبلهم، بيتمسح بدل ما يرجع. النهارده الاتنين على public endpoints فمفيش outer tenant، بس الـ pattern نفسه هش. الصح: save/restore (أو scope object). (TenantScope in A0; call sites A2)
+- [x] **TEN-R7 fail-open** (فوق). (fail-closed per D5; TenantFailClosedIT)
 
 ### 2.7 Frontend
 مفيش شاشة. الـ `FACILITY_NOT_VERIFIED` بيظهر في `onboarding/FacilityLogin.tsx` (`facilityApplication.reviewFromError`).
@@ -271,7 +271,7 @@ platform_admin
 
 | ✓ | Method | Legacy path | الجديد | مين | Check | Frontend |
 |---|---|---|---|---|---|---|
-| [ ] | GET | `/api/v1/health` | نفسه | public | — | — |
+| [x] | GET | `/api/v1/health` | نفسه | public | — | — |
 
 (وكمان: `/actuator/**` → `ROLE_ACTUATOR` بـ HTTP Basic، و `health` public؛ `/v3/api-docs` → `ROLE_ADMIN`، ومقفول في `application-prod.yml`.)
 
@@ -279,19 +279,19 @@ platform_admin
 
 | ✓ | # | Rule | Class#method | Test | |
 |---|---|---|---|---|---|
-| [ ] | SEC-R1 | 4 filter chains (actuator / portal / platform / staff)، كل واحدة `anyRequest().denyAll()` في الآخر | `SecurityConfig.*SecurityFilterChain` | `DenyByDefaultSecurityTest` (11) | ✅ |
-| [ ] | SEC-R2 | كل endpoint يا عليه `@PreAuthorize` يا في الـ public allowlist، ومفيش الاتنين | `SecurityConfig` | `AuthorizationCoverageTest.everyEndpointIsAuthorizedOrExplicitlyPublic/noEndpointIsBothAnnotatedAndPublic/publicAllowlistHasNoStaleEntries` | ✅ |
-| [ ] | SEC-R3 | كل endpoint تحت `/api/v1` | — | `AuthorizationCoverageTest.everyEndpointIsVersioned` | ✅ |
+| [x] | SEC-R1 | 4 filter chains (actuator / portal / platform / staff)، كل واحدة `anyRequest().denyAll()` في الآخر | `SecurityConfig.*SecurityFilterChain` | `DenyByDefaultSecurityTest` (11) | ✅ (DenyByDefault 9/11; SPA cases → SPA phase) |
+| [x] | SEC-R2 | كل endpoint يا عليه `@PreAuthorize` يا في الـ public allowlist، ومفيش الاتنين | `SecurityConfig` | `AuthorizationCoverageTest.everyEndpointIsAuthorizedOrExplicitlyPublic/noEndpointIsBothAnnotatedAndPublic/publicAllowlistHasNoStaleEntries` | ✅ |
+| [x] | SEC-R3 | كل endpoint تحت `/api/v1` | — | `AuthorizationCoverageTest.everyEndpointIsVersioned` | ✅ |
 | [ ] | SEC-R4 | Realm separation: patient token مرفوض على staff، staff على portal/platform، platform على patient/document | JWT `aud` + chain roles | `PatientPortalIT.patientToken_isRejectedByEveryStaffEndpoint/staffToken_isRejectedByEveryPortalEndpoint`، `FacilityVerificationGateIT.aStaffJwt_is403OnEveryPlatformEndpoint`، `AuthorizationNegativeIT` | ✅ |
 | [ ] | SEC-R5 | ADMIN **مالوش clinical read**؛ الصلاحيات = union الـ ACTIVE grants (person ممكن يبقى ADMIN + DOCTOR بـ grantين) | `GrantedAuthority` derivation في `JwtAuthenticationFilter` | `GrantedAuthorityDerivationTest` (12)، `StaffJoinFlowIT.adminOnlyToken_is403FromEveryClinicalEndpoint`، `AuthorizationNegativeIT.adminIsNotClinicalStaff` | ✅ |
 | [ ] | SEC-R6 | Session revalidation على كل request (grant اتسحب / account اتقفل → `401 SESSION_REVOKED` من الـ request الجاي)، cached في Redis ثواني | `SessionRevalidationFilter`، `SessionStateCache` | `SessionRevalidationIT` (4) | ✅ |
 | [ ] | SEC-R7 | CORS: exact origins بس، مفيش wildcard، empty = مفيش origin | `SecurityConfig.corsConfigurationSource` | — | ⚠️ |
 | [ ] | SEC-R8 | Security headers | `SecurityConfig` | `SecurityHeadersIT` (2) | ✅ |
-| [ ] | SEC-R9 | الـ startup يفشل لو أي secret ناقص (`JWT_SECRET`، `NATIONAL_ID_PEPPER`، `NATIONAL_ID_ENCRYPTION_KEY`، …) | `RequiredSecrets`، `RequiredSecretsEnvironmentPostProcessor` | `RequiredSecretsTest` (6)، `RequiredSecretsEnvironmentPostProcessorTest` (10) | ✅ |
-| [ ] | SEC-R10 | Production logging fails closed (مفيش DEBUG على packages فيها PHI) | `ProductionLoggingGuard` | `ProductionLoggingGuardTest` (7) | ✅ |
+| [x] | SEC-R9 | الـ startup يفشل لو أي secret ناقص (`JWT_SECRET`، `NATIONAL_ID_PEPPER`، `NATIONAL_ID_ENCRYPTION_KEY`، …) | `RequiredSecrets`، `RequiredSecretsEnvironmentPostProcessor` | `RequiredSecretsTest` (6)، `RequiredSecretsEnvironmentPostProcessorTest` (10) | ✅ |
+| [x] | SEC-R10 | Production logging fails closed (مفيش DEBUG على packages فيها PHI) | `ProductionLoggingGuard` | `ProductionLoggingGuardTest` (7) | ✅ |
 | [ ] | SEC-R11 | PHI masking في الـ logs (message + throwable) | `PhiMasker`، `MaskingMessageConverter`، `MaskingThrowableConverter`، `LogSanitizer` | `PhiMaskerTest` (8)، `LogMaskingPipelineTest` (5)، `SensitiveToStringTest` (3) | ✅ |
-| [ ] | SEC-R12 | Validation errors مابترجعش القيمة اللي اتبعتت (no echo) وبشكل موحد | `GlobalExceptionHandler` | `ValidationErrorShapeTest` (5)، `ValidationFailureLeakIT` (1) | ✅ |
-| [ ] | SEC-R13 | Unknown JSON fields بتترفض (mass-assignment) | Jackson config | `UnknownFieldRejectionTest` (9) | ✅ |
+| [x] | SEC-R12 | Validation errors مابترجعش القيمة اللي اتبعتت (no echo) وبشكل موحد | `GlobalExceptionHandler` | `ValidationErrorShapeTest` (5)، `ValidationFailureLeakIT` (1) | ✅ |
+| [x] | SEC-R13 | Unknown JSON fields بتترفض (mass-assignment) | Jackson config | `UnknownFieldRejectionTest` (9) | ✅ |
 | [ ] | SEC-R14 | Load shedding: bulkhead + rate limiter per-instance على lookup وغيره (by design per-instance) | `ResilienceInstances`، resilience4j config | `ResilienceAspectTest` (4)، `ResilienceIT` (4)، `LoadSheddingResponseTest` (6) | ✅ |
 | [ ] | SEC-R15 | OpenAPI spec = build artifact؛ CI يفشل لو `openapi.json` مش متطابق | `OpenApiConfig` | `OpenApiSpecIT` (3)، `ApiDocsSecurityTest` (3) | ✅ |
 
@@ -329,7 +329,7 @@ platform_admin
 Cloudflare (IP ranges + Turnstile، `deploy/cloudflare/*.tf`)، Redis (session cache، fail-open).
 
 ### 3.6 ADR-002 gaps
-- [ ] in-memory rate limiter (نفس §1.6).
+- [x] in-memory rate limiter (نفس §1.6). (RedisRateLimiter A0; filter wired A2)
 - [ ] resilience4j limiters per-instance — **by design** (بيحمي pools per-instance)، مش gap.
 
 ### 3.7 Frontend
@@ -955,10 +955,10 @@ Email (`notifyDuplicateRegistration`، `notifyPasswordReset` — stub). SMS (`Sm
 | ✓ | Gap | موجود في الكود اللي هيتنقل؟ | فين |
 |---|---|---|---|
 | [ ] | Local disk storage | **بشكل غير مباشر** | `LocalEncryptedIdDocumentStorage` (ID docs — برّه الـ scope)؛ الـ in-scope مربوط بيه عن طريق `ClinicStaffService.pending` → `IdDocumentRepository` و `staff_role.id_document_id` |
-| [ ] | ShedLock | **أيوه** | `CredentialCleanupService.scheduledCleanup` (03:30)، `IdempotencyCleanupService.scheduledCleanup` (03:15)؛ (`IdDocumentRetentionService` 03:00 برّه الـ scope). مفيش ShedLock في `pom.xml` |
-| [ ] | In-memory rate limiter | **أيوه** | `RateLimiter`، `RateLimitFilter` |
+| [x] | ShedLock | **أيوه** | `CredentialCleanupService.scheduledCleanup` (03:30)، `IdempotencyCleanupService.scheduledCleanup` (03:15)؛ (`IdDocumentRetentionService` 03:00 برّه الـ scope). مفيش ShedLock في `pom.xml` (infrastructure A0; jobs A10/A5) |
+| [x] | In-memory rate limiter | **أيوه** | `RateLimiter`، `RateLimitFilter` (RedisRateLimiter A0; filter wired A2) |
 | [ ] | `recordFailure` | **أيوه** | `LoginAttemptService.recordFailure` (lost update + race على الـ insert) |
-| [ ] | `TenantContext.clear()` | **أيوه** | `AuthService.acceptInvite`، `RefreshTokenService.refreshStaff` (+ `TenantFilterAspect` fail-open) |
+| [x] | `TenantContext.clear()` | **أيوه** | `AuthService.acceptInvite`، `RefreshTokenService.refreshStaff` (+ `TenantFilterAspect` fail-open) (TenantScope in A0; call sites A2) |
 | [ ] | Seeder race | **أيوه** | `PlatformAdminSeeder.run` |
 
 ---

@@ -1,0 +1,26 @@
+# Local development profile. Supplies DEVELOPMENT-ONLY values so a bare
+# `mvn spring-boot:run` works against docker-compose.dev.yml. These are
+# well-known and committed: never use them in any real environment.
+spring:
+  datasource:
+    password: carepath
+  data:
+    redis:
+      password: carepath-dev-redis
+  flyway:
+    enabled: true
+
+carepath:
+  actuator:
+    password: dev-only-actuator-password-change-me
+  security:
+    jwt:
+      secret: dev-only-insecure-secret-change-me-0123456789abcdef
+      ttl: PT12H
+    national-id-pepper: dev-only-national-id-pepper-change-me
+    national-id-encryption-key: dev-only-national-id-encryption-key-change-me
+    rate-limit:
+      key-secret: dev-only-rate-limit-key-secret-change-me-0123456789
+    cors:
+      # Local frontend dev servers.
+      allowed-origins: http://localhost:3000,http://localhost:5173,http://localhost:8080

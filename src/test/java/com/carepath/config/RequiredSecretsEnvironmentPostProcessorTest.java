@@ -1,0 +1,186 @@
+package com.carepath.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.mock.env.MockEnvironment;
+
+/**
+ * When the required-secrets check runs. It fails closed: every environment is
+ * treated as a real one unless {@code dev} or {@code test} is explicitly active.
+ * The case that matters most is the first one — a container started without
+ * {@code SPRING_PROFILES_ACTIVE} used to fall back to the dev profile and boot on
+ * the committed JWT signing key.
+ */
+class RequiredSecretsEnvironmentPostProcessorTest {
+
+    private final RequiredSecretsEnvironmentPostProcessor processor = new RequiredSecretsEnvironmentPostProcessor();
+
+    @Test
+    void withNoProfileAtAll_secretsAreEnforced() {
+        assertThat(RequiredSecretsEnvironmentPostProcessor.isEnforced(new MockEnvironment())).isTrue();
+    }
+
+    @Test
+    void underProdOrStagingOrAnyUnlistedProfile_secretsAreEnforced() {
+        for (String profile : new String[] {"prod", "staging", "local", "demo"}) {
+            MockEnvironment environment = new MockEnvironment();
+            environment.setActiveProfiles(profile);
+            assertThat(RequiredSecretsEnvironmentPostProcessor.isEnforced(environment))
+                    .as(profile).isTrue();
+        }
+    }
+
+    @Test
+    void aLocalProfileAlongsideARealOne_doesNotSwitchTheCheckOff() {
+        // e.g. SPRING_PROFILES_ACTIVE=prod,dev by mistake, or a test that boots
+        // "prod" on top of the suite's default "dev".
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("prod", "dev");
+        assertThat(RequiredSecretsEnvironmentPostProcessor.isEnforced(environment)).isTrue();
+    }
+
+    @Test
+    void devAndTestTogether_areStillLocal() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("dev", "test");
+        assertThat(RequiredSecretsEnvironmentPostProcessor.isEnforced(environment)).isFalse();
+    }
+
+    @Test
+    void underAnExplicitDevOrTestProfile_secretsAreNotEnforced() {
+        for (String profile : new String[] {"dev", "test"}) {
+            MockEnvironment environment = new MockEnvironment();
+            environment.setActiveProfiles(profile);
+            assertThat(RequiredSecretsEnvironmentPostProcessor.isEnforced(environment))
+                    .as(profile).isFalse();
+        }
+    }
+
+    @Test
+    void aProfilelessStartWithTheCommittedDevSecrets_refusesToBoot() {
+        MockEnvironment environment = new MockEnvironment()
+                .withProperty("carepath.security.jwt.secret", "dev-only-insecure-secret-change-me-0123456789abcdef")
+                .withProperty("carepath.security.national-id-pepper", "dev-only-national-id-pepper-change-me");
+
+        assertThatThrownBy(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining("JWT_SECRET");
+    }
+
+    @Test
+    void aDevStart_isLeftAlone() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles("dev");
+
+        processor.postProcessEnvironment(environment, new SpringApplication());
+    }
+
+    @Test
+    void rateLimitKeySecretIsRequired() {
+        MockEnvironment missing = new MockEnvironment();
+        assertThatThrownBy(() -> processor.postProcessEnvironment(missing, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining("RATE_LIMIT_KEY_SECRET");
+
+        MockEnvironment tooShort = new MockEnvironment()
+                .withProperty("carepath.security.rate-limit.key-secret", "short");
+        assertThatThrownBy(() -> processor.postProcessEnvironment(tooShort, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining("RATE_LIMIT_KEY_SECRET")
+                .hasMessageContaining("too short")
+                .hasMessageContaining("32");
+
+        MockEnvironment devDefault = new MockEnvironment()
+                .withProperty("carepath.security.rate-limit.key-secret",
+                        "dev-only-rate-limit-key-secret-change-me-0123456789");
+        assertThatThrownBy(() -> processor.postProcessEnvironment(devDefault, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining("RATE_LIMIT_KEY_SECRET")
+                .hasMessageContaining("development-only default");
+    }
+
+    @Test
+    void allA0SecretsAreReportedAtOnce() {
+        MockEnvironment environment = new MockEnvironment();
+        assertThatThrownBy(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .satisfies(ex -> assertThat(ex.getMessage())
+                        .contains("JWT_SECRET", "NATIONAL_ID_PEPPER", "NATIONAL_ID_ENCRYPTION_KEY",
+                                "DB_PASSWORD", "MANAGEMENT_PASSWORD", "REDIS_PASSWORD", "RATE_LIMIT_KEY_SECRET")
+                        .doesNotContain("ID_DOC_", "PLATFORM_ADMIN_PASSWORD"));
+    }
+
+    @Test
+    void theTestProfileValuesPassValidationEvenWhenEnforced() throws Exception {
+        // application-test.yml must satisfy the A0 list, so a test context booted
+        // with an enforced (non-local) profile alongside it would still start.
+        MockEnvironment environment = new MockEnvironment();
+        for (org.springframework.core.env.PropertySource<?> source : new YamlPropertySourceLoader()
+                .load("test", new ClassPathResource("application-test.yml"))) {
+            environment.getPropertySources().addLast(source);
+        }
+        environment.setActiveProfiles("prod");
+
+        assertThatCode(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
+                .doesNotThrowAnyException();
+    }
+
+    private static final Map<String, Object> ENV_VARS = Map.of(
+            "JWT_SECRET", "env-jwt-secret-0123456789-abcdefghijklmnop",
+            "NATIONAL_ID_PEPPER", "env-national-id-pepper-0123",
+            "NATIONAL_ID_ENCRYPTION_KEY", "env-national-id-encryption-key-0123",
+            "DB_PASSWORD", "env-db-password",
+            "MANAGEMENT_PASSWORD", "env-management-password",
+            "REDIS_PASSWORD", "env-redis-password",
+            "RATE_LIMIT_KEY_SECRET", "env-rate-limit-key-secret-0123456789-abcdef");
+
+    /** application.yml resolved against the given env vars, as a real environment would see it. */
+    private static StandardEnvironment baseYmlWith(Map<String, Object> envVars) throws Exception {
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        environment.getPropertySources().addFirst(new MapPropertySource("env", envVars));
+        for (org.springframework.core.env.PropertySource<?> source : new YamlPropertySourceLoader()
+                .load("application", new ClassPathResource("application.yml"))) {
+            environment.getPropertySources().addLast(source);
+        }
+        environment.setActiveProfiles("prod");
+        return environment;
+    }
+
+    @Test
+    void baseYmlBindsEveryA0SecretFromItsEnvVar() throws Exception {
+        assertThatCode(() -> processor.postProcessEnvironment(baseYmlWith(ENV_VARS), new SpringApplication()))
+                .doesNotThrowAnyException();
+
+        for (String name : ENV_VARS.keySet()) {
+            Map<String, Object> withoutOne = new HashMap<>(ENV_VARS);
+            withoutOne.remove(name);
+            StandardEnvironment environment = baseYmlWith(withoutOne);
+            assertThatThrownBy(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
+                    .as(name)
+                    .isInstanceOf(MissingSecretException.class)
+                    .hasMessageContaining(name + " (");
+        }
+    }
+
+    @Test
+    void turnstileIsNotInTheA0List() {
+        MockEnvironment environment = new MockEnvironment();
+
+        assertThatThrownBy(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .satisfies(ex -> assertThat(ex.getMessage())
+                        .doesNotContain("TURNSTILE"));
+    }
+}

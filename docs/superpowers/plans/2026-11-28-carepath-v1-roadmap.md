@@ -17,6 +17,10 @@
 | D7 | **Error shape** (default — confirm). Track A keeps the legacy `ErrorResponse` `{timestamp,status,error,message,code,fieldErrors}` with the legacy codes, plus two rules: `code` is always set, and `message` is a fixed server string that never contains input. The code-only shape moves to B1. | Frontend port (A9) needs no error-parsing change. |
 | D8 | **Rate-limit key secret** (default — confirm). A new required secret, `RATE_LIMIT_KEY_SECRET` (min 32), keys HMAC-SHA256 account buckets for **all three realms** (staff, patient, platform). Login buckets fail closed (`503 RATE_LIMIT_UNAVAILABLE`) and the rest fail open. | Closes Unknown #7 and AUTH-R1's key half. |
 | D6 | **Every phase adds its own Flyway migration** (`V1` foundation, `V2` staff, …). There is no single 48-table V1. Each migration writes its `carepath_app` grants. | Closes the §3.4 grants gap one phase at a time. |
+| D9 | **`person` moves from A4 to A1** (2026-11-29). `staff_role.person_id` needs it. The national-ID hash becomes HMAC-SHA256 keyed with `NATIONAL_ID_PEPPER` (min 32), replacing SHA-256(pepper ‖ id). | Closes Unknown #15. A4 keeps the parser, patient, search and lookup. |
+| D10 | **One-call clinic onboarding** (2026-11-29). `POST /api/v1/platform/facilities` creates the facility (PENDING), the first admin's person and inactive user, and a PENDING ADMIN grant in one transaction. A2 sends the invite automatically. | Closes Unknown #5. |
+| D11 | **No approve/reject queue in Beta** (2026-11-29). Every PENDING grant comes from an invite, and accepting it activates the grant. Revoke stays. | Closes Unknown #13. STF-R4 isn't ported. |
+| D12 | **Out-of-scope legacy columns are dropped** (2026-11-29): `app_user.role`, `app_user.license_number`, `staff_role.syndicate_number`, `staff_role.id_document_id`, and the `LAB_TECHNICIAN`, `RADIOLOGIST` and `BILLING_OFFICER` staff types. | Closes Unknown #14 for A1's tables. |
 
 ## Track A — Port (closed Beta)
 
@@ -25,10 +29,10 @@ Each phase is its own plan file. A phase is done when every `[ ]` row for its ar
 | Phase | Area (checklist §) | Depends on | Blocking decisions still open |
 |---|---|---|---|
 | **A0 Foundation** | Skeleton, CI, secrets, Security §3 (chains, headers, coverage, error shape), Tenant §2, `ClientAddressResolver` (AUTH-R5), Redis limiter, ShedLock | — | none. **Plan: `2026-11-28-phase-a0-foundation.md`** |
-| A1 Facility + staff core | §5 (facility, department, app_user, staff_role, licensing, platform admin), `FacilityVerificationFilter` + `FacilityVerificationGateIT` (13), `PLATFORM_ADMIN_PASSWORD` secret | A0 | Unknown #5: how the first clinic and admin get created (seed or a new platform-admin endpoint). Unknown #13: whether the pending queue stays. Unknown #14: which legacy columns to drop. |
+| A1 Facility + staff core | §5 (facility, department, app_user, staff_role, platform admin), `person` (D9), `FacilityVerificationFilter` + `FacilityVerificationGateIT` (13), `PLATFORM_ADMIN_PASSWORD` secret. **Plan: `2026-11-29-phase-a1-facility-staff.md`** | A0 | none (Unknowns #5, #13, #14, #15 closed by D9–D12) |
 | A2 Auth | §1. Wire the JWT, session-revalidation, `RateLimitFilter` (full bucket table) and Turnstile filters, plus the conditional `TURNSTILE_SECRET_KEY` | A1 | ~~Unknown #7~~ (closed by D8). Unknown #8: invite TTL and delivery. Unknown #9: whether password reset ships without an email provider. |
 | A3 Audit / access_log | §6 | A1 | Unknown #19: audit commit ordering. Write the test first. |
-| A4 Identity | §4 + SEC-R11 PHI log masking | A2, A3 | Unknown #15: SHA-256(pepper‖id) or HMAC. Change it now, while there's no data. Unknown #16: `EMERGENCY_UNIDENTIFIED`. Unknown #2: clinical facts (allergies). |
+| A4 Identity | §4 (minus the `person` table and national-ID crypto, which moved to A1 by D9) + SEC-R11 PHI log masking | A2, A3 | Unknown #16: `EMERGENCY_UNIDENTIFIED`. Unknown #2: clinical facts (allergies). |
 | A5 Visits | §7 | A4 | Unknown #17: whether the idempotency layer ships. |
 | A6 Review / dispute | §8 | A5 | Unknown #11: dispute/void UI. Fix the superseded-visit rule (STOP ب). |
 | A7 Portal | §9 | A6 | Unknown #12: whether visits from suspended facilities stay visible. |
@@ -38,7 +42,7 @@ Each phase is its own plan file. A phase is done when every `[ ]` row for its ar
 | A11 Release hardening | resilience4j tests (SEC-R14), OpenAPI spec + `ApiDocsSecurityTest` (SEC-R15), `AuthorizationNegativeIT` (26), `PreProductionVerificationIT` / `FinalVerificationIT`, ZAP scan, two-account IDOR retest, backup restore test | A1–A10 | — |
 
 **Unassigned:** Unknown #3, data export (`/api/v1/export/**`). It isn't in any phase until scoped, and it conflicts with SEC-R5 (ADMIN has no clinical read).
-**Closed:** Unknown #7 by D8, Unknown #18 (Redis in Beta) by D4.
+**Closed:** Unknown #7 by D8, Unknown #18 (Redis in Beta) by D4, Unknowns #5, #13, #14 and #15 by D10, D11, D12 and D9.
 
 ## Track B — Design contract (after Beta port)
 
