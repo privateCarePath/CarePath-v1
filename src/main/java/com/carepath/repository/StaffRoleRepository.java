@@ -27,6 +27,12 @@ public interface StaffRoleRepository extends Repository<StaffRole, Long> {
     @Query("select r from StaffRole r where r.id = :id and r.clinicId = :clinicId")
     Optional<StaffRole> findByIdAndClinicId(@Param("id") Long id, @Param("clinicId") Long clinicId);
 
+    @Query("select r from StaffRole r "
+            + "where r.personId = :personId and r.clinicId = :clinicId and r.status = :status order by r.id")
+    List<StaffRole> findByPersonAndClinicAndStatus(@Param("personId") Long personId,
+                                                   @Param("clinicId") Long clinicId,
+                                                   @Param("status") String status);
+
     @Query("select r from StaffRole r where r.personId = :personId order by r.clinicId, r.id")
     List<StaffRole> findByPersonId(@Param("personId") Long personId);
 

@@ -37,17 +37,20 @@ public class ClinicStaffService {
     private final FacilityRepository facilities;
     private final EmailNotifier emailNotifier;
     private final NotificationDispatcher notifications;
+    private final SessionStates sessionStates;
 
     public ClinicStaffService(StaffRoleRepository staffRoles,
                               PersonRepository persons,
                               FacilityRepository facilities,
                               EmailNotifier emailNotifier,
-                              NotificationDispatcher notifications) {
+                              NotificationDispatcher notifications,
+                              SessionStates sessionStates) {
         this.staffRoles = staffRoles;
         this.persons = persons;
         this.facilities = facilities;
         this.emailNotifier = emailNotifier;
         this.notifications = notifications;
+        this.sessionStates = sessionStates;
     }
 
     @Transactional(readOnly = true)
@@ -115,6 +118,12 @@ public class ClinicStaffService {
         String trimmed = reason.trim();
         if (staffRoles.revokeActive(grant.getId(), clinicId, trimmed) == 0) {
             throw new DomainException(DomainError.STAFF_ROLE_NOT_ACTIVE);
+        }
+
+        // The revoked type must stop working on the holder's next request, not at
+        // token expiry (A2): drop their cached session state once this commits.
+        if (grant.getAppUserId() != null) {
+            sessionStates.evictStaffAfterCommit(grant.getAppUserId());
         }
 
         long grantId = grant.getId();

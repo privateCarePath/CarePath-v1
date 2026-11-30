@@ -1,5 +1,6 @@
 package com.carepath.security;
 
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -19,6 +20,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(HealthController.class)
 @Import(SecurityConfig.class)
 @TestPropertySource(properties = "carepath.security.cors.allowed-origins=")
+// The chains need SessionRevalidator (A2), which needs repositories this slice
+// does not load. These tests authenticate with @WithMockUser, never a bearer
+// token, so the revalidation filter never consults it.
+@MockitoBean(types = SessionRevalidator.class)
 class CorsEmptyOriginsTest {
 
     private static final String ORIGIN = "https://app.carepath.example";

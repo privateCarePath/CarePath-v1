@@ -1,5 +1,6 @@
 package com.carepath.security;
 
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -17,6 +18,10 @@ import org.springframework.test.web.servlet.MockMvc;
  * {@code script-src} and {@code frame-src}, and never on an API response (carry A2,
  * "Turnstile vs. the new frontend", part 1).
  */
+// The chains need SessionRevalidator (A2), which needs repositories this slice
+// does not load. These tests authenticate with @WithMockUser, never a bearer
+// token, so the revalidation filter never consults it.
+@MockitoBean(types = SessionRevalidator.class)
 class ShellCspTurnstileTest {
 
     private static final String ORIGIN = "https://challenges.cloudflare.com";

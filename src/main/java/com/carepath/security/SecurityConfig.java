@@ -407,6 +407,8 @@ public class SecurityConfig {
     @Bean
     @Order(2)
     public SecurityFilterChain platformAdminSecurityFilterChain(HttpSecurity http,
+                                                        SessionRevalidator sessionRevalidator,
+                                                        ObjectMapper objectMapper,
                                                                  JwtService jwtService,
                                                                  AuthenticationEntryPoint entryPoint,
                                                                  AccessDeniedHandler accessDeniedHandler,
@@ -443,6 +445,8 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler));
         http.addFilterBefore(new JwtAuthenticationFilter(jwtService, entryPoint, JwtService.Realm.PLATFORM_ADMIN),
                 UsernamePasswordAuthenticationFilter.class);
+        http.addFilterAfter(new SessionRevalidationFilter(sessionRevalidator, objectMapper),
+                JwtAuthenticationFilter.class);
                 // A2 restores, after the JWT filter:
                 //   .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
                 //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)
@@ -459,6 +463,8 @@ public class SecurityConfig {
     @Bean
     @Order(3)
     public SecurityFilterChain staffSecurityFilterChain(HttpSecurity http,
+                                                        SessionRevalidator sessionRevalidator,
+                                                        ObjectMapper objectMapper,
                                                         JwtService jwtService,
                                                         AuthenticationEntryPoint entryPoint,
                                                         AccessDeniedHandler accessDeniedHandler,
@@ -556,6 +562,8 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler));
         http.addFilterBefore(new JwtAuthenticationFilter(jwtService, entryPoint, JwtService.Realm.STAFF),
                 UsernamePasswordAuthenticationFilter.class);
+        http.addFilterAfter(new SessionRevalidationFilter(sessionRevalidator, objectMapper),
+                JwtAuthenticationFilter.class);
                 // A2 restores, after the JWT filter:
                 //   .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
                 //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)

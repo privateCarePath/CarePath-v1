@@ -1,5 +1,7 @@
 package com.carepath.web;
 
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import com.carepath.security.SessionRevalidator;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,6 +20,10 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @WebMvcTest(HealthController.class)
 @Import(SecurityConfig.class)
+// The chains need SessionRevalidator (A2), which needs repositories this slice
+// does not load. These tests authenticate with @WithMockUser, never a bearer
+// token, so the revalidation filter never consults it.
+@MockitoBean(types = SessionRevalidator.class)
 class HealthControllerTest {
 
     @Autowired
