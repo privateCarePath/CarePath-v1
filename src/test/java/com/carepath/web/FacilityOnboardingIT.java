@@ -99,6 +99,21 @@ class FacilityOnboardingIT extends IntegrationTest {
                 Integer.class, email)).isEqualTo(2);
     }
 
+    /** D14: the platform admin receives the first admin's invite link once, in the 201. */
+    @Test
+    void onboard_returnsInviteUrlOnce() throws Exception {
+        JsonNode body = json(onboard("Invited", uniqueEmail())
+                .andExpect(status().isCreated())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Cache-Control", org.hamcrest.Matchers.containsString("no-store"))));
+        long facilityId = body.get("facility_id").asLong();
+
+        assertThat(body.get("invite_url").asText()).matches("^https://app\\.carepath\\.test/invite#token=[A-Za-z0-9_-]{43}$");
+        assertThat(body.get("expires_at").asText()).isNotBlank();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM invite_token WHERE facility_id = ? AND used_at IS NULL",
+                Integer.class, facilityId)).isEqualTo(1);
+    }
+
     @Test
     void onboard_failureLeavesNothing() throws Exception {
         String name = "Doomed " + UUID.randomUUID();

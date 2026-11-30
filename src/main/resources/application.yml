@@ -81,6 +81,10 @@ server:
     include-binding-errors: never
 
 carepath:
+  app:
+    # The frontend's origin; invite links are {base-url}/invite#token=... (D14).
+    # Required, and https outside dev/test.
+    base-url: ${APP_BASE_URL:}
   # The platform admin seeded on startup (PlatformAdminSeeder), once per email.
   # The password is a required secret (min 12): no working default.
   platform-admin:
@@ -98,6 +102,8 @@ carepath:
       ttl: ${JWT_TTL:PT15M}
       # Refresh-token lifetime (AUTH-R23).
       refresh-ttl: ${JWT_REFRESH_TTL:P30D}
+    # How long an invite link stays valid (D14).
+    invite-ttl: ${INVITE_TTL:PT72H}
     national-id-pepper: ${NATIONAL_ID_PEPPER:}
     national-id-encryption-key: ${NATIONAL_ID_ENCRYPTION_KEY:}
     rate-limit:

@@ -11,6 +11,8 @@ spring:
     enabled: true
 
 carepath:
+  app:
+    base-url: http://localhost:5173
   platform-admin:
     email: platform-admin@carepath.local
     password: dev-only-platform-admin-password-change-me

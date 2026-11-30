@@ -29,6 +29,17 @@ public class CarePathSecurityProperties {
 
     private final Lockout lockout = new Lockout();
 
+    /** How long an invite link stays valid ({@code INVITE_TTL}, D14: 72 hours). */
+    private Duration inviteTtl = Duration.ofHours(72);
+
+    public Duration getInviteTtl() {
+        return inviteTtl;
+    }
+
+    public void setInviteTtl(Duration inviteTtl) {
+        this.inviteTtl = inviteTtl;
+    }
+
     public Lockout getLockout() {
         return lockout;
     }

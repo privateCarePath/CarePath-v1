@@ -30,7 +30,7 @@ class AuthServiceLoginTimingTest {
     void setUp() {
         when(encoder.encode(anyString())).thenReturn("$2a$10$dummy");
         when(attempts.staffKey(any(Long.class), anyString())).thenReturn("k");
-        auth = new AuthService(users, null, encoder, attempts, null, null, null, null);
+        auth = new AuthService(users, null, encoder, attempts, null, null, null, null, null, null);
     }
 
     @Test

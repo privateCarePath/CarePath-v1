@@ -3,7 +3,13 @@ package com.carepath.service;
 import java.util.Set;
 import java.util.UUID;
 
+import java.time.OffsetDateTime;
+
 import com.carepath.domain.AppUser;
+import com.carepath.domain.InviteToken;
+import com.carepath.repository.InviteTokenRepository;
+import com.carepath.repository.StaffRoleRepository;
+import com.carepath.security.Tokens;
 import com.carepath.domain.StaffType;
 import com.carepath.repository.AppUserRepository;
 import com.carepath.repository.FacilityRepository;
@@ -42,11 +48,14 @@ public class AuthService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokens;
     private final SessionStates sessionStates;
+    private final InviteTokenRepository invites;
+    private final StaffRoleRepository staffRoles;
     private final String dummyHash;
 
     public AuthService(AppUserRepository users, FacilityRepository facilities, PasswordEncoder passwordEncoder,
                        LoginAttemptService loginAttempts, StaffAuthorityService staffAuthority, JwtService jwtService,
-                       RefreshTokenService refreshTokens, SessionStates sessionStates) {
+                       RefreshTokenService refreshTokens, SessionStates sessionStates,
+                       InviteTokenRepository invites, StaffRoleRepository staffRoles) {
         this.users = users;
         this.facilities = facilities;
         this.passwordEncoder = passwordEncoder;
@@ -55,6 +64,8 @@ public class AuthService {
         this.jwtService = jwtService;
         this.refreshTokens = refreshTokens;
         this.sessionStates = sessionStates;
+        this.invites = invites;
+        this.staffRoles = staffRoles;
         this.dummyHash = passwordEncoder.encode("no-such-account-" + UUID.randomUUID());
     }
 
@@ -81,6 +92,44 @@ public class AuthService {
             throw new DomainException(DomainError.FACILITY_NOT_VERIFIED);
         }
         return session(user, DomainError.INVALID_CREDENTIALS);
+    }
+
+    /**
+     * Accepts an invite (AUTH-R12…R15).
+     *
+     * <ol>
+     *   <li>Find the invite by hash and use it with one conditional UPDATE (open,
+     *       not superseded, not expired). Nothing changed: 400 INVITE_INVALID,
+     *       the same answer for every reason.</li>
+     *   <li>The facility must be VERIFIED, else 403 and the whole transaction,
+     *       claim included, rolls back: the link still works once it is.</li>
+     *   <li>Under the invite's facility: set the password, activate the credential,
+     *       and move its PENDING grants to ACTIVE with one conditional UPDATE.</li>
+     * </ol>
+     * Returns the same body as login, and drops any cached session state after
+     * commit (a re-invited user starts clean).
+     */
+    @Transactional
+    public IssuedSession<AuthResponse> acceptInvite(String rawToken, String rawPassword) {
+        String hash = Tokens.sha256Hex(rawToken);
+        if (invites.claim(hash, OffsetDateTime.now()) != 1) {
+            throw new DomainException(DomainError.INVITE_INVALID);
+        }
+        InviteToken invite = invites.findByTokenHash(hash).orElseThrow(() -> new DomainException(DomainError.INVITE_INVALID));
+        long facilityId = invite.getFacilityId();
+        if (!facilities.findById(facilityId).map(f -> f.isVerified()).orElse(false)) {
+            throw new DomainException(DomainError.FACILITY_NOT_VERIFIED);
+        }
+        AppUser user;
+        try (var scope = TenantScope.bind(facilityId)) {
+            user = users.findById(invite.getUserId()).orElseThrow(() -> new DomainException(DomainError.INVITE_INVALID));
+            user.setPasswordHash(passwordEncoder.encode(rawPassword));
+            user.setActive(true);
+            user = users.save(user);
+        }
+        staffRoles.activatePending(user.getId(), facilityId);
+        sessionStates.evictStaffAfterCommit(user.getId());
+        return session(user, DomainError.INVITE_INVALID);
     }
 
     /** Issues the access token and refresh token for a credential with at least one ACTIVE grant. */

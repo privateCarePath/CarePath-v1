@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** A clinic admin's staff routes. Tenant from the principal. Approve/reject are not ported (D11). */
+/** A clinic admin's staff routes. Tenant from the principal. Approve/reject are not ported (D11); cancel is new (A2). */
 @RestController
 @RequestMapping("/api/v1/clinic/staff")
 public class ClinicStaffController {
@@ -46,6 +46,13 @@ public class ClinicStaffController {
     public ResponseEntity<Void> revoke(@PathVariable("roleId") long roleId,
                                        @Valid @RequestBody RevokeStaffRequest request) {
         clinicStaffService.revoke(roleId, request.reason());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/{roleId}/cancel")
+    public ResponseEntity<Void> cancel(@PathVariable("roleId") long roleId) {
+        clinicStaffService.cancel(roleId);
         return ResponseEntity.noContent().build();
     }
 }

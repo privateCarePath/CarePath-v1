@@ -519,8 +519,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll()
+                        // A2: invite acceptance (the token in the body is the credential).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/accept-invite").permitAll()
                         // A2, later tasks:
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/accept-invite").permitAll()
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/facilities/search").permitAll()
                         // A4 (PORT-CHECKLIST 4):
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/persons/preview").permitAll()

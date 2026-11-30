@@ -8,6 +8,7 @@ import com.carepath.security.RefreshCookie;
 import com.carepath.service.AuthService;
 import com.carepath.service.IssuedSession;
 import com.carepath.service.RefreshTokenService;
+import com.carepath.web.dto.AcceptInviteRequest;
 import com.carepath.web.dto.AuthResponse;
 import com.carepath.web.dto.LoginRequest;
 import com.carepath.web.dto.TokenPairResponse;
@@ -44,6 +45,11 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return withRefreshCookie(authService.login(request));
+    }
+
+    @PostMapping("/accept-invite")
+    public ResponseEntity<AuthResponse> acceptInvite(@Valid @RequestBody AcceptInviteRequest request) {
+        return withRefreshCookie(authService.acceptInvite(request.token(), request.password()));
     }
 
     @PostMapping("/refresh")

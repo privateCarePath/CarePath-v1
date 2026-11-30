@@ -26,7 +26,13 @@ public enum DomainError {
     /** Same message for PENDING, REJECTED and SUSPENDED (AUTH-R10). */
     FACILITY_NOT_VERIFIED(HttpStatus.FORBIDDEN,
             "This facility has not yet been verified. Please wait for review to complete before signing in."),
-    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Invalid or expired refresh token");
+    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Invalid or expired refresh token"),
+    /** Unknown, used, superseded and expired invites all look the same. */
+    INVITE_INVALID(HttpStatus.BAD_REQUEST, "This invite link is invalid or has expired"),
+    EMAIL_TAKEN(HttpStatus.CONFLICT, "A user with this email already exists in this facility"),
+    USER_ALREADY_ACTIVE(HttpStatus.CONFLICT, "This user has already accepted an invite"),
+    STAFF_ROLE_NOT_PENDING(HttpStatus.CONFLICT, "This staff role is not a pending invite"),
+    DOCTOR_SPECIALTY_REQUIRED(HttpStatus.BAD_REQUEST, "A doctor needs a specialty");
 
     private final HttpStatus status;
     private final String message;

@@ -137,7 +137,7 @@ class RequiredSecretsEnvironmentPostProcessorTest {
                 .satisfies(ex -> assertThat(ex.getMessage())
                         .contains("JWT_SECRET", "NATIONAL_ID_PEPPER", "NATIONAL_ID_ENCRYPTION_KEY",
                                 "DB_PASSWORD", "MANAGEMENT_PASSWORD", "REDIS_PASSWORD", "RATE_LIMIT_KEY_SECRET",
-                                "PLATFORM_ADMIN_PASSWORD")
+                                "PLATFORM_ADMIN_PASSWORD", "APP_BASE_URL")
                         .doesNotContain("ID_DOC_"));
     }
 
@@ -180,6 +180,17 @@ class RequiredSecretsEnvironmentPostProcessorTest {
                 .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain(name + " ("));
     }
 
+    /** D14: invite links must not travel over http outside dev/test. */
+    @Test
+    void appBaseUrlMustBeHttps() throws Exception {
+        java.util.Map<String, Object> env = new HashMap<>(ENV_VARS);
+        env.put("APP_BASE_URL", "http://app.example.test");
+        StandardEnvironment environment = baseYmlWith(env);
+        assertThatThrownBy(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining("APP_BASE_URL (carepath.app.base-url) must start with https://");
+    }
+
     @Test
     void thePlatformAdminDevDefaultIsRejected() {
         MockEnvironment environment = new MockEnvironment()
@@ -197,7 +208,8 @@ class RequiredSecretsEnvironmentPostProcessorTest {
             "MANAGEMENT_PASSWORD", "env-management-password",
             "REDIS_PASSWORD", "env-redis-password",
             "RATE_LIMIT_KEY_SECRET", "env-rate-limit-key-secret-0123456789-abcdef",
-            "PLATFORM_ADMIN_PASSWORD", "env-platform-admin-password");
+            "PLATFORM_ADMIN_PASSWORD", "env-platform-admin-password",
+            "APP_BASE_URL", "https://app.example.test");
 
     /** application.yml resolved against the given env vars, as a real environment would see it. */
     private static StandardEnvironment baseYmlWith(Map<String, Object> envVars) throws Exception {

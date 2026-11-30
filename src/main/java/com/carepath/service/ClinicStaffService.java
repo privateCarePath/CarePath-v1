@@ -38,19 +38,40 @@ public class ClinicStaffService {
     private final EmailNotifier emailNotifier;
     private final NotificationDispatcher notifications;
     private final SessionStates sessionStates;
+    private final InviteService invites;
 
     public ClinicStaffService(StaffRoleRepository staffRoles,
                               PersonRepository persons,
                               FacilityRepository facilities,
                               EmailNotifier emailNotifier,
                               NotificationDispatcher notifications,
-                              SessionStates sessionStates) {
+                              SessionStates sessionStates,
+                              InviteService invites) {
         this.staffRoles = staffRoles;
         this.persons = persons;
         this.facilities = facilities;
         this.emailNotifier = emailNotifier;
         this.notifications = notifications;
         this.sessionStates = sessionStates;
+        this.invites = invites;
+    }
+
+    /**
+     * Cancels an invite not yet accepted: PENDING → REJECTED ("invite cancelled"),
+     * and its link stops working (A1 carry R10). A grant that isn't PENDING is 409;
+     * another clinic's is 404. No session eviction: a PENDING grant never authorizes.
+     */
+    @Transactional
+    public void cancel(long roleId) {
+        long clinicId = CurrentStaff.clinicId();
+        StaffRole grant = staffRoles.findByIdAndClinicId(roleId, clinicId)
+                .orElseThrow(() -> new DomainException(DomainError.STAFF_ROLE_NOT_FOUND));
+        if (staffRoles.cancelPending(grant.getId(), clinicId) == 0) {
+            throw new DomainException(DomainError.STAFF_ROLE_NOT_PENDING);
+        }
+        if (grant.getAppUserId() != null) {
+            invites.supersede(grant.getAppUserId());
+        }
     }
 
     @Transactional(readOnly = true)

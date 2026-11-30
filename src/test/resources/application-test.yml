@@ -13,6 +13,8 @@ spring:
       password: test-redis-password
 
 carepath:
+  app:
+    base-url: https://app.carepath.test
   platform-admin:
     email: platform-admin@carepath.test
     password: test-platform-admin-password

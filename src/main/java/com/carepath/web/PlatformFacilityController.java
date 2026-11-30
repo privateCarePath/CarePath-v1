@@ -13,6 +13,7 @@ import com.carepath.web.dto.OnboardFacilityResponse;
 import com.carepath.web.dto.RejectFacilityRequest;
 import com.carepath.web.dto.SuspendFacilityRequest;
 
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -50,9 +51,11 @@ public class PlatformFacilityController {
     @PostMapping
     public ResponseEntity<OnboardFacilityResponse> onboard(@Valid @RequestBody OnboardFacilityRequest request,
                                                            @AuthenticationPrincipal PlatformAdminPrincipal admin) {
-        var facility = platformAdminService.onboard(request, admin.platformAdminId());
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new OnboardFacilityResponse(facility.getId(), facility.getVerificationStatus()));
+        var onboarded = platformAdminService.onboard(request, admin.platformAdminId());
+        var facility = onboarded.facility();
+        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
+                .body(new OnboardFacilityResponse(facility.getId(), facility.getVerificationStatus(),
+                        onboarded.invite().inviteUrl(), onboarded.invite().expiresAt()));
     }
 
     @PreAuthorize("hasRole('PLATFORM_ADMIN')")

@@ -1,0 +1,68 @@
+package com.carepath.service;
+
+import java.time.OffsetDateTime;
+
+import com.carepath.config.AppProperties;
+import com.carepath.domain.InviteToken;
+import com.carepath.repository.InviteTokenRepository;
+import com.carepath.security.CarePathSecurityProperties;
+import com.carepath.security.Tokens;
+
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Issues invites (D14). There is no email provider: the link goes back to the
+ * inviting admin once, and {@link EmailNotifier#sendInvite} is called so a real
+ * provider can deliver it later. The link carries the token in the URL
+ * <em>fragment</em>, which browsers never send to a server (AUTH-R14); only its
+ * SHA-256 is stored, and issuing a new invite closes the user's previous one.
+ */
+@Service
+@EnableConfigurationProperties(AppProperties.class)
+public class InviteService {
+
+    private final InviteTokenRepository invites;
+    private final CarePathSecurityProperties security;
+    private final AppProperties app;
+    private final EmailNotifier emailNotifier;
+    private final NotificationDispatcher notifications;
+
+    public InviteService(InviteTokenRepository invites, CarePathSecurityProperties security, AppProperties app,
+                         EmailNotifier emailNotifier, NotificationDispatcher notifications) {
+        this.invites = invites;
+        this.security = security;
+        this.app = app;
+        this.emailNotifier = emailNotifier;
+        this.notifications = notifications;
+    }
+
+    @Transactional
+    public IssuedInvite issue(long facilityId, long userId) {
+        OffsetDateTime now = OffsetDateTime.now();
+        invites.supersedeOpen(userId, now);
+        String raw = Tokens.newOpaqueToken();
+        InviteToken invite = new InviteToken();
+        invite.setFacilityId(facilityId);
+        invite.setUserId(userId);
+        invite.setTokenHash(Tokens.sha256Hex(raw));
+        invite.setExpiresAt(now.plus(security.getInviteTtl()));
+        invites.save(invite);
+
+        String url = stripTrailingSlash(app.getBaseUrl()) + "/invite#token=" + raw;
+        notifications.afterCommit("staff invite for user #" + userId,
+                () -> emailNotifier.sendInvite(userId, facilityId, url));
+        return new IssuedInvite(url, invite.getExpiresAt());
+    }
+
+    /** Closes the user's open invite (cancel). */
+    @Transactional
+    public void supersede(long userId) {
+        invites.supersedeOpen(userId, OffsetDateTime.now());
+    }
+
+    private static String stripTrailingSlash(String url) {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+}
