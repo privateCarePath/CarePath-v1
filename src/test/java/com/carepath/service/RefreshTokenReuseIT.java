@@ -1,0 +1,106 @@
+package com.carepath.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import com.carepath.domain.StaffType;
+import com.carepath.support.IntegrationTest;
+import com.carepath.support.StaffFixtures;
+import com.carepath.support.StaffFixtures.Member;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** AUTH-R19/R20 and review focus 2: rotation, replay detection, and the race between two refreshes. */
+class RefreshTokenReuseIT extends IntegrationTest {
+
+    @Autowired
+    private RefreshTokenService refreshTokens;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private Member member() {
+        StaffFixtures staff = new StaffFixtures(jdbc);
+        return staff.active(staff.verifiedClinic(), StaffType.NURSE);
+    }
+
+    @Test
+    void aReplayedToken_isRefused_andTheRevocationOfTheWholeFamilySurvivesTheRefusal() {
+        Member nurse = member();
+        String first = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId());
+        String second = refreshTokens.refresh(first).refreshToken();   // rotate: first is now used
+
+        assertThatThrownBy(() -> refreshTokens.refresh(first)).isInstanceOf(InvalidRefreshTokenException.class);
+
+        // The replay revoked every token of the user, including the live one, and stayed revoked.
+        assertThat(openTokens(nurse.userId())).isZero();
+        assertThatThrownBy(() -> refreshTokens.refresh(second)).isInstanceOf(InvalidRefreshTokenException.class);
+    }
+
+    @Test
+    void concurrentRefresh_oneWins_familyRevoked() throws Exception {
+        Member nurse = member();
+        String token = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId());
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        List<Future<Boolean>> outcomes = new ArrayList<>();
+        try {
+            for (int i = 0; i < 2; i++) {
+                outcomes.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        refreshTokens.refresh(token);
+                        return true;
+                    } catch (InvalidRefreshTokenException refused) {
+                        return false;
+                    }
+                }));
+            }
+            start.countDown();
+            int wins = 0;
+            for (Future<Boolean> outcome : outcomes) {
+                wins += outcome.get(30, TimeUnit.SECONDS) ? 1 : 0;
+            }
+            assertThat(wins).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(openTokens(nurse.userId())).as("the loser revoked the whole family").isZero();
+    }
+
+    @Test
+    void anExpiredToken_isRefused_withoutRevokingTheFamily() {
+        Member nurse = member();
+        String live = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId());
+        String expired = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId());
+        jdbc.update("UPDATE refresh_token SET expires_at = now() - interval '1 second' WHERE token_hash = ?",
+                com.carepath.security.Tokens.sha256Hex(expired));
+
+        assertThatThrownBy(() -> refreshTokens.refresh(expired)).isInstanceOf(InvalidRefreshTokenException.class);
+        assertThat(refreshTokens.refresh(live).refreshToken()).isNotBlank();
+    }
+
+    @Test
+    void onlyTheHashIsStored() {
+        Member nurse = member();
+        String token = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId());
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_token WHERE token_hash = ?", Integer.class, token))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_token WHERE token_hash = ?", Integer.class,
+                com.carepath.security.Tokens.sha256Hex(token))).isEqualTo(1);
+    }
+
+    private int openTokens(long userId) {
+        return jdbc.queryForObject("SELECT count(*) FROM refresh_token WHERE user_id = ? AND revoked_at IS NULL "
+                + "AND used_at IS NULL", Integer.class, userId);
+    }
+}

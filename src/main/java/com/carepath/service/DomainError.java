@@ -20,7 +20,13 @@ public enum DomainError {
     STAFF_ROLE_NOT_FOUND(HttpStatus.NOT_FOUND, "No such staff role"),
     STAFF_ROLE_NOT_ACTIVE(HttpStatus.CONFLICT, "This staff role is not active"),
     LAST_ADMIN(HttpStatus.CONFLICT, "A clinic must keep at least one active administrator"),
-    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "No such user");
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "No such user"),
+    /** One answer for unknown email, wrong password, inactive credential and no ACTIVE grant (AUTH-R9, R11). */
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid email or password"),
+    /** Same message for PENDING, REJECTED and SUSPENDED (AUTH-R10). */
+    FACILITY_NOT_VERIFIED(HttpStatus.FORBIDDEN,
+            "This facility has not yet been verified. Please wait for review to complete before signing in."),
+    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Invalid or expired refresh token");
 
     private final HttpStatus status;
     private final String message;

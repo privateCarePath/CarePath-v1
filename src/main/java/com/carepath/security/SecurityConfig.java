@@ -515,11 +515,12 @@ public class SecurityConfig {
                         // ---- Legacy public entries, NOT active in A0 ----
                         // Each returns with its controller; restore the line (and the
                         // matching AuthorizationCoverageTest.PUBLIC_ENDPOINTS entry) then.
-                        // A2 (PORT-CHECKLIST 1.1, staff auth and facility search):
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                        // A2 (PORT-CHECKLIST 1.1): staff sign-in, refresh and logout.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll()
+                        // A2, later tasks:
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/accept-invite").permitAll()
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll()
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/facilities/search").permitAll()
                         // A4 (PORT-CHECKLIST 4):
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/persons/preview").permitAll()
