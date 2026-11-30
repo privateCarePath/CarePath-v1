@@ -81,6 +81,11 @@ server:
     include-binding-errors: never
 
 carepath:
+  # The platform admin seeded on startup (PlatformAdminSeeder), once per email.
+  # The password is a required secret (min 12): no working default.
+  platform-admin:
+    email: ${PLATFORM_ADMIN_EMAIL:}
+    password: ${PLATFORM_ADMIN_PASSWORD:}
   # Credentials for the non-health Actuator endpoints. Secret: no working default.
   actuator:
     username: ${MANAGEMENT_USERNAME:carepath-monitor}

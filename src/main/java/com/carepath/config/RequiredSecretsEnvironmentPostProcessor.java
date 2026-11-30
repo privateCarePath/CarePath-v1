@@ -86,7 +86,11 @@ public class RequiredSecretsEnvironmentPostProcessor implements EnvironmentPostP
                 // Keys the rate-limit buckets (HMAC), so a guessable value would let
                 // an attacker predict or collide bucket keys.
                 new RequiredSecrets.Secret("RATE_LIMIT_KEY_SECRET (carepath.security.rate-limit.key-secret)",
-                        environment.getProperty("carepath.security.rate-limit.key-secret"), 32)));
+                        environment.getProperty("carepath.security.rate-limit.key-secret"), 32),
+                // The seeded platform admin's password (A1). The dev default is
+                // rejected like every other committed value.
+                new RequiredSecrets.Secret("PLATFORM_ADMIN_PASSWORD (carepath.platform-admin.password)",
+                        environment.getProperty("carepath.platform-admin.password"), 12)));
 
         RequiredSecrets.validate(secrets);
     }

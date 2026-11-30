@@ -1,4 +1,4 @@
-# Test profile: non-default, valid-length values for all A0 secrets. The
+# Test profile: non-default, valid-length values for all A1 secrets. The
 # property names are the ones RequiredSecretsEnvironmentPostProcessor reads.
 spring:
   flyway:
@@ -13,6 +13,9 @@ spring:
       password: test-redis-password
 
 carepath:
+  platform-admin:
+    email: platform-admin@carepath.test
+    password: test-platform-admin-password
   actuator:
     password: test-management-password
   security:
