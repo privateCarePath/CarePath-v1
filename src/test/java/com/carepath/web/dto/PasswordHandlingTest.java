@@ -22,7 +22,8 @@ class PasswordHandlingTest {
     void noPasswordBearingRequest_printsThePasswordOrAToken() {
         List<Object> requests = List.of(
                 new LoginRequest("a@example.com", SECRET, 1L),
-                new AcceptInviteRequest("invite-token-value", SECRET));
+                new AcceptInviteRequest("invite-token-value", SECRET),
+                new PlatformAdminLoginRequest("a@example.com", SECRET));
 
         assertThat(requests).allSatisfy(request -> assertThat(request.toString())
                 .doesNotContain(SECRET)

@@ -433,8 +433,8 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
-                        // A0: no platform login yet. Legacy entry, restored in A2 (§1.1):
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/login").permitAll()
+                        // A2 (§1.1): platform sign-in, the realm's one public route.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/login").permitAll()
                         // Every other platform-admin endpoint requires the role. A staff
                         // or patient token is authenticated but lacks ROLE_PLATFORM_ADMIN,
                         // so it is rejected.
