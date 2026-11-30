@@ -96,6 +96,12 @@ public class RequiredSecretsEnvironmentPostProcessor implements EnvironmentPostP
                         environment.getProperty("carepath.app.base-url"), 1)));
 
 
+        // Turnstile (AUTH-R24): its secret is required only when the challenge is on.
+        if (Boolean.parseBoolean(environment.getProperty("carepath.security.turnstile.enabled", "false"))) {
+            secrets.add(new RequiredSecrets.Secret("TURNSTILE_SECRET_KEY (carepath.security.turnstile.secret-key)",
+                    environment.getProperty("carepath.security.turnstile.secret-key"), 1));
+        }
+
         RequiredSecrets.validate(secrets);
         // An invite link over http would expose its token to anything on the path.
         String baseUrl = environment.getProperty("carepath.app.base-url");

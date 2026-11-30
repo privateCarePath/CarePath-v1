@@ -127,12 +127,13 @@ carepath:
       # browser origin allowed"; dev and each real environment set this explicitly.
       allowed-origins: ${CORS_ALLOWED_ORIGINS:}
     turnstile:
-      # Cloudflare Turnstile on the public auth forms. In A0 this only admits
-      # https://challenges.cloudflare.com to the SPA shell's CSP (script-src and
-      # frame-src) so the widget can load; token verification (TurnstileFilter,
-      # TURNSTILE_SECRET_KEY) arrives in A2 behind the same switch. Turn it on only
-      # with a frontend built with VITE_TURNSTILE_SITE_KEY.
+      # Cloudflare Turnstile on the public auth forms (AUTH-R24). The switch admits
+      # https://challenges.cloudflare.com to the SPA shell's CSP and turns on
+      # TurnstileFilter, which verifies X-Turnstile-Token on staff login, platform
+      # login and invite acceptance. When on, TURNSTILE_SECRET_KEY is required.
+      # Turn it on only with a frontend built with VITE_TURNSTILE_SITE_KEY.
       enabled: ${TURNSTILE_ENABLED:false}
+      secret-key: ${TURNSTILE_SECRET_KEY:}
     cloudflare:
       # Set CLOUDFLARE_ENABLED=true when Cloudflare proxies traffic to this app
       # (directly, or through the nginx in deploy/). Per-IP rate limits are then

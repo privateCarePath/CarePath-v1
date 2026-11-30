@@ -171,6 +171,52 @@ public class CarePathSecurityProperties {
         /** Off by default: the widget's origin is not admitted unless Turnstile is in use. */
         private boolean enabled = false;
 
+        /** {@code TURNSTILE_SECRET_KEY}: required when enabled (Cloudflare's test secrets rejected). */
+        private String secretKey;
+
+        /** Hostnames a passing token may come from; empty means any. */
+        private List<String> allowedHostnames = new ArrayList<>();
+
+        private String verifyUrl = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+        private Duration timeout = Duration.ofSeconds(5);
+
+        public String getSecretKey() {
+            return secretKey;
+        }
+
+        public void setSecretKey(String secretKey) {
+            this.secretKey = secretKey;
+        }
+
+        public List<String> getAllowedHostnames() {
+            return allowedHostnames;
+        }
+
+        public void setAllowedHostnames(List<String> allowedHostnames) {
+            this.allowedHostnames = allowedHostnames == null ? new ArrayList<>()
+                    : allowedHostnames.stream()
+                            .filter(host -> host != null && !host.isBlank())
+                            .map(String::trim)
+                            .toList();
+        }
+
+        public String getVerifyUrl() {
+            return verifyUrl;
+        }
+
+        public void setVerifyUrl(String verifyUrl) {
+            this.verifyUrl = verifyUrl;
+        }
+
+        public Duration getTimeout() {
+            return timeout;
+        }
+
+        public void setTimeout(Duration timeout) {
+            this.timeout = timeout;
+        }
+
         public boolean isEnabled() {
             return enabled;
         }

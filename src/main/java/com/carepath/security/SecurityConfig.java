@@ -269,9 +269,8 @@ public class SecurityConfig {
         configuration.setAllowedMethods(List.of("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"));
         // X-Turnstile-Token: the bot-check token on the public sign-in/sign-up forms
         // (TurnstileFilter). Without it here a cross-origin frontend's preflight fails.
-        // TurnstileFilter.TOKEN_HEADER is a literal in A0 because the filter returns in A2.
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Correlation-Id",
-                "X-Turnstile-Token"));
+                TurnstileFilter.TOKEN_HEADER));
         // Let a browser client read back the correlation id so a user-reported
         // problem can be tied to the exact server-side request.
         configuration.setExposedHeaders(List.of("X-Correlation-Id", "Retry-After"));
@@ -409,6 +408,8 @@ public class SecurityConfig {
     public SecurityFilterChain platformAdminSecurityFilterChain(HttpSecurity http,
                                                         SessionRevalidator sessionRevalidator,
                                                         RateLimitPolicy rateLimitPolicy,
+                                                        TurnstileVerifier turnstileVerifier,
+                                                        CarePathSecurityProperties securityProperties,
                                                         ObjectMapper objectMapper,
                                                                  JwtService jwtService,
                                                                  AuthenticationEntryPoint entryPoint,
@@ -449,8 +450,7 @@ public class SecurityConfig {
         http.addFilterAfter(new SessionRevalidationFilter(sessionRevalidator, objectMapper),
                 JwtAuthenticationFilter.class);
         http.addFilterAfter(new RateLimitFilter(rateLimitPolicy, objectMapper), SessionRevalidationFilter.class);
-                // A2 restores, after the rate-limit filter:
-                //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)
+        http.addFilterAfter(turnstileFilter(securityProperties, turnstileVerifier, objectMapper), RateLimitFilter.class);
         applyCommonHardening(http);
         return http.build();
     }
@@ -466,6 +466,8 @@ public class SecurityConfig {
     public SecurityFilterChain staffSecurityFilterChain(HttpSecurity http,
                                                         SessionRevalidator sessionRevalidator,
                                                         RateLimitPolicy rateLimitPolicy,
+                                                        TurnstileVerifier turnstileVerifier,
+                                                        CarePathSecurityProperties securityProperties,
                                                         ObjectMapper objectMapper,
                                                         JwtService jwtService,
                                                         AuthenticationEntryPoint entryPoint,
@@ -569,8 +571,7 @@ public class SecurityConfig {
         http.addFilterAfter(new SessionRevalidationFilter(sessionRevalidator, objectMapper),
                 JwtAuthenticationFilter.class);
         http.addFilterAfter(new RateLimitFilter(rateLimitPolicy, objectMapper), SessionRevalidationFilter.class);
-                // A2 restores, after the rate-limit filter:
-                //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)
+        http.addFilterAfter(turnstileFilter(securityProperties, turnstileVerifier, objectMapper), RateLimitFilter.class);
         applyCommonHardening(http);
         return http.build();
     }
@@ -616,6 +617,17 @@ public class SecurityConfig {
                 .cacheControl(Customizer.withDefaults()));
     }
 
-    // REMOVED in A0 (A2 restores): the TurnstileVerifier bean, turnstileFilter(),
-    // clientAddressResolver(), rateLimitFilter() and limiter() helpers.
+    @Bean
+    public TurnstileVerifier turnstileVerifier(CarePathSecurityProperties properties, ObjectMapper objectMapper) {
+        return new SiteverifyTurnstileVerifier(properties.getTurnstile(), objectMapper);
+    }
+
+    private static TurnstileFilter turnstileFilter(CarePathSecurityProperties properties, TurnstileVerifier verifier,
+                                                   ObjectMapper objectMapper) {
+        // Built from properties rather than injected: the WebMvcTest slices import this
+        // class alone, without RateLimitConfig's ClientAddressResolver bean.
+        ClientAddressResolver clientAddresses = new ClientAddressResolver(properties.getCloudflare().isEnabled(),
+                properties.getCloudflare().getIpRanges());
+        return new TurnstileFilter(verifier, clientAddresses, objectMapper, properties.getTurnstile().isEnabled());
+    }
 }

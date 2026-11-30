@@ -240,6 +240,30 @@ class RequiredSecretsEnvironmentPostProcessorTest {
         }
     }
 
+    /** AUTH-R24: the Turnstile secret is required exactly when the challenge is on; test secrets are rejected. */
+    @Test
+    void turnstileSecret_isRequiredOnlyWhenEnabled() throws Exception {
+        assertThatCode(() -> processor.postProcessEnvironment(baseYmlWith(ENV_VARS), new SpringApplication()))
+                .doesNotThrowAnyException();
+
+        Map<String, Object> on = new HashMap<>(ENV_VARS);
+        on.put("TURNSTILE_ENABLED", "true");
+        StandardEnvironment missing = baseYmlWith(on);
+        assertThatThrownBy(() -> processor.postProcessEnvironment(missing, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining("TURNSTILE_SECRET_KEY");
+
+        on.put("TURNSTILE_SECRET_KEY", "1x0000000000000000000000000000000AA");
+        StandardEnvironment testSecret = baseYmlWith(on);
+        assertThatThrownBy(() -> processor.postProcessEnvironment(testSecret, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining("development-only default");
+
+        on.put("TURNSTILE_SECRET_KEY", "0x4AAAAAAA-a-real-looking-secret");
+        StandardEnvironment real = baseYmlWith(on);
+        assertThatCode(() -> processor.postProcessEnvironment(real, new SpringApplication())).doesNotThrowAnyException();
+    }
+
     @Test
     void turnstileIsNotInTheA0List() {
         MockEnvironment environment = new MockEnvironment();
