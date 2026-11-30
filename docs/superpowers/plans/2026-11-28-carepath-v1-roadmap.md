@@ -22,6 +22,9 @@
 | D11 | **No approve/reject queue in Beta** (2026-11-29). Every PENDING grant comes from an invite, and accepting it activates the grant. Revoke stays. | Closes Unknown #13. STF-R4 isn't ported. |
 | D12 | **Out-of-scope legacy columns are dropped** (2026-11-29): `app_user.role`, `app_user.license_number`, `staff_role.syndicate_number`, `staff_role.id_document_id`, and the `LAB_TECHNICIAN`, `RADIOLOGIST` and `BILLING_OFFICER` staff types. | Closes Unknown #14 for A1's tables. |
 | D13 | **Onboarding never matches a person by email** (2026-11-30). Each onboarding creates a new `person`; the same human at two clinics stays two persons until A4 resolves identity by national ID. | A wrong split misses a cross-reference; a wrong merge would leak another person's grants. |
+| D14 | **Invites last 72 hours and are delivered by hand** (2026-11-30). The inviting admin receives `{APP_BASE_URL}/invite#token=…` once, with `Cache-Control: no-store`; only the hash is stored; a new invite supersedes the old one. | Closes Unknown #8. AUTH-R14 changes. |
+| D15 | **Password reset is deferred** (2026-11-30). No email provider yet; a staff member who forgets a password is re-invited. | Closes Unknown #9. AUTH-R16…R18 wait for an email provider. |
+| D16 | **Portal auth moves to A7** (2026-11-30). A2 ships the staff and platform realms; portal register, login and refresh ship with `patient_account`. | A2 scope. |
 
 ## Track A — Port (closed Beta)
 
@@ -31,7 +34,7 @@ Each phase is its own plan file. A phase is done when every `[ ]` row for its ar
 |---|---|---|---|
 | **A0 Foundation** | Skeleton, CI, secrets, Security §3 (chains, headers, coverage, error shape), Tenant §2, `ClientAddressResolver` (AUTH-R5), Redis limiter, ShedLock | — | none. **Plan: `2026-11-28-phase-a0-foundation.md`** |
 | A1 Facility + staff core | §5 (facility, department, app_user, staff_role, platform admin), `person` (D9), `FacilityVerificationFilter` + `FacilityVerificationGateIT` (13), `PLATFORM_ADMIN_PASSWORD` secret. **Plan: `2026-11-29-phase-a1-facility-staff.md`** | A0 | none (Unknowns #5, #13, #14, #15 closed by D9–D12) |
-| A2 Auth | §1. Wire the JWT, session-revalidation, `RateLimitFilter` (full bucket table) and Turnstile filters, plus the conditional `TURNSTILE_SECRET_KEY` | A1 | ~~Unknown #7~~ (closed by D8). Unknown #8: invite TTL and delivery. Unknown #9: whether password reset ships without an email provider. |
+| A2 Auth | §1, staff and platform realms (D16). Wire the JWT, session-revalidation, `RateLimitFilter` and Turnstile filters, plus the conditional `TURNSTILE_SECRET_KEY`. **Plan: `2026-11-30-phase-a2-auth.md`** | A1 | none (Unknowns #8, #9 closed by D14, D15) |
 | A3 Audit / access_log | §6 | A1 | Unknown #19: audit commit ordering. Write the test first. |
 | A4 Identity | §4 (minus the `person` table and national-ID crypto, which moved to A1 by D9) + SEC-R11 PHI log masking | A2, A3 | Unknown #16: `EMERGENCY_UNIDENTIFIED`. Unknown #2: clinical facts (allergies). |
 | A5 Visits | §7 | A4 | Unknown #17: whether the idempotency layer ships. |
