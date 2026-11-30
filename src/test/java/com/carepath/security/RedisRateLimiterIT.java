@@ -154,8 +154,8 @@ class RedisRateLimiterIT extends IntegrationTest {
                 java.util.function.Supplier<LettuceBasedProxyManager<String>> lazy = () ->
                         RateLimitConfig.proxyManager(RateLimitConfig.connect(client), Duration.ofSeconds(1));
                 String bucket = "it-cold-" + UUID.randomUUID();
-                RateLimiter closed = new RedisRateLimiter(lazy, bucket, 5, Duration.ofMinutes(1), FailMode.CLOSED);
-                RateLimiter open = new RedisRateLimiter(lazy, bucket + "-open", 5, Duration.ofMinutes(1),
+                RateLimiter closed = new RedisRateLimiter(lazy, Duration.ofSeconds(2), bucket, 5, Duration.ofMinutes(1), FailMode.CLOSED);
+                RateLimiter open = new RedisRateLimiter(lazy, Duration.ofSeconds(2), bucket + "-open", 5, Duration.ofMinutes(1),
                         FailMode.OPEN);
 
                 long started = System.nanoTime();
@@ -197,7 +197,7 @@ class RedisRateLimiterIT extends IntegrationTest {
         }
 
         RateLimiter limiter(String bucket, int capacity, FailMode mode) {
-            return new RedisRateLimiter(proxy, bucket, capacity, Duration.ofMinutes(1), mode);
+            return new RedisRateLimiter(proxy, Duration.ofSeconds(2), bucket, capacity, Duration.ofMinutes(1), mode);
         }
 
         @Override

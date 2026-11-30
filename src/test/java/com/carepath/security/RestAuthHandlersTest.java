@@ -25,10 +25,10 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @WebMvcTest(HealthController.class)
 @Import(SecurityConfig.class)
-// The chains need SessionRevalidator (A2), which needs repositories this slice
-// does not load. These tests authenticate with @WithMockUser, never a bearer
-// token, so the revalidation filter never consults it.
-@MockitoBean(types = SessionRevalidator.class)
+// The chains need SessionRevalidator and RateLimitPolicy (A2), which need beans this
+// slice does not load. These tests authenticate with @WithMockUser, never a bearer
+// token, and a mocked policy limits no route, so neither filter acts here.
+@MockitoBean(types = {SessionRevalidator.class, RateLimitPolicy.class})
 class RestAuthHandlersTest {
 
     @Autowired

@@ -408,6 +408,7 @@ public class SecurityConfig {
     @Order(2)
     public SecurityFilterChain platformAdminSecurityFilterChain(HttpSecurity http,
                                                         SessionRevalidator sessionRevalidator,
+                                                        RateLimitPolicy rateLimitPolicy,
                                                         ObjectMapper objectMapper,
                                                                  JwtService jwtService,
                                                                  AuthenticationEntryPoint entryPoint,
@@ -447,8 +448,8 @@ public class SecurityConfig {
                 UsernamePasswordAuthenticationFilter.class);
         http.addFilterAfter(new SessionRevalidationFilter(sessionRevalidator, objectMapper),
                 JwtAuthenticationFilter.class);
-                // A2 restores, after the JWT filter:
-                //   .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
+        http.addFilterAfter(new RateLimitFilter(rateLimitPolicy, objectMapper), SessionRevalidationFilter.class);
+                // A2 restores, after the rate-limit filter:
                 //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)
         applyCommonHardening(http);
         return http.build();
@@ -464,6 +465,7 @@ public class SecurityConfig {
     @Order(3)
     public SecurityFilterChain staffSecurityFilterChain(HttpSecurity http,
                                                         SessionRevalidator sessionRevalidator,
+                                                        RateLimitPolicy rateLimitPolicy,
                                                         ObjectMapper objectMapper,
                                                         JwtService jwtService,
                                                         AuthenticationEntryPoint entryPoint,
@@ -566,8 +568,8 @@ public class SecurityConfig {
                 UsernamePasswordAuthenticationFilter.class);
         http.addFilterAfter(new SessionRevalidationFilter(sessionRevalidator, objectMapper),
                 JwtAuthenticationFilter.class);
-                // A2 restores, after the JWT filter:
-                //   .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
+        http.addFilterAfter(new RateLimitFilter(rateLimitPolicy, objectMapper), SessionRevalidationFilter.class);
+                // A2 restores, after the rate-limit filter:
                 //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)
         applyCommonHardening(http);
         return http.build();

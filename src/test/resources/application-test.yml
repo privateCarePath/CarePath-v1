@@ -27,3 +27,5 @@ carepath:
     national-id-encryption-key: test-national-id-encryption-key-0123
     rate-limit:
       key-secret: test-rate-limit-key-secret-0123456789-abcdef
+      # Every IT shares one client address; RateLimitIT turns limiting on itself.
+      enabled: false

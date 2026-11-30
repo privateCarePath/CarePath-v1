@@ -191,6 +191,84 @@ public class CarePathSecurityProperties {
          */
         private String keySecret;
 
+        /** Off only in the test profile, where every IT shares one client address (A2). */
+        private boolean enabled = true;
+
+        /** Staff login, per client address (AUTH-R1). */
+        private Bucket loginIp = new Bucket(60, Duration.ofMinutes(1));
+
+        /** Staff login, per account (facility + email, HMAC-keyed) (AUTH-R1). */
+        private Bucket loginAccount = new Bucket(5, Duration.ofMinutes(1));
+
+        /** Invite acceptance, per client address. */
+        private Bucket acceptInviteIp = new Bucket(10, Duration.ofMinutes(10));
+
+        /** Refresh, per client address. Fails open. */
+        private Bucket refreshIp = new Bucket(60, Duration.ofMinutes(1));
+
+        /** Public facility search, per client address. */
+        private Bucket facilitySearchIp = new Bucket(30, Duration.ofMinutes(1));
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public Bucket getLoginIp() {
+            return loginIp;
+        }
+
+        public Bucket getLoginAccount() {
+            return loginAccount;
+        }
+
+        public Bucket getAcceptInviteIp() {
+            return acceptInviteIp;
+        }
+
+        public Bucket getRefreshIp() {
+            return refreshIp;
+        }
+
+        public Bucket getFacilitySearchIp() {
+            return facilitySearchIp;
+        }
+
+        /** One bucket's allowance: {@code capacity} requests per {@code window}. */
+        public static class Bucket {
+
+            private int capacity;
+
+            private Duration window;
+
+            public Bucket() {
+            }
+
+            public Bucket(int capacity, Duration window) {
+                this.capacity = capacity;
+                this.window = window;
+            }
+
+            public int getCapacity() {
+                return capacity;
+            }
+
+            public void setCapacity(int capacity) {
+                this.capacity = capacity;
+            }
+
+            public Duration getWindow() {
+                return window;
+            }
+
+            public void setWindow(Duration window) {
+                this.window = window;
+            }
+        }
+
         /**
          * Redis command timeout for the limiter's dedicated connection. Short, so a
          * down Redis fails a request fast (per the bucket's fail mode) instead of

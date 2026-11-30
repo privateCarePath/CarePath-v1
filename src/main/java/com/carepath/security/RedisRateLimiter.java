@@ -68,22 +68,26 @@ public class RedisRateLimiter implements RateLimiter {
 
     private final Supplier<? extends ProxyManager<String>> proxy;
     private final BooleanSupplier credentialLogGate;
+    /** A dead store's fail-open WARN, at most once a minute per bucket (A0 carry). */
+    private final OncePerWindow failOpenWarning = new OncePerWindow(Duration.ofMinutes(1));
     private final String bucketName;
     private final FailMode failMode;
     private final BucketConfiguration configuration;
 
-    public RedisRateLimiter(LettuceBasedProxyManager<String> proxy, String bucketName, int capacity,
-                            Duration window, FailMode failMode) {
-        this(() -> proxy, bucketName, capacity, window, failMode);
+    public RedisRateLimiter(LettuceBasedProxyManager<String> proxy, Duration credentialLogWindow, String bucketName,
+                            int capacity, Duration window, FailMode failMode) {
+        this(() -> proxy, credentialLogWindow, bucketName, capacity, window, failMode);
     }
 
     /**
      * @param proxy resolved on every call, inside the guarded block, so a store that is
      *        unreachable at first use maps to the fail mode instead of failing construction
+     * @param credentialLogWindow at most one "store rejected credentials" ERROR per window
+     *        (A0 carry: no longer a hard-coded 2s; production limiters share the guard's)
      */
-    public RedisRateLimiter(Supplier<? extends ProxyManager<String>> proxy, String bucketName, int capacity,
-                            Duration window, FailMode failMode) {
-        this(proxy, new OncePerWindow(Duration.ofSeconds(2))::tryClaim, bucketName, capacity, window, failMode);
+    public RedisRateLimiter(Supplier<? extends ProxyManager<String>> proxy, Duration credentialLogWindow,
+                            String bucketName, int capacity, Duration window, FailMode failMode) {
+        this(proxy, new OncePerWindow(credentialLogWindow)::tryClaim, bucketName, capacity, window, failMode);
     }
 
     /** As above, sharing the guard's backoff and its once-per-window credential error. */
@@ -133,7 +137,7 @@ public class RedisRateLimiter implements RateLimiter {
             if (failMode == FailMode.CLOSED) {
                 throw new RateLimitUnavailableException();
             }
-            if (failure == Failure.UNAVAILABLE) {
+            if (failure == Failure.UNAVAILABLE && failOpenWarning.tryClaim()) {
                 // Bucket name is a fixed label; the key and the exception detail stay out of the log.
                 log.warn("Rate limit store unavailable; failing open for bucket '{}' ({})", bucketName,
                         rootCauseType(e));
@@ -165,6 +169,10 @@ public class RedisRateLimiter implements RateLimiter {
      */
     static Failure classify(Throwable failure) {
         for (Throwable t = failure; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof io.github.bucket4j.BucketExceptions.BucketExecutionException) {
+                // CAS retries exhausted under contention: the limiter cannot decide (A0 carry).
+                return Failure.UNAVAILABLE;
+            }
             if (t instanceof RedisConnectionException) {
                 return underConnection(t) ? Failure.CREDENTIALS : Failure.UNAVAILABLE;
             }
