@@ -21,6 +21,7 @@
 | D10 | **One-call clinic onboarding** (2026-11-29). `POST /api/v1/platform/facilities` creates the facility (PENDING), the first admin's person and inactive user, and a PENDING ADMIN grant in one transaction. A2 sends the invite automatically. | Closes Unknown #5. |
 | D11 | **No approve/reject queue in Beta** (2026-11-29). Every PENDING grant comes from an invite, and accepting it activates the grant. Revoke stays. | Closes Unknown #13. STF-R4 isn't ported. |
 | D12 | **Out-of-scope legacy columns are dropped** (2026-11-29): `app_user.role`, `app_user.license_number`, `staff_role.syndicate_number`, `staff_role.id_document_id`, and the `LAB_TECHNICIAN`, `RADIOLOGIST` and `BILLING_OFFICER` staff types. | Closes Unknown #14 for A1's tables. |
+| D13 | **Onboarding never matches a person by email** (2026-11-30). Each onboarding creates a new `person`; the same human at two clinics stays two persons until A4 resolves identity by national ID. | A wrong split misses a cross-reference; a wrong merge would leak another person's grants. |
 
 ## Track A — Port (closed Beta)
 
