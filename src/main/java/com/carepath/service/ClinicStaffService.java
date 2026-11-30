@@ -1,0 +1,138 @@
+package com.carepath.service;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import com.carepath.domain.Person;
+import com.carepath.domain.StaffRole;
+import com.carepath.domain.StaffRoleStatus;
+import com.carepath.domain.StaffType;
+import com.carepath.repository.FacilityRepository;
+import com.carepath.repository.PersonRepository;
+import com.carepath.repository.StaffRoleRepository;
+import com.carepath.web.dto.PendingStaffInvite;
+import com.carepath.web.dto.StaffRosterEntry;
+
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * A clinic admin's view of their staff: the roster, the invites not yet accepted,
+ * and revoke. Every read and write names the caller's clinic (TEN-R8), so another
+ * clinic's grant is simply not found (404).
+ *
+ * <p>Not ported (D11): approve and reject. Every PENDING grant comes from an
+ * invite and is activated by accepting it (A2). The audit of the acting admin's
+ * grant (STF-R6) needs {@code access_log} and arrives in A3.
+ */
+@Service
+@PreAuthorize("hasRole('ADMIN')")
+public class ClinicStaffService {
+
+    private final StaffRoleRepository staffRoles;
+    private final PersonRepository persons;
+    private final FacilityRepository facilities;
+    private final EmailNotifier emailNotifier;
+    private final NotificationDispatcher notifications;
+
+    public ClinicStaffService(StaffRoleRepository staffRoles,
+                              PersonRepository persons,
+                              FacilityRepository facilities,
+                              EmailNotifier emailNotifier,
+                              NotificationDispatcher notifications) {
+        this.staffRoles = staffRoles;
+        this.persons = persons;
+        this.facilities = facilities;
+        this.emailNotifier = emailNotifier;
+        this.notifications = notifications;
+    }
+
+    @Transactional(readOnly = true)
+    public List<StaffRosterEntry> roster() {
+        long clinicId = CurrentStaff.clinicId();
+        List<StaffRole> active = ListCap.enforce("staff roster",
+                staffRoles.findByClinicAndStatusLimited(clinicId, StaffRoleStatus.ACTIVE.name(), ListCap.limit()));
+        Map<Long, Person> people = peopleFor(active);
+        return active.stream().map(grant -> new StaffRosterEntry(
+                grant.getId(),
+                grant.getPersonId(),
+                fullName(people, grant),
+                grant.getStaffType(),
+                grant.getSpecialty(),
+                grant.getJobTitle(),
+                grant.getCreatedAt())).toList();
+    }
+
+    /** Invites this clinic has sent that are not yet accepted (D11). */
+    @Transactional(readOnly = true)
+    public List<PendingStaffInvite> pending() {
+        long clinicId = CurrentStaff.clinicId();
+        List<StaffRole> invites = ListCap.enforce("pending staff invites",
+                staffRoles.findByClinicAndStatusLimited(clinicId, StaffRoleStatus.PENDING.name(), ListCap.limit()));
+        Map<Long, Person> people = peopleFor(invites);
+        return invites.stream().map(grant -> {
+            Person person = people.get(grant.getPersonId());
+            return new PendingStaffInvite(
+                    grant.getId(),
+                    grant.getPersonId(),
+                    grant.getStaffType(),
+                    person == null ? null : person.getFullName(),
+                    person == null ? null : person.getEmail(),
+                    grant.getSpecialty(),
+                    grant.getJobTitle(),
+                    grant.getCreatedAt());
+        }).toList();
+    }
+
+    /**
+     * Revokes an ACTIVE grant: ACTIVE → REJECTED with a reason (STF-R5).
+     *
+     * <p><strong>Change from legacy:</strong> legacy counted the active admins and
+     * then saved, so two admins revoking each other at once could both pass the
+     * count and leave the clinic with none. Here the facility row is locked first
+     * ({@code SELECT … FOR UPDATE}), so revokes in one clinic run one at a time and
+     * each sees the previous one's commit. The status change itself is a
+     * conditional update ({@code … WHERE status = 'ACTIVE'}).
+     *
+     * <p>The email goes out after commit and cannot undo the revoke (STF-R7).
+     */
+    @Transactional
+    public void revoke(long roleId, String reason) {
+        long clinicId = CurrentStaff.clinicId();
+        facilities.lockById(clinicId).orElseThrow(() -> new DomainException(DomainError.STAFF_ROLE_NOT_FOUND));
+
+        StaffRole grant = staffRoles.findByIdAndClinicId(roleId, clinicId)
+                .orElseThrow(() -> new DomainException(DomainError.STAFF_ROLE_NOT_FOUND));
+        if (!grant.isActive()) {
+            throw new DomainException(DomainError.STAFF_ROLE_NOT_ACTIVE);
+        }
+        if (grant.type() == StaffType.ADMIN && staffRoles.countOtherActiveAdmins(clinicId, grant.getId()) == 0) {
+            throw new DomainException(DomainError.LAST_ADMIN);
+        }
+        String trimmed = reason.trim();
+        if (staffRoles.revokeActive(grant.getId(), clinicId, trimmed) == 0) {
+            throw new DomainException(DomainError.STAFF_ROLE_NOT_ACTIVE);
+        }
+
+        long grantId = grant.getId();
+        persons.findById(grant.getPersonId()).ifPresent(person ->
+                notifications.afterCommit("staff-role revocation for grant #" + grantId,
+                        () -> emailNotifier.notifyStaffRoleRejected(person, clinicId, trimmed)));
+    }
+
+    private Map<Long, Person> peopleFor(List<StaffRole> grants) {
+        List<Long> ids = grants.stream().map(StaffRole::getPersonId).distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return persons.findAllById(ids).stream().collect(Collectors.toMap(Person::getId, Function.identity()));
+    }
+
+    private static String fullName(Map<Long, Person> people, StaffRole grant) {
+        Person person = people.get(grant.getPersonId());
+        return person == null ? null : person.getFullName();
+    }
+}

@@ -6,6 +6,7 @@ import java.util.Optional;
 import com.carepath.domain.StaffRole;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -34,4 +35,24 @@ public interface StaffRoleRepository extends Repository<StaffRole, Long> {
     List<StaffRole> findByClinicAndStatusLimited(@Param("clinicId") Long clinicId,
                                                  @Param("status") String status,
                                                  Pageable limit);
+
+    /**
+     * ACTIVE ADMIN grants in the clinic, other than {@code excludedId}, whose
+     * credential is active (R10). The last-admin check counts these.
+     */
+    @Query("select count(r) from StaffRole r, AppUser u "
+            + "where r.clinicId = :clinicId and r.staffType = 'ADMIN' and r.status = 'ACTIVE' "
+            + "and r.id <> :excludedId and u.id = r.appUserId and u.facilityId = :clinicId and u.active = true")
+    long countOtherActiveAdmins(@Param("clinicId") Long clinicId, @Param("excludedId") Long excludedId);
+
+    /**
+     * ACTIVE -> REJECTED (revoked) with a reason, only if still ACTIVE: a repeated
+     * or concurrent revoke changes nothing.
+     *
+     * @return rows changed, 0 or 1
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update StaffRole r set r.status = 'REJECTED', r.rejectedReason = :reason "
+            + "where r.id = :id and r.clinicId = :clinicId and r.status = 'ACTIVE'")
+    int revokeActive(@Param("id") Long id, @Param("clinicId") Long clinicId, @Param("reason") String reason);
 }

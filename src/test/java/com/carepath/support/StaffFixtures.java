@@ -1,0 +1,62 @@
+package com.carepath.support;
+
+import java.util.UUID;
+
+import com.carepath.domain.StaffType;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+/** Builds clinics and staff directly in the database for staff-endpoint tests. */
+public final class StaffFixtures {
+
+    private final JdbcTemplate jdbc;
+
+    public StaffFixtures(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** One staff member: their person, credential and a grant. */
+    public record Member(long facilityId, long personId, long userId, long grantId, StaffType type) {
+
+        /** Authenticated as this member, holding exactly this grant's type. */
+        public RequestPostProcessor auth() {
+            return TestAuthentication.staff(userId, personId, facilityId, type);
+        }
+    }
+
+    public long verifiedClinic() {
+        return PlatformFixtures.facility(jdbc, "VERIFIED");
+    }
+
+    public Member active(long facilityId, StaffType type) {
+        return member(facilityId, type, "ACTIVE", true);
+    }
+
+    public Member pending(long facilityId, StaffType type) {
+        return member(facilityId, type, "PENDING", false);
+    }
+
+    public Member member(long facilityId, StaffType type, String grantStatus, boolean userActive) {
+        String email = "staff-" + UUID.randomUUID() + "@example.test";
+        long person = jdbc.queryForObject("INSERT INTO person (full_name, email) VALUES ('Staff Person', ?) RETURNING id",
+                Long.class, email);
+        long user = jdbc.queryForObject("INSERT INTO app_user (facility_id, person_id, full_name, email, password_hash, "
+                        + "active) VALUES (?, ?, 'Staff Person', ?, ?, ?) RETURNING id", Long.class,
+                facilityId, person, email, userActive ? "$2a$10$fixturefixturefixturefixturefixturefixturefixturefix" : null,
+                userActive);
+        long grant = jdbc.queryForObject("INSERT INTO staff_role (person_id, clinic_id, app_user_id, staff_type, status, "
+                        + "specialty) VALUES (?, ?, ?, ?, ?, ?) RETURNING id", Long.class,
+                person, facilityId, user, type.name(), grantStatus, type == StaffType.DOCTOR ? "General Practice" : null);
+        return new Member(facilityId, person, user, grant, type);
+    }
+
+    public String status(long grantId) {
+        return jdbc.queryForObject("SELECT status FROM staff_role WHERE id = ?", String.class, grantId);
+    }
+
+    public int activeAdmins(long facilityId) {
+        return jdbc.queryForObject("SELECT count(*) FROM staff_role WHERE clinic_id = ? AND staff_type = 'ADMIN' "
+                + "AND status = 'ACTIVE'", Integer.class, facilityId);
+    }
+}

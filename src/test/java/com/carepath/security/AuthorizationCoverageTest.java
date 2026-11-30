@@ -191,7 +191,15 @@ class AuthorizationCoverageTest {
                         "POST /api/v1/platform/facilities",
                         "POST /api/v1/platform/facilities/{id}/verify",
                         "POST /api/v1/platform/facilities/{id}/reject",
-                        "POST /api/v1/platform/facilities/{id}/suspend");
+                        "POST /api/v1/platform/facilities/{id}/suspend")
+                // A1, Task 7 (clinic staff, users, staff profile; no approve/reject, D11):
+                .contains("GET /api/v1/clinic/staff",
+                        "GET /api/v1/clinic/staff/pending",
+                        "POST /api/v1/clinic/staff/{roleId}/revoke",
+                        "GET /api/v1/users/{id}",
+                        "GET /api/v1/staff/{staffRoleId}/profile")
+                .doesNotContain("POST /api/v1/clinic/staff/{roleId}/approve",
+                        "POST /api/v1/clinic/staff/{roleId}/reject");
     }
 
     // ------------------------------------------------------------------

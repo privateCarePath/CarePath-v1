@@ -1,0 +1,51 @@
+package com.carepath.web;
+
+import java.util.List;
+
+import jakarta.validation.Valid;
+
+import com.carepath.service.ClinicStaffService;
+import com.carepath.web.dto.PendingStaffInvite;
+import com.carepath.web.dto.RevokeStaffRequest;
+import com.carepath.web.dto.StaffRosterEntry;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** A clinic admin's staff routes. Tenant from the principal. Approve/reject are not ported (D11). */
+@RestController
+@RequestMapping("/api/v1/clinic/staff")
+public class ClinicStaffController {
+
+    private final ClinicStaffService clinicStaffService;
+
+    public ClinicStaffController(ClinicStaffService clinicStaffService) {
+        this.clinicStaffService = clinicStaffService;
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping
+    public List<StaffRosterEntry> roster() {
+        return clinicStaffService.roster();
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/pending")
+    public List<PendingStaffInvite> pending() {
+        return clinicStaffService.pending();
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/{roleId}/revoke")
+    public ResponseEntity<Void> revoke(@PathVariable("roleId") long roleId,
+                                       @Valid @RequestBody RevokeStaffRequest request) {
+        clinicStaffService.revoke(roleId, request.reason());
+        return ResponseEntity.noContent().build();
+    }
+}
