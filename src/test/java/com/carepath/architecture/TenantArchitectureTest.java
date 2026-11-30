@@ -13,6 +13,7 @@ import com.carepath.repository.TenantScopedRepository;
 
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
+import jakarta.persistence.Version;
 
 import org.hibernate.annotations.Filter;
 import org.junit.jupiter.api.Test;
@@ -134,21 +135,70 @@ class TenantArchitectureTest {
         assertThat(nativeQueryViolations(InheritingFixture.class)).isNotEmpty();
     }
 
+    /**
+     * Rule checker: a tenant entity's {@code isNew} must be reliable, or a save of a
+     * spoofed id becomes a merge into another facility's row. Accepted: a generated
+     * {@code @Id} on a field or a getter, a {@code @Version} attribute (Spring Data
+     * uses it for {@code isNew}), or {@link Persistable}. Exposed for the fixtures.
+     */
+    static boolean hasReliableIsNew(Class<?> entity) {
+        if (Persistable.class.isAssignableFrom(entity)) {
+            return true;
+        }
+        for (Class<?> c = entity; c != null; c = c.getSuperclass()) {
+            for (Field f : c.getDeclaredFields()) {
+                if ((f.isAnnotationPresent(Id.class) && f.isAnnotationPresent(GeneratedValue.class))
+                        || f.isAnnotationPresent(Version.class)) {
+                    return true;
+                }
+            }
+            for (Method m : c.getDeclaredMethods()) {
+                if ((m.isAnnotationPresent(Id.class) && m.isAnnotationPresent(GeneratedValue.class))
+                        || m.isAnnotationPresent(Version.class)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     @Test
     void everyTenantScopedEntityHasAGeneratedIdOrIsPersistable() {
         for (Class<?> entity : tenantEntities()) {
-            boolean persistable = Persistable.class.isAssignableFrom(entity);
-            boolean generated = false;
-            for (Class<?> c = entity; c != null; c = c.getSuperclass()) {
-                for (Field f : c.getDeclaredFields()) {
-                    if (f.isAnnotationPresent(Id.class) && f.isAnnotationPresent(GeneratedValue.class)) {
-                        generated = true;
-                    }
-                }
-            }
-            assertThat(persistable || generated)
-                    .as(entity.getName() + " needs @GeneratedValue on its @Id, or Persistable")
+            assertThat(hasReliableIsNew(entity))
+                    .as(entity.getName() + " needs a generated @Id (field or getter), @Version, or Persistable")
                     .isTrue();
         }
+    }
+
+    /** Fixtures (A0 carry): the id rule accepts a getter-placed id and a @Version. */
+    static class GetterIdFixture {
+        private Long id;
+
+        @Id
+        @GeneratedValue
+        Long getId() {
+            return id;
+        }
+    }
+
+    static class VersionFixture {
+        @Id
+        private Long id;
+
+        @Version
+        private Long version;
+    }
+
+    static class AssignedIdFixture {
+        @Id
+        private Long id;
+    }
+
+    @Test
+    void idRuleAcceptsGetterIdAndVersion_andRejectsAnAssignedId() {
+        assertThat(hasReliableIsNew(GetterIdFixture.class)).isTrue();
+        assertThat(hasReliableIsNew(VersionFixture.class)).isTrue();
+        assertThat(hasReliableIsNew(AssignedIdFixture.class)).isFalse();
     }
 }
