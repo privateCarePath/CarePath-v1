@@ -182,10 +182,16 @@ class AuthorizationCoverageTest {
                 .as("controller scan of %s returned nothing; the enumeration is broken, "
                         + "not the application", BASE_PACKAGE)
                 .isNotEmpty();
-        // A0 surface only; the legacy "> 50 endpoints" and POST /api/v1/patients/lookup
-        // assertions return as the controllers arrive in A1+.
+        // Each phase adds its routes here as they arrive (R11); the legacy "> 50
+        // endpoints" and POST /api/v1/patients/lookup assertions return in A4.
         assertThat(endpoints).extracting(Endpoint::key)
-                .contains("GET /api/v1/health");
+                .contains("GET /api/v1/health")
+                // A1, Task 6 (platform facilities, D10 onboarding):
+                .contains("GET /api/v1/platform/facilities",
+                        "POST /api/v1/platform/facilities",
+                        "POST /api/v1/platform/facilities/{id}/verify",
+                        "POST /api/v1/platform/facilities/{id}/reject",
+                        "POST /api/v1/platform/facilities/{id}/suspend");
     }
 
     // ------------------------------------------------------------------

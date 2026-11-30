@@ -1,0 +1,82 @@
+package com.carepath.web;
+
+import java.util.List;
+
+import jakarta.validation.Valid;
+
+import com.carepath.domain.FacilityVerificationStatus;
+import com.carepath.security.PlatformAdminPrincipal;
+import com.carepath.service.PlatformAdminService;
+import com.carepath.web.dto.FacilityReviewSummary;
+import com.carepath.web.dto.OnboardFacilityRequest;
+import com.carepath.web.dto.OnboardFacilityResponse;
+import com.carepath.web.dto.RejectFacilityRequest;
+import com.carepath.web.dto.SuspendFacilityRequest;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The platform console's facility routes. All PLATFORM_ADMIN, on the platform
+ * chain, with no tenant bound. Platform login (STF-R12) arrives in A2.
+ */
+@RestController
+@RequestMapping("/api/v1/platform/facilities")
+public class PlatformFacilityController {
+
+    private final PlatformAdminService platformAdminService;
+
+    public PlatformFacilityController(PlatformAdminService platformAdminService) {
+        this.platformAdminService = platformAdminService;
+    }
+
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @GetMapping
+    public List<FacilityReviewSummary> list(
+            @RequestParam(name = "status", required = false) FacilityVerificationStatus status) {
+        return platformAdminService.listFacilities(status).stream().map(FacilityReviewSummary::from).toList();
+    }
+
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PostMapping
+    public ResponseEntity<OnboardFacilityResponse> onboard(@Valid @RequestBody OnboardFacilityRequest request,
+                                                           @AuthenticationPrincipal PlatformAdminPrincipal admin) {
+        var facility = platformAdminService.onboard(request, admin.platformAdminId());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new OnboardFacilityResponse(facility.getId(), facility.getVerificationStatus()));
+    }
+
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PostMapping("/{id}/verify")
+    public FacilityReviewSummary verify(@PathVariable("id") long facilityId,
+                                        @AuthenticationPrincipal PlatformAdminPrincipal admin) {
+        return FacilityReviewSummary.from(platformAdminService.verify(facilityId, admin.platformAdminId()));
+    }
+
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PostMapping("/{id}/reject")
+    public FacilityReviewSummary reject(@PathVariable("id") long facilityId,
+                                        @Valid @RequestBody RejectFacilityRequest request,
+                                        @AuthenticationPrincipal PlatformAdminPrincipal admin) {
+        return FacilityReviewSummary.from(platformAdminService.reject(facilityId, request.reason(),
+                admin.platformAdminId()));
+    }
+
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PostMapping("/{id}/suspend")
+    public FacilityReviewSummary suspend(@PathVariable("id") long facilityId,
+                                         @Valid @RequestBody SuspendFacilityRequest request,
+                                         @AuthenticationPrincipal PlatformAdminPrincipal admin) {
+        return FacilityReviewSummary.from(platformAdminService.suspend(facilityId, request.reason(),
+                admin.platformAdminId()));
+    }
+}
