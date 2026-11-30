@@ -1,5 +1,6 @@
 package com.carepath.security;
 
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -24,6 +25,10 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @WebMvcTest(HealthController.class)
 @Import(SecurityConfig.class)
+// The chains need SessionRevalidator and RateLimitPolicy (A2), which need beans this
+// slice does not load. These tests authenticate with @WithMockUser, never a bearer
+// token, and a mocked policy limits no route, so neither filter acts here.
+@MockitoBean(types = {SessionRevalidator.class, RateLimitPolicy.class})
 class RestAuthHandlersTest {
 
     @Autowired

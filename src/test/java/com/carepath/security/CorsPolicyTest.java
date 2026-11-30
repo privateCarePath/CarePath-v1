@@ -1,5 +1,6 @@
 package com.carepath.security;
 
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -19,6 +20,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(HealthController.class)
 @Import(SecurityConfig.class)
 @TestPropertySource(properties = "carepath.security.cors.allowed-origins=https://app.carepath.example")
+// The chains need SessionRevalidator and RateLimitPolicy (A2), which need beans this
+// slice does not load. These tests authenticate with @WithMockUser, never a bearer
+// token, and a mocked policy limits no route, so neither filter acts here.
+@MockitoBean(types = {SessionRevalidator.class, RateLimitPolicy.class})
 class CorsPolicyTest {
 
     private static final String ORIGIN = "https://app.carepath.example";

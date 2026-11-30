@@ -1,0 +1,29 @@
+package com.carepath.repository;
+
+import java.time.OffsetDateTime;
+import java.util.Optional;
+
+import com.carepath.domain.InviteToken;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+/** Invite tokens. Unscoped: acceptance finds a token by hash with no tenant bound. */
+public interface InviteTokenRepository extends JpaRepository<InviteToken, Long> {
+
+    Optional<InviteToken> findByTokenHash(String tokenHash);
+
+    /** Uses the invite exactly once (AUTH-R12): open, not expired, not superseded. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE InviteToken t SET t.usedAt = :now WHERE t.tokenHash = :hash AND t.usedAt IS NULL "
+            + "AND t.supersededAt IS NULL AND t.expiresAt > :now")
+    int claim(@Param("hash") String hash, @Param("now") OffsetDateTime now);
+
+    /** Closes the user's open invite, if any, so a new one (or a cancel) leaves no live link. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE InviteToken t SET t.supersededAt = :now WHERE t.userId = :userId AND t.usedAt IS NULL "
+            + "AND t.supersededAt IS NULL")
+    int supersedeOpen(@Param("userId") Long userId, @Param("now") OffsetDateTime now);
+}

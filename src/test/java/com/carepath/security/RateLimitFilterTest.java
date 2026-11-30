@@ -1,0 +1,167 @@
+package com.carepath.security;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+import com.carepath.security.RedisRateLimiter.FailMode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.FilterChain;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+
+/** The rate-limit filter over in-memory limiters: routes, keys, body handling and refusals (AUTH-R1…R4). */
+class RateLimitFilterTest {
+
+    private final Map<String, Integer> used = new HashMap<>();
+    private final Map<String, Integer> capacities = new HashMap<>();
+    private boolean storeDown;
+
+    private final RateLimitPolicy.LimiterFactory factory = (bucket, capacity, window, failMode) -> {
+        capacities.put(bucket, capacity);
+        return key -> {
+            if (storeDown && failMode == FailMode.CLOSED) {
+                throw new RateLimitUnavailableException();
+            }
+            int count = used.merge(bucket + "|" + key, 1, Integer::sum);
+            return count <= capacity;
+        };
+    };
+
+    private final RateLimitKeys keys = new RateLimitKeys("unit-test-rate-limit-key-secret-0123456789",
+            new ClientAddressResolver());
+    private final RateLimitFilter filter = new RateLimitFilter(
+            new RateLimitPolicy(factory, keys, new CarePathSecurityProperties.RateLimit(), new ObjectMapper()),
+            new ObjectMapper().findAndRegisterModules());
+
+    @Test
+    void login_isLimitedPerAccount_andPerIp() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            assertThat(login("/api/v1/auth/login", "a@b.test", 7, "203.0.113.1").getStatus()).isEqualTo(200);
+        }
+        MockHttpServletResponse refused = login("/api/v1/auth/login", "a@b.test", 7, "203.0.113.2");
+        assertThat(refused.getStatus()).isEqualTo(429);
+        assertThat(refused.getHeader("Retry-After")).isEqualTo("60");
+        assertThat(refused.getContentAsString()).contains("\"code\":\"RATE_LIMITED\"").doesNotContain("a@b.test");
+
+        // Same account, other facility: another account bucket. Case does not open a new one.
+        assertThat(login("/api/v1/auth/login", "a@b.test", 8, "203.0.113.3").getStatus()).isEqualTo(200);
+        assertThat(login("/api/v1/auth/login", "A@B.test", 7, "203.0.113.4").getStatus()).isEqualTo(429);
+
+        // Per IP: 60 a minute across accounts.
+        for (int i = 0; i < 60; i++) {
+            login("/api/v1/auth/login", "u" + i + "@b.test", 1, "198.51.100.9");
+        }
+        assertThat(login("/api/v1/auth/login", "fresh@b.test", 1, "198.51.100.9").getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    void platformLogin_hasItsOwnBuckets() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            login("/api/v1/auth/login", "ops@b.test", 1, "203.0.113.20");
+        }
+        assertThat(platformLogin("ops@b.test", "203.0.113.21").getStatus()).isEqualTo(200);
+        assertThat(capacities).containsKeys("staff-login-ip", "staff-login-account", "platform-login-ip",
+                "platform-login-account");
+    }
+
+    @Test
+    void acceptInvite_isLimited() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            assertThat(post("/api/v1/auth/accept-invite", "{\"token\":\"t" + i + "\"}", "203.0.113.30").getStatus())
+                    .isEqualTo(200);
+        }
+        assertThat(post("/api/v1/auth/accept-invite", "{\"token\":\"t\"}", "203.0.113.30").getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    void facilitySearch_isLimitedPerIp() throws Exception {
+        for (int i = 0; i < 30; i++) {
+            assertThat(post("/api/v1/facilities/search", "{\"name\":\"a\"}", "203.0.113.90").getStatus())
+                    .isEqualTo(200);
+        }
+        assertThat(post("/api/v1/facilities/search", "{\"name\":\"a\"}", "203.0.113.90").getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    void oversizedBody_is413_notABypass() throws Exception {
+        String big = "{\"email\":\"" + "x".repeat(9000) + "@b.test\",\"facility_id\":1}";
+        MockHttpServletResponse response = post("/api/v1/auth/login", big, "203.0.113.40");
+
+        assertThat(response.getStatus()).isEqualTo(413);
+        assertThat(response.getContentAsString()).contains("\"code\":\"PAYLOAD_TOO_LARGE\"");
+    }
+
+    @Test
+    void storeDown_appliesFailMode() throws Exception {
+        storeDown = true;
+        MockHttpServletResponse login = login("/api/v1/auth/login", "a@b.test", 1, "203.0.113.50");
+        assertThat(login.getStatus()).isEqualTo(503);
+        assertThat(login.getContentAsString()).contains("RATE_LIMIT_UNAVAILABLE");
+
+        // Refresh fails open: an outage must not sign everyone out.
+        assertThat(post("/api/v1/auth/refresh", "", "203.0.113.50").getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void theBodyIsStillReadableDownstream_andOtherRoutesPassUntouched() throws Exception {
+        AtomicReference<String> seen = new AtomicReference<>();
+        MockHttpServletRequest request = request("POST", "/api/v1/auth/login",
+                "{\"email\":\"a@b.test\",\"password\":\"p\",\"facility_id\":3}", "203.0.113.60");
+        filter.doFilter(request, new MockHttpServletResponse(),
+                (req, res) -> seen.set(new String(req.getInputStream().readAllBytes(), StandardCharsets.UTF_8)));
+        assertThat(seen.get()).contains("\"facility_id\":3");
+
+        MockHttpServletRequest other = request("GET", "/api/v1/clinic/staff", "", "203.0.113.60");
+        AtomicReference<Boolean> passed = new AtomicReference<>(false);
+        filter.doFilter(other, new MockHttpServletResponse(), (req, res) -> passed.set(true));
+        assertThat(passed.get()).isTrue();
+        assertThat(used.keySet()).noneMatch(k -> k.contains("clinic"));
+    }
+
+    @Test
+    void aMalformedBody_isStillLimitedByIp_andReachesTheController() throws Exception {
+        assertThat(post("/api/v1/auth/login", "{not json", "203.0.113.70").getStatus()).isEqualTo(200);
+        assertThat(used.keySet()).anyMatch(k -> k.startsWith("staff-login-ip|"))
+                .noneMatch(k -> k.startsWith("staff-login-account|"));
+    }
+
+    @Test
+    void theAccountKeyIsAnHmac_notTheEmail() throws Exception {
+        login("/api/v1/auth/login", "secret-person@b.test", 1, "203.0.113.80");
+        assertThat(used.keySet()).noneMatch(k -> k.contains("secret-person"));
+    }
+
+    private MockHttpServletResponse login(String path, String email, long facilityId, String ip) throws Exception {
+        return post(path, "{\"email\":\"" + email + "\",\"password\":\"p\",\"facility_id\":" + facilityId + "}", ip);
+    }
+
+    private MockHttpServletResponse platformLogin(String email, String ip) throws Exception {
+        return post("/api/v1/platform/auth/login", "{\"email\":\"" + email + "\",\"password\":\"p\"}", ip);
+    }
+
+    private MockHttpServletResponse post(String path, String body, String ip) throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain ok = (req, res) -> ((jakarta.servlet.http.HttpServletResponse) res).setStatus(200);
+        filter.doFilter(request("POST", path, body, ip), response, ok);
+        return response;
+    }
+
+    private static MockHttpServletRequest request(String method, String path, String body, String ip) {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        request.setRemoteAddr(ip);
+        request.setContentType("application/json");
+        request.setContent(body.getBytes(StandardCharsets.UTF_8));
+        return request;
+    }
+
+    @SuppressWarnings("unused")
+    private static Duration minute() {
+        return Duration.ofMinutes(1);
+    }
+}

@@ -1,0 +1,167 @@
+package com.carepath.security;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import com.carepath.config.RateLimitConfig;
+import com.carepath.security.RedisRateLimiter.FailMode;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import jakarta.servlet.http.HttpServletRequest;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+/**
+ * Which public routes are rate limited, and with which buckets (AUTH-R1…R4).
+ *
+ * <table>
+ *   <caption>A2 bucket table</caption>
+ *   <tr><th>Route</th><th>Buckets</th><th>Fail mode</th></tr>
+ *   <tr><td>{@code POST /api/v1/auth/login}</td><td>IP 60/min; account 5/min</td><td>closed</td></tr>
+ *   <tr><td>{@code POST /api/v1/platform/auth/login}</td><td>same budget, separate buckets</td><td>closed</td></tr>
+ *   <tr><td>{@code POST /api/v1/auth/accept-invite}</td><td>IP 10/10min</td><td>closed</td></tr>
+ *   <tr><td>{@code POST /api/v1/auth/refresh}</td><td>IP 60/min</td><td>open</td></tr>
+ *   <tr><td>{@code POST /api/v1/facilities/search}</td><td>IP 30/min</td><td>open</td></tr>
+ * </table>
+ *
+ * <p>Keys come from {@link RateLimitKeys}: the client address (Cloudflare-aware),
+ * and for logins an HMAC of the account, so no bucket name ever holds an email.
+ * No route here reads a national ID, so none can become a key (AUTH-R4).
+ */
+@Component
+public class RateLimitPolicy {
+
+    /** Builds a limiter; {@link RateLimitConfig#limiter} in production. */
+    @FunctionalInterface
+    public interface LimiterFactory {
+        RateLimiter limiter(String bucketName, int capacity, Duration window, FailMode failMode);
+    }
+
+    /** How a bucket is keyed. */
+    enum KeyKind { IP, STAFF_ACCOUNT, PLATFORM_ACCOUNT }
+
+    record Limit(String name, RateLimiter limiter, Duration window, KeyKind keyKind) {
+    }
+
+    record Route(String path, List<Limit> limits) {
+        boolean needsBody() {
+            return limits.stream().anyMatch(l -> l.keyKind() != KeyKind.IP);
+        }
+    }
+
+    private final Map<String, Route> routes;
+    private final RateLimitKeys keys;
+    private final ObjectMapper objectMapper;
+    private final boolean enabled;
+
+    @Autowired
+    public RateLimitPolicy(RateLimitConfig config, RateLimitKeys keys, CarePathSecurityProperties properties,
+                           ObjectMapper objectMapper) {
+        this(config::limiter, keys, properties.getRateLimit(), objectMapper);
+    }
+
+    public RateLimitPolicy(LimiterFactory factory, RateLimitKeys keys, CarePathSecurityProperties.RateLimit config,
+                           ObjectMapper objectMapper) {
+        this.keys = keys;
+        this.objectMapper = objectMapper;
+        this.enabled = config.isEnabled();
+        this.routes = Map.of(
+                "/api/v1/auth/login", new Route("/api/v1/auth/login", List.of(
+                        limit(factory, "staff-login-ip", config.getLoginIp(), FailMode.CLOSED, KeyKind.IP),
+                        limit(factory, "staff-login-account", config.getLoginAccount(), FailMode.CLOSED,
+                                KeyKind.STAFF_ACCOUNT))),
+                "/api/v1/platform/auth/login", new Route("/api/v1/platform/auth/login", List.of(
+                        limit(factory, "platform-login-ip", config.getLoginIp(), FailMode.CLOSED, KeyKind.IP),
+                        limit(factory, "platform-login-account", config.getLoginAccount(), FailMode.CLOSED,
+                                KeyKind.PLATFORM_ACCOUNT))),
+                "/api/v1/auth/accept-invite", new Route("/api/v1/auth/accept-invite", List.of(
+                        limit(factory, "accept-invite-ip", config.getAcceptInviteIp(), FailMode.CLOSED, KeyKind.IP))),
+                "/api/v1/auth/refresh", new Route("/api/v1/auth/refresh", List.of(
+                        limit(factory, "refresh-ip", config.getRefreshIp(), FailMode.OPEN, KeyKind.IP))),
+                "/api/v1/facilities/search", new Route("/api/v1/facilities/search", List.of(
+                        limit(factory, "facility-search-ip", config.getFacilitySearchIp(), FailMode.OPEN, KeyKind.IP))));
+    }
+
+    private static Limit limit(LimiterFactory factory, String name, CarePathSecurityProperties.RateLimit.Bucket bucket,
+                               FailMode failMode, KeyKind keyKind) {
+        return new Limit(name, factory.limiter(name, bucket.getCapacity(), bucket.getWindow(), failMode),
+                bucket.getWindow(), keyKind);
+    }
+
+    /** The route this request is limited under, or {@code null} when none applies. */
+    Route routeFor(HttpServletRequest request) {
+        if (!enabled || !"POST".equals(request.getMethod())) {
+            return null;
+        }
+        return routes.get(request.getRequestURI());
+    }
+
+    /**
+     * Consumes one token from every bucket of the route (all of them, so the
+     * strictest wins, AUTH-R2) and returns the first that refused, or {@code null}.
+     *
+     * @param body the request body, or {@code null} when it could not be parsed;
+     *             account buckets are skipped then, and the controller answers 400
+     * @throws RateLimitUnavailableException when a fail-closed store is unreachable
+     */
+    Limit consume(Route route, HttpServletRequest request, byte[] body) {
+        JsonNode json = parse(body);
+        Limit refused = null;
+        for (Limit limit : route.limits()) {
+            String key = key(limit.keyKind(), request, json);
+            if (key == null) {
+                continue;
+            }
+            if (!limit.limiter().tryConsume(key) && refused == null) {
+                refused = limit;
+            }
+        }
+        return refused;
+    }
+
+    private String key(KeyKind kind, HttpServletRequest request, JsonNode json) {
+        return switch (kind) {
+            case IP -> "ip:" + keys.ip(request);
+            case STAFF_ACCOUNT -> {
+                String email = text(json, "email");
+                JsonNode facility = json == null ? null : json.get("facility_id");
+                yield email == null || facility == null || !facility.canConvertToLong() ? null
+                        : keys.account(RateLimitKeys.Realm.STAFF, facility.asLong() + ":" + email);
+            }
+            case PLATFORM_ACCOUNT -> {
+                String email = text(json, "email");
+                yield email == null ? null : keys.account(RateLimitKeys.Realm.PLATFORM, email);
+            }
+        };
+    }
+
+    private static String text(JsonNode json, String field) {
+        if (json == null || !json.hasNonNull(field) || !json.get(field).isTextual()) {
+            return null;
+        }
+        String value = json.get(field).asText().trim().toLowerCase(Locale.ROOT);
+        return value.isEmpty() ? null : value;
+    }
+
+    private JsonNode parse(byte[] body) {
+        if (body == null || body.length == 0) {
+            return null;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(body);
+            return node != null && node.isObject() ? node : null;
+        } catch (java.io.IOException malformed) {
+            return null;
+        }
+    }
+
+    /** For tests and diagnostics: the configured route paths. */
+    List<String> paths() {
+        return new ArrayList<>(routes.keySet());
+    }
+}

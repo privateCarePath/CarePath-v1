@@ -47,7 +47,7 @@ class RedisRateLimiterFailureTest {
     }
 
     private static RedisRateLimiter limiter(Throwable failure, FailMode mode) {
-        return new RedisRateLimiter(proxyThrowing(failure), "t", 5, Duration.ofMinutes(1), mode);
+        return new RedisRateLimiter(proxyThrowing(failure), Duration.ofSeconds(2), "t", 5, Duration.ofMinutes(1), mode);
     }
 
     private static void assertUnavailable(Throwable failure) {
@@ -177,9 +177,76 @@ class RedisRateLimiterFailureTest {
                     new RedisConnectionException("Unable to connect to localhost:6379"));
         };
 
-        assertThatThrownBy(() -> new RedisRateLimiter(broken, "t", 1, Duration.ofMinutes(1), FailMode.CLOSED)
+        assertThatThrownBy(() -> new RedisRateLimiter(broken, Duration.ofSeconds(2), "t", 1, Duration.ofMinutes(1), FailMode.CLOSED)
                 .tryConsume("k")).isInstanceOf(RateLimitUnavailableException.class);
-        assertThat(new RedisRateLimiter(broken, "t", 1, Duration.ofMinutes(1), FailMode.OPEN).tryConsume("k"))
+        assertThat(new RedisRateLimiter(broken, Duration.ofSeconds(2), "t", 1, Duration.ofMinutes(1), FailMode.OPEN).tryConsume("k"))
                 .isTrue();
+    }
+
+    // --- A0 carries (A2) -------------------------------------------------------------
+
+    /** Bucket4j gave up on its CAS retries: the limiter cannot decide, so the fail mode applies (not a 500). */
+    @Test
+    void casRetriesExhausted_appliesTheFailMode() {
+        assertUnavailable(io.github.bucket4j.BucketExceptions.executionException(
+                new RuntimeException("Too many retries")));
+    }
+
+    /** A dead store logs one fail-open WARN per minute per bucket, not one per request. */
+    @Test
+    void theFailOpenWarning_isThrottled() {
+        RedisRateLimiter limiter = limiter(new RedisConnectionException("down"), FailMode.OPEN);
+        try (var logs = LogCapture.of(RedisRateLimiter.class)) {
+            for (int i = 0; i < 20; i++) {
+                assertThat(limiter.tryConsume("k")).isTrue();
+            }
+            assertThat(logs.warnings()).hasSize(1);
+        }
+    }
+
+    /** Limiters built from one guard share one credential-error gate: one ERROR per window between them. */
+    @Test
+    void theSharedCredentialGate_logsOncePerWindow_acrossLimiters() {
+        Supplier<ProxyManager<String>> wrongPass = proxyThrowing(
+                new RedisConnectionException("auth", new RedisCommandExecutionException("WRONGPASS invalid username-password pair")));
+        GuardedProxyManager guard = new GuardedProxyManager(wrongPass, Duration.ofMinutes(1));
+        RedisRateLimiter first = new RedisRateLimiter(guard, "a", 5, Duration.ofMinutes(1), FailMode.OPEN);
+        RedisRateLimiter second = new RedisRateLimiter(guard, "b", 5, Duration.ofMinutes(1), FailMode.OPEN);
+        try (var logs = LogCapture.of(RedisRateLimiter.class)) {
+            first.tryConsume("k");
+            second.tryConsume("k");
+            first.tryConsume("k");
+            assertThat(logs.errors()).hasSize(1);
+        }
+    }
+
+    /** Captures one logger's events for the duration of a test. */
+    static final class LogCapture implements AutoCloseable {
+        private final ch.qos.logback.classic.Logger logger;
+        private final ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+
+        private LogCapture(Class<?> type) {
+            logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(type);
+            appender.start();
+            logger.addAppender(appender);
+        }
+
+        static LogCapture of(Class<?> type) {
+            return new LogCapture(type);
+        }
+
+        java.util.List<ch.qos.logback.classic.spi.ILoggingEvent> warnings() {
+            return appender.list.stream().filter(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN).toList();
+        }
+
+        java.util.List<ch.qos.logback.classic.spi.ILoggingEvent> errors() {
+            return appender.list.stream().filter(e -> e.getLevel() == ch.qos.logback.classic.Level.ERROR).toList();
+        }
+
+        @Override
+        public void close() {
+            logger.detachAppender(appender);
+        }
     }
 }

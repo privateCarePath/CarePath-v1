@@ -51,6 +51,15 @@ public final class StaffFixtures {
         return new Member(facilityId, person, user, grant, type);
     }
 
+    /** Gives the member's credential this real password (BCrypt). */
+    public void password(Member member, String rawPassword, org.springframework.security.crypto.password.PasswordEncoder encoder) {
+        jdbc.update("UPDATE app_user SET password_hash = ? WHERE id = ?", encoder.encode(rawPassword), member.userId());
+    }
+
+    public String email(Member member) {
+        return jdbc.queryForObject("SELECT email FROM app_user WHERE id = ?", String.class, member.userId());
+    }
+
     public String status(long grantId) {
         return jdbc.queryForObject("SELECT status FROM staff_role WHERE id = ?", String.class, grantId);
     }

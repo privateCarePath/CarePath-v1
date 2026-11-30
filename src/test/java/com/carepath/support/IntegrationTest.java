@@ -21,7 +21,8 @@ public abstract class IntegrationTest {
 
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
             .withInitScript("db/test-init-roles.sql")
-            .withCommand("postgres", "-c", "max_connections=300");
+            // fsync off: test data is disposable, and syncing every commit only slows the suite (A0 carry).
+            .withCommand("postgres", "-c", "max_connections=300", "-c", "fsync=off");
 
     static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7-alpine")
             .withCommand("redis-server", "--requirepass", REDIS_PASSWORD)

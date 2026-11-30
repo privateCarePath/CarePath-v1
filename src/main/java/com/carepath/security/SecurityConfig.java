@@ -25,6 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -221,7 +222,10 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    // REMOVED in A0 (A2 restores): the JwtService bean.
+    @Bean
+    public JwtService jwtService(CarePathSecurityProperties properties) {
+        return new JwtService(properties.getJwt().getSecret(), properties.getJwt().getTtl());
+    }
 
     @Bean
     public AuthenticationEntryPoint restAuthenticationEntryPoint(ObjectMapper objectMapper) {
@@ -265,9 +269,8 @@ public class SecurityConfig {
         configuration.setAllowedMethods(List.of("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"));
         // X-Turnstile-Token: the bot-check token on the public sign-in/sign-up forms
         // (TurnstileFilter). Without it here a cross-origin frontend's preflight fails.
-        // TurnstileFilter.TOKEN_HEADER is a literal in A0 because the filter returns in A2.
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Correlation-Id",
-                "X-Turnstile-Token"));
+                TurnstileFilter.TOKEN_HEADER));
         // Let a browser client read back the correlation id so a user-reported
         // problem can be tied to the exact server-side request.
         configuration.setExposedHeaders(List.of("X-Correlation-Id", "Retry-After"));
@@ -383,7 +386,7 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(accessDeniedHandler));
-                // A2 restores, in this order:
+                // A7 restores (D16: portal auth ships with patient_account), in this order:
                 //   .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 //   .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
                 //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)
@@ -403,6 +406,12 @@ public class SecurityConfig {
     @Bean
     @Order(2)
     public SecurityFilterChain platformAdminSecurityFilterChain(HttpSecurity http,
+                                                        SessionRevalidator sessionRevalidator,
+                                                        RateLimitPolicy rateLimitPolicy,
+                                                        TurnstileVerifier turnstileVerifier,
+                                                        CarePathSecurityProperties securityProperties,
+                                                        ObjectMapper objectMapper,
+                                                                 JwtService jwtService,
                                                                  AuthenticationEntryPoint entryPoint,
                                                                  AccessDeniedHandler accessDeniedHandler,
                                                                  CorsConfigurationSource corsConfigurationSource)
@@ -426,8 +435,8 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
-                        // A0: no platform login yet. Legacy entry, restored in A2 (§1.1):
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/login").permitAll()
+                        // A2 (§1.1): platform sign-in, the realm's one public route.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/login").permitAll()
                         // Every other platform-admin endpoint requires the role. A staff
                         // or patient token is authenticated but lacks ROLE_PLATFORM_ADMIN,
                         // so it is rejected.
@@ -436,10 +445,12 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(accessDeniedHandler));
-                // A2 restores, in this order:
-                //   .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-                //   .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
-                //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)
+        http.addFilterBefore(new JwtAuthenticationFilter(jwtService, entryPoint, JwtService.Realm.PLATFORM_ADMIN),
+                UsernamePasswordAuthenticationFilter.class);
+        http.addFilterAfter(new SessionRevalidationFilter(sessionRevalidator, objectMapper),
+                JwtAuthenticationFilter.class);
+        http.addFilterAfter(new RateLimitFilter(rateLimitPolicy, objectMapper), SessionRevalidationFilter.class);
+        http.addFilterAfter(turnstileFilter(securityProperties, turnstileVerifier, objectMapper), RateLimitFilter.class);
         applyCommonHardening(http);
         return http.build();
     }
@@ -453,6 +464,12 @@ public class SecurityConfig {
     @Bean
     @Order(3)
     public SecurityFilterChain staffSecurityFilterChain(HttpSecurity http,
+                                                        SessionRevalidator sessionRevalidator,
+                                                        RateLimitPolicy rateLimitPolicy,
+                                                        TurnstileVerifier turnstileVerifier,
+                                                        CarePathSecurityProperties securityProperties,
+                                                        ObjectMapper objectMapper,
+                                                        JwtService jwtService,
                                                         AuthenticationEntryPoint entryPoint,
                                                         AccessDeniedHandler accessDeniedHandler,
                                                         CorsConfigurationSource corsConfigurationSource) throws Exception {
@@ -502,12 +519,14 @@ public class SecurityConfig {
                         // ---- Legacy public entries, NOT active in A0 ----
                         // Each returns with its controller; restore the line (and the
                         // matching AuthorizationCoverageTest.PUBLIC_ENDPOINTS entry) then.
-                        // A2 (PORT-CHECKLIST 1.1, staff auth and facility search):
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/accept-invite").permitAll()
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll()
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/facilities/search").permitAll()
+                        // A2 (PORT-CHECKLIST 1.1): staff sign-in, refresh and logout.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll()
+                        // A2: invite acceptance (the token in the body is the credential).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/accept-invite").permitAll()
+                        // A2: the login form's facility lookup (VERIFIED facilities, safe fields).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/facilities/search").permitAll()
                         // A4 (PORT-CHECKLIST 4):
                         //   .requestMatchers(HttpMethod.POST, "/api/v1/persons/preview").permitAll()
                         // OUT of Beta scope (checklist 1.1 note, 12) — do not restore:
@@ -547,10 +566,12 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(accessDeniedHandler));
-                // A2 restores, in this order:
-                //   .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-                //   .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
-                //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)
+        http.addFilterBefore(new JwtAuthenticationFilter(jwtService, entryPoint, JwtService.Realm.STAFF),
+                UsernamePasswordAuthenticationFilter.class);
+        http.addFilterAfter(new SessionRevalidationFilter(sessionRevalidator, objectMapper),
+                JwtAuthenticationFilter.class);
+        http.addFilterAfter(new RateLimitFilter(rateLimitPolicy, objectMapper), SessionRevalidationFilter.class);
+        http.addFilterAfter(turnstileFilter(securityProperties, turnstileVerifier, objectMapper), RateLimitFilter.class);
         applyCommonHardening(http);
         return http.build();
     }
@@ -596,6 +617,17 @@ public class SecurityConfig {
                 .cacheControl(Customizer.withDefaults()));
     }
 
-    // REMOVED in A0 (A2 restores): the TurnstileVerifier bean, turnstileFilter(),
-    // clientAddressResolver(), rateLimitFilter() and limiter() helpers.
+    @Bean
+    public TurnstileVerifier turnstileVerifier(CarePathSecurityProperties properties, ObjectMapper objectMapper) {
+        return new SiteverifyTurnstileVerifier(properties.getTurnstile(), objectMapper);
+    }
+
+    private static TurnstileFilter turnstileFilter(CarePathSecurityProperties properties, TurnstileVerifier verifier,
+                                                   ObjectMapper objectMapper) {
+        // Built from properties rather than injected: the WebMvcTest slices import this
+        // class alone, without RateLimitConfig's ClientAddressResolver bean.
+        ClientAddressResolver clientAddresses = new ClientAddressResolver(properties.getCloudflare().isEnabled(),
+                properties.getCloudflare().getIpRanges());
+        return new TurnstileFilter(verifier, clientAddresses, objectMapper, properties.getTurnstile().isEnabled());
+    }
 }

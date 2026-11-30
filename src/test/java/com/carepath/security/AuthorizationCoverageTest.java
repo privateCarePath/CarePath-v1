@@ -75,7 +75,19 @@ class AuthorizationCoverageTest {
      */
     private static final Set<String> PUBLIC_ENDPOINTS = Set.of(
             // Liveness. Returns {status, time} and nothing else.
-            "GET /api/v1/health");
+            "GET /api/v1/health",
+            // A2: staff sign-in, refresh (cookie) and logout (cookie). Each takes a
+            // credential or the refresh cookie; none returns data without one.
+            "POST /api/v1/auth/login",
+            "POST /api/v1/auth/refresh",
+            "POST /api/v1/auth/logout",
+            // A2: invite acceptance; the invite token in the body is the credential.
+            "POST /api/v1/auth/accept-invite",
+            // A2: platform sign-in.
+            "POST /api/v1/platform/auth/login",
+            // A2: the login form's facility lookup; id, name, type and address of
+            // VERIFIED facilities only.
+            "POST /api/v1/facilities/search");
     // The legacy public endpoints return with their controllers; add each
     // "METHOD /path" here in the same change that adds its permitAll() matcher in
     // SecurityConfig:
@@ -198,6 +210,9 @@ class AuthorizationCoverageTest {
                         "POST /api/v1/clinic/staff/{roleId}/revoke",
                         "GET /api/v1/users/{id}",
                         "GET /api/v1/staff/{staffRoleId}/profile")
+                // A2: invites, re-invite, cancel.
+                .contains("POST /api/v1/users/invite", "POST /api/v1/users/{id}/invite",
+                        "POST /api/v1/clinic/staff/{roleId}/cancel")
                 .doesNotContain("POST /api/v1/clinic/staff/{roleId}/approve",
                         "POST /api/v1/clinic/staff/{roleId}/reject");
     }

@@ -87,18 +87,18 @@
 
 | ✓ | Method | Legacy path | الجديد | مين | Ownership / tenant check — فين بالظبط | Frontend |
 |---|---|---|---|---|---|---|
-| [ ] | POST | `/api/v1/auth/login` | نفسه | public (+Turnstile، +rate limit) | مفيش tenant bound؛ الـ facility جاية من الـ body: `AppUserRepository.findByFacilityIdAndEmail` في `AuthService.login`، بعدين `assertFacilityVerified` | `state/session.tsx`، `auth/Login.tsx`، `onboarding/FacilityLogin.tsx` |
-| [ ] | POST | `/api/v1/auth/accept-invite` | نفسه | public (token) | الـ token بيتدوّر عليه unscoped بالـ hash (`InviteTokenRepository.findByTokenHash`)، `assertFacilityVerified`، وبعدين `TenantContext.set(invite.facilityId)` | `screens/auth/AcceptInvite.tsx` (**PR #120 بس**) |
-| [ ] | POST | `/api/v1/auth/refresh` | نفسه | public (cookie) | الـ realm والـ facility بيتقروا من الـ `refresh_token` row (`RefreshTokenService.refresh/refreshStaff`) | `api/http.ts` (auto) |
-| [ ] | POST | `/api/v1/auth/logout` | نفسه | public (cookie) | `RefreshTokenService.revoke` بالـ hash | `state/session.tsx` |
-| [ ] | POST | `/api/v1/facilities/search` | نفسه | public | safe fields بس (`FacilitySearchService`) — بيستخدمه الـ login عشان يجيب `facility_id` | `auth/Login.tsx`، `onboarding/FacilityLogin.tsx` |
-| [ ] | POST | `/api/v1/portal/auth/register` | نفسه | public (+Turnstile، +rate limit) | مفيش tenant. **عمره ما بيربط بـ person** (SEC-1، `PatientAuthService.register`) | `portal/PortalSignup.tsx` |
-| [ ] | POST | `/api/v1/portal/auth/login` | نفسه | public (+Turnstile، +rate limit) | email global unique | `state/portalSession.tsx` |
-| [ ] | POST | `/api/v1/portal/auth/forgot-password` | نفسه | public (+Turnstile، +rate limit) | نفس الرد سواء الـ email موجود أو لأ؛ الشغل الحقيقي على background thread | `onboarding/PasswordReset.tsx` |
-| [ ] | POST | `/api/v1/portal/auth/reset-password` | نفسه | public (token، +rate limit IP) | token hash، single-use | `onboarding/PasswordReset.tsx` |
-| [ ] | POST | `/api/v1/portal/auth/refresh` | نفسه | public (cookie) | من الـ row | `api/http.ts` |
-| [ ] | POST | `/api/v1/portal/auth/logout` | نفسه | public (cookie) | | `state/portalSession.tsx` |
-| [ ] | POST | `/api/v1/platform/auth/login` | نفسه | public (+Turnstile، +rate limit) | realm منفصل، مفيش refresh token | `platform/PlatformLogin.tsx` |
+| [x] | POST | `/api/v1/auth/login` | نفسه | public (+Turnstile، +rate limit) | مفيش tenant bound؛ الـ facility جاية من الـ body: `AppUserRepository.findByFacilityIdAndEmail` في `AuthService.login`، بعدين `assertFacilityVerified` | `state/session.tsx`، `auth/Login.tsx`، `onboarding/FacilityLogin.tsx` |
+| [x] | POST | `/api/v1/auth/accept-invite` | نفسه | public (token) | الـ token بيتدوّر عليه unscoped بالـ hash (`InviteTokenRepository.findByTokenHash`)، `assertFacilityVerified`، وبعدين `TenantContext.set(invite.facilityId)` | `screens/auth/AcceptInvite.tsx` (**PR #120 بس**) |
+| [x] | POST | `/api/v1/auth/refresh` | نفسه | public (cookie) | الـ realm والـ facility بيتقروا من الـ `refresh_token` row (`RefreshTokenService.refresh/refreshStaff`) | `api/http.ts` (auto) |
+| [x] | POST | `/api/v1/auth/logout` | نفسه | public (cookie) | `RefreshTokenService.revoke` بالـ hash | `state/session.tsx` |
+| [x] | POST | `/api/v1/facilities/search` | نفسه | public | safe fields بس (`FacilitySearchService`) — بيستخدمه الـ login عشان يجيب `facility_id` | `auth/Login.tsx`، `onboarding/FacilityLogin.tsx` |
+| ~~[ ]~~ | POST | ~~`/api/v1/portal/auth/register`~~ | نفسه | public (+Turnstile، +rate limit) | مفيش tenant. **عمره ما بيربط بـ person** (SEC-1، `PatientAuthService.register`) | `portal/PortalSignup.tsx`  **moved to A7 (D16)** |
+| ~~[ ]~~ | POST | ~~`/api/v1/portal/auth/login`~~ | نفسه | public (+Turnstile، +rate limit) | email global unique | `state/portalSession.tsx`  **moved to A7 (D16)** |
+| ~~[ ]~~ | POST | ~~`/api/v1/portal/auth/forgot-password`~~ | نفسه | public (+Turnstile، +rate limit) | نفس الرد سواء الـ email موجود أو لأ؛ الشغل الحقيقي على background thread | `onboarding/PasswordReset.tsx`  **moved to A7 (D16)** |
+| ~~[ ]~~ | POST | ~~`/api/v1/portal/auth/reset-password`~~ | نفسه | public (token، +rate limit IP) | token hash، single-use | `onboarding/PasswordReset.tsx`  **moved to A7 (D16)** |
+| ~~[ ]~~ | POST | ~~`/api/v1/portal/auth/refresh`~~ | نفسه | public (cookie) | من الـ row | `api/http.ts`  **moved to A7 (D16)** |
+| ~~[ ]~~ | POST | ~~`/api/v1/portal/auth/logout`~~ | نفسه | public (cookie) | | `state/portalSession.tsx`  **moved to A7 (D16)** |
+| [x] | POST | `/api/v1/platform/auth/login` | نفسه | public (+Turnstile، +rate limit) | realm منفصل، مفيش refresh token | `platform/PlatformLogin.tsx` |
 
 مفيش staff forgot/reset endpoint في الـ backend، بس `PasswordReset.tsx` بينادي `/api/v1/auth/forgot-password` لما `from="staff"` (هيرجع 404). الـ endpoint `POST /api/v1/auth/register-facility` **برّه الـ scope** (public admin self-signup).
 
@@ -106,30 +106,30 @@
 
 | ✓ | # | Rule | Class#method | Test | |
 |---|---|---|---|---|---|
-| [ ] | AUTH-R1 | **Login rate limit: IP 60/min + account 5/min، الـ account key = HMAC** | `RateLimitFilter.filterWithBodyKey` + `accountKeyFromBody` | — | ❌ legacy: limiter واحد 5/min للاتنين، key plaintext |
-| [ ] | AUTH-R2 | كل الـ keys بيتعملها consume (الأشد هو اللي بيكسب)؛ 429 `RATE_LIMITED` قبل الـ controller | `RateLimitFilter.allow/reject` | `RateLimitIT.login_isRateLimited_afterTheConfiguredNumberOfAttempts` | ✅ |
-| [ ] | AUTH-R3 | Portal login 5/min، portal register 3/10min (key = IP + email)، forgot 3/15min (IP + email)، reset 3/15min (IP بس)، platform login = budget الـ staff login بـ buckets منفصلة | `RateLimitFilter.doFilterInternal` + `application.yml carepath.security.rate-limit.*` | `RateLimitIT.portalForgotAndResetPassword_areRateLimited` | ⚠️ register/portal-login/platform-login مالهمش test rate-limit |
-| [ ] | AUTH-R4 | الرقم القومي **عمره ما بيبقى** rate-limit key (عشان الـ counter ميبقاش record للأرقام اللي اتجربت) | `RateLimitFilter` (comments على كل branch) | — | ⚠️ |
+| [x] | AUTH-R1 | **Login rate limit: IP 60/min + account 5/min، الـ account key = HMAC** | `RateLimitFilter.filterWithBodyKey` + `accountKeyFromBody` | — | ❌ legacy: limiter واحد 5/min للاتنين، key plaintext — ✔ A2: IP 60/min + account 5/min, HMAC keys (`RateLimitPolicy`, `RateLimitFilterTest`) |
+| [x] | AUTH-R2 | كل الـ keys بيتعملها consume (الأشد هو اللي بيكسب)؛ 429 `RATE_LIMITED` قبل الـ controller | `RateLimitFilter.allow/reject` | `RateLimitIT.login_isRateLimited_afterTheConfiguredNumberOfAttempts` | ✅ — ✔ A2: `RateLimitFilterTest`, `RateLimitIT` |
+| [x] | AUTH-R3 | Portal login 5/min، portal register 3/10min (key = IP + email)، forgot 3/15min (IP + email)، reset 3/15min (IP بس)، platform login = budget الـ staff login بـ buckets منفصلة | `RateLimitFilter.doFilterInternal` + `application.yml carepath.security.rate-limit.*` | `RateLimitIT.portalForgotAndResetPassword_areRateLimited` | ⚠️ register/portal-login/platform-login مالهمش test rate-limit — ✔ A2: staff + platform buckets; portal buckets move to A7 (D16) |
+| [x] | AUTH-R4 | الرقم القومي **عمره ما بيبقى** rate-limit key (عشان الـ counter ميبقاش record للأرقام اللي اتجربت) | `RateLimitFilter` (comments على كل branch) | — | ⚠️ — ✔ A2: no A2 route reads a national ID; keys are IP or HMAC(account) |
 | [x] | AUTH-R5 | Client IP: `CF-Connecting-IP` يتصدق بس من Cloudflare ranges | `ClientAddressResolver` | `ClientAddressResolverTest`، `RateLimitClientAddressTest` | ✅ |
-| [ ] | AUTH-R6 | Lockout: بعد 5 failures → 1 دقيقة، بيتضاعف لحد 30 دقيقة؛ النجاح بيمسح العداد | `LoginAttemptService.recordFailure/lockoutFor/recordSuccess` | `LoginAttemptServiceTest` (8) | ✅ |
-| [ ] | AUTH-R7 | الـ lockout بيتشيك **قبل** الـ password، ويعد failures لـ emails مش موجودة كمان (مش enumeration oracle) | `AuthService.login`، `LoginAttemptService.assertNotLocked` | `LoginAttemptServiceTest.countsFailuresForAddressesThatDoNotExist` | ✅ |
-| [ ] | AUTH-R8 | الـ failure counter بيتكتب في `REQUIRES_NEW` عشان يعيش بعد rollback الـ login | `LoginAttemptService` | — | ⚠️ |
-| [ ] | AUTH-R9 | Unknown email / wrong password / inactive → نفس الرد ونفس التوقيت (dummy BCrypt) في الـ 3 realms | `AuthService.login`، `PatientAuthService.login`، `PlatformAdminService.login` | `LoginFailureUniformityIT` (5)، `AuthServiceLoginTimingTest`، `PlatformAdminLoginTimingTest`، `PatientAuthServiceTest.login_withAWrongPassword_and_withAnUnknownEmail_bothRunBcrypt` | ✅ |
-| [ ] | AUTH-R10 | Login مرفوض لو الـ facility مش `VERIFIED` (`403 FACILITY_NOT_VERIFIED`، نفس الرسالة لـ PENDING/REJECTED/SUSPENDED) | `AuthService.assertFacilityVerified` | `FacilityVerificationGateIT.login_against*` (3) | ✅ |
-| [ ] | AUTH-R11 | مفيش token لحساب كل الـ grants بتاعته PENDING/REJECTED | `AuthService.authResponse` | `StaffJoinFlowIT.pendingRole_authorizesNothing` | ✅ |
-| [ ] | AUTH-R12 | الـ invite token: single-use، بيتخزن SHA-256 hash بس | `AuthService.acceptInvite`، `Tokens.sha256Hex` | `AuthIT.invite_thenAccept_activatesUser_andTokenCannotBeReused` | ✅ |
-| [ ] | AUTH-R13 | الـ invite token: expiry (حالياً 72h) | `InviteToken.isExpired` | `AuthIT.expiredInviteToken_isRejected` | 🔀 "short-lived" — الرقم محتاج قرار |
-| [ ] | AUTH-R14 | **Invite token في الـ URL fragment** (`/invite#token=…`)، يتشال من الـ address bar أول ما يتقرا، ومايرجعش في الـ API response | `UserService.invite` (بيرجّعه في الـ body — TODO)؛ `AcceptInvite.readInviteToken` (PR #120) | `AcceptInvite.test.tsx` (PR #120، frontend) | 🔀 backend لسه بيرجّع الـ token |
-| [ ] | AUTH-R15 | Accept-invite بيحوّل الـ PENDING grants لـ ACTIVE وبيرفض facility مش VERIFIED | `AuthService.acceptInvite` | `AuthIT.invite_thenAccept…` | ⚠️ جزء الـ VERIFIED مالوش test |
-| [ ] | AUTH-R16 | Reset token: single-use، ساعة، reset بيعمل sign-out لكل الـ sessions وبيحرق باقي الـ links | `PatientAuthService.resetPassword` | `PasswordResetIT` (3) | ✅ (expiry نفسها ⚠️) |
-| [ ] | AUTH-R17 | **Reset token في الـ URL fragment** | — | — | ❌ |
-| [ ] | AUTH-R18 | Forgot-password مايلمسش account data على الـ request thread (timing) | `PatientAuthService.forgotPassword` | `PatientAuthServiceTest.forgotPassword_*` (2) | ✅ |
-| [ ] | AUTH-R19 | **Rotating refresh tokens:** كل refresh بيستهلك الـ token بـ `UPDATE … SET used_at=:now WHERE id=:id AND used_at IS NULL`؛ اللي يرجع 0 = replay → revoke الـ family كلها | `RefreshTokenRepository.claim`، `RefreshTokenService.refresh/revokeFamily` | `RefreshTokenReuseIT` (2)، `RefreshCookieIT.refresh_rotates_andTheSupersededTokenIsRejected` | ✅ |
-| [ ] | AUTH-R20 | الـ revocation بتاعة الـ family بتفضل حتى لو الـ refresh اترفض (`noRollbackFor`) | `RefreshTokenService.refresh` | `RefreshTokenReuseIT.aReplayedToken_isRefused_andTheRevocationOfTheWholeFamilySurvivesTheRefusal` | ✅ |
-| [ ] | AUTH-R21 | Refresh بيعيد قراية الـ ACTIVE grants (role اتسحب = يختفي من الـ token الجاي)؛ user inactive أو account SUSPENDED ميعملش refresh | `RefreshTokenService.refreshStaff/refreshPatient` | `RefreshCookieIT`، `SessionRevalidationIT` | ⚠️ مفيش test لـ "grant اتسحب → refresh بيرجّع token من غيره" |
-| [ ] | AUTH-R22 | Refresh cookie: `HttpOnly`، `Secure`، `SameSite=Strict`، path = `/api/v1/auth` أو `/api/v1/portal/auth`، ومش في الـ body | `RefreshCookie` | `RefreshCookieIT` (17) | ✅ |
-| [ ] | AUTH-R23 | JWT: HS256، key منفصل لكل realm (staff/patient/platform) مشتق من `JWT_SECRET`، `kid` + `iss` + `aud`؛ access TTL 15m، refresh 30d | `JwtService` | `JwtServiceTest` (11)، `JwtPatientTokenTest` (4) | ✅ |
-| [ ] | AUTH-R24 | Turnstile على الـ public login/register/forgot (لما `TURNSTILE_ENABLED`) | `TurnstileFilter`، `SiteverifyTurnstileVerifier` | `TurnstileFilterTest` (5)، `SiteverifyTurnstileVerifierTest` (12)، `TurnstileChainWiringTest` (3) | ✅ |
+| [x] | AUTH-R6 | Lockout: بعد 5 failures → 1 دقيقة، بيتضاعف لحد 30 دقيقة؛ النجاح بيمسح العداد | `LoginAttemptService.recordFailure/lockoutFor/recordSuccess` | `LoginAttemptServiceTest` (8) | ✅ — ✔ A2: `LoginAttemptServiceTest`, `LoginAttemptServiceIT` |
+| [x] | AUTH-R7 | الـ lockout بيتشيك **قبل** الـ password، ويعد failures لـ emails مش موجودة كمان (مش enumeration oracle) | `AuthService.login`، `LoginAttemptService.assertNotLocked` | `LoginAttemptServiceTest.countsFailuresForAddressesThatDoNotExist` | ✅ — ✔ A2: `LoginAttemptServiceIT.countsFailuresForAddressesThatDoNotExist` |
+| [x] | AUTH-R8 | الـ failure counter بيتكتب في `REQUIRES_NEW` عشان يعيش بعد rollback الـ login | `LoginAttemptService` | — | ⚠️ — ✔ A2: atomic upsert in REQUIRES_NEW; `failureSurvivesOuterRollback` |
+| [x] | AUTH-R9 | Unknown email / wrong password / inactive → نفس الرد ونفس التوقيت (dummy BCrypt) في الـ 3 realms | `AuthService.login`، `PatientAuthService.login`، `PlatformAdminService.login` | `LoginFailureUniformityIT` (5)، `AuthServiceLoginTimingTest`، `PlatformAdminLoginTimingTest`، `PatientAuthServiceTest.login_withAWrongPassword_and_withAnUnknownEmail_bothRunBcrypt` | ✅ — ✔ A2: staff + platform (`LoginFailureUniformityIT`, `AuthServiceLoginTimingTest`, `PlatformAdminLoginDefencesTest`); portal → A7 |
+| [x] | AUTH-R10 | Login مرفوض لو الـ facility مش `VERIFIED` (`403 FACILITY_NOT_VERIFIED`، نفس الرسالة لـ PENDING/REJECTED/SUSPENDED) | `AuthService.assertFacilityVerified` | `FacilityVerificationGateIT.login_against*` (3) | ✅ — ✔ A2: `AuthIT.login_toAnUnverifiedFacility_is403` |
+| [x] | AUTH-R11 | مفيش token لحساب كل الـ grants بتاعته PENDING/REJECTED | `AuthService.authResponse` | `StaffJoinFlowIT.pendingRole_authorizesNothing` | ✅ — ✔ A2: `AuthIT.login_withNoActiveGrant_isTheUniform401` |
+| [x] | AUTH-R12 | الـ invite token: single-use، بيتخزن SHA-256 hash بس | `AuthService.acceptInvite`، `Tokens.sha256Hex` | `AuthIT.invite_thenAccept_activatesUser_andTokenCannotBeReused` | ✅ — ✔ A2: `InviteIT` |
+| [x] | AUTH-R13 | الـ invite token: expiry (حالياً 72h) | `InviteToken.isExpired` | `AuthIT.expiredInviteToken_isRejected` | 🔀 "short-lived" — الرقم محتاج قرار — ✔ A2: 72h (D14), `InviteIT.expiredInvite_isRejected` |
+| [x] | AUTH-R14 | **Invite token في الـ URL fragment** (`/invite#token=…`)، يتشال من الـ address bar أول ما يتقرا، ومايرجعش في الـ API response | `UserService.invite` (بيرجّعه في الـ body — TODO)؛ `AcceptInvite.readInviteToken` (PR #120) | `AcceptInvite.test.tsx` (PR #120، frontend) | 🔀 backend لسه بيرجّع الـ token — ✔ A2, changed by D14: link `{APP_BASE_URL}/invite#token=…` returned once, no-store, never logged |
+| [x] | AUTH-R15 | Accept-invite بيحوّل الـ PENDING grants لـ ACTIVE وبيرفض facility مش VERIFIED | `AuthService.acceptInvite` | `AuthIT.invite_thenAccept…` | ⚠️ جزء الـ VERIFIED مالوش test — ✔ A2: `InviteIT.acceptForUnverifiedFacility_is403_andTokenStillUsable` |
+| ~~[ ]~~ | ~~AUTH-R16~~ | Reset token: single-use، ساعة، reset بيعمل sign-out لكل الـ sessions وبيحرق باقي الـ links | `PatientAuthService.resetPassword` | `PasswordResetIT` (3) | ✅ (expiry نفسها ⚠️)  — **deferred (D15: deferred until an email provider exists)** |
+| ~~[ ]~~ | ~~AUTH-R17~~ | **Reset token في الـ URL fragment** | — | — | ❌  — **deferred (D15)** |
+| ~~[ ]~~ | ~~AUTH-R18~~ | Forgot-password مايلمسش account data على الـ request thread (timing) | `PatientAuthService.forgotPassword` | `PatientAuthServiceTest.forgotPassword_*` (2) | ✅  — **deferred (D15)** |
+| [x] | AUTH-R19 | **Rotating refresh tokens:** كل refresh بيستهلك الـ token بـ `UPDATE … SET used_at=:now WHERE id=:id AND used_at IS NULL`؛ اللي يرجع 0 = replay → revoke الـ family كلها | `RefreshTokenRepository.claim`، `RefreshTokenService.refresh/revokeFamily` | `RefreshTokenReuseIT` (2)، `RefreshCookieIT.refresh_rotates_andTheSupersededTokenIsRejected` | ✅ — ✔ A2: `RefreshTokenReuseIT` (incl. concurrent) |
+| [x] | AUTH-R20 | الـ revocation بتاعة الـ family بتفضل حتى لو الـ refresh اترفض (`noRollbackFor`) | `RefreshTokenService.refresh` | `RefreshTokenReuseIT.aReplayedToken_isRefused_andTheRevocationOfTheWholeFamilySurvivesTheRefusal` | ✅ — ✔ A2: `RefreshTokenReuseIT` |
+| [x] | AUTH-R21 | Refresh بيعيد قراية الـ ACTIVE grants (role اتسحب = يختفي من الـ token الجاي)؛ user inactive أو account SUSPENDED ميعملش refresh | `RefreshTokenService.refreshStaff/refreshPatient` | `RefreshCookieIT`، `SessionRevalidationIT` | ⚠️ مفيش test لـ "grant اتسحب → refresh بيرجّع token من غيره" — ✔ A2: `AuthIT.refresh_afterRevoke_dropsTheRevokedType`, `SessionRevalidationIT` |
+| [x] | AUTH-R22 | Refresh cookie: `HttpOnly`، `Secure`، `SameSite=Strict`، path = `/api/v1/auth` أو `/api/v1/portal/auth`، ومش في الـ body | `RefreshCookie` | `RefreshCookieIT` (17) | ✅ — ✔ A2: `RefreshCookieIT` (staff; portal → A7) |
+| [x] | AUTH-R23 | JWT: HS256، key منفصل لكل realm (staff/patient/platform) مشتق من `JWT_SECRET`، `kid` + `iss` + `aud`؛ access TTL 15m، refresh 30d | `JwtService` | `JwtServiceTest` (11)، `JwtPatientTokenTest` (4) | ✅ — ✔ A2: `JwtServiceTest`, `JwtRealmIsolationIT` (patient realm → A7) |
+| [x] | AUTH-R24 | Turnstile على الـ public login/register/forgot (لما `TURNSTILE_ENABLED`) | `TurnstileFilter`، `SiteverifyTurnstileVerifier` | `TurnstileFilterTest` (5)، `SiteverifyTurnstileVerifierTest` (12)، `TurnstileChainWiringTest` (3) | ✅ — ✔ A2: `TurnstileFilterTest`, `SiteverifyTurnstileVerifierTest`, `TurnstileChainWiringTest` |
 
 ### 1.3 Tests
 
@@ -206,11 +206,11 @@ platform_admin
 
 ### 1.6 ADR-002 gaps في الكود ده
 - [x] **in-memory rate limiter** — `RateLimiter` = `ConcurrentHashMap` per-instance. مع N instances الـ limit بيبقى N×. (`application.yml` نفسه بيقول كده.) (RedisRateLimiter A0; filter wired A2)
-- [ ] **`recordFailure`** — `LoginAttemptService.recordFailure` read-modify-write من غير lock ولا atomic increment: اتنين failures في نفس الوقت على row موجود → الاتنين يقروا N ويكتبوا N+1 (lost update). ولو الـ row لسه مش موجود، الـ `DataIntegrityViolationException` بيتبلع والـ failure التاني بيضيع.
+- [x] **`recordFailure`** (A2: one `INSERT … ON CONFLICT DO UPDATE`; `LoginAttemptServiceIT.concurrentFailures_areAllCounted`) — `LoginAttemptService.recordFailure` read-modify-write من غير lock ولا atomic increment: اتنين failures في نفس الوقت على row موجود → الاتنين يقروا N ويكتبوا N+1 (lost update). ولو الـ row لسه مش موجود، الـ `DataIntegrityViolationException` بيتبلع والـ failure التاني بيضيع.
 - [x] **`TenantContext.clear()`** — `AuthService.acceptInvite` و `RefreshTokenService.refreshStaff` بيعملوا `set` وبعدين `clear()` في `finally` من غير ما يرجّعوا القيمة اللي كانت قبلهم. (شوف Tenant §2.6.) (TenantScope in A0; call sites A2)
 - [x] **ShedLock** — `CredentialCleanupService.scheduledCleanup` (`@Scheduled` 03:30) بيشتغل على **كل** instance. (infrastructure A0; jobs A10/A5)
 - [x] **seeder race** (A1: `INSERT … ON CONFLICT (email) DO NOTHING`, no email in logs; `PlatformAdminSeederIT`) — `PlatformAdminSeeder.run`: `count() > 0` وبعدين `save` — check-then-insert. اتنين instances بيبدأوا مع بعض → التاني يقع على `ux_platform_admin_email` وده `CommandLineRunner` يعني الـ startup نفسه يفشل. وكمان بيعمل log للـ email بـ INFO.
-- [ ] (مش في الجدول بس لاحظته) `RefreshTokenService.refreshStaff` **مش بيشيك** إن الـ facility لسه VERIFIED؛ الـ `FacilityVerificationFilter` هو اللي بيمسكها في الـ request الجاي.
+- [x] (A2: refresh now refuses a non-VERIFIED facility, `AuthIT.refresh_whenFacilitySuspended_is403`) (مش في الجدول بس لاحظته) `RefreshTokenService.refreshStaff` **مش بيشيك** إن الـ facility لسه VERIFIED؛ الـ `FacilityVerificationFilter` هو اللي بيمسكها في الـ request الجاي.
 
 ### 1.7 Frontend
 `state/session.tsx` (staff login/logout + `me.profile`)، `auth/Login.tsx`، `onboarding/FacilityLogin.tsx`، `state/portalSession.tsx`، `portal/PortalLogin.tsx`، `portal/PortalSignup.tsx`، `onboarding/PasswordReset.tsx` (3 routes: `/forgot` و `/facility/forgot` و `/portal/forgot` — الـ portal بس حقيقي)، `platform/PlatformLogin.tsx`، `api/http.ts` (refresh تلقائي، cookie paths). `AcceptInvite.tsx` في PR #120 بس.
@@ -991,8 +991,8 @@ Email (`notifyDuplicateRegistration`، `notifyPasswordReset` — stub). SMS (`Sm
 5. ✅ **Closed by D10 (A1):** one-call onboarding, `POST /api/v1/platform/facilities`. **Clinic onboarding:** `register-facility` (public admin self-signup) برّه الـ scope. يبقى الـ clinic والـ owner/admin الأول بيتعملوا إزاي في الـ Beta؟ seed؟ platform admin endpoint جديد؟ مفيش endpoint النهارده بيعمل كده.
 6. **Doctor-credential gate:** PR #117 مش merged. الـ `enabled` switch يتنقل ولا الـ gate يبقى دايماً on؟ (`application-dev.yml` بيقفله، والـ legacy test suite القديم معتمد على كده.)
 7. **Login limits (AUTH-R1):** الـ HMAC key منين (secret جديد؟)، وبيتطبق على portal login و platform login كمان ولا staff بس؟
-8. **"Short-lived" invite:** الـ legacy 72h. الرقم المطلوب كام؟ والـ invite delivery: لسه باليد (link في الـ UI زي PR #120) ولا email provider؟
-9. **Password reset في الـ Beta:** مفيش email provider، فالـ portal forgot-password مش بيوصل لحد. والـ staff مالهمش reset خالص. ننقله ولا نأجله؟ ولو اتنقل، الـ frontend (كود 6 أرقام) لازم يتغير لـ link بـ fragment.
+8. ✅ **Closed by D14 (A2):** 72h, link shown once. **"Short-lived" invite:** الـ legacy 72h. الرقم المطلوب كام؟ والـ invite delivery: لسه باليد (link في الـ UI زي PR #120) ولا email provider؟
+9. ✅ **Closed by D15 (A2):** deferred until an email provider exists. **Password reset في الـ Beta:** مفيش email provider، فالـ portal forgot-password مش بيوصل لحد. والـ staff مالهمش reset خالص. ننقله ولا نأجله؟ ولو اتنقل، الـ frontend (كود 6 أرقام) لازم يتغير لـ link بـ fragment.
 10. **PDF بالعربي (PDF-R4):** font embedding = dependency جديدة (PDFBox أو غيره). محتاج موافقة.
 11. **Dispute/void UI:** الشاشة الوحيدة في `Worklists.tsx` (worklists برّه الـ scope). ننقل جزء الـ disputes منها ولا نعمل شاشة جديدة؟ ونفس الكلام لـ amend (مالوش UI خالص) و unlink.
 12. **Portal + facilities مش verified:** `FacilityVerificationFilter` مش بيشتغل على `/portal/**`. يعني visits من clinic اتعملها SUSPEND بعد كده لسه بتظهر للـ patient وفي الـ PDF. ده مقصود؟

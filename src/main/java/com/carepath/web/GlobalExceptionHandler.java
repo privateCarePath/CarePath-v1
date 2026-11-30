@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import com.carepath.security.RateLimitUnavailableException;
+import com.carepath.service.AccountLockedException;
 import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
 import com.carepath.service.ListCapExceededException;
@@ -17,6 +18,7 @@ import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -218,6 +220,17 @@ public class GlobalExceptionHandler {
      * A database integrity violation. The driver's detail line quotes the
      * offending value, so only the constraint's class and frames are logged.
      */
+    /** AUTH-R6: too many failed sign-ins for this identity. */
+    @ExceptionHandler(AccountLockedException.class)
+    public ResponseEntity<ErrorResponse> handleAccountLocked(AccountLockedException ex) {
+        long seconds = Math.max(1, ex.retryAfter().toSeconds());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
+                .body(ErrorResponse.withCode(HttpStatus.TOO_MANY_REQUESTS.value(),
+                        HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(),
+                        "Too many failed sign-in attempts. Please try again later.", "ACCOUNT_LOCKED"));
+    }
+
     /** A service refusal with a fixed status, code and constant message. */
     @ExceptionHandler(DomainException.class)
     public ResponseEntity<ErrorResponse> handleDomain(DomainException ex) {

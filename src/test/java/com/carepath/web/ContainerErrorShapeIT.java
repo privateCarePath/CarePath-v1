@@ -8,7 +8,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
+import java.util.Set;
+
+import com.carepath.domain.StaffType;
+import com.carepath.security.JwtService;
 import com.carepath.security.RateLimitUnavailableException;
+import com.carepath.support.StaffFixtures;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.carepath.support.IntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -49,6 +55,10 @@ class ContainerErrorShapeIT extends IntegrationTest {
     private int port;
     @Autowired
     private ObjectMapper mapper;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private JwtService jwtService;
 
     @TestConfiguration
     static class FailingFilterConfig {
@@ -115,6 +125,32 @@ class ContainerErrorShapeIT extends IntegrationTest {
         assertShape(response, 503, "RATE_LIMIT_UNAVAILABLE");
         assertThat(response.body()).doesNotContain("Rate limiting is unavailable").doesNotContain("wrapped");
         assertThat(output.getAll()).doesNotContain(MARKER);
+        // A0 carry: the container path logs that it answered 503, with no request detail.
+        assertThat(output.getAll()).contains("Rate limiting unavailable inside a servlet filter; answered 503");
+    }
+
+    /**
+     * Positive control (A0 carry): a request that reaches the security chain and ends
+     * in the container's error dispatch (an unmapped route, real socket, real bearer
+     * token) carries the browser security headers. HSTS is not asserted: Spring
+     * writes it only on secure requests, and this socket is plain http.
+     */
+    @Test
+    void anErrorDispatchedAfterTheChain_carriesTheSecurityHeaders() throws Exception {
+        StaffFixtures staff = new StaffFixtures(jdbc);
+        StaffFixtures.Member nurse = staff.active(staff.verifiedClinic(), StaffType.NURSE);
+        String token = jwtService.issueStaff(nurse.userId(), nurse.facilityId(), nurse.personId(), Set.of(StaffType.NURSE));
+
+        HttpResponse<String> response = HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/there-is-no-such-route"))
+                        .header("Authorization", "Bearer " + token).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(404);
+        for (String header : new String[] {"X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy",
+                "Content-Security-Policy"}) {
+            assertThat(response.headers().firstValue(header)).as(header).isPresent();
+        }
     }
 
     /**
@@ -129,8 +165,9 @@ class ContainerErrorShapeIT extends IntegrationTest {
     void preChainErrorsCarryNoSecurityHeaders_documentedGap() throws Exception {
         HttpResponse<String> response = get(PREFIX + MARKER);
         assertShape(response, 500, "INTERNAL_ERROR");
-        for (String header : new String[] {"Strict-Transport-Security", "X-Frame-Options",
-                "X-Content-Type-Options", "Referrer-Policy", "Content-Security-Policy"}) {
+        // HSTS is not listed: over plain http it is absent everywhere, so it would prove nothing.
+        for (String header : new String[] {"X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy",
+                "Content-Security-Policy"}) {
             assertThat(response.headers().firstValue(header)).as(header).isEmpty();
         }
     }

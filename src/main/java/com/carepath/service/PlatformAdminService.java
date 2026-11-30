@@ -53,17 +53,24 @@ public class PlatformAdminService {
     private final AppUserRepository users;
     private final StaffRoleRepository staffRoles;
     private final PlatformAdminAuditWriter audit;
+    private final InviteService invites;
+
+    /** The new facility and its first admin's one-time invite (D10, D14). */
+    public record Onboarded(Facility facility, IssuedInvite invite) {
+    }
 
     public PlatformAdminService(FacilityRepository facilities,
                                 PersonIdentityService persons,
                                 AppUserRepository users,
                                 StaffRoleRepository staffRoles,
-                                PlatformAdminAuditWriter audit) {
+                                PlatformAdminAuditWriter audit,
+                                InviteService invites) {
         this.facilities = facilities;
         this.persons = persons;
         this.users = users;
         this.staffRoles = staffRoles;
         this.audit = audit;
+        this.invites = invites;
     }
 
     @Transactional(readOnly = true)
@@ -79,7 +86,7 @@ public class PlatformAdminService {
      * transaction, plus one ONBOARD audit row. Any failure leaves none of it.
      */
     @Transactional
-    public Facility onboard(OnboardFacilityRequest request, long platformAdminId) {
+    public Onboarded onboard(OnboardFacilityRequest request, long platformAdminId) {
         Facility facility = new Facility();
         facility.setType(request.type().name());
         facility.setName(request.name().trim());
@@ -112,18 +119,18 @@ public class PlatformAdminService {
         }
 
         audit.recordDecision(PlatformAdminAuditAction.ONBOARD, platformAdminId, facility.getId(), null);
-        onboarded(facility, user, grant);
-        return facility;
+        return new Onboarded(facility, onboarded(facility, user, grant));
     }
 
     /**
-     * The single call site A2 hooks invite issuance onto: the grant exists, the
-     * credential has no password, and nothing has been sent yet. A double submit
-     * creates two facilities; the console is low-volume, so that is accepted
-     * rather than adding an idempotency key.
+     * Issues the first admin's invite (D14): the grant exists, the credential has
+     * no password, and the link goes back to the platform admin once. A double
+     * submit creates two facilities; the console is low-volume, so that is
+     * accepted rather than adding an idempotency key.
      */
-    private void onboarded(Facility facility, AppUser user, StaffRole grant) {
+    private IssuedInvite onboarded(Facility facility, AppUser user, StaffRole grant) {
         log.info("facility onboarded: facility={} user={} grant={}", facility.getId(), user.getId(), grant.getId());
+        return invites.issue(facility.getId(), user.getId());
     }
 
     @Transactional

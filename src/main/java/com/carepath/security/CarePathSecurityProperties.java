@@ -25,6 +25,100 @@ public class CarePathSecurityProperties {
 
     private final Turnstile turnstile = new Turnstile();
 
+    private final Jwt jwt = new Jwt();
+
+    private final Lockout lockout = new Lockout();
+
+    /** How long an invite link stays valid ({@code INVITE_TTL}, D14: 72 hours). */
+    private Duration inviteTtl = Duration.ofHours(72);
+
+    public Duration getInviteTtl() {
+        return inviteTtl;
+    }
+
+    public void setInviteTtl(Duration inviteTtl) {
+        this.inviteTtl = inviteTtl;
+    }
+
+    public Lockout getLockout() {
+        return lockout;
+    }
+
+    /** Sign-in lockout (AUTH-R6): legacy schedule. */
+    public static class Lockout {
+
+        private int maxFailures = 5;
+
+        private Duration baseLockout = Duration.ofMinutes(1);
+
+        private Duration maxLockout = Duration.ofMinutes(30);
+
+        public int getMaxFailures() {
+            return maxFailures;
+        }
+
+        public void setMaxFailures(int maxFailures) {
+            this.maxFailures = maxFailures;
+        }
+
+        public Duration getBaseLockout() {
+            return baseLockout;
+        }
+
+        public void setBaseLockout(Duration baseLockout) {
+            this.baseLockout = baseLockout;
+        }
+
+        public Duration getMaxLockout() {
+            return maxLockout;
+        }
+
+        public void setMaxLockout(Duration maxLockout) {
+            this.maxLockout = maxLockout;
+        }
+    }
+
+    public Jwt getJwt() {
+        return jwt;
+    }
+
+    /** Access and refresh token settings (AUTH-R23). */
+    public static class Jwt {
+
+        /** {@code JWT_SECRET}: the master secret every realm key is derived from (>= 32 bytes). */
+        private String secret;
+
+        /** Access-token lifetime ({@code JWT_TTL}). */
+        private Duration ttl = Duration.ofMinutes(15);
+
+        /** Refresh-token lifetime ({@code JWT_REFRESH_TTL}). */
+        private Duration refreshTtl = Duration.ofDays(30);
+
+        public String getSecret() {
+            return secret;
+        }
+
+        public void setSecret(String secret) {
+            this.secret = secret;
+        }
+
+        public Duration getTtl() {
+            return ttl;
+        }
+
+        public void setTtl(Duration ttl) {
+            this.ttl = ttl;
+        }
+
+        public Duration getRefreshTtl() {
+            return refreshTtl;
+        }
+
+        public void setRefreshTtl(Duration refreshTtl) {
+            this.refreshTtl = refreshTtl;
+        }
+    }
+
     /** HMAC-SHA256 key for national-ID hashes ({@code NATIONAL_ID_PEPPER}, min 32 characters). */
     private String nationalIdPepper;
 
@@ -77,6 +171,52 @@ public class CarePathSecurityProperties {
         /** Off by default: the widget's origin is not admitted unless Turnstile is in use. */
         private boolean enabled = false;
 
+        /** {@code TURNSTILE_SECRET_KEY}: required when enabled (Cloudflare's test secrets rejected). */
+        private String secretKey;
+
+        /** Hostnames a passing token may come from; empty means any. */
+        private List<String> allowedHostnames = new ArrayList<>();
+
+        private String verifyUrl = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+        private Duration timeout = Duration.ofSeconds(5);
+
+        public String getSecretKey() {
+            return secretKey;
+        }
+
+        public void setSecretKey(String secretKey) {
+            this.secretKey = secretKey;
+        }
+
+        public List<String> getAllowedHostnames() {
+            return allowedHostnames;
+        }
+
+        public void setAllowedHostnames(List<String> allowedHostnames) {
+            this.allowedHostnames = allowedHostnames == null ? new ArrayList<>()
+                    : allowedHostnames.stream()
+                            .filter(host -> host != null && !host.isBlank())
+                            .map(String::trim)
+                            .toList();
+        }
+
+        public String getVerifyUrl() {
+            return verifyUrl;
+        }
+
+        public void setVerifyUrl(String verifyUrl) {
+            this.verifyUrl = verifyUrl;
+        }
+
+        public Duration getTimeout() {
+            return timeout;
+        }
+
+        public void setTimeout(Duration timeout) {
+            this.timeout = timeout;
+        }
+
         public boolean isEnabled() {
             return enabled;
         }
@@ -96,6 +236,84 @@ public class CarePathSecurityProperties {
          * 32 characters, checked at startup). No usable default exists.
          */
         private String keySecret;
+
+        /** Off only in the test profile, where every IT shares one client address (A2). */
+        private boolean enabled = true;
+
+        /** Staff login, per client address (AUTH-R1). */
+        private Bucket loginIp = new Bucket(60, Duration.ofMinutes(1));
+
+        /** Staff login, per account (facility + email, HMAC-keyed) (AUTH-R1). */
+        private Bucket loginAccount = new Bucket(5, Duration.ofMinutes(1));
+
+        /** Invite acceptance, per client address. */
+        private Bucket acceptInviteIp = new Bucket(10, Duration.ofMinutes(10));
+
+        /** Refresh, per client address. Fails open. */
+        private Bucket refreshIp = new Bucket(60, Duration.ofMinutes(1));
+
+        /** Public facility search, per client address. */
+        private Bucket facilitySearchIp = new Bucket(30, Duration.ofMinutes(1));
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public Bucket getLoginIp() {
+            return loginIp;
+        }
+
+        public Bucket getLoginAccount() {
+            return loginAccount;
+        }
+
+        public Bucket getAcceptInviteIp() {
+            return acceptInviteIp;
+        }
+
+        public Bucket getRefreshIp() {
+            return refreshIp;
+        }
+
+        public Bucket getFacilitySearchIp() {
+            return facilitySearchIp;
+        }
+
+        /** One bucket's allowance: {@code capacity} requests per {@code window}. */
+        public static class Bucket {
+
+            private int capacity;
+
+            private Duration window;
+
+            public Bucket() {
+            }
+
+            public Bucket(int capacity, Duration window) {
+                this.capacity = capacity;
+                this.window = window;
+            }
+
+            public int getCapacity() {
+                return capacity;
+            }
+
+            public void setCapacity(int capacity) {
+                this.capacity = capacity;
+            }
+
+            public Duration getWindow() {
+                return window;
+            }
+
+            public void setWindow(Duration window) {
+                this.window = window;
+            }
+        }
 
         /**
          * Redis command timeout for the limiter's dedicated connection. Short, so a

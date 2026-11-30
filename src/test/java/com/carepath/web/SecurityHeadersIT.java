@@ -74,9 +74,13 @@ class SecurityHeadersIT extends IntegrationTest {
         assertBaselineHeaders(response, "401");
     }
 
+    /**
+     * MockMvc has no container error dispatch: this is an unmapped route answered in
+     * MockMvc. The real error-dispatch case is ContainerErrorShapeIT (A0 carry rename).
+     */
     @Test
     @WithMockUser(roles = "DOCTOR")
-    void a404FromTheErrorDispatch_carriesTheBaselineSecurityHeaders() throws Exception {
+    void a404ForAnUnmappedRoute_inMockMvc_carriesTheBaselineSecurityHeaders() throws Exception {
         MockHttpServletResponse response = mockMvc.perform(get("/api/v1/there-is-no-such-route").secure(true))
                 .andReturn().getResponse();
 

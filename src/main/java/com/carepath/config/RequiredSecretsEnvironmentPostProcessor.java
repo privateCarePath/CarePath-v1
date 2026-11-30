@@ -90,9 +90,24 @@ public class RequiredSecretsEnvironmentPostProcessor implements EnvironmentPostP
                 // The seeded platform admin's password (A1). The dev default is
                 // rejected like every other committed value.
                 new RequiredSecrets.Secret("PLATFORM_ADMIN_PASSWORD (carepath.platform-admin.password)",
-                        environment.getProperty("carepath.platform-admin.password"), 12)));
+                        environment.getProperty("carepath.platform-admin.password"), 12),
+                // Invite links are built from it (D14). Not secret, but required.
+                new RequiredSecrets.Secret("APP_BASE_URL (carepath.app.base-url)",
+                        environment.getProperty("carepath.app.base-url"), 1)));
+
+
+        // Turnstile (AUTH-R24): its secret is required only when the challenge is on.
+        if (Boolean.parseBoolean(environment.getProperty("carepath.security.turnstile.enabled", "false"))) {
+            secrets.add(new RequiredSecrets.Secret("TURNSTILE_SECRET_KEY (carepath.security.turnstile.secret-key)",
+                    environment.getProperty("carepath.security.turnstile.secret-key"), 1));
+        }
 
         RequiredSecrets.validate(secrets);
+        // An invite link over http would expose its token to anything on the path.
+        String baseUrl = environment.getProperty("carepath.app.base-url");
+        if (baseUrl != null && !baseUrl.isBlank() && !baseUrl.startsWith("https://")) {
+            throw new MissingSecretException(List.of("APP_BASE_URL (carepath.app.base-url) must start with https://"));
+        }
     }
 
     /**
