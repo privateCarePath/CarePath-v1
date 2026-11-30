@@ -64,7 +64,17 @@ public class TenantAwareJpaRepository<T, ID> extends SimpleJpaRepository<T, ID> 
         return entityManager.createQuery(query).getResultList().stream().findFirst();
     }
 
-    /** Reference loads bypass the filter in Hibernate; route them through the filtered lookup. */
+    /**
+     * Reference loads bypass the filter in Hibernate; route them through the filtered lookup.
+     *
+     * <p><strong>Eager, unlike the JPA contract.</strong> Spring Data's default returns
+     * a lazy proxy and never touches the database. This override runs one SELECT
+     * immediately and, when the row is missing or belongs to another facility, throws
+     * {@link EntityNotFoundException} at once, which Spring's repository exception
+     * translation surfaces as {@code JpaObjectRetrievalFailureException}. Callers that
+     * used {@code getReferenceById} only to set a foreign key pay a query, and get a
+     * translated "not found" instead of a constraint violation at flush.
+     */
     @Override
     public T getReferenceById(ID id) {
         return findById(id).orElseThrow(() -> new EntityNotFoundException(

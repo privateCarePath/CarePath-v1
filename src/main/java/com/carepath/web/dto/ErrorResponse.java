@@ -29,15 +29,6 @@ public record ErrorResponse(
         String code,
         Map<String, String> fieldErrors) {
 
-    public static ErrorResponse of(int status, String error, String message) {
-        return new ErrorResponse(OffsetDateTime.now(), status, error, message, null, null);
-    }
-
-    public static ErrorResponse of(int status, String error, String message,
-                                   Map<String, String> fieldErrors) {
-        return new ErrorResponse(OffsetDateTime.now(), status, error, message, null, fieldErrors);
-    }
-
     /** An error carrying a machine-readable {@code code} the client can branch on. */
     public static ErrorResponse withCode(int status, String error, String message, String code) {
         return new ErrorResponse(OffsetDateTime.now(), status, error, message, code, null);

@@ -230,6 +230,51 @@ class DenyByDefaultSecurityTest {
                 .isEqualTo(401);
     }
 
+    // ==================================================================
+    // A1 routes: chain admission (the controllers' @PreAuthorize is covered by
+    // AuthorizationCoverageTest and the endpoint ITs)
+    // ==================================================================
+
+    @ParameterizedTest(name = "anonymous GET {0} is 401")
+    @ValueSource(strings = {
+            "/api/v1/clinic/staff",
+            "/api/v1/clinic/staff/pending",
+            "/api/v1/users/1",
+            "/api/v1/staff/1/profile",
+            "/api/v1/platform/facilities"})
+    @DisplayName("every A1 read route refuses an anonymous caller")
+    void a1ReadRoutesRefuseAnonymous(String path) throws Exception {
+        assertThat(statusOf(get(path))).isEqualTo(401);
+    }
+
+    @ParameterizedTest(name = "anonymous POST {0} is 401")
+    @ValueSource(strings = {
+            "/api/v1/clinic/staff/1/revoke",
+            "/api/v1/platform/facilities",
+            "/api/v1/platform/facilities/1/verify",
+            "/api/v1/platform/facilities/1/reject",
+            "/api/v1/platform/facilities/1/suspend"})
+    @DisplayName("every A1 write route refuses an anonymous caller")
+    void a1WriteRoutesRefuseAnonymous(String path) throws Exception {
+        assertThat(statusOf(post(path))).isEqualTo(401);
+    }
+
+    @Test
+    @WithMockUser(roles = "PATIENT")
+    @DisplayName("a patient is refused on the staff routes")
+    void aPatientIsRefusedOnStaffRoutes() throws Exception {
+        assertThat(statusOf(get("/api/v1/clinic/staff"))).isEqualTo(403);
+        assertThat(statusOf(get("/api/v1/users/1"))).isEqualTo(403);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("a clinic admin is refused on the platform routes")
+    void aClinicAdminIsRefusedOnPlatformRoutes() throws Exception {
+        assertThat(statusOf(get("/api/v1/platform/facilities"))).isEqualTo(403);
+        assertThat(statusOf(post("/api/v1/platform/facilities/1/verify"))).isEqualTo(403);
+    }
+
     private int statusOf(MockHttpServletRequestBuilder request) throws Exception {
         return mockMvc.perform(request).andReturn().getResponse().getStatus();
     }

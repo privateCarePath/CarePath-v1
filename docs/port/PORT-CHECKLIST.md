@@ -209,7 +209,7 @@ platform_admin
 - [ ] **`recordFailure`** — `LoginAttemptService.recordFailure` read-modify-write من غير lock ولا atomic increment: اتنين failures في نفس الوقت على row موجود → الاتنين يقروا N ويكتبوا N+1 (lost update). ولو الـ row لسه مش موجود، الـ `DataIntegrityViolationException` بيتبلع والـ failure التاني بيضيع.
 - [x] **`TenantContext.clear()`** — `AuthService.acceptInvite` و `RefreshTokenService.refreshStaff` بيعملوا `set` وبعدين `clear()` في `finally` من غير ما يرجّعوا القيمة اللي كانت قبلهم. (شوف Tenant §2.6.) (TenantScope in A0; call sites A2)
 - [x] **ShedLock** — `CredentialCleanupService.scheduledCleanup` (`@Scheduled` 03:30) بيشتغل على **كل** instance. (infrastructure A0; jobs A10/A5)
-- [ ] **seeder race** — `PlatformAdminSeeder.run`: `count() > 0` وبعدين `save` — check-then-insert. اتنين instances بيبدأوا مع بعض → التاني يقع على `ux_platform_admin_email` وده `CommandLineRunner` يعني الـ startup نفسه يفشل. وكمان بيعمل log للـ email بـ INFO.
+- [x] **seeder race** (A1: `INSERT … ON CONFLICT (email) DO NOTHING`, no email in logs; `PlatformAdminSeederIT`) — `PlatformAdminSeeder.run`: `count() > 0` وبعدين `save` — check-then-insert. اتنين instances بيبدأوا مع بعض → التاني يقع على `ux_platform_admin_email` وده `CommandLineRunner` يعني الـ startup نفسه يفشل. وكمان بيعمل log للـ email بـ INFO.
 - [ ] (مش في الجدول بس لاحظته) `RefreshTokenService.refreshStaff` **مش بيشيك** إن الـ facility لسه VERIFIED؛ الـ `FacilityVerificationFilter` هو اللي بيمسكها في الـ request الجاي.
 
 ### 1.7 Frontend
@@ -233,10 +233,10 @@ platform_admin
 | [x] | TEN-R3 | كل `TenantScopedRepository` بيشغّل Hibernate filter بالـ facility | `TenantFilterAspect.enableTenantFilter` | `TenantIsolationIT` (4، في `TenantIsolationTestBase`) | ✅ |
 | [x] | TEN-R4 | `findById` مقفول هو كمان (الـ "by-ID hole") — cross-facility = 404 مش 403 | `TenantAwareJpaRepository` | `TenantIsolationTestBase.findById_seesOwnRows_andNeverAnotherFacilitys`، `AuthIT.jwtFromFacilityA_cannotReadFacilityBUser`، `PatientIT.profile_ofAnotherFacilitysPatient_is404_notALeak` | ✅ (A0: TenantIsolationIT; endpoint 404 tests A1/A2/A4) |
 | [x] | TEN-R5 | الـ insert بيتختم بـ `facility_id` من الـ context؛ أي قيمة spoofed بتتكتب فوقها | `TenantScopedEntity` | `TenantIsolationTestBase.save_withSpoofedFacilityId_isOverriddenByTenantContext` | ✅ |
-| [ ] | TEN-R6 | `/api/v1/portal/**` و `/api/v1/platform/**` مش بيتربطلهم tenant؛ الـ visibility في الـ portal من `patient_account_link` بس | `TenantFilter.shouldNotFilter` | `PatientPortalIT` | ✅ |
+| [x] | TEN-R6 | `/api/v1/portal/**` و `/api/v1/platform/**` مش بيتربطلهم tenant؛ الـ visibility في الـ portal من `patient_account_link` بس | `TenantFilter.shouldNotFilter` | `PatientPortalIT` | ✅ — ✔ A1 (portal half: A6+) |
 | [x] | TEN-R7 | **Fail-open:** لو مفيش tenant، الـ aspect بيشغّل الـ query **من غير filter** | `TenantFilterAspect.enableTenantFilter` (`if (facilityId == null) return proceed()`) | `TenantFilterTest.noAuthenticationProceedsUnscoped` (على الـ filter، مش الـ aspect) | 🔀 الـ portal معتمد على السلوك ده (`visits.findById` unscoped + فلترة بالـ links). محتاج قرار: نخليه fail-closed ونعمل repository unscoped صريح للـ portal (fail-closed per D5; TenantFailClosedIT) |
-| [ ] | TEN-R8 | الـ repositories اللي **مش** tenant-scoped (`StaffRoleRepository`، `PatientAccountRepository`، `PatientAccountLinkRepository`، `InviteTokenRepository`، `RefreshTokenRepository`، `PersonRepository`، الـ doctor-credential repos) معتمدة إن كل query تاخد `clinicId`/`personId` صريح | convention (مثلاً `StaffRoleRepository.findByIdAndClinicId`) | `StaffJoinFlowIT.theApprovalQueue_neverCrossesClinics` | ⚠️ convention مش enforcement (`HOW-IT-WORKS.md` §9 weak point 5) |
-| [ ] | TEN-R9 | **Verified clinics بس:** أي authenticated request على facility مش `VERIFIED` → `403 FACILITY_NOT_VERIFIED`، حتى لو الـ token اتعمل قبل الـ suspension | `FacilityVerificationFilter.doFilterInternal` | `FacilityVerificationGateIT.aTokenMintedBeforeSuspension_isRejectedByTheRequestFilterAfterSuspension` | ✅ (الـ portal مش بيعدي على الـ filter ده — شوف Unknowns) |
+| [x] | TEN-R8 | الـ repositories اللي **مش** tenant-scoped (`StaffRoleRepository`، `PatientAccountRepository`، `PatientAccountLinkRepository`، `InviteTokenRepository`، `RefreshTokenRepository`، `PersonRepository`، الـ doctor-credential repos) معتمدة إن كل query تاخد `clinicId`/`personId` صريح | convention (مثلاً `StaffRoleRepository.findByIdAndClinicId`) | `StaffJoinFlowIT.theApprovalQueue_neverCrossesClinics` | ⚠️ convention مش enforcement (`HOW-IT-WORKS.md` §9 weak point 5) — ✔ A1: as a test, `StaffRoleRepositoryScopeTest` (R1) |
+| [x] | TEN-R9 | **Verified clinics بس:** أي authenticated request على facility مش `VERIFIED` → `403 FACILITY_NOT_VERIFIED`، حتى لو الـ token اتعمل قبل الـ suspension | `FacilityVerificationFilter.doFilterInternal` | `FacilityVerificationGateIT.aTokenMintedBeforeSuspension_isRejectedByTheRequestFilterAfterSuspension` | ✅ (الـ portal مش بيعدي على الـ filter ده — شوف Unknowns) — ✔ A1: `FacilityVerificationGateIT` |
 
 ### 2.3 Tests
 
@@ -359,9 +359,9 @@ Cloudflare (IP ranges + Turnstile، `deploy/cloudflare/*.tf`)، Redis (session c
 | [ ] | ID-R1 | الرقم القومي بيتعمله decode (طول، format، تاريخ مستحيل، century digit، governorate من 27 + مولود برّه، sex parity) قبل أي DB | `NationalIdParser`، `NationalIdService.requireValid` | `NationalIdParserTest` (19، كتير منهم parameterized)، `PatientServiceTest.register_rejectsA*` (3) | ✅ |
 | [ ] | ID-R2 | Check digit (weighted mod-11، **مش متأكد منه رسمياً**) وراه runtime switch | `NationalIdParser` + `application.yml:270` | `NationalIdParserTest`، `PatientAuthServiceTest.register_whenTheCheckDigitFails_isRejected` | ✅ (الـ algorithm نفسه unverified) |
 | [ ] | ID-R3 | تاريخ الميلاد والنوع والمحافظة **derived من الرقم بس**، مش input | `PatientService.register` | `NationalIdDerivedFieldsIT` (14)، `PatientServiceTest.register_persistsANationalIdPatient_withDerivedDemographics…` | ✅ |
-| [ ] | ID-R4 | **National-ID hash = SHA-256(pepper ‖ trim(id))**، الـ pepper في الـ config بس | `NationalIdHasher.hash` | `NationalIdHasherTest` (5) | ✅ — ملاحظة: concatenation مش HMAC (شوف Unknowns) |
-| [ ] | ID-R5 | نسخة reversible: AES-256-GCM في `person.national_id_enc`، والـ `person_id` داخل في الـ GCM tag (ciphertext اتنقل لـ row تاني = فشل) | `NationalIdCipher` | `NationalIdCipherTest` (13)، `EncryptedNationalIdIT` (16) | ✅ |
-| [ ] | ID-R6 | مفيش plaintext national ID في أي column ولا response ولا `toString()`؛ masked بس (`national_id_masked`) | `PersonIdentityService.mask`، DTO `toString` | `PlaintextNationalIdRemovedIT` (9)، `NoPlaintextNationalIdInResponsesTest` (2)، `NationalIdRedactedInToStringTest` (12) | ✅ |
+| [x] | ID-R4 | **National-ID hash = SHA-256(pepper ‖ trim(id))**، الـ pepper في الـ config بس | `NationalIdHasher.hash` | `NationalIdHasherTest` (5) | ✅ — ملاحظة: concatenation مش HMAC (شوف Unknowns) — ✔ A1: **HMAC-SHA256** (D9), `NationalIdHasherTest` (7) |
+| [x] | ID-R5 | نسخة reversible: AES-256-GCM في `person.national_id_enc`، والـ `person_id` داخل في الـ GCM tag (ciphertext اتنقل لـ row تاني = فشل) | `NationalIdCipher` | `NationalIdCipherTest` (13)، `EncryptedNationalIdIT` (16) | ✅ — ✔ A1: `NationalIdCipherTest` (13); `EncryptedNationalIdIT` with its A4 callers |
+| [x] | ID-R6 | مفيش plaintext national ID في أي column ولا response ولا `toString()`؛ masked بس (`national_id_masked`) | `PersonIdentityService.mask`، DTO `toString` | `PlaintextNationalIdRemovedIT` (9)، `NoPlaintextNationalIdInResponsesTest` (2)، `NationalIdRedactedInToStringTest` (12) | ✅ — ✔ A1: `PersonToStringTest`, entity `toString` ids only; DTO cases A4 |
 | [ ] | ID-R7 | Person = spine: نفس الرقم = نفس الـ person عبر كل الـ clinics والـ roles | `PersonIdentityService.findOrCreate` | `StaffJoinFlowIT.signup_forANationalIdThatIsAlreadyAPatient_attachesToThatPersonAndCreatesNoDuplicate` | ✅ |
 | [ ] | ID-R8 | `national_id` مايتغيرش بعد ما يتسجل | `PersonIdentityService.attachNationalId` (`ImmutableFieldException`) | — | ⚠️ |
 | [ ] | ID-R9 | patient واحد لكل person في كل facility (`ux_patient_facility_person`)؛ نفس الرقم مسموح في facility تانية | `PatientService.findExactDuplicate` + constraint | `PatientIT.register_rejectsADuplicateNationalId_inTheSameFacility/register_allowsTheSameNationalId_inADifferentFacility` | ✅ |
@@ -457,21 +457,22 @@ Redis (`PatientLookupCache` — concrete class، fail-open، ❌ مش interface)
 | ✓ | Method | Legacy path | الجديد | مين | Ownership / tenant check — فين بالظبط | Frontend |
 |---|---|---|---|---|---|---|
 | [ ] | POST | `/api/v1/users/invite` | نفسه | ADMIN | الـ user بيتختم بالـ facility من الـ context؛ الـ grant `clinic_id = TenantContext.get()` (`UserService.invite`) | `staff/AddDoctor.tsx` |
-| [ ] | GET | `/api/v1/users/{id}` | نفسه | `isAuthenticated()` | `AppUserRepository` tenant-filtered → 404 | — |
-| [ ] | GET | `/api/v1/clinic/staff` | نفسه | ADMIN | `ClinicStaffService.currentClinicId()` + query بالـ clinic | `staff/StaffRoster.tsx` |
-| [ ] | GET | `/api/v1/clinic/staff/pending` | نفسه | ADMIN | `findByClinicAndStatusLimited(clinicId, PENDING)` | `staff/StaffRoster.tsx`، `staff/Dashboard.tsx` |
-| [ ] | POST | `/api/v1/clinic/staff/{roleId}/approve` | نفسه | ADMIN | `ClinicStaffService.require(roleId, clinicId)` → `findByIdAndClinicId` | `staff/StaffRoster.tsx` |
-| [ ] | POST | `/api/v1/clinic/staff/{roleId}/reject` | نفسه | ADMIN | نفسه | `staff/StaffRoster.tsx` |
-| [ ] | POST | `/api/v1/clinic/staff/{roleId}/revoke` | نفسه | ADMIN | نفسه + `requireAnotherAdminRemains` | `staff/StaffRoster.tsx` |
-| [ ] | GET | `/api/v1/staff/{staffRoleId}/profile` | نفسه | ADMIN، DOCTOR، NURSE، RECEPTIONIST | `StaffProfileService.profile` → `findByIdAndClinicId(id, currentClinicId())` | `staff/StaffProfile.tsx` |
+| [x] | GET | `/api/v1/users/{id}` | نفسه | `isAuthenticated()` | `AppUserRepository` tenant-filtered → 404 | — |
+| [x] | GET | `/api/v1/clinic/staff` | نفسه | ADMIN | `ClinicStaffService.currentClinicId()` + query بالـ clinic | `staff/StaffRoster.tsx` |
+| [x] | GET | `/api/v1/clinic/staff/pending` | نفسه | ADMIN | `findByClinicAndStatusLimited(clinicId, PENDING)` | `staff/StaffRoster.tsx`، `staff/Dashboard.tsx` |
+| ~~[ ]~~ | POST | ~~`/api/v1/clinic/staff/{roleId}/approve`~~ | نفسه | ADMIN | `ClinicStaffService.require(roleId, clinicId)` → `findByIdAndClinicId` | `staff/StaffRoster.tsx`  **not ported (D11)** |
+| ~~[ ]~~ | POST | ~~`/api/v1/clinic/staff/{roleId}/reject`~~ | نفسه | ADMIN | نفسه | `staff/StaffRoster.tsx`  **not ported (D11)** |
+| [x] | POST | `/api/v1/clinic/staff/{roleId}/revoke` | نفسه | ADMIN | نفسه + `requireAnotherAdminRemains` | `staff/StaffRoster.tsx` |
+| [x] | GET | `/api/v1/staff/{staffRoleId}/profile` | نفسه | ADMIN، DOCTOR، NURSE، RECEPTIONIST | `StaffProfileService.profile` → `findByIdAndClinicId(id, currentClinicId())` | `staff/StaffProfile.tsx` |
 | [ ] | GET | `/api/v1/me/profile` | نفسه | `isAuthenticated()` | الـ person من الـ token (`MyRecordRepository`، native، عبر كل الـ clinics) | `staff/Account.tsx`، `state/session.tsx` |
 | [ ] | GET | `/api/v1/me/doctor-credential` | نفسه | DOCTOR | الـ person من الـ token، مفيش id في الـ path | — (مفيش شاشة) |
 | [ ] | PUT | `/api/v1/me/doctor-credential` | نفسه | DOCTOR (+rate limit person 5/h + IP 30/h) | نفسه + row lock | — |
 | [ ] | GET | `/api/v1/governorates` | نفسه | DOCTOR | reference data | — |
-| [ ] | GET | `/api/v1/platform/facilities` | نفسه | PLATFORM_ADMIN | مفيش tenant (platform realm) | `platform/PlatformConsole.tsx` |
-| [ ] | POST | `/api/v1/platform/facilities/{id}/verify` | نفسه | PLATFORM_ADMIN | | `platform/PlatformConsole.tsx` |
-| [ ] | POST | `/api/v1/platform/facilities/{id}/reject` | نفسه | PLATFORM_ADMIN | | `platform/PlatformConsole.tsx` |
-| [ ] | POST | `/api/v1/platform/facilities/{id}/suspend` | نفسه | PLATFORM_ADMIN | | `platform/PlatformConsole.tsx` |
+| [x] | GET | `/api/v1/platform/facilities` | نفسه | PLATFORM_ADMIN | مفيش tenant (platform realm) | `platform/PlatformConsole.tsx` |
+| [x] | POST | `/api/v1/platform/facilities/{id}/verify` | نفسه | PLATFORM_ADMIN | | `platform/PlatformConsole.tsx` |
+| [x] | POST | `/api/v1/platform/facilities/{id}/reject` | نفسه | PLATFORM_ADMIN | | `platform/PlatformConsole.tsx` |
+| [x] | POST | `/api/v1/platform/facilities/{id}/suspend` | نفسه | PLATFORM_ADMIN | | `platform/PlatformConsole.tsx` |
+| [x] | POST | — (new, D10) | `/api/v1/platform/facilities` | PLATFORM_ADMIN | مفيش tenant؛ الـ rows بتاعة الـ facility الجديدة تحت `TenantScope.bind(facilityId)` | `platform/PlatformConsole.tsx` (A1: backend only) |
 | [ ] | GET | `/api/v1/platform/doctor-credentials` | نفسه | PLATFORM_ADMIN | | — |
 | [ ] | GET | `/api/v1/platform/doctor-credentials/{id}` | نفسه | PLATFORM_ADMIN | | — |
 | [ ] | POST | `/api/v1/platform/doctor-credentials/{id}/verify` | نفسه | PLATFORM_ADMIN | row lock | — |
@@ -489,15 +490,15 @@ Redis (`PatientLookupCache` — concrete class، fail-open، ❌ مش interface)
 |---|---|---|---|---|---|
 | [ ] | STF-R1 | Invite: user inactive + grant **PENDING** + token؛ مفيش ID document؛ email unique per facility | `UserService.invite` | `AuthIT.invite_thenAccept…`، `AuthIT.doctorCallingAdminOnlyInvite_isForbidden` | ✅ |
 | [ ] | STF-R2 | DOCTOR لازم specialty (API + DB `ck_staff_role_doctor_specialty`) | `StaffRoleRequirements.check` | `StaffJoinFlowIT.doctorSignup_withoutSpecialty_isRejectedByTheApiAndByTheDatabase` | ✅ |
-| [ ] | STF-R3 | Grant واحد PENDING وواحد ACTIVE بالكتير لكل (person, clinic, staff_type) | `ux_staff_role_pending`، `ux_staff_role_active` | `StaffJoinFlowIT.signup_aSecondRequestForTheSameRole_isDroppedServerSide` | ✅ |
-| [ ] | STF-R4 | Approve/reject على PENDING بس؛ approve بنوع تاني بيتسجل جنب الـ requested | `ClinicStaffService.approve/reject` | `StaffJoinFlowIT.approval_*` (2)، `rejectedRole_authorizesNothing_andStoresTheReason` | ✅ |
-| [ ] | STF-R5 | Revoke على ACTIVE بس؛ **آخر ACTIVE ADMIN مايتسحبش** | `ClinicStaffService.revoke/requireAnotherAdminRemains` | `StaffJoinFlowIT.revokingOrRetypingTheLastActiveAdmin_isRejected` | ✅ |
+| [x] | STF-R3 | Grant واحد PENDING وواحد ACTIVE بالكتير لكل (person, clinic, staff_type) | `ux_staff_role_pending`، `ux_staff_role_active` | `StaffJoinFlowIT.signup_aSecondRequestForTheSameRole_isDroppedServerSide` | ✅ — ✔ A1: `V2FacilityStaffIT.secondActive/PendingGrantForSameRoleIsRejected` |
+| ~~[ ]~~ | ~~STF-R4~~ | Approve/reject على PENDING بس؛ approve بنوع تاني بيتسجل جنب الـ requested | `ClinicStaffService.approve/reject` | `StaffJoinFlowIT.approval_*` (2)، `rejectedRole_authorizesNothing_andStoresTheReason` | ✅  — **not ported (D11)** |
+| [x] | STF-R5 | Revoke على ACTIVE بس؛ **آخر ACTIVE ADMIN مايتسحبش** | `ClinicStaffService.revoke/requireAnotherAdminRemains` | `StaffJoinFlowIT.revokingOrRetypingTheLastActiveAdmin_isRejected` | ✅ — ✔ A1: facility row lock + conditional UPDATE; `ClinicStaffRevokeConcurrencyIT` |
 | [ ] | STF-R6 | approve/reject/revoke بيتعملهم audit بالـ grant بتاع الـ admin اللي عمل | `AccessLogWriter.recordStaffAction` | `StaffJoinFlowIT.approval_makesTheRoleActive_andIsAuditedAgainstTheActingAdminGrant` | ✅ |
-| [ ] | STF-R7 | الـ revocation مش معتمدة على الـ email (notification بعد الـ commit) | `ClinicStaffService.decline` + `NotificationDispatcher.afterCommit` | `NotificationDispatcherTest` (5) | ✅ |
+| [x] | STF-R7 | الـ revocation مش معتمدة على الـ email (notification بعد الـ commit) | `ClinicStaffService.decline` + `NotificationDispatcher.afterCommit` | `NotificationDispatcherTest` (5) | ✅ — ✔ A1: `NotificationDispatcherTest` (5), `ClinicStaffIT.revoke_survivesAFailingEmail` |
 | [ ] | STF-R8 | Staff profile: من غير visits الموظف كـ patient، ومن غير diagnosis/notes لقارئ مش doctor | `StaffProfileService.profile` | `StaffJoinFlowIT.staffProfile_*` (2) | ✅ |
 | [ ] | STF-R9 | `/me/profile` بيرجّع person الـ caller بس | `MeProfileService.myProfile` | `StaffJoinFlowIT.meProfile_servesOnlyTheCallersOwnPerson` | ✅ |
-| [ ] | STF-R10 | Queue الـ approval مايعديش بين clinics | `ClinicStaffService.pending` | `StaffJoinFlowIT.theApprovalQueue_neverCrossesClinics` | ✅ |
-| [ ] | STF-R11 | Facility بتبدأ PENDING؛ verify/reject/suspend = platform admin بس؛ reject محتاج reason (API + `ck_facility_rejection_reason`)؛ كل قرار = row واحد في `platform_admin_audit_log` | `PlatformAdminService.verify/reject/suspend`، `PlatformAdminAuditWriter` | `FacilityVerificationGateIT` (verify/reject/suspend، 4) | ✅ |
+| [x] | STF-R10 | Queue الـ approval مايعديش بين clinics | `ClinicStaffService.pending` | `StaffJoinFlowIT.theApprovalQueue_neverCrossesClinics` | ✅ — ✔ A1: `ClinicStaffIT.pending_listsUnacceptedInvites` |
+| [x] | STF-R11 | Facility بتبدأ PENDING؛ verify/reject/suspend = platform admin بس؛ reject محتاج reason (API + `ck_facility_rejection_reason`)؛ كل قرار = row واحد في `platform_admin_audit_log` | `PlatformAdminService.verify/reject/suspend`، `PlatformAdminAuditWriter` | `FacilityVerificationGateIT` (verify/reject/suspend، 4) | ✅ — ✔ A1: conditional UPDATE + audit in one tx; `PlatformFacilityDecisionIT` |
 | [ ] | STF-R12 | Platform login: lockout + rate limit + audit `LOGIN_SUCCEEDED/LOGIN_FAILED` | `PlatformAdminService.login` | `PlatformAdminLoginIT` (4)، `PlatformAdminLoginDefencesTest` (5) | ✅ |
 | [ ] | STF-R13 | **Doctor-credential gate (PR #117) — من غير grace period:** DOCTOR بيكتب visit (create/amend) بس لو الـ syndicate card بتاعه **VERIFIED** من الـ platform؛ غير كده `403 DOCTOR_NOT_VERIFIED`. القراية مش gated | `DoctorCredentialGate.requireVerifiedDoctor/mayActAsDoctor` ← `VisitService.create/amend` | `DoctorCredentialGateTest.anUnverifiedDoctorWithNoOtherRoleIsRefused_whateverTheStatus`، `DoctorCredentialGateIT.anUnverifiedDoctorCannotWriteAnyClinicalRecord_butCanStillRead/onceThePlatformVerifiesTheCard_theSameDoctorWrites/aRevokedCardStopsWritingAgain` | 🔀 **يتشال:** `inGrace`، `start-date`، `grace-until`، `DoctorCredentialGateGraceIT` (2)، و 3 tests في `DoctorCredentialGateTest` (`grace*`، `doctorsWhoJoinAfterTheStart…`، `aHalfSetOrBackwards…`). **قرار:** الـ `enabled` switch يفضل؟ (dev بيقفله والـ test suite القديم معتمد عليه) |
 | [ ] | STF-R14 | Gate على endpoint بيقبل أكتر من role: لو الـ caller عنده role تاني مسموح، بيتصرف بيه؛ الصفة بتتسجل في `visit_review_response.responded_as` (V48) | `DoctorCredentialGate.capacityFor` ← `VisitDisputeService.respond` | `DoctorCredentialGateTest.anUnverifiedDoctorWhoAlsoHoldsAnAcceptedRole_actsInThatRole`، `DoctorCredentialGateIT.aFounderWhoIsAdminAndAnUnverifiedDoctor_answersADisputeAsAdmin_andTheRecordSaysSo` | ✅ (PR #117) |
@@ -511,7 +512,7 @@ Redis (`PatientLookupCache` — concrete class، fail-open، ❌ مش interface)
 | [ ] | STF-R22 | الـ clinic بتشوف status الكارنيه بس، عمرها ما بتشوف الرقم (D-R11) | `ClinicStaffService.pending` (`credentialStatuses`) | `StaffJoinFlowIT.pendingQueue_showsTheMaskedNationalIdAndALinkToTheDocument` | ✅ |
 | [ ] | STF-R23 | Doctor-credential submit rate limit: per **person** (مش per login) 5/h + IP 30/h | `RateLimitFilter.filterWithPersonKey` | `DoctorCredentialRateLimitIT` (2) | ✅ |
 | [ ] | STF-R24 | `facility_license`: append-only (trigger)، renewal = row جديد بـ `supersedes_license_id` | triggers V30 | `FacilityLicenseAppendOnlyIT` (10) | ⚠️ **مفيش service ولا controller** — schema + entity + repo بس |
-| [ ] | STF-R25 | List caps (500) بتفشل بصوت عالي لو اتعدّت | `ListCap.enforce` | `ListCapTest` (3) | ✅ |
+| [x] | STF-R25 | List caps (500) بتفشل بصوت عالي لو اتعدّت | `ListCap.enforce` | `ListCapTest` (3) | ✅ — ✔ A1: `ListCapTest` (3) |
 
 ### 5.3 Tests
 
@@ -615,7 +616,7 @@ platform_admin_audit_log
 Email (`EmailNotifier.notifyStaffRoleApproved/Rejected` — stub). مفيش storage للـ doctor credential (مفيش صورة كارنيه).
 
 ### 5.6 ADR-002 gaps
-- [ ] **seeder race** — `PlatformAdminSeeder` (§1.6).
+- [x] **seeder race** (A1: `INSERT … ON CONFLICT (email) DO NOTHING`, no email in logs; `PlatformAdminSeederIT`) — `PlatformAdminSeeder` (§1.6).
 - [ ] **local disk storage** — مش مستخدم في الـ in-scope نفسه، بس `ClinicStaffService.pending` بيقرا `IdDocumentRepository`، و `staff_role.id_document_id` FK على `id_document` (اللي صورها على `LocalEncryptedIdDocumentStorage`). لو شيلنا الـ ID documents، الـ dependency دي تتشال.
 
 ### 5.7 Frontend
@@ -959,7 +960,7 @@ Email (`notifyDuplicateRegistration`، `notifyPasswordReset` — stub). SMS (`Sm
 | [x] | In-memory rate limiter | **أيوه** | `RateLimiter`، `RateLimitFilter` (RedisRateLimiter A0; filter wired A2) |
 | [ ] | `recordFailure` | **أيوه** | `LoginAttemptService.recordFailure` (lost update + race على الـ insert) |
 | [x] | `TenantContext.clear()` | **أيوه** | `AuthService.acceptInvite`، `RefreshTokenService.refreshStaff` (+ `TenantFilterAspect` fail-open) (TenantScope in A0; call sites A2) |
-| [ ] | Seeder race | **أيوه** | `PlatformAdminSeeder.run` |
+| [x] | Seeder race | **أيوه** | `PlatformAdminSeeder.run` |
 
 ---
 
@@ -987,7 +988,7 @@ Email (`notifyDuplicateRegistration`، `notifyPasswordReset` — stub). SMS (`Sm
 2. **Clinical facts** (`PatientClinicalFactController`، 6 endpoints، allergies): مش مذكورة لا في الـ in ولا الـ out scope. بس `PatientService.getProfile` و `MeProfileService` و `AddPatient.tsx` و `VisitWorkspace.tsx` و الـ gate في PR #117 كلهم معتمدين عليها.
 3. **Data export** (`GET /api/v1/export/facility` و `/export/patients/{id}`، ADMIN): مش مذكورة. وكمان `HOW-IT-WORKS.md` بيقول إن الـ facility export بيرجّع diagnosis/notes لـ ADMIN — عكس قاعدة "ADMIN مالوش clinical read".
 4. **القُصّر والـ INTERDICTED في الـ Beta:** من غير guardianship مش هيتسجلوا (ID-R22)، ومن غير companion مالهمش visits (VIS-R13). نمنع القُصّر من الـ Beta، ولا ننقل جزء من الـ guardianship (attest + companion) من غير guardian portal access؟
-5. **Clinic onboarding:** `register-facility` (public admin self-signup) برّه الـ scope. يبقى الـ clinic والـ owner/admin الأول بيتعملوا إزاي في الـ Beta؟ seed؟ platform admin endpoint جديد؟ مفيش endpoint النهارده بيعمل كده.
+5. ✅ **Closed by D10 (A1):** one-call onboarding, `POST /api/v1/platform/facilities`. **Clinic onboarding:** `register-facility` (public admin self-signup) برّه الـ scope. يبقى الـ clinic والـ owner/admin الأول بيتعملوا إزاي في الـ Beta؟ seed؟ platform admin endpoint جديد؟ مفيش endpoint النهارده بيعمل كده.
 6. **Doctor-credential gate:** PR #117 مش merged. الـ `enabled` switch يتنقل ولا الـ gate يبقى دايماً on؟ (`application-dev.yml` بيقفله، والـ legacy test suite القديم معتمد على كده.)
 7. **Login limits (AUTH-R1):** الـ HMAC key منين (secret جديد؟)، وبيتطبق على portal login و platform login كمان ولا staff بس؟
 8. **"Short-lived" invite:** الـ legacy 72h. الرقم المطلوب كام؟ والـ invite delivery: لسه باليد (link في الـ UI زي PR #120) ولا email provider؟
@@ -995,9 +996,9 @@ Email (`notifyDuplicateRegistration`، `notifyPasswordReset` — stub). SMS (`Sm
 10. **PDF بالعربي (PDF-R4):** font embedding = dependency جديدة (PDFBox أو غيره). محتاج موافقة.
 11. **Dispute/void UI:** الشاشة الوحيدة في `Worklists.tsx` (worklists برّه الـ scope). ننقل جزء الـ disputes منها ولا نعمل شاشة جديدة؟ ونفس الكلام لـ amend (مالوش UI خالص) و unlink.
 12. **Portal + facilities مش verified:** `FacilityVerificationFilter` مش بيشتغل على `/portal/**`. يعني visits من clinic اتعملها SUSPEND بعد كده لسه بتظهر للـ patient وفي الـ PDF. ده مقصود؟
-13. **Staff pending queue:** بيعرض كل grants الـ PENDING، ومن ضمنهم grants الـ invites اللي لسه ما اتقبلتش. الـ admin يقدر يعمل approve لـ invite grant قبل الـ accept (والـ `app_user` لسه inactive). مش واضح إذا كان مقصود. ومن غير public signup، هل الـ approve/reject محتاجين أصلاً؟
-14. **الأعمدة المربوطة بحاجات برّه الـ scope في الـ V1 الجديد:** `patient.insurance_provider/insurance_number`، `facility.type` (LAB/RADIOLOGY_CENTER)، `staff_role.id_document_id`، `staff_role.syndicate_number`، `app_user.role` (legacy single role)، `app_user.license_number`، `access_log.via_guardianship_id`، `person.capacity_override`، `visit.companion_*`، `patient.mrn` (مفيش كود بيكتبه)، و `staff_type` (LAB_TECHNICIAN/RADIOLOGIST/BILLING_OFFICER). نشيلهم ولا نسيبهم؟
-15. **National-ID hash:** `SHA-256(pepper ‖ id)` مش HMAC-SHA256. لو الـ V1 جديد ومفيش data، ده وقت التغيير — بس ده بيغير كل الـ hashes، فمحتاج قرار.
+13. ✅ **Closed by D11 (A1):** no approve/reject in Beta; the pending list is unaccepted invites. **Staff pending queue:** بيعرض كل grants الـ PENDING، ومن ضمنهم grants الـ invites اللي لسه ما اتقبلتش. الـ admin يقدر يعمل approve لـ invite grant قبل الـ accept (والـ `app_user` لسه inactive). مش واضح إذا كان مقصود. ومن غير public signup، هل الـ approve/reject محتاجين أصلاً؟
+14. ✅ **Closed by D12 for A1's tables** (`patient.*`, `visit.*`, `access_log.*` stay open for their phases). **الأعمدة المربوطة بحاجات برّه الـ scope في الـ V1 الجديد:** `patient.insurance_provider/insurance_number`، `facility.type` (LAB/RADIOLOGY_CENTER)، `staff_role.id_document_id`، `staff_role.syndicate_number`، `app_user.role` (legacy single role)، `app_user.license_number`، `access_log.via_guardianship_id`، `person.capacity_override`، `visit.companion_*`، `patient.mrn` (مفيش كود بيكتبه)، و `staff_type` (LAB_TECHNICIAN/RADIOLOGIST/BILLING_OFFICER). نشيلهم ولا نسيبهم؟
+15. ✅ **Closed by D9 (A1):** HMAC-SHA256, `NATIONAL_ID_PEPPER` min 32. **National-ID hash:** `SHA-256(pepper ‖ id)` مش HMAC-SHA256. لو الـ V1 جديد ومفيش data، ده وقت التغيير — بس ده بيغير كل الـ hashes، فمحتاج قرار.
 16. **`EMERGENCY_UNIDENTIFIED` registration** (placeholder patient، `pending_completion`، national-ID worklist): جزء من "تسجيل patient"؟ الـ worklist بتاعه برّه الـ scope.
 17. **Idempotency layer:** ينتقل؟ الـ frontend مش بيبعت `Idempotency-Key`، والـ mode `LOG_ONLY`.
 18. **Redis:** الـ Beta فيه Redis؟ الـ lookup cache والـ session cache الاتنين fail-open، فممكن نأجلهم. ولو هنحل الـ in-memory rate limiter بـ Redis، يبقى لازم.
