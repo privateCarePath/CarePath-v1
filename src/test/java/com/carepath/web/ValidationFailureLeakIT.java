@@ -1,14 +1,12 @@
 package com.carepath.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import com.carepath.security.AuthenticatedUser;
 import com.carepath.support.IntegrationTest;
 
 import org.junit.jupiter.api.Test;
@@ -19,10 +17,12 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import com.carepath.domain.StaffType;
+import com.carepath.support.TestAuthentication;
 
 /**
  * A REJECTED value never comes back in the response or goes out in the log, with
@@ -48,6 +48,10 @@ class ValidationFailureLeakIT extends IntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private Long verifiedFacility;
 
     @Test
     void aRejectedNationalIdIsNeitherReturnedNorLogged(CapturedOutput output) throws Exception {
@@ -78,9 +82,16 @@ class ValidationFailureLeakIT extends IntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse();
     }
 
-    private static RequestPostProcessor admin() {
-        AuthenticatedUser principal = new AuthenticatedUser(1L, 1L, "ADMIN");
-        return authentication(new UsernamePasswordAuthenticationToken(
-                principal, null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+    /**
+     * An admin of a VERIFIED facility, so the verification gate (A1) lets the
+     * request reach the probe: a 403 FACILITY_NOT_VERIFIED would also be a refused
+     * response with a code, and would make this test pass without testing anything.
+     */
+    private RequestPostProcessor admin() {
+        if (verifiedFacility == null) {
+            verifiedFacility = jdbc.queryForObject("INSERT INTO facility (type, name, verification_status) "
+                    + "VALUES ('CLINIC', 'Leak probe', 'VERIFIED') RETURNING id", Long.class);
+        }
+        return TestAuthentication.staff(1L, 1L, verifiedFacility, StaffType.ADMIN);
     }
 }
