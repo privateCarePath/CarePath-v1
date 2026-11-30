@@ -62,8 +62,9 @@ public class RequiredSecretsEnvironmentPostProcessor implements EnvironmentPostP
                 // The JWT HMAC secret must be at least 32 bytes for HS256.
                 new RequiredSecrets.Secret("JWT_SECRET (carepath.security.jwt.secret)",
                         environment.getProperty("carepath.security.jwt.secret"), 32),
+                // The HMAC-SHA256 key for national-ID hashes (D9): at least 32 characters.
                 new RequiredSecrets.Secret("NATIONAL_ID_PEPPER (carepath.security.national-id-pepper)",
-                        environment.getProperty("carepath.security.national-id-pepper"), 16),
+                        environment.getProperty("carepath.security.national-id-pepper"), 32),
                 // Without this key the encrypted national IDs in person.national_id_enc
                 // are unreadable, and starting on the wrong one makes every reveal fail
                 // its AAD check. Both are better caught at boot than at a clinic desk.

@@ -10,8 +10,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * Externalised security settings, bound from {@code carepath.security.*} (see
  * {@code application.yml}). A0 binds the CORS policy, the Cloudflare client-address
  * settings, the rate limiter's key secret and timeout, and the Turnstile switch
- * (which A0 uses only to widen the SPA shell's CSP); the JWT and lockout sections,
- * and the Turnstile secret, return with their consumers (A1/A2).
+ * (which A0 uses only to widen the SPA shell's CSP). A1 adds the national-ID
+ * pepper and encryption key. The JWT and lockout sections, and the Turnstile
+ * secret, return with their consumers (A2).
  */
 @ConfigurationProperties(prefix = "carepath.security")
 public class CarePathSecurityProperties {
@@ -23,6 +24,28 @@ public class CarePathSecurityProperties {
     private final RateLimit rateLimit = new RateLimit();
 
     private final Turnstile turnstile = new Turnstile();
+
+    /** HMAC-SHA256 key for national-ID hashes ({@code NATIONAL_ID_PEPPER}, min 32 characters). */
+    private String nationalIdPepper;
+
+    /** AES-256-GCM key material for {@code person.national_id_enc} ({@code NATIONAL_ID_ENCRYPTION_KEY}). */
+    private String nationalIdEncryptionKey;
+
+    public String getNationalIdPepper() {
+        return nationalIdPepper;
+    }
+
+    public void setNationalIdPepper(String nationalIdPepper) {
+        this.nationalIdPepper = nationalIdPepper;
+    }
+
+    public String getNationalIdEncryptionKey() {
+        return nationalIdEncryptionKey;
+    }
+
+    public void setNationalIdEncryptionKey(String nationalIdEncryptionKey) {
+        this.nationalIdEncryptionKey = nationalIdEncryptionKey;
+    }
 
     public Cors getCors() {
         return cors;

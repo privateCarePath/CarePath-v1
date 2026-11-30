@@ -110,6 +110,23 @@ class RequiredSecretsEnvironmentPostProcessorTest {
                 .hasMessageContaining("development-only default");
     }
 
+    /** D9: the pepper keys an HMAC, so it needs at least 32 characters (A0 required 16). */
+    @Test
+    void nationalIdPepperNeeds32() {
+        MockEnvironment tooShort = new MockEnvironment()
+                .withProperty("carepath.security.national-id-pepper", "a".repeat(31));
+        assertThatThrownBy(() -> processor.postProcessEnvironment(tooShort, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining("NATIONAL_ID_PEPPER (carepath.security.national-id-pepper) is too short")
+                .hasMessageContaining("32");
+
+        MockEnvironment longEnough = new MockEnvironment()
+                .withProperty("carepath.security.national-id-pepper", "a".repeat(32));
+        assertThatThrownBy(() -> processor.postProcessEnvironment(longEnough, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("NATIONAL_ID_PEPPER"));
+    }
+
     @Test
     void allA0SecretsAreReportedAtOnce() {
         MockEnvironment environment = new MockEnvironment();
@@ -138,7 +155,7 @@ class RequiredSecretsEnvironmentPostProcessorTest {
 
     private static final Map<String, Object> ENV_VARS = Map.of(
             "JWT_SECRET", "env-jwt-secret-0123456789-abcdefghijklmnop",
-            "NATIONAL_ID_PEPPER", "env-national-id-pepper-0123",
+            "NATIONAL_ID_PEPPER", "env-national-id-pepper-0123456789abcdef",
             "NATIONAL_ID_ENCRYPTION_KEY", "env-national-id-encryption-key-0123",
             "DB_PASSWORD", "env-db-password",
             "MANAGEMENT_PASSWORD", "env-management-password",

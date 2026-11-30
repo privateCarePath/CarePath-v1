@@ -146,7 +146,7 @@ class ProductionLoggingGuardTest {
         environment.setActiveProfiles("prod");
         Map<String, Object> secrets = new HashMap<>();
         secrets.put("carepath.security.jwt.secret", "guard-test-jwt-secret-0123456789abcdef");
-        secrets.put("carepath.security.national-id-pepper", "guard-test-pepper-0123");
+        secrets.put("carepath.security.national-id-pepper", "guard-test-pepper-0123456789abcdefghij");
         secrets.put("carepath.security.national-id-encryption-key", "guard-test-nid-key-0123");
         secrets.put("spring.datasource.password", "guard-test-db");
         secrets.put("carepath.actuator.password", "guard-test-actuator");

@@ -18,7 +18,7 @@ carepath:
   security:
     jwt:
       secret: test-jwt-secret-0123456789-abcdefghijklmnop
-    national-id-pepper: test-national-id-pepper-0123
+    national-id-pepper: test-national-id-pepper-0123456789abcdef
     national-id-encryption-key: test-national-id-encryption-key-0123
     rate-limit:
       key-secret: test-rate-limit-key-secret-0123456789-abcdef
