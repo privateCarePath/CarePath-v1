@@ -25,6 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -221,7 +222,10 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    // REMOVED in A0 (A2 restores): the JwtService bean.
+    @Bean
+    public JwtService jwtService(CarePathSecurityProperties properties) {
+        return new JwtService(properties.getJwt().getSecret(), properties.getJwt().getTtl());
+    }
 
     @Bean
     public AuthenticationEntryPoint restAuthenticationEntryPoint(ObjectMapper objectMapper) {
@@ -383,7 +387,7 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(accessDeniedHandler));
-                // A2 restores, in this order:
+                // A7 restores (D16: portal auth ships with patient_account), in this order:
                 //   .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 //   .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
                 //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)
@@ -403,6 +407,7 @@ public class SecurityConfig {
     @Bean
     @Order(2)
     public SecurityFilterChain platformAdminSecurityFilterChain(HttpSecurity http,
+                                                                 JwtService jwtService,
                                                                  AuthenticationEntryPoint entryPoint,
                                                                  AccessDeniedHandler accessDeniedHandler,
                                                                  CorsConfigurationSource corsConfigurationSource)
@@ -436,8 +441,9 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(accessDeniedHandler));
-                // A2 restores, in this order:
-                //   .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+        http.addFilterBefore(new JwtAuthenticationFilter(jwtService, entryPoint, JwtService.Realm.PLATFORM_ADMIN),
+                UsernamePasswordAuthenticationFilter.class);
+                // A2 restores, after the JWT filter:
                 //   .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
                 //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)
         applyCommonHardening(http);
@@ -453,6 +459,7 @@ public class SecurityConfig {
     @Bean
     @Order(3)
     public SecurityFilterChain staffSecurityFilterChain(HttpSecurity http,
+                                                        JwtService jwtService,
                                                         AuthenticationEntryPoint entryPoint,
                                                         AccessDeniedHandler accessDeniedHandler,
                                                         CorsConfigurationSource corsConfigurationSource) throws Exception {
@@ -547,8 +554,9 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(accessDeniedHandler));
-                // A2 restores, in this order:
-                //   .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+        http.addFilterBefore(new JwtAuthenticationFilter(jwtService, entryPoint, JwtService.Realm.STAFF),
+                UsernamePasswordAuthenticationFilter.class);
+                // A2 restores, after the JWT filter:
                 //   .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
                 //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)
         applyCommonHardening(http);

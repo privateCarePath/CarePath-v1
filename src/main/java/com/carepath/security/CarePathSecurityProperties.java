@@ -25,6 +25,49 @@ public class CarePathSecurityProperties {
 
     private final Turnstile turnstile = new Turnstile();
 
+    private final Jwt jwt = new Jwt();
+
+    public Jwt getJwt() {
+        return jwt;
+    }
+
+    /** Access and refresh token settings (AUTH-R23). */
+    public static class Jwt {
+
+        /** {@code JWT_SECRET}: the master secret every realm key is derived from (>= 32 bytes). */
+        private String secret;
+
+        /** Access-token lifetime ({@code JWT_TTL}). */
+        private Duration ttl = Duration.ofMinutes(15);
+
+        /** Refresh-token lifetime ({@code JWT_REFRESH_TTL}). */
+        private Duration refreshTtl = Duration.ofDays(30);
+
+        public String getSecret() {
+            return secret;
+        }
+
+        public void setSecret(String secret) {
+            this.secret = secret;
+        }
+
+        public Duration getTtl() {
+            return ttl;
+        }
+
+        public void setTtl(Duration ttl) {
+            this.ttl = ttl;
+        }
+
+        public Duration getRefreshTtl() {
+            return refreshTtl;
+        }
+
+        public void setRefreshTtl(Duration refreshTtl) {
+            this.refreshTtl = refreshTtl;
+        }
+    }
+
     /** HMAC-SHA256 key for national-ID hashes ({@code NATIONAL_ID_PEPPER}, min 32 characters). */
     private String nationalIdPepper;
 

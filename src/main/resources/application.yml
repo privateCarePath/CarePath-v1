@@ -94,6 +94,10 @@ carepath:
     jwt:
       # HS256 signing secret, >= 32 bytes. Secret: no working default.
       secret: ${JWT_SECRET:}
+      # Access-token lifetime (AUTH-R23).
+      ttl: ${JWT_TTL:PT15M}
+      # Refresh-token lifetime (AUTH-R23).
+      refresh-ttl: ${JWT_REFRESH_TTL:P30D}
     national-id-pepper: ${NATIONAL_ID_PEPPER:}
     national-id-encryption-key: ${NATIONAL_ID_ENCRYPTION_KEY:}
     rate-limit:
