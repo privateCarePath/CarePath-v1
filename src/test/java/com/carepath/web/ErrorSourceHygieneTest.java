@@ -48,7 +48,7 @@ class ErrorSourceHygieneTest {
                 .map(Path::toString).toList();
 
         assertThat(offenders)
-                .as("ErrorResponse.of(...) leaves code null; D7 requires ErrorResponse.withCode(...)")
+                .as("ErrorResponse.of(...) was deleted in A1 (it left code null); D7 requires ErrorResponse.withCode(...)")
                 .isEmpty();
     }
 

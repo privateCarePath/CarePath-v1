@@ -1,0 +1,168 @@
+package com.carepath.web;
+
+import static com.carepath.support.TestAuthentication.platformAdmin;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import com.carepath.support.IntegrationTest;
+import com.carepath.support.PlatformFixtures;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * STF-R11: platform decisions on a facility. Each is one conditional UPDATE plus
+ * one audit row in the same transaction. Allowed: PENDING -> VERIFIED | REJECTED,
+ * VERIFIED -> SUSPENDED, SUSPENDED -> VERIFIED. Anything else, and the loser of a
+ * race, is 409 FACILITY_STATE_CHANGED and writes nothing.
+ */
+@AutoConfigureMockMvc
+class PlatformFacilityDecisionIT extends IntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private long adminId;
+
+    @BeforeEach
+    void seededAdmin() {
+        adminId = PlatformFixtures.seededAdminId(jdbc);
+    }
+
+    @Test
+    void verify_fromPending() throws Exception {
+        long facility = PlatformFixtures.facility(jdbc, "PENDING");
+
+        decide(facility, "verify", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verification_status").value("VERIFIED"))
+                .andExpect(jsonPath("$.verified_by").value(adminId));
+
+        assertThat(jdbc.queryForObject("SELECT verified_at IS NOT NULL FROM facility WHERE id = ?", Boolean.class,
+                facility)).isTrue();
+        assertThat(audits(facility, "VERIFY")).isEqualTo(1);
+    }
+
+    @Test
+    void verify_fromSuspended_reinstates() throws Exception {
+        long facility = PlatformFixtures.facility(jdbc, "SUSPENDED");
+        decide(facility, "verify", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.verification_status").value("VERIFIED"));
+    }
+
+    @Test
+    void reject_requiresReason() throws Exception {
+        long facility = PlatformFixtures.facility(jdbc, "PENDING");
+
+        decide(facility, "reject", "{}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        decide(facility, "reject", "{\"reason\":\"   \"}").andExpect(status().isBadRequest());
+        assertThat(audits(facility, "REJECT")).isZero();
+
+        decide(facility, "reject", "{\"reason\":\"License could not be confirmed\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verification_status").value("REJECTED"))
+                .andExpect(jsonPath("$.rejection_reason").value("License could not be confirmed"));
+        assertThat(jdbc.queryForObject("SELECT reason FROM platform_admin_audit_log WHERE facility_id = ? "
+                + "AND action = 'REJECT'", String.class, facility)).isEqualTo("License could not be confirmed");
+    }
+
+    @Test
+    void suspend_onlyFromVerified() throws Exception {
+        long pending = PlatformFixtures.facility(jdbc, "PENDING");
+        decide(pending, "suspend", "{\"reason\":\"complaint\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("FACILITY_STATE_CHANGED"));
+        assertThat(audits(pending, "SUSPEND")).isZero();
+
+        long verified = PlatformFixtures.facility(jdbc, "VERIFIED");
+        decide(verified, "suspend", "{\"reason\":\"complaint\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verification_status").value("SUSPENDED"));
+        assertThat(audits(verified, "SUSPEND")).isEqualTo(1);
+    }
+
+    @Test
+    void decision_isAuditedOnce() throws Exception {
+        long facility = PlatformFixtures.facility(jdbc, "PENDING");
+        decide(facility, "verify", null).andExpect(status().isOk());
+        decide(facility, "verify", null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("FACILITY_STATE_CHANGED"));
+        decide(facility, "reject", "{\"reason\":\"too late\"}").andExpect(status().isConflict());
+
+        assertThat(audits(facility, "VERIFY")).isEqualTo(1);
+        assertThat(audits(facility, "REJECT")).isZero();
+        assertThat(jdbc.queryForObject("SELECT verification_status FROM facility WHERE id = ?", String.class, facility))
+                .isEqualTo("VERIFIED");
+    }
+
+    @Test
+    void unknownFacility_is404() throws Exception {
+        decide(Long.MAX_VALUE, "verify", null)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("FACILITY_NOT_FOUND"));
+    }
+
+    /** Review focus 2: two platform admins deciding at once. One decision, one audit row. */
+    @Test
+    void concurrentDecisions_oneWins() throws Exception {
+        for (int round = 0; round < 20; round++) {
+            long facility = PlatformFixtures.facility(jdbc, "PENDING");
+            CountDownLatch start = new CountDownLatch(1);
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            List<Future<Integer>> outcomes = new ArrayList<>();
+            try {
+                outcomes.add(pool.submit(() -> {
+                    start.await();
+                    return decide(facility, "verify", null).andReturn().getResponse().getStatus();
+                }));
+                outcomes.add(pool.submit(() -> {
+                    start.await();
+                    return decide(facility, "reject", "{\"reason\":\"duplicate\"}").andReturn().getResponse().getStatus();
+                }));
+                start.countDown();
+                List<Integer> statuses = new ArrayList<>();
+                for (Future<Integer> outcome : outcomes) {
+                    statuses.add(outcome.get(30, TimeUnit.SECONDS));
+                }
+                assertThat(statuses).as("round " + round).containsExactlyInAnyOrder(200, 409);
+            } finally {
+                pool.shutdownNow();
+            }
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM platform_admin_audit_log WHERE facility_id = ?",
+                    Integer.class, facility)).as("round " + round).isEqualTo(1);
+        }
+    }
+
+    private ResultActions decide(long facility, String decision, String body) throws Exception {
+        var request = post("/api/v1/platform/facilities/{id}/" + decision, facility).with(platformAdmin(adminId));
+        if (body != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
+        return mockMvc.perform(request);
+    }
+
+    private int audits(long facility, String action) {
+        return jdbc.queryForObject("SELECT count(*) FROM platform_admin_audit_log WHERE facility_id = ? AND action = ?",
+                Integer.class, facility, action);
+    }
+}

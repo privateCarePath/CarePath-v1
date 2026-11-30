@@ -18,4 +18,12 @@ class FilterOrderTest {
 
         assertThat(tenantFilter.getOrder()).isEqualTo(-99);
     }
+
+    @Test
+    void facilityVerificationFilterRunsRightAfterTheTenantFilter() {
+        FilterRegistrationBean<?> gate = new TenantConfig().facilityVerificationFilterRegistration(null, null);
+
+        assertThat(gate.getOrder()).isEqualTo(-98);
+        assertThat(gate.getUrlPatterns()).containsExactly("/*");
+    }
 }

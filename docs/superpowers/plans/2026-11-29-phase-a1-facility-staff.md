@@ -26,6 +26,27 @@
 | D11 | **No approve/reject queue in Beta.** Public staff signup is out of scope, so every PENDING grant comes from an invite, and accepting the invite activates it (AUTH-R15, A2). `revoke` stays. | Closes Unknown #13. Approve/reject endpoints and their tests are not ported. |
 | D12 | **Out-of-scope legacy columns are dropped.** Columns: `app_user.role`, `app_user.license_number`, `staff_role.syndicate_number`, `staff_role.id_document_id`, `staff_role.requested_staff_type`, `staff_role.approved_by_staff_role_id`, `staff_role.approved_at`. Staff types: `LAB_TECHNICIAN`, `RADIOLOGIST`, `BILLING_OFFICER`. | Closes Unknown #14 for A1's tables. `patient.*`, `visit.*` and `access_log.*` columns are decided in their own phases. |
 
+## Review amendments (2026-11-30)
+
+A review of this plan against `main` and legacy `7441f2b` changed the following. Where an amendment and a task disagree, the amendment wins.
+
+| # | Task | Change |
+|---|---|---|
+| R1 | 3 | `StaffRoleRepository` extends Spring Data `Repository<StaffRole, Long>`, not `JpaRepository`, so it inherits no unscoped `findAll()`/`count()`. `StaffRoleRepositoryScopeTest` scans **all** public methods, inherited ones included. |
+| R2 | 4, 6 | Add `security/PlatformAdminPrincipal(platformAdminId)` (authority `ROLE_PLATFORM_ADMIN`). Audit rows and `facility.verified_by` take the admin id from it. `TestAuthentication` gets a helper for it. A2's platform JWT filter builds this same record. |
+| R3 | 4 | `AuthenticatedUser` already exists from A0: **modify** it. Drop the legacy `role` label, `authority()` and the 3-arg constructor (D12 removes `app_user.role`). `personId` and `staffTypes` are required (D9). |
+| R4 | 6 | **D13:** onboarding always creates a new `person`; nothing is matched by email. The same human onboarded at two clinics is two persons until A4 resolves identity by national ID. A wrong split costs a missed cross-reference; a wrong merge would leak another person's grants. |
+| R5 | 4 | Legacy `FacilityVerificationFilter` has no path allowlist. It checks whenever `TenantContext` holds a facility, which `TenantFilter` never binds on portal or platform paths. Port it as is. An admin of a PENDING facility can't get a token anyway (legacy login and invite acceptance refuse it, A2). |
+| R6 | 1, 6 | Emails are stored lower-cased and trimmed (`app_user`, `person`, `platform_admin`). `app_user` and `platform_admin` get `CHECK (email = lower(email))`, so `UNIQUE`/`ON CONFLICT` can't be bypassed by case. |
+| R7 | 2 | HMAC key = UTF-8 bytes of `NATIONAL_ID_PEPPER`; the minimum length is 32 characters. `NationalIdHasherTest` pins one known input/output pair. Hasher and cipher have no A1 caller; they're ported now because D9 changes the scheme, and A4 is their first caller. |
+| R8 | 6 | A decision that updates zero rows is followed by an existence read: a missing facility is `404`, otherwise `409 FACILITY_STATE_CHANGED`. |
+| R9 | 6 | `onboard_failureLeavesNothing` forces the failure with `@MockitoSpyBean` on the grant writer. |
+| R10 | 7 | The last-admin check counts ACTIVE `ADMIN` grants whose `app_user` is active. `REJECTED` after a revoke means "revoked"; the migration comment says so. Cancelling a PENDING invite has no endpoint in A1 and becomes an A2 carry. |
+| R11 | 6, 7 | Each new path goes into `AuthorizationCoverageTest` in the task that adds the endpoint, not in Task 8. |
+| R12 | 5 | Changing `PLATFORM_ADMIN_PASSWORD` after the admin row exists does nothing; the seeder never updates. Documented on the seeder. |
+| R13 | 1 | Revoke the A0 `UPDATE` grant on `platform_admin` (legacy grants `SELECT, INSERT` only); `facility` keeps `UPDATE`. |
+| R14 | 1 | Legacy `UserService.invite` stores a placeholder hash. A1 follows the plan instead (nullable `password_hash` + CHECK). |
+
 ## Global Constraints
 
 - Everything in the A0 plan's Global Constraints still holds.

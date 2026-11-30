@@ -1,0 +1,168 @@
+package com.carepath.service;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Set;
+
+import com.carepath.domain.AppUser;
+import com.carepath.domain.Facility;
+import com.carepath.domain.FacilityVerificationStatus;
+import com.carepath.domain.Person;
+import com.carepath.domain.PlatformAdminAuditAction;
+import com.carepath.domain.StaffRole;
+import com.carepath.domain.StaffRoleStatus;
+import com.carepath.domain.StaffType;
+import com.carepath.repository.AppUserRepository;
+import com.carepath.repository.FacilityRepository;
+import com.carepath.repository.StaffRoleRepository;
+import com.carepath.tenant.TenantScope;
+import com.carepath.web.dto.OnboardFacilityRequest;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The platform operator's facility work: listing, one-call onboarding (D10), and
+ * the verify / reject / suspend decisions (STF-R11). No tenant is bound on the
+ * platform realm.
+ *
+ * <h2>Decisions are transitions</h2>
+ * Each decision is one conditional {@code UPDATE … WHERE verification_status IN
+ * (allowed)} plus one audit row, in one transaction. A repeated or concurrent
+ * decision updates nothing and gets {@code 409 FACILITY_STATE_CHANGED}.
+ *
+ * <p><strong>Change from legacy:</strong> legacy loaded, set and saved with no
+ * precondition, so any status could move to any other and two concurrent
+ * decisions both landed. The allowed set is now
+ * PENDING → VERIFIED | REJECTED, VERIFIED → SUSPENDED, SUSPENDED → VERIFIED.
+ * Legacy moves that are gone: re-deciding the same status, REJECTED → anything
+ * (a rejected clinic is onboarded again), VERIFIED → REJECTED (suspend instead),
+ * and PENDING → SUSPENDED.
+ */
+@Service
+@PreAuthorize("hasRole('PLATFORM_ADMIN')")
+public class PlatformAdminService {
+
+    private static final Logger log = LoggerFactory.getLogger(PlatformAdminService.class);
+
+    private final FacilityRepository facilities;
+    private final PersonIdentityService persons;
+    private final AppUserRepository users;
+    private final StaffRoleRepository staffRoles;
+    private final PlatformAdminAuditWriter audit;
+
+    public PlatformAdminService(FacilityRepository facilities,
+                                PersonIdentityService persons,
+                                AppUserRepository users,
+                                StaffRoleRepository staffRoles,
+                                PlatformAdminAuditWriter audit) {
+        this.facilities = facilities;
+        this.persons = persons;
+        this.users = users;
+        this.staffRoles = staffRoles;
+        this.audit = audit;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Facility> listFacilities(FacilityVerificationStatus status) {
+        return ListCap.enforce("platform facilities", status == null
+                ? facilities.findAllByOrderByIdAsc(ListCap.limit())
+                : facilities.findByVerificationStatusOrderByIdAsc(status.name(), ListCap.limit()));
+    }
+
+    /**
+     * D10: the facility (PENDING), the first admin's person (D13: always new), an
+     * inactive credential with no password, and a PENDING ADMIN grant, in one
+     * transaction, plus one ONBOARD audit row. Any failure leaves none of it.
+     */
+    @Transactional
+    public Facility onboard(OnboardFacilityRequest request, long platformAdminId) {
+        Facility facility = new Facility();
+        facility.setType(request.type().name());
+        facility.setName(request.name().trim());
+        facility.setAddress(request.address());
+        facility.setPhone(request.phone());
+        facility.setTimezone(request.timezone());
+        facility = facilities.save(facility);
+
+        Person person = persons.createWithoutNationalId(request.firstAdmin().fullName(), request.firstAdmin().email());
+
+        AppUser user;
+        StaffRole grant;
+        // The platform realm binds no tenant; the new facility's rows are written
+        // under its own scope, so the tenant stamp and pin come from it.
+        try (var scope = TenantScope.bind(facility.getId())) {
+            user = new AppUser();
+            user.setPersonId(person.getId());
+            user.setFullName(person.getFullName());
+            user.setEmail(person.getEmail());
+            user.setActive(false); // no password until the invite is accepted (A2)
+            user = users.save(user);
+
+            grant = new StaffRole();
+            grant.setPersonId(person.getId());
+            grant.setClinicId(facility.getId());
+            grant.setAppUserId(user.getId());
+            grant.setStaffType(StaffType.ADMIN.name());
+            grant.setStatus(StaffRoleStatus.PENDING.name());
+            grant = staffRoles.save(grant);
+        }
+
+        audit.recordDecision(PlatformAdminAuditAction.ONBOARD, platformAdminId, facility.getId(), null);
+        onboarded(facility, user, grant);
+        return facility;
+    }
+
+    /**
+     * The single call site A2 hooks invite issuance onto: the grant exists, the
+     * credential has no password, and nothing has been sent yet. A double submit
+     * creates two facilities; the console is low-volume, so that is accepted
+     * rather than adding an idempotency key.
+     */
+    private void onboarded(Facility facility, AppUser user, StaffRole grant) {
+        log.info("facility onboarded: facility={} user={} grant={}", facility.getId(), user.getId(), grant.getId());
+    }
+
+    @Transactional
+    public Facility verify(long facilityId, long platformAdminId) {
+        return decide(facilityId, Set.of(FacilityVerificationStatus.PENDING, FacilityVerificationStatus.SUSPENDED),
+                FacilityVerificationStatus.VERIFIED, null, PlatformAdminAuditAction.VERIFY, null, platformAdminId);
+    }
+
+    @Transactional
+    public Facility reject(long facilityId, String reason, long platformAdminId) {
+        String trimmed = reason.trim();
+        return decide(facilityId, Set.of(FacilityVerificationStatus.PENDING),
+                FacilityVerificationStatus.REJECTED, trimmed, PlatformAdminAuditAction.REJECT, trimmed, platformAdminId);
+    }
+
+    /** A suspension's reason lives only on the audit row; rejection_reason stays scoped to REJECTED. */
+    @Transactional
+    public Facility suspend(long facilityId, String reason, long platformAdminId) {
+        return decide(facilityId, Set.of(FacilityVerificationStatus.VERIFIED),
+                FacilityVerificationStatus.SUSPENDED, null, PlatformAdminAuditAction.SUSPEND, reason, platformAdminId);
+    }
+
+    private Facility decide(long facilityId,
+                            Set<FacilityVerificationStatus> from,
+                            FacilityVerificationStatus to,
+                            String rejectionReason,
+                            PlatformAdminAuditAction action,
+                            String auditReason,
+                            long platformAdminId) {
+        int updated = facilities.transition(facilityId, from.stream().map(Enum::name).toList(), to.name(),
+                OffsetDateTime.now(), platformAdminId, rejectionReason);
+        if (updated == 0) {
+            // R8: nothing changed. A missing facility is 404; one in another state
+            // (or decided a moment ago by someone else) is 409.
+            throw new DomainException(facilities.existsById(facilityId)
+                    ? DomainError.FACILITY_STATE_CHANGED
+                    : DomainError.FACILITY_NOT_FOUND);
+        }
+        audit.recordDecision(action, platformAdminId, facilityId, auditReason);
+        return facilities.findById(facilityId).orElseThrow(() -> new DomainException(DomainError.FACILITY_NOT_FOUND));
+    }
+}

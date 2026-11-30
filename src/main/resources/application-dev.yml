@@ -11,6 +11,9 @@ spring:
     enabled: true
 
 carepath:
+  platform-admin:
+    email: platform-admin@carepath.local
+    password: dev-only-platform-admin-password-change-me
   actuator:
     password: dev-only-actuator-password-change-me
   security:

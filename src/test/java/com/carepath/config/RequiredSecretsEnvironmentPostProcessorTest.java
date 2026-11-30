@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.MapPropertySource;
@@ -110,15 +112,33 @@ class RequiredSecretsEnvironmentPostProcessorTest {
                 .hasMessageContaining("development-only default");
     }
 
+    /** D9: the pepper keys an HMAC, so it needs at least 32 characters (A0 required 16). */
     @Test
-    void allA0SecretsAreReportedAtOnce() {
+    void nationalIdPepperNeeds32() {
+        MockEnvironment tooShort = new MockEnvironment()
+                .withProperty("carepath.security.national-id-pepper", "a".repeat(31));
+        assertThatThrownBy(() -> processor.postProcessEnvironment(tooShort, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining("NATIONAL_ID_PEPPER (carepath.security.national-id-pepper) is too short")
+                .hasMessageContaining("32");
+
+        MockEnvironment longEnough = new MockEnvironment()
+                .withProperty("carepath.security.national-id-pepper", "a".repeat(32));
+        assertThatThrownBy(() -> processor.postProcessEnvironment(longEnough, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("NATIONAL_ID_PEPPER"));
+    }
+
+    @Test
+    void allA1SecretsAreReportedAtOnce() {
         MockEnvironment environment = new MockEnvironment();
         assertThatThrownBy(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
                 .isInstanceOf(MissingSecretException.class)
                 .satisfies(ex -> assertThat(ex.getMessage())
                         .contains("JWT_SECRET", "NATIONAL_ID_PEPPER", "NATIONAL_ID_ENCRYPTION_KEY",
-                                "DB_PASSWORD", "MANAGEMENT_PASSWORD", "REDIS_PASSWORD", "RATE_LIMIT_KEY_SECRET")
-                        .doesNotContain("ID_DOC_", "PLATFORM_ADMIN_PASSWORD"));
+                                "DB_PASSWORD", "MANAGEMENT_PASSWORD", "REDIS_PASSWORD", "RATE_LIMIT_KEY_SECRET",
+                                "PLATFORM_ADMIN_PASSWORD")
+                        .doesNotContain("ID_DOC_"));
     }
 
     @Test
@@ -136,14 +156,48 @@ class RequiredSecretsEnvironmentPostProcessorTest {
                 .doesNotThrowAnyException();
     }
 
+    /**
+     * Every secret with a minimum length, checked at the boundary (A0 carry:
+     * parameterised rather than one hand-written test per secret).
+     */
+    @ParameterizedTest(name = "{0} needs {2}")
+    @CsvSource({
+            "JWT_SECRET, carepath.security.jwt.secret, 32",
+            "NATIONAL_ID_PEPPER, carepath.security.national-id-pepper, 32",
+            "NATIONAL_ID_ENCRYPTION_KEY, carepath.security.national-id-encryption-key, 16",
+            "RATE_LIMIT_KEY_SECRET, carepath.security.rate-limit.key-secret, 32",
+            "PLATFORM_ADMIN_PASSWORD, carepath.platform-admin.password, 12",
+    })
+    void eachSecretEnforcesItsMinimumLength(String name, String property, int min) {
+        MockEnvironment tooShort = new MockEnvironment().withProperty(property, "x".repeat(min - 1));
+        assertThatThrownBy(() -> processor.postProcessEnvironment(tooShort, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining(name + " (" + property + ") is too short (needs at least " + min + " characters)");
+
+        MockEnvironment exact = new MockEnvironment().withProperty(property, "x".repeat(min));
+        assertThatThrownBy(() -> processor.postProcessEnvironment(exact, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain(name + " ("));
+    }
+
+    @Test
+    void thePlatformAdminDevDefaultIsRejected() {
+        MockEnvironment environment = new MockEnvironment()
+                .withProperty("carepath.platform-admin.password", "dev-only-platform-admin-password-change-me");
+        assertThatThrownBy(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining("PLATFORM_ADMIN_PASSWORD (carepath.platform-admin.password) is still set to a known development-only default");
+    }
+
     private static final Map<String, Object> ENV_VARS = Map.of(
             "JWT_SECRET", "env-jwt-secret-0123456789-abcdefghijklmnop",
-            "NATIONAL_ID_PEPPER", "env-national-id-pepper-0123",
+            "NATIONAL_ID_PEPPER", "env-national-id-pepper-0123456789abcdef",
             "NATIONAL_ID_ENCRYPTION_KEY", "env-national-id-encryption-key-0123",
             "DB_PASSWORD", "env-db-password",
             "MANAGEMENT_PASSWORD", "env-management-password",
             "REDIS_PASSWORD", "env-redis-password",
-            "RATE_LIMIT_KEY_SECRET", "env-rate-limit-key-secret-0123456789-abcdef");
+            "RATE_LIMIT_KEY_SECRET", "env-rate-limit-key-secret-0123456789-abcdef",
+            "PLATFORM_ADMIN_PASSWORD", "env-platform-admin-password");
 
     /** application.yml resolved against the given env vars, as a real environment would see it. */
     private static StandardEnvironment baseYmlWith(Map<String, Object> envVars) throws Exception {
@@ -159,7 +213,7 @@ class RequiredSecretsEnvironmentPostProcessorTest {
     }
 
     @Test
-    void baseYmlBindsEveryA0SecretFromItsEnvVar() throws Exception {
+    void baseYmlBindsEveryA1SecretFromItsEnvVar() throws Exception {
         assertThatCode(() -> processor.postProcessEnvironment(baseYmlWith(ENV_VARS), new SpringApplication()))
                 .doesNotThrowAnyException();
 

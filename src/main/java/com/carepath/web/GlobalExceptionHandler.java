@@ -5,6 +5,9 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import com.carepath.security.RateLimitUnavailableException;
+import com.carepath.service.DomainError;
+import com.carepath.service.DomainException;
+import com.carepath.service.ListCapExceededException;
 import com.carepath.tenant.TenantIsolationException;
 import com.carepath.web.dto.ErrorResponse;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
@@ -215,6 +218,21 @@ public class GlobalExceptionHandler {
      * A database integrity violation. The driver's detail line quotes the
      * offending value, so only the constraint's class and frames are logged.
      */
+    /** A service refusal with a fixed status, code and constant message. */
+    @ExceptionHandler(DomainException.class)
+    public ResponseEntity<ErrorResponse> handleDomain(DomainException ex) {
+        DomainError error = ex.error();
+        return build(error.status(), error.name(), error.message());
+    }
+
+    /** STF-R25: a capped list overflowed. Logged with its name; the response stays generic. */
+    @ExceptionHandler(ListCapExceededException.class)
+    public ResponseEntity<ErrorResponse> handleListCapExceeded(ListCapExceededException ex) {
+        log.error("List cap exceeded [{}]", ex.listName());
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "LIST_TOO_LARGE",
+                "This list has grown too large to return in one response");
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex) {
         log.warn("Data integrity violation [constraint={}]: {}", constraintName(ex), describe(ex));

@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 
+import com.carepath.domain.StaffType;
 import com.carepath.security.AuthenticatedUser;
 
 import org.junit.jupiter.api.AfterEach;
@@ -38,7 +40,7 @@ class TenantFilterTest {
     }
 
     private static void authenticateAs(long userId, long facilityId, String role) {
-        AuthenticatedUser principal = new AuthenticatedUser(userId, facilityId, role);
+        AuthenticatedUser principal = new AuthenticatedUser(userId, facilityId, 1L, Set.of(StaffType.valueOf(role)));
         var authentication = new UsernamePasswordAuthenticationToken(
                 principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
         SecurityContextHolder.getContext().setAuthentication(authentication);

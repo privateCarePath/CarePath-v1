@@ -6,7 +6,7 @@ These items came out of the A0 task reviews and the final review. Each phase's p
 
 | Phase | Item |
 |---|---|
-| **A1/A2** | **D5 fail-closed breaks legacy no-tenant call sites.** Legacy `FacilityRepository` and `AppUserRepository` extend `TenantScopedRepository`. `AuthService.login` (`users.findByFacilityIdAndEmail`, `facilities.findById`) and `FacilitySearchService` run with no tenant. Planned fix: an unscoped `FacilityRepository` (facility is the tenant root), and `TenantScope.bind(facilityId)` around the login lookup. |
+| **A1/A2** | ✅ **A1 half done** (unscoped `FacilityRepository`; the verification gate and platform realm read it with no tenant). **A2 half open:** `TenantScope.bind(facilityId)` around the login lookup. **D5 fail-closed breaks legacy no-tenant call sites.** Legacy `FacilityRepository` and `AppUserRepository` extend `TenantScopedRepository`. `AuthService.login` (`users.findByFacilityIdAndEmail`, `facilities.findById`) and `FacilitySearchService` run with no tenant. Planned fix: an unscoped `FacilityRepository` (facility is the tenant root), and `TenantScope.bind(facilityId)` around the login lookup. |
 | **A1/A2** | **Native queries are banned on tenant repositories** (`TenantArchitectureTest`). Legacy `ClinicalDocumentRepository`, `MyRecordRepository`, `DoctorCredentialRepository` and others use `nativeQuery = true`. Each must be rewritten as JPQL, or given an explicit `facility_id` predicate plus a tested rule exemption. |
 | **A3** | **The tenant pin is keyed to the thread, not the persistence context** (`TenantFilterAspect`). `REQUIRES_NEW` inherits the outer pin, which is over-strict. `SUPPORTS` can span transactions with no pin, which is under-strict. Legacy `AccessLogWriter.recordPatientAccess` writes rows for several facilities in one `REQUIRES_NEW` transaction with no tenant bound. Choose one: re-key the pin per session or `EntityManagerHolder`; use an insert-only, non-tenant audit writer that sets `facility_id` explicitly; or use one `REQUIRES_NEW` transaction per facility under `TenantScope.bind`. Also swap `bindResource`/`registerSynchronization` so they run in the right order. |
 | **A2** | **Security headers on ERROR dispatch.** Add a real-socket test that error-dispatched responses carry the headers, and a positive control in `ContainerErrorShapeIT`. Rename `a404FromTheErrorDispatch_carriesTheBaselineSecurityHeaders`, which is a plain MockMvc request. Drop HSTS from the pre-chain gap test, because it is vacuous over http. Errors raised *before* the security chain carry no security headers; this is a documented gap. |
@@ -16,15 +16,15 @@ These items came out of the A0 task reviews and the final review. Each phase's p
 
 ## Smaller follow-ups
 
-- **A1:**
-  - Revisit the `platform_admin` UPDATE grant. Legacy only grants SELECT, INSERT.
-  - Generalise `appRoleHasNoDelete` to scan every table.
-  - Parameterise the per-secret min-length tests when adding `PLATFORM_ADMIN_PASSWORD`.
-  - Fix the `MissingSecretException` javadoc.
-  - Add an architecture rule banning `EntityManager` injection outside `repository` and `tenant`, because direct queries after a repository call are unfiltered.
-  - Fix the id rule: it doesn't accept `@Version` or a getter `@Id`.
-  - Consider deleting `ErrorResponse.of(...)`.
-  - Document that `getReferenceById` is now eager and throws a translated exception.
+- **A1:** ✅ all cleared in phase A1.
+  - ✅ Revisit the `platform_admin` UPDATE grant: revoked in V2 (R13).
+  - ✅ Generalise `appRoleHasNoDelete` to scan every table (`V2FacilityStaffIT`).
+  - ✅ Parameterise the per-secret min-length tests (`eachSecretEnforcesItsMinimumLength`).
+  - ✅ Fix the `MissingSecretException` javadoc (it is thrown by the environment post-processor).
+  - ✅ `ArchitectureTest.noEntityManagerOutsideRepositoryAndTenant`.
+  - ✅ The id rule accepts a getter `@Id` and `@Version` (`TenantArchitectureTest`).
+  - ✅ `ErrorResponse.of(...)` deleted; `ErrorSourceHygieneTest` keeps it from returning.
+  - ✅ `TenantAwareJpaRepository.getReferenceById` documents that it is eager and throws a translated not-found.
 - **A2:**
   - Fix the dangling `{@link}`s.
   - Detect out-of-order `TenantScope` close.
@@ -45,3 +45,17 @@ These items came out of the A0 task reviews and the final review. Each phase's p
   - Fix the DEPLOYMENT.md reference.
   - Add CI `timeout-minutes` and report upload.
 - **B1:** move to code-only errors, which removes the `safeValue`/`safeKey` heuristics.
+
+## Carries from A1
+
+| Phase | Item |
+|---|---|
+| **A2** | **Invite on onboarding (D10).** Hook invite issuance onto `PlatformAdminService.onboarded(...)`, the single call site; the grant is PENDING and the credential has no password. |
+| **A2** | **Revocation must bite on the next request.** A1 tests install the principal directly, so a revoked grant's type stays on that principal. A2's JWT filter must re-derive `staffTypes` from ACTIVE grants (or legacy `SessionStateEvictionListener`'s equivalent) so a revoke or a credential deactivation takes effect without waiting for token expiry. Add an IT: revoke, then the same token is refused. |
+| **A2** | **Cancel a PENDING invite.** With D11 a mistaken invite can only sit PENDING; A1 has no endpoint to cancel it (R10). |
+| **A2** | **Emails are lower-case (R6).** Login and invite lookups must normalise with `PersonIdentityService.normalizeEmail` before querying; the schema rejects mixed case. A request email with surrounding spaces fails `@Email` (400) rather than being trimmed. |
+| **A2** | **Platform login (STF-R12)** and `PlatformAdminLoginIT`; login-audit rows use `REQUIRES_NEW` (decision rows join the decision's transaction, see `PlatformAdminAuditWriter`). |
+| **A2** | Legacy `FacilityVerificationGateIT` login cases (5): login against PENDING/REJECTED/SUSPENDED, login after verification, and the backfilled facility. |
+| **A3** | STF-R6: the acting admin's grant on revoke (`access_log`). |
+| **A4** | `NationalIdRedactedInToStringTest` DTO cases, `findOrCreate`, `attachNationalId`, the parser; `/me/profile` (STF-R9). |
+| **A5** | STF-R8: staff profile authored visits, own-patient and diagnosis exclusions. |
