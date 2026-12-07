@@ -1,0 +1,15 @@
+# Keep images small and secrets out of the build context.
+.git
+.github
+.idea
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+target
+docs
+deploy/cloudflare
+deploy/server/.env
+deploy/server/backups
+**/*.tfstate*
+**/*.tfvars

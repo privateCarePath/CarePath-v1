@@ -3,6 +3,10 @@ account_id = "your-cloudflare-account-id"
 domain     = "carepath.example"
 plan       = "free"
 
+# One server (deploy/server): the app and its API share one hostname, and the
+# tunnel points at the nginx container, which proxies /api/ to the backend.
+api_subdomain      = "app"
+origin_service     = "http://web:8080"
 frontend_hostnames = ["app.carepath.example"]
 # allowed_countries = ["EG"]
 

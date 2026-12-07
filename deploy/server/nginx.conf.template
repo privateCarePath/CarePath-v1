@@ -1,0 +1,78 @@
+# CarePath web server: serves the SPA and proxies /api/ to the backend, so the
+# browser sees a single origin (the frontend calls /api/v1 relative to itself).
+#
+# Only cloudflared can reach this server (no published port; see docker-compose.yml),
+# so CF-Connecting-IP — which Cloudflare overwrites on every request — is the real
+# visitor address. It is handed to the backend as X-Forwarded-For, which Tomcat's
+# RemoteIpValve believes from this private address, so per-IP rate limits key on
+# the visitor and not on this proxy.
+#
+# __SHELL_CSP__ is replaced at image build time with the policy from
+# frontend/src/shellCsp.ts (web.Dockerfile). The other headers mirror
+# SecurityConfig.applyCommonHardening on the backend.
+
+server_tokens off;
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    # No uploads in v1; requests are small JSON.
+    client_max_body_size 1m;
+
+    # Docker's DNS, re-asked every 10s: a restarted backend gets a new address, and
+    # nginx still starts while the backend is down (it answers 502 until it is up).
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $backend_origin http://backend:8080;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # ---- API: passed through; the backend sets its own security headers ----
+    location /api/ {
+        proxy_pass $backend_origin;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $http_cf_connecting_ip;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 60s;
+    }
+
+    # Actuator stays on the private network (Cloudflare also answers 404 for it).
+    location /actuator {
+        return 404;
+    }
+
+    # ---- Hashed build assets: cache for a year ----
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    }
+
+    # ---- The shell document: the only response a browser renders as a page ----
+    location = /index.html {
+        add_header Cache-Control "no-store" always;
+        add_header Content-Security-Policy "__SHELL_CSP__" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=(), browsing-topics=()" always;
+        add_header X-XSS-Protection "0" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    }
+
+    # ---- Every app route (/login, /signup, ...) gets the shell ----
+    location / {
+        try_files $uri /index.html;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    }
+}

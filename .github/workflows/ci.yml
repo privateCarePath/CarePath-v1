@@ -40,3 +40,22 @@ jobs:
           fi
       - run: npm run build:live
       - run: npm run check:no-mock
+
+  # The server images (deploy/server). Built, not pushed: this only proves the
+  # Dockerfiles and the nginx config still work.
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the backend image
+        run: docker build -f deploy/server/backend.Dockerfile -t carepath-backend:ci .
+      - name: Build the web image
+        run: docker build -f deploy/server/web.Dockerfile -t carepath-web:ci .
+      - name: nginx config is valid and carries the shell CSP
+        run: |
+          docker run --rm --add-host backend:127.0.0.1 --entrypoint nginx carepath-web:ci -t
+          docker run --rm --entrypoint cat carepath-web:ci /etc/nginx/conf.d/default.conf \
+            | grep -q "Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'"
+      - name: The compose file is valid
+        working-directory: deploy/server
+        run: cp .env.example .env && ./gen-secrets.sh && docker compose config -q
