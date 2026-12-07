@@ -14,7 +14,7 @@ export function renderAt(path: string, options: { flow?: FlowState; locale?: Loc
   const result = render(
     <I18nProvider initialLocale={options.locale ?? 'ar'}>
       <FlowProvider initial={options.flow}>
-        <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <MemoryRouter initialEntries={[path]}>
           <AppRoutes />
           <LocationProbe />
         </MemoryRouter>
