@@ -37,7 +37,7 @@ These items came out of the A0 task reviews and the final review. Each phase's p
   - DispatcherServlet logs the resolved exception at DEBUG; handle with SEC-R11.
 - **A10:** `ScheduledLockProxyIT` should assert `lock_until > now()`.
 - **A11:**
-  - Set `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` in prod and add a startup guard. Tomcat's default trusts RFC1918 and 100.64/10.
+  - Set `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` in prod and add a startup guard. Tomcat's default trusts RFC1918 and 100.64/10. *Half done:* `deploy/server` sets it to nginx's fixed address; the startup guard is still open.
   - Reject a wildcard CORS origin at startup.
   - Add `ActuatorSecurityIT` probe and `/actuator` discovery cases.
   - Add alerting on "Rate-limit store rejected credentials".
@@ -68,4 +68,4 @@ These items came out of the A0 task reviews and the final review. Each phase's p
 | **Email provider phase** | **Password reset (D15):** AUTH-R16…R18, reset token in the URL fragment; and a real `EmailNotifier` (invites today are handed over by the admin). |
 | **A11** | Purge expired `refresh_token`, `invite_token` and old `login_attempt` rows with a `@SchedulerLock` job under a role that may DELETE (the app role has no DELETE). |
 | **B1/B3** | Turnstile paths for the Track B routes (`/auth/recovery/request`, `/signup/start`), and the identifier login + facility picker that replace `POST /api/v1/auth/login {email, password, facility_id}`. |
-| **Ops** | `APP_BASE_URL` (https) and, when Turnstile is on, `TURNSTILE_SECRET_KEY` are now required secrets; `RATE_LIMIT_KEY_SECRET` also keys lockout rows. Add them to the deployment docs. |
+| **Ops** | ✅ **Done** (`deploy/server`: `.env.example`, `gen-secrets.sh`, README). `APP_BASE_URL` (https) and, when Turnstile is on, `TURNSTILE_SECRET_KEY` are now required secrets; `RATE_LIMIT_KEY_SECRET` also keys lockout rows. Add them to the deployment docs. |
