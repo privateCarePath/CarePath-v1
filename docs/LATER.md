@@ -1,0 +1,41 @@
+# Saved for later
+
+The first version runs on one cheap server (`deploy/server`). These items are left
+out on purpose, to keep cost and work down. Each one says what it would add, what
+it costs, and the sign that it's time.
+
+## Infrastructure
+
+| Item | What it adds | Rough cost | Time to add it when… |
+|---|---|---|---|
+| **Point-in-time recovery** (WAL archiving, e.g. pgBackRest or WAL-G to R2/B2) | Today's nightly dump can lose up to a day of records. WAL archiving cuts that to minutes. | Free software, plus storage | The first clinic records real visits every day. **Do this one first.** |
+| **Second server / failover** | Survives one server dying. Today a dead server means downtime until it's restored from backup. | ×2 the server cost, plus managed Postgres if used (~€15–50/month) | Clinics depend on it during opening hours |
+| **Managed Postgres** | Backups, upgrades and failover handled by the provider | ~€15–50/month | Nobody has time to run the database |
+| **Deploy automation** (CI builds images, pushes to a registry, server pulls) | No building on the server; one-click rollback | Free (GitHub Actions + GHCR) | Updates become frequent, or the server is too small to build |
+| **Metrics and dashboards** (Prometheus + Grafana, or Grafana Cloud free tier) | Graphs for latency, errors, DB pool, rate-limit store errors (A11 alert on "Rate-limit store rejected credentials") | Free tier, or a few €/month | More than a handful of clinics |
+| **Central logs** | Search logs from outside the server | Free tier | Debugging over SSH gets painful |
+| **Cloudflare Pro** | Full Managed WAF ruleset (`plan = "pro"` in `deploy/cloudflare`) | ~$20+/month | Real traffic, or a security review asks for it |
+| **Cloudflare BAA / data-processing agreement** | Legal cover for patient data passing through Cloudflare | Enterprise plan | Before real patient data, if your legal review requires it |
+| **Startup guard for the trusted proxy** (A11) | The app refuses to start if `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` is unset in prod. `deploy/server` already sets it. | Free | Before a second deployment layout exists |
+| **Purge job for expired tokens** (A11) | Deletes old `refresh_token`, `invite_token`, `login_attempt` rows | Free | Tables reach a few hundred thousand rows |
+
+## Outside services
+
+| Item | Unblocks | Rough cost | Time to add it when… |
+|---|---|---|---|
+| **Email provider** (many have a free tier of a few thousand emails a month) | Password reset (D15, AUTH-R16…R18), invites sent by email instead of handed over | Free tier | Admins tire of passing invite links by hand |
+| **SMS provider** (needs an approved Sender ID) | Login OTP (B2), recovery codes, signup verification, patient shares (B6) | Per message | Patients sign up on their own instead of at reception |
+| **File storage + virus scan** | Attachments (B5), doctor syndicate card upload (B4) | Storage is cheap; scanning is the work | Clinics ask to upload lab results or scans |
+
+## Product (after the core loop works)
+
+The first version is: a clinic is onboarded, a doctor records a visit, the patient
+sees it and can confirm or dispute it. These wait until that loop is live:
+
+- Patient self-signup and platform consent (B3)
+- Single-identifier login and OTP (B1, B2)
+- Doctor signup and facility applications (B4)
+- Attachments (B5), patient shares with other facilities (B6)
+- Settings: sessions, 2FA, notifications (B7)
+- Appointments and the visit queue (B8)
+- Patient PDF history (A8)

@@ -1,0 +1,8 @@
+# Try the stack on your own machine, without Cloudflare:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+#   open http://localhost:8080
+# Leave COMPOSE_PROFILES empty in .env for this, so cloudflared doesn't start.
+services:
+  web:
+    ports:
+      - "127.0.0.1:8080:8080"

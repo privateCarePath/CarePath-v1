@@ -1,0 +1,139 @@
+# CarePath on one small server: the whole first version, behind Cloudflare Tunnel.
+#
+#   cp .env.example .env && ./gen-secrets.sh     # once
+#   docker compose up -d --build
+#
+# Only cloudflared talks to the internet, and it dials out: no service publishes a
+# port. Traffic: Cloudflare edge -> cloudflared -> web (nginx) -> backend.
+# See README.md in this folder.
+
+name: carepath
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: carepath
+      POSTGRES_USER: carepath_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?run gen-secrets.sh}
+      APP_DB_PASSWORD: ${DB_PASSWORD:?run gen-secrets.sh}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carepath_owner -d carepath"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [data]
+
+  redis:
+    # Rate-limit buckets and the session cache only: nothing here needs to survive a restart.
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --save '' --appendonly no --maxmemory 64mb --maxmemory-policy volatile-lru"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?run gen-secrets.sh}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [data]
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: deploy/server/backend.Dockerfile
+    image: carepath-backend:local
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/carepath
+      # Runtime: the least-privilege role. Migrations: the owner.
+      DB_USERNAME: carepath_app
+      DB_PASSWORD: ${DB_PASSWORD}
+      SPRING_FLYWAY_USER: carepath_owner
+      SPRING_FLYWAY_PASSWORD: ${DB_OWNER_PASSWORD}
+      DB_POOL_MAX_SIZE: "5"
+      DB_POOL_MIN_IDLE: "2"
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env}
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:?set PLATFORM_ADMIN_EMAIL in .env}
+      PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:?run gen-secrets.sh}
+      MANAGEMENT_PASSWORD: ${MANAGEMENT_PASSWORD:?run gen-secrets.sh}
+      JWT_SECRET: ${JWT_SECRET:?run gen-secrets.sh}
+      NATIONAL_ID_PEPPER: ${NATIONAL_ID_PEPPER:?run gen-secrets.sh}
+      NATIONAL_ID_ENCRYPTION_KEY: ${NATIONAL_ID_ENCRYPTION_KEY:?run gen-secrets.sh}
+      RATE_LIMIT_KEY_SECRET: ${RATE_LIMIT_KEY_SECRET:?run gen-secrets.sh}
+      TURNSTILE_ENABLED: ${TURNSTILE_ENABLED:-false}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      # Same origin as the SPA (nginx proxies /api/), so no browser origin needs CORS.
+      CORS_ALLOWED_ORIGINS: ""
+      # nginx turns CF-Connecting-IP into X-Forwarded-For; Tomcat trusts that from
+      # nginx's private address. The backend's own Cloudflare range check stays off.
+      CLOUDFLARE_ENABLED: "false"
+      # ...and only from nginx's fixed address, not from every private range (Tomcat's default).
+      SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES: "172\\.31\\.250\\.10"
+    mem_limit: 768m
+    healthcheck:
+      # The JRE image has no curl; bash can speak enough HTTP for a readiness probe.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /actuator/health/readiness HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    # egress: outbound HTTPS only (Turnstile Siteverify); nothing else joins it.
+    networks: [data, app, egress]
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/server/web.Dockerfile
+      args:
+        VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-}
+    image: carepath-web:local
+    restart: unless-stopped
+    depends_on:
+      backend: { condition: service_healthy }
+    mem_limit: 64m
+    networks:
+      app:
+        # Fixed, so the backend can trust X-Forwarded-For from this address alone.
+        ipv4_address: 172.31.250.10
+      edge: {}
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.0
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [web]
+    # Profile "tunnel" is on through COMPOSE_PROFILES in .env; leave it out to try the
+    # stack locally with docker-compose.local.yml.
+    profiles: [tunnel]
+    networks: [edge]
+
+volumes:
+  pgdata:
+
+networks:
+  # db and redis: reachable by the backend only.
+  data:
+    internal: true
+  # backend <-> web.
+  app:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+  # web <-> cloudflared, which needs the internet.
+  edge: {}
+  # The backend's way out (Turnstile Siteverify).
+  egress: {}
