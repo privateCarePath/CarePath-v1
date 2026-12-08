@@ -2,6 +2,7 @@ package com.carepath.security;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -60,20 +61,21 @@ class TurnstileChainWiringTest {
 
     /**
      * Spring decodes the path before it routes, so a sign-in with one letter
-     * percent-encoded still reaches its controller; it must be challenged like the
-     * plain path. A {@code URI} is passed so MockMvc sends the path as written
-     * instead of encoding the {@code %} again.
+     * percent-encoded would reach its controller. The firewall refuses any
+     * {@code %} in the path first, so it never gets as far as the challenge (the
+     * filter's own check is in {@link TurnstileFilterTest}). A {@code URI} is
+     * passed so MockMvc sends the path as written instead of encoding the
+     * {@code %} again.
      */
     @Test
-    void aPercentEncodedSignInPath_isChallengedToo() throws Exception {
-        when(verifier.verify(any(), any(), any())).thenReturn(Verdict.failed(List.of("missing-token")));
-
+    void aPercentEncodedSignInPath_isRefusedBeforeTheChallenge() throws Exception {
         for (String path : List.of("/api/v1/auth/%6Cogin", "/api/v1/%61uth/login", "/api/v1/auth/%61ccept-invite",
                 "/api/v1/platform/auth/%6Cogin")) {
             mockMvc.perform(post(URI.create(path)).contentType(MediaType.APPLICATION_JSON).content("{}"))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("CHALLENGE_FAILED"));
+                    .andExpect(status().isBadRequest());
         }
+
+        verify(verifier, never()).verify(any(), any(), any());
     }
 
     @Test
