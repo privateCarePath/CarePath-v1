@@ -19,7 +19,7 @@
 
     <properties>
         <java.version>21</java.version>
-        <jjwt.version>0.12.6</jjwt.version>
+        <jjwt.version>0.13.0</jjwt.version>
         <!-- 8.22.0 (2026-11-03): newest release at least two weeks old; 8.23.0 is under two weeks. -->
         <bucket4j.version>8.22.0</bucket4j.version>
         <!--
