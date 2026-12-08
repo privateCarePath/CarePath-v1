@@ -386,6 +386,24 @@ a:hover {
   opacity: 0;
   pointer-events: none;
 }
+/* Staff sign-in: facility search hits are buttons, and the chosen one is a plain card. */
+button.auth-facility {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+button.auth-facility:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.auth-facility--picked {
+  cursor: default;
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
 .auth-facility__row {
   display: flex;
   justify-content: space-between;
