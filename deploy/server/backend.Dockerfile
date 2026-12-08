@@ -2,7 +2,7 @@
 #   docker build -f deploy/server/backend.Dockerfile -t carepath-backend .
 # Tests are not run here: CI runs `mvn verify` (they need Docker for Testcontainers).
 
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /build
 # Dependencies first, so a source-only change reuses this layer.
 COPY pom.xml .
