@@ -7,27 +7,44 @@ import { Login } from './screens/login/Login';
 import { RecoveryCode, RecoveryDone, RecoveryPassword, RecoveryRequest } from './screens/recovery/Recovery';
 import { SignupBasics } from './screens/signup/SignupBasics';
 import { PlatformConsent, SignupPending, SignupVerify, UserCode } from './screens/signup/SignupSteps';
+import { AcceptInvite } from './screens/staff/AcceptInvite';
+import { StaffHome } from './screens/staff/StaffHome';
+import { StaffLogin } from './screens/staff/StaffLogin';
 
-export function AppRoutes() {
+/**
+ * The staff screens talk to the backend as it is today (A2). The Track B screens (identifier
+ * login, recovery, signup) implement the proposed contract the backend serves only from B1/B3 on,
+ * so a live build leaves them out and opens the staff sign-in; a mock build keeps them, as the
+ * design preview they are.
+ */
+export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/login/facility" element={<FacilityPicker />} />
-      <Route path="/login/locked" element={<Lockout />} />
-      <Route path="/app" element={<AppPlaceholder />} />
+      <Route path="/staff/login" element={<StaffLogin />} />
+      <Route path="/staff" element={<StaffHome />} />
+      <Route path="/invite" element={<AcceptInvite />} />
 
-      <Route path="/recover" element={<RecoveryRequest />} />
-      <Route path="/recover/code" element={<RecoveryCode />} />
-      <Route path="/recover/password" element={<RecoveryPassword />} />
-      <Route path="/recover/done" element={<RecoveryDone />} />
+      {!live && (
+        <>
+          <Route path="/login" element={<Login />} />
+          <Route path="/login/facility" element={<FacilityPicker />} />
+          <Route path="/login/locked" element={<Lockout />} />
+          <Route path="/app" element={<AppPlaceholder />} />
 
-      <Route path="/signup" element={<SignupBasics />} />
-      <Route path="/signup/verify" element={<SignupVerify />} />
-      <Route path="/signup/consent" element={<PlatformConsent />} />
-      <Route path="/signup/code" element={<UserCode />} />
-      <Route path="/signup/pending" element={<SignupPending />} />
+          <Route path="/recover" element={<RecoveryRequest />} />
+          <Route path="/recover/code" element={<RecoveryCode />} />
+          <Route path="/recover/password" element={<RecoveryPassword />} />
+          <Route path="/recover/done" element={<RecoveryDone />} />
 
-      <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="/signup" element={<SignupBasics />} />
+          <Route path="/signup/verify" element={<SignupVerify />} />
+          <Route path="/signup/consent" element={<PlatformConsent />} />
+          <Route path="/signup/code" element={<UserCode />} />
+          <Route path="/signup/pending" element={<SignupPending />} />
+        </>
+      )}
+
+      <Route path="*" element={<Navigate to={live ? '/staff/login' : '/login'} replace />} />
     </Routes>
   );
 }

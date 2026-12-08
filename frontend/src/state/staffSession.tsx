@@ -1,0 +1,102 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { login, logout, staffAuth, type FacilitySearchResult, type StaffUser } from '../api/staff';
+
+// The staff session (roadmap A9; legacy state/session.tsx), reduced to what the A2 backend gives:
+// the sign-in response's user and the facility chosen on the form. Roles and the capability
+// flags the legacy store derived arrive with the screens that use them.
+
+/**
+ * The facility chosen at sign-in, kept across reloads because no endpoint reads back "the clinic
+ * I am signed in to". It is the four public fields the facility search returns: not a credential,
+ * and it must never become one. The refresh token is in an HttpOnly cookie, never here.
+ */
+export const STAFF_FACILITY_KEY = 'carepath.staff.facility';
+
+export interface StaffSession {
+  facility: FacilitySearchResult;
+  /** From the sign-in response. Unknown after a reload until a profile endpoint exists. */
+  user: StaffUser | null;
+}
+
+interface StaffSessionValue {
+  session: StaffSession | null;
+  /** True while a reload's refresh cookie is being tried; `session === null` means "not known yet". */
+  restoring: boolean;
+  signIn(email: string, password: string, facility: FacilitySearchResult, turnstileToken: string | undefined): Promise<void>;
+  signOut(): Promise<void>;
+}
+
+function rememberFacility(facility: FacilitySearchResult) {
+  try {
+    localStorage.setItem(STAFF_FACILITY_KEY, JSON.stringify(facility));
+  } catch {
+    /* private mode: the session still works, it just won't survive a reload */
+  }
+}
+
+function recallFacility(): FacilitySearchResult | null {
+  try {
+    const raw = localStorage.getItem(STAFF_FACILITY_KEY);
+    const value: unknown = raw ? JSON.parse(raw) : null;
+    if (value && typeof value === 'object' && typeof (value as FacilitySearchResult).id === 'number'
+        && typeof (value as FacilitySearchResult).name === 'string') {
+      return value as FacilitySearchResult;
+    }
+  } catch {
+    /* unreadable: treat as nothing remembered */
+  }
+  return null;
+}
+
+function forgetFacility() {
+  try {
+    localStorage.removeItem(STAFF_FACILITY_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
+const Ctx = createContext<StaffSessionValue | null>(null);
+
+export function StaffSessionProvider({ children }: { children: ReactNode }) {
+  const [remembered] = useState(recallFacility);
+  const [session, setSession] = useState<StaffSession | null>(null);
+  const [restoring, setRestoring] = useState(remembered !== null);
+
+  // A reload drops the in-memory access token; the refresh cookie gets one chance to bring it back.
+  useEffect(() => {
+    if (!remembered) return;
+    let cancelled = false;
+    void staffAuth.restore().then((ok) => {
+      if (cancelled) return;
+      if (ok) setSession({ facility: remembered, user: null });
+      else forgetFacility();
+      setRestoring(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [remembered]);
+
+  const signIn = useCallback<StaffSessionValue['signIn']>(async (email, password, facility, turnstileToken) => {
+    const res = await login(email, password, facility.id, turnstileToken);
+    rememberFacility(facility);
+    setSession({ facility, user: res.user });
+    setRestoring(false);
+  }, []);
+
+  const signOut = useCallback(async () => {
+    await logout();
+    forgetFacility();
+    setSession(null);
+  }, []);
+
+  const value = useMemo(() => ({ session, restoring, signIn, signOut }), [session, restoring, signIn, signOut]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useStaffSession(): StaffSessionValue {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error('useStaffSession outside StaffSessionProvider');
+  return ctx;
+}

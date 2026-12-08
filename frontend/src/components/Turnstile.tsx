@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/I18n';
 import { loadTurnstile, turnstileSiteKey } from '../lib/turnstile';
 
-export type TurnstileAction = 'login' | 'recovery' | 'signup';
+/**
+ * The widget's action. The backend refuses a token solved under another action
+ * (SiteverifyTurnstileVerifier), so the staff forms use the A2 backend's names:
+ * `staff-login` and `accept-invite` (TurnstileFilter.ACTIONS). The others are Track B's.
+ */
+export type TurnstileAction = 'login' | 'recovery' | 'signup' | 'staff-login' | 'accept-invite';
 
 export interface TurnstileState {
   /** False when the build has no site key: no widget, no token, nothing gates the form. */
