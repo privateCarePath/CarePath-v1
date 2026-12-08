@@ -102,7 +102,7 @@ public class RateLimitPolicy {
         if (!enabled || !"POST".equals(request.getMethod())) {
             return null;
         }
-        return routes.get(request.getRequestURI());
+        return routes.get(RoutedPath.of(request));
     }
 
     /**

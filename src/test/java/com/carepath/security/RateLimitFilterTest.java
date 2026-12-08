@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -86,6 +87,33 @@ class RateLimitFilterTest {
                     .isEqualTo(200);
         }
         assertThat(post("/api/v1/facilities/search", "{\"name\":\"a\"}", "203.0.113.90").getStatus()).isEqualTo(429);
+    }
+
+    /**
+     * Spring decodes the path before it routes, so {@code /api/v1/auth/%6Cogin}
+     * reaches the login controller. The limiter must see the same route, or
+     * percent-encoding one letter would skip every bucket.
+     */
+    @Test
+    void aPercentEncodedPath_drawsOnTheSameBuckets() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            login("/api/v1/auth/login", "enc@b.test", 1, "203.0.113.100");
+        }
+        for (String encoded : List.of("/api/v1/auth/%6Cogin", "/api/v1/auth/%6cogin", "/api/v1/%61uth/login")) {
+            assertThat(login(encoded, "enc@b.test", 1, "203.0.113.101").getStatus()).as(encoded).isEqualTo(429);
+        }
+
+        for (int i = 0; i < 5; i++) {
+            platformLogin("ops-enc@b.test", "203.0.113.102");
+        }
+        assertThat(post("/api/v1/platform/auth/%6Cogin", "{\"email\":\"ops-enc@b.test\",\"password\":\"p\"}",
+                "203.0.113.103").getStatus()).isEqualTo(429);
+
+        for (int i = 0; i < 10; i++) {
+            post("/api/v1/auth/accept-invite", "{\"token\":\"t" + i + "\"}", "203.0.113.104");
+        }
+        assertThat(post("/api/v1/auth/%61ccept-invite", "{\"token\":\"t\"}", "203.0.113.104").getStatus())
+                .isEqualTo(429);
     }
 
     @Test
