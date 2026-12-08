@@ -4,7 +4,7 @@
 # Set VITE_TURNSTILE_SITE_KEY to turn Turnstile on (then set TURNSTILE_ENABLED=true
 # and TURNSTILE_SECRET_KEY on the backend too: both sides or neither).
 
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 ARG VITE_TURNSTILE_SITE_KEY=""
 ENV VITE_TURNSTILE_SITE_KEY=${VITE_TURNSTILE_SITE_KEY}
 WORKDIR /build
