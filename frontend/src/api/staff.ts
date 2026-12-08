@@ -155,9 +155,19 @@ export async function login(
 /**
  * Activates an invited account. The person is not signed in here: staff sign-in is
  * facility-scoped and the login form is where the facility is chosen (legacy PR #120).
+ *
+ * The backend answers an accept with a full session, refresh cookie included. Nothing here uses
+ * it, so it is revoked at once (POST /auth/logout revokes the cookie's token and clears the
+ * cookie) rather than left valid in the browser until it expires. A failed revoke does not undo
+ * the activation, so it is not reported. Any in-memory session of this tab is left alone.
  */
 export async function acceptInvite(token: string, password: string, turnstileToken: string | undefined): Promise<void> {
   await post<StaffAuthResponse>('/auth/accept-invite', { token, password }, turnstileToken);
+  try {
+    await post('/auth/logout');
+  } catch {
+    /* the account is active either way; the unused session expires on its own */
+  }
 }
 
 /** Revokes the refresh cookie server-side. Local state is cleared whether or not that worked. */
