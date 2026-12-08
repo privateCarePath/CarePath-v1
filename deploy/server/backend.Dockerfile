@@ -11,7 +11,7 @@ COPY src ./src
 RUN mvn -B -q -DskipTests package \
  && cp target/*.jar /build/app.jar
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 # Run as an unprivileged user with no shell login.
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin carepath
 WORKDIR /app
