@@ -34,7 +34,16 @@ public enum DomainError {
     STAFF_ROLE_NOT_PENDING(HttpStatus.CONFLICT, "This staff role is not a pending invite"),
     DOCTOR_SPECIALTY_REQUIRED(HttpStatus.BAD_REQUEST, "A doctor needs a specialty"),
     /** Wrong length, characters, birth date or governorate. Never echoes the input (D17). */
-    NATIONAL_ID_INVALID(HttpStatus.BAD_REQUEST, "This is not a valid national ID number");
+    NATIONAL_ID_INVALID(HttpStatus.BAD_REQUEST, "This is not a valid national ID number"),
+    PERSON_NOT_FOUND(HttpStatus.NOT_FOUND, "No such person"),
+    /** Not an active receptionist or administrator of this clinic (D17). Revoking needs an administrator. */
+    IDENTITY_CHECK_NOT_ALLOWED(HttpStatus.FORBIDDEN,
+            "Only receptionists and clinic administrators can verify identity"),
+    /** The person already has a fingerprint and the card typed is not it. */
+    NATIONAL_ID_MISMATCH(HttpStatus.CONFLICT, "This ID card does not match the person's record"),
+    /** The card's fingerprint belongs to another person. */
+    NATIONAL_ID_IN_USE(HttpStatus.CONFLICT, "This ID is already registered to another person"),
+    IDENTITY_NOT_VERIFIED(HttpStatus.CONFLICT, "This person's identity is not verified");
 
     private final HttpStatus status;
     private final String message;
