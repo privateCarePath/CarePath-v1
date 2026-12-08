@@ -32,7 +32,9 @@ public enum DomainError {
     EMAIL_TAKEN(HttpStatus.CONFLICT, "A user with this email already exists in this facility"),
     USER_ALREADY_ACTIVE(HttpStatus.CONFLICT, "This user has already accepted an invite"),
     STAFF_ROLE_NOT_PENDING(HttpStatus.CONFLICT, "This staff role is not a pending invite"),
-    DOCTOR_SPECIALTY_REQUIRED(HttpStatus.BAD_REQUEST, "A doctor needs a specialty");
+    DOCTOR_SPECIALTY_REQUIRED(HttpStatus.BAD_REQUEST, "A doctor needs a specialty"),
+    /** Wrong length, characters, birth date or governorate. Never echoes the input (D17). */
+    NATIONAL_ID_INVALID(HttpStatus.BAD_REQUEST, "This is not a valid national ID number");
 
     private final HttpStatus status;
     private final String message;
