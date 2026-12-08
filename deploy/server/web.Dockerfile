@@ -20,7 +20,7 @@ RUN csp="$(node scripts/print-shell-csp.mjs)" \
  && sed "s|__SHELL_CSP__|${csp}|" /tmp/nginx.conf.template > /build/default.conf \
  && ! grep -q '__SHELL_CSP__' /build/default.conf
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 COPY --from=build /build/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /build/dist /usr/share/nginx/html
 EXPOSE 8080
