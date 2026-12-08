@@ -17,7 +17,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Which public routes are rate limited, and with which buckets (AUTH-R1…R4).
+ * Which public routes are rate limited, and with which buckets (AUTH-R1…R4). One
+ * more bucket lives in a service rather than here, because its key is known only
+ * after authentication; it is listed in the table for completeness.
  *
  * <table>
  *   <caption>A2 bucket table</caption>
@@ -27,11 +29,13 @@ import org.springframework.stereotype.Component;
  *   <tr><td>{@code POST /api/v1/auth/accept-invite}</td><td>IP 10/10min</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/auth/refresh}</td><td>IP 60/min</td><td>open</td></tr>
  *   <tr><td>{@code POST /api/v1/facilities/search}</td><td>IP 30/min</td><td>open</td></tr>
+ *   <tr><td>National-ID card check ({@code IdentityVerificationService}, D17)</td>
+ *       <td>staff role 30/hour ({@code identity-check-staff})</td><td>closed</td></tr>
  * </table>
  *
  * <p>Keys come from {@link RateLimitKeys}: the client address (Cloudflare-aware),
  * and for logins an HMAC of the account, so no bucket name ever holds an email.
- * No route here reads a national ID, so none can become a key (AUTH-R4).
+ * No bucket key is ever derived from a national ID (AUTH-R4).
  */
 @Component
 public class RateLimitPolicy {

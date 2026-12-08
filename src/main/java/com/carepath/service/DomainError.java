@@ -43,7 +43,9 @@ public enum DomainError {
     NATIONAL_ID_MISMATCH(HttpStatus.CONFLICT, "This ID card does not match the person's record"),
     /** The card's fingerprint belongs to another person. */
     NATIONAL_ID_IN_USE(HttpStatus.CONFLICT, "This ID is already registered to another person"),
-    IDENTITY_NOT_VERIFIED(HttpStatus.CONFLICT, "This person's identity is not verified");
+    IDENTITY_NOT_VERIFIED(HttpStatus.CONFLICT, "This person's identity is not verified"),
+    /** Per staff member, 30 an hour by default; counts every attempt, refused ones too. */
+    IDENTITY_CHECK_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many identity checks; please wait and try again");
 
     private final HttpStatus status;
     private final String message;

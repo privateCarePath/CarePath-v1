@@ -15,8 +15,13 @@ import com.carepath.identity.ParsedNationalId;
 import com.carepath.repository.IdentityVerificationRepository;
 import com.carepath.repository.PersonRepository;
 import com.carepath.repository.StaffRoleRepository;
+import com.carepath.config.RateLimitConfig;
+import com.carepath.security.CarePathSecurityProperties;
 import com.carepath.security.NationalIdHasher;
+import com.carepath.security.RateLimiter;
+import com.carepath.security.RedisRateLimiter.FailMode;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +34,10 @@ import org.springframework.transaction.annotation.Transactional;
  * hashed with the pepper (D9) and dropped. It is never stored, logged, put in an
  * exception or returned. The person keeps the fingerprint, the birth date and the
  * gender; {@code identity_verification} keeps who checked, where, and the outcome.
+ *
+ * <p>Every attempt spends one token of the staff member's {@code identity-check-staff}
+ * bucket first, refused and invalid ones too, so a desk cannot be used to try
+ * numbers against the fingerprints. The bucket fails closed: no Redis, no check.
  *
  * <p>Only an ACTIVE receptionist or administrator of the clinic may check a card;
  * only an administrator may revoke. Failed checks (MISMATCH, IN_USE) are recorded
@@ -49,15 +58,29 @@ public class IdentityVerificationService {
     private final IdentityVerificationRepository verifications;
     private final IdentityVerificationRecorder recorder;
     private final NationalIdHasher hasher;
+    private final RateLimiter limiter;
 
+    @Autowired
     public IdentityVerificationService(PersonRepository persons, StaffRoleRepository staffRoles,
             IdentityVerificationRepository verifications, IdentityVerificationRecorder recorder,
-            NationalIdHasher hasher) {
+            NationalIdHasher hasher, RateLimitConfig rateLimits, CarePathSecurityProperties properties) {
+        this(persons, staffRoles, verifications, recorder, hasher, limiter(rateLimits, properties));
+    }
+
+    IdentityVerificationService(PersonRepository persons, StaffRoleRepository staffRoles,
+            IdentityVerificationRepository verifications, IdentityVerificationRecorder recorder,
+            NationalIdHasher hasher, RateLimiter limiter) {
         this.persons = persons;
         this.staffRoles = staffRoles;
         this.verifications = verifications;
         this.recorder = recorder;
         this.hasher = hasher;
+        this.limiter = limiter;
+    }
+
+    private static RateLimiter limiter(RateLimitConfig rateLimits, CarePathSecurityProperties properties) {
+        CarePathSecurityProperties.RateLimit.Bucket bucket = properties.getRateLimit().getIdentityCheckStaff();
+        return rateLimits.limiter("identity-check-staff", bucket.getCapacity(), bucket.getWindow(), FailMode.CLOSED);
     }
 
     /**
@@ -74,6 +97,10 @@ public class IdentityVerificationService {
      */
     @Transactional
     public VerificationStatus verifyAtClinic(long personId, String nationalId, long facilityId, long staffRoleId) {
+        // First, before any lookup: a refused or invalid attempt costs a token too.
+        if (!limiter.tryConsume("staff-role:" + staffRoleId)) {
+            throw new DomainException(DomainError.IDENTITY_CHECK_RATE_LIMITED);
+        }
         requireStaff(staffRoleId, facilityId, MAY_VERIFY);
         Person person = persons.findById(personId)
                 .orElseThrow(() -> new DomainException(DomainError.PERSON_NOT_FOUND));

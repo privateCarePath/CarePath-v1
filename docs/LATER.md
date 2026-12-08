@@ -26,6 +26,7 @@ it costs, and the sign that it's time.
 | **Email provider** (many have a free tier of a few thousand emails a month) | Password reset (D15, AUTH-R16…R18), invites sent by email instead of handed over | Free tier | Admins tire of passing invite links by hand |
 | **SMS provider** (needs an approved Sender ID) | Login OTP (B2), recovery codes, signup verification, patient shares (B6) | Per message | Patients sign up on their own instead of at reception |
 | **File storage + virus scan** | Attachments (B5), doctor syndicate card upload (B4) | Storage is cheap; scanning is the work | Clinics ask to upload lab results or scans |
+| **Photo identity check** (method B): a provider with a data-processing agreement Egyptian law allows | Patients verify their national ID card by photo and selfie instead of at the desk; switch `carepath.identity.photo.enabled` ([spec 2026-12-08](superpowers/specs/2026-12-08-national-id-verification-design.md)) | Per check | Patients ask to verify without visiting a clinic |
 
 ## Product (after the core loop works)
 
