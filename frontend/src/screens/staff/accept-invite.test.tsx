@@ -13,6 +13,7 @@ import { readInviteToken } from './AcceptInvite';
 // must not linger in the address bar once read.
 
 const ACCEPT = '/api/v1/auth/accept-invite';
+const LOGOUT = '/api/v1/auth/logout';
 const ISSUED = {
   token: 'access-from-accept',
   expires_in: 900,
@@ -82,8 +83,8 @@ describe('the invitation page', () => {
     expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/staff/login');
   });
 
-  it('activates the account with the token and the chosen password, without signing in', async () => {
-    const fetchMock = backend({ [ACCEPT]: () => json(200, ISSUED) });
+  it('activates the account with the token and the chosen password, and revokes the session that came with it', async () => {
+    const fetchMock = backend({ [ACCEPT]: () => json(200, ISSUED), [LOGOUT]: () => json(200, { message: 'Logged out' }) });
     const view = renderAt('/invite#token=t-ok', { live: true, locale: 'en' });
 
     await choosePassword(GOOD_PASSWORD);
@@ -91,6 +92,7 @@ describe('the invitation page', () => {
     expect(await screen.findByRole('heading', { name: 'Your account is active' })).toBeInTheDocument();
     expect(JSON.parse(String(requestsTo(fetchMock, ACCEPT)[0].body))).toEqual({ token: 't-ok', password: GOOD_PASSWORD });
     expect(staffAuth.hasSession()).toBe(false);
+    expect(requestsTo(fetchMock, LOGOUT)).toHaveLength(1);
 
     await userEvent.click(screen.getByRole('link', { name: 'Go to sign in' }));
     expect(view.path()).toBe('/staff/login');
@@ -182,7 +184,7 @@ describe('the invitation page', () => {
       reset: vi.fn(),
       remove: vi.fn(),
     };
-    const fetchMock = backend({ [ACCEPT]: () => json(200, ISSUED) });
+    const fetchMock = backend({ [ACCEPT]: () => json(200, ISSUED), [LOGOUT]: () => json(200, { message: 'Logged out' }) });
     renderAt('/invite#token=t-ok', { live: true, locale: 'en' });
 
     await waitFor(() => expect(widgets.length).toBeGreaterThan(0));

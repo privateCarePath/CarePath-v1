@@ -110,17 +110,49 @@ describe('searchFacilities', () => {
 });
 
 describe('acceptInvite', () => {
+  function call(i: number) {
+    const [url, init] = fetchMock.mock.calls[i] as [string, RequestInit];
+    return { url, init, headers: init.headers as Record<string, string> };
+  }
+
   it('posts the token and the new password with the Turnstile token, and signs nobody in', async () => {
     fetchMock.mockResolvedValue(respond(200, SESSION));
 
     await acceptInvite('invite-token', 'new-password-1', 'ts-token');
 
-    const { url, init, headers } = lastCall();
+    const { url, init, headers } = call(0);
     expect(url).toBe('/api/v1/auth/accept-invite');
     expect(JSON.parse(init.body as string)).toEqual({ token: 'invite-token', password: 'new-password-1' });
     expect(headers[TURNSTILE_HEADER]).toBe('ts-token');
     // Staff sign-in is facility-scoped: the person signs in on the login form next.
     expect(staffAuth.hasSession()).toBe(false);
+  });
+
+  it('revokes the session the backend opened with the accept, so its refresh cookie does not linger', async () => {
+    fetchMock.mockImplementation(async () => respond(200, SESSION));
+
+    await acceptInvite('invite-token', 'new-password-1', 'ts-token');
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const { url, init, headers } = call(1);
+    expect(url).toBe('/api/v1/auth/logout');
+    expect(init.method).toBe('POST');
+    expect(init.credentials).toBe('same-origin');
+    expect(headers[TURNSTILE_HEADER]).toBeUndefined();
+  });
+
+  it('still reports the account as activated when the revoke cannot reach the server', async () => {
+    fetchMock.mockResolvedValueOnce(respond(200, SESSION)).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    await expect(acceptInvite('invite-token', 'new-password-1', undefined)).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('revokes nothing when the accept is refused', async () => {
+    fetchMock.mockResolvedValue(respond(400, { status: 400, code: 'INVITE_INVALID' }));
+
+    await expect(acceptInvite('used-token', 'new-password-1', undefined)).rejects.toMatchObject({ code: 'INVITE_INVALID' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
