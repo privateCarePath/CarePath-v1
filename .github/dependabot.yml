@@ -2,27 +2,61 @@
 # Security updates for known vulnerabilities also need "Dependabot alerts" and
 # "Dependabot security updates" switched on in the repository's settings
 # (Settings → Code security).
+#
+# Minor and patch updates arrive as one grouped pull request per ecosystem.
+# Major versions of libraries and images (Spring Boot 4, a new JDK, Node,
+# TypeScript, Vite...) are skipped: each is a planned upgrade, done by hand.
+# GitHub's docs don't say whether an ignored major version also stops a
+# security-update pull request that needs that major; if it does, the
+# vulnerability still shows under Security → Dependabot alerts.
 version: 2
 updates:
   - package-ecosystem: maven
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      spring-boot:
-        patterns: ["org.springframework.boot:*"]
+      maven-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
+  # Majors are fine here: a new major of an action usually only moves it to a
+  # newer Node runtime on the runner.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
 
   - package-ecosystem: docker
     directory: /deploy/server
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # The build image's tag also names its JDK (3.9-eclipse-temurin-21), which
+      # must match <java.version> in pom.xml and the eclipse-temurin runtime
+      # image, so it moves by hand along with them.
+      - dependency-name: "maven"
+        update-types: ["version-update:semver-minor"]
+    groups:
+      docker-images:
+        patterns: ["*"]
