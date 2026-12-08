@@ -81,6 +81,27 @@ class TurnstileFilterTest {
         assertThat(chain.getRequest()).isNull();
     }
 
+    /**
+     * The firewall refuses a {@code %} in the path before this filter runs, but
+     * Spring routes on the decoded path, so if that rule is ever loosened an
+     * encoded sign-in must still be challenged here rather than walk past.
+     */
+    @Test
+    void aPercentEncodedSignInPath_isChallengedLikeThePlainPath() throws Exception {
+        when(verifier.verify(any(), any(), any())).thenReturn(Verdict.failed(List.of("missing-token")));
+
+        for (String path : List.of("/api/v1/auth/%6Cogin", "/api/v1/%61uth/login", "/api/v1/auth/%61ccept-invite",
+                "/api/v1/platform/auth/%6Cogin")) {
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+
+            filter(true).doFilter(post(path), response, chain);
+
+            assertThat(response.getStatus()).as(path).isEqualTo(403);
+            assertThat(chain.getRequest()).as(path + " must not reach the controller").isNull();
+        }
+    }
+
     @Test
     void anUnavailableVerifier_failsClosedWith503() throws Exception {
         when(verifier.verify(any(), any(), any())).thenReturn(Verdict.unavailable(List.of("siteverify-http-502")));
