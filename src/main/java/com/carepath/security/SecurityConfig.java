@@ -26,6 +26,8 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.firewall.HttpFirewall;
+import org.springframework.security.web.firewall.StrictHttpFirewall;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -216,6 +218,26 @@ public class SecurityConfig {
     private static final RequestMatcher SHELL_DOCUMENTS = new OrRequestMatcher(
             AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/"),
             AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/index.html"));
+
+    /**
+     * The request firewall in front of every chain: Spring's strict defaults, plus
+     * no percent-encoding anywhere in a request's path.
+     *
+     * <p>Spring decodes the path before it routes, so {@code /api/v1/%70latform/auth/login}
+     * would reach the platform sign-in under a spelling that path-keyed checks
+     * outside the application may not recognise — the Cloudflare Access
+     * application on {@code /api/v1/platform} ({@code deploy/cloudflare/access.tf})
+     * above all. No route here needs one: paths are ASCII with numeric ids, and the
+     * frontend never encodes them. The query string is not part of
+     * {@code getRequestURI()}, so encoded query values still pass. A refused request
+     * gets 400 before any filter or controller runs.
+     */
+    @Bean
+    public HttpFirewall httpFirewall() {
+        StrictHttpFirewall firewall = new StrictHttpFirewall();
+        firewall.getEncodedUrlBlocklist().add("%");
+        return firewall;
+    }
 
     @Bean
     public PasswordEncoder passwordEncoder() {

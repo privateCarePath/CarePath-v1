@@ -10,6 +10,7 @@ origin_service     = "http://web:8080"
 frontend_hostnames = ["app.carepath.example"]
 # allowed_countries = ["EG"]
 
+# Access in front of the platform API (and access_hostnames). Recommended.
 # enable_access         = true
 # access_hostnames      = ["staging.carepath.example"]
 # access_allowed_emails = ["you@example.com"]

@@ -68,7 +68,7 @@ variable "bot_fight_mode" {
 }
 
 variable "enable_access" {
-  description = "Protect the hostnames in access_hostnames with Cloudflare Access. Requires Zero Trust to be enabled on the account."
+  description = "Put Cloudflare Access in front of the platform API (/api/v1/platform on the API host) and the hostnames in access_hostnames. Requires Zero Trust to be enabled on the account."
   type        = bool
   default     = false
 }
@@ -80,7 +80,7 @@ variable "access_hostnames" {
 }
 
 variable "access_allowed_emails" {
-  description = "Emails allowed through Access."
+  description = "Emails allowed through Access: the platform admins and anyone who needs the access_hostnames."
   type        = list(string)
   default     = []
 }
