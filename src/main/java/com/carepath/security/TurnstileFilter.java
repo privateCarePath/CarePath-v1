@@ -121,7 +121,7 @@ public class TurnstileFilter extends OncePerRequestFilter {
         if (!HttpMethod.POST.matches(request.getMethod())) {
             return null;
         }
-        return ACTIONS.get(request.getRequestURI().substring(request.getContextPath().length()));
+        return ACTIONS.get(RoutedPath.of(request));
     }
 
     private void reject(HttpServletResponse response, HttpStatus status, String code, String message)

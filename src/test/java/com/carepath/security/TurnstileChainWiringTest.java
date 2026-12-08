@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.URI;
 import java.util.List;
 
 import com.carepath.security.TurnstileVerifier.Verdict;
@@ -52,6 +53,24 @@ class TurnstileChainWiringTest {
         for (String path : List.of("/api/v1/auth/login", "/api/v1/auth/accept-invite",
                 "/api/v1/platform/auth/login")) {
             mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("CHALLENGE_FAILED"));
+        }
+    }
+
+    /**
+     * Spring decodes the path before it routes, so a sign-in with one letter
+     * percent-encoded still reaches its controller; it must be challenged like the
+     * plain path. A {@code URI} is passed so MockMvc sends the path as written
+     * instead of encoding the {@code %} again.
+     */
+    @Test
+    void aPercentEncodedSignInPath_isChallengedToo() throws Exception {
+        when(verifier.verify(any(), any(), any())).thenReturn(Verdict.failed(List.of("missing-token")));
+
+        for (String path : List.of("/api/v1/auth/%6Cogin", "/api/v1/%61uth/login", "/api/v1/auth/%61ccept-invite",
+                "/api/v1/platform/auth/%6Cogin")) {
+            mockMvc.perform(post(URI.create(path)).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("CHALLENGE_FAILED"));
         }
