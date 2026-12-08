@@ -135,10 +135,11 @@ class RequiredSecretsEnvironmentPostProcessorTest {
         assertThatThrownBy(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
                 .isInstanceOf(MissingSecretException.class)
                 .satisfies(ex -> assertThat(ex.getMessage())
-                        .contains("JWT_SECRET", "NATIONAL_ID_PEPPER", "NATIONAL_ID_ENCRYPTION_KEY",
+                        .contains("JWT_SECRET", "NATIONAL_ID_PEPPER",
                                 "DB_PASSWORD", "MANAGEMENT_PASSWORD", "REDIS_PASSWORD", "RATE_LIMIT_KEY_SECRET",
                                 "PLATFORM_ADMIN_PASSWORD", "APP_BASE_URL")
-                        .doesNotContain("ID_DOC_"));
+                        // D17: national IDs are kept only as the HMAC fingerprint.
+                        .doesNotContain("ID_DOC_", "NATIONAL_ID_ENCRYPTION_KEY"));
     }
 
     @Test
@@ -164,7 +165,6 @@ class RequiredSecretsEnvironmentPostProcessorTest {
     @CsvSource({
             "JWT_SECRET, carepath.security.jwt.secret, 32",
             "NATIONAL_ID_PEPPER, carepath.security.national-id-pepper, 32",
-            "NATIONAL_ID_ENCRYPTION_KEY, carepath.security.national-id-encryption-key, 16",
             "RATE_LIMIT_KEY_SECRET, carepath.security.rate-limit.key-secret, 32",
             "PLATFORM_ADMIN_PASSWORD, carepath.platform-admin.password, 12",
     })
@@ -203,7 +203,6 @@ class RequiredSecretsEnvironmentPostProcessorTest {
     private static final Map<String, Object> ENV_VARS = Map.of(
             "JWT_SECRET", "env-jwt-secret-0123456789-abcdefghijklmnop",
             "NATIONAL_ID_PEPPER", "env-national-id-pepper-0123456789abcdef",
-            "NATIONAL_ID_ENCRYPTION_KEY", "env-national-id-encryption-key-0123",
             "DB_PASSWORD", "env-db-password",
             "MANAGEMENT_PASSWORD", "env-management-password",
             "REDIS_PASSWORD", "env-redis-password",

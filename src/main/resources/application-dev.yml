@@ -23,7 +23,6 @@ carepath:
       secret: dev-only-insecure-secret-change-me-0123456789abcdef
       ttl: PT12H
     national-id-pepper: dev-only-national-id-pepper-change-me
-    national-id-encryption-key: dev-only-national-id-encryption-key-change-me
     rate-limit:
       key-secret: dev-only-rate-limit-key-secret-change-me-0123456789
     cors:

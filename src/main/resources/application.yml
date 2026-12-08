@@ -105,7 +105,6 @@ carepath:
     # How long an invite link stays valid (D14).
     invite-ttl: ${INVITE_TTL:PT72H}
     national-id-pepper: ${NATIONAL_ID_PEPPER:}
-    national-id-encryption-key: ${NATIONAL_ID_ENCRYPTION_KEY:}
     rate-limit:
       # Keys the rate-limit buckets (HMAC). Secret: no working default.
       key-secret: ${RATE_LIMIT_KEY_SECRET:}

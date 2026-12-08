@@ -25,6 +25,7 @@
 | D14 | **Invites last 72 hours and are delivered by hand** (2026-11-30). The inviting admin receives `{APP_BASE_URL}/invite#token=…` once, with `Cache-Control: no-store`; only the hash is stored; a new invite supersedes the old one. | Closes Unknown #8. AUTH-R14 changes. |
 | D15 | **Password reset is deferred** (2026-11-30). No email provider yet; a staff member who forgets a password is re-invited. | Closes Unknown #9. AUTH-R16…R18 wait for an email provider. |
 | D16 | **Portal auth moves to A7** (2026-11-30). A2 ships the staff and platform realms; portal register, login and refresh ship with `patient_account`. | A2 scope. |
+| D17 | **National IDs are kept only as the HMAC fingerprint** (2026-12-08). `person.national_id_enc`, `national_id_masked` and `birth_governorate` are dropped (V4); `NATIONAL_ID_ENCRYPTION_KEY` is gone. A physical card is verified in person at the clinic desk first, by photo later; each check is a row in `identity_verification` (V5). Spec: [`2026-12-08-national-id-verification-design.md`](../specs/2026-12-08-national-id-verification-design.md). | ID-R5 and ID-R18 aren't ported; masked display becomes a "verified" badge. |
 
 ## Track A — Port (closed Beta)
 

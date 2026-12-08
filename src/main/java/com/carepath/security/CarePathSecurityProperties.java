@@ -122,23 +122,12 @@ public class CarePathSecurityProperties {
     /** HMAC-SHA256 key for national-ID hashes ({@code NATIONAL_ID_PEPPER}, min 32 characters). */
     private String nationalIdPepper;
 
-    /** AES-256-GCM key material for {@code person.national_id_enc} ({@code NATIONAL_ID_ENCRYPTION_KEY}). */
-    private String nationalIdEncryptionKey;
-
     public String getNationalIdPepper() {
         return nationalIdPepper;
     }
 
     public void setNationalIdPepper(String nationalIdPepper) {
         this.nationalIdPepper = nationalIdPepper;
-    }
-
-    public String getNationalIdEncryptionKey() {
-        return nationalIdEncryptionKey;
-    }
-
-    public void setNationalIdEncryptionKey(String nationalIdEncryptionKey) {
-        this.nationalIdEncryptionKey = nationalIdEncryptionKey;
     }
 
     public Cors getCors() {
@@ -255,6 +244,12 @@ public class CarePathSecurityProperties {
         /** Public facility search, per client address. */
         private Bucket facilitySearchIp = new Bucket(30, Duration.ofMinutes(1));
 
+        /**
+         * National-ID card checks at a clinic desk, per staff role (D17). Fails closed.
+         * Not affected by {@code enabled}: it is keyed per staff member, not per address.
+         */
+        private Bucket identityCheckStaff = new Bucket(30, Duration.ofHours(1));
+
         public boolean isEnabled() {
             return enabled;
         }
@@ -281,6 +276,10 @@ public class CarePathSecurityProperties {
 
         public Bucket getFacilitySearchIp() {
             return facilitySearchIp;
+        }
+
+        public Bucket getIdentityCheckStaff() {
+            return identityCheckStaff;
         }
 
         /** One bucket's allowance: {@code capacity} requests per {@code window}. */

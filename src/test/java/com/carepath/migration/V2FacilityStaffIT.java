@@ -109,7 +109,6 @@ class V2FacilityStaffIT extends IntegrationTest {
             assertThat(column("staff_role", c)).as(c).isFalse();
         }
         assertThat(column("person", "capacity_override")).isFalse();
-        assertThat(column("person", "national_id_enc")).isTrue();
     }
 
     @Test

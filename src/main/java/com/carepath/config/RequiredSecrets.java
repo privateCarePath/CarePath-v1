@@ -23,6 +23,7 @@ public final class RequiredSecrets {
     static final Set<String> KNOWN_DEV_DEFAULTS = Set.of(
             "dev-only-insecure-secret-change-me-0123456789abcdef",
             "dev-only-national-id-pepper-change-me",
+            // No longer read (D17), kept so an old .env copied forward is still refused.
             "dev-only-national-id-encryption-key-change-me",
             "dev-only-id-document-encryption-key-change-me",
             "dev-only-id-document-signing-key-change-me",

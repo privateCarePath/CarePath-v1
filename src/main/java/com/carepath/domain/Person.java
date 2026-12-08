@@ -32,6 +32,10 @@ import org.hibernate.type.SqlTypes;
  * Nullable: a staff member created by onboarding or invite has supplied no
  * national ID. Uniqueness is a partial index over the non-null values.
  *
+ * <p>D17: this fingerprint is the only trace of the number. No column holds the
+ * number itself, a reversible copy, or a masked part of it; a physical card is
+ * verified by hashing what is typed and comparing.
+ *
  * <p>{@link #toString()} names the row by id only. A person reaches logs by
  * accident (a debugger, an exception, a Hibernate trace), and nothing here other
  * than the id is safe to write down.
@@ -47,19 +51,6 @@ public class Person {
     @Column(name = "national_id_hash", length = 64)
     private String nationalIdHash;
 
-    /** Display-only masked national ID. Never used for lookup or any decision. */
-    @Column(name = "national_id_masked", length = 20)
-    private String nationalIdMasked;
-
-    /**
-     * The national ID under AES-256-GCM, in the {@code v1:iv:ciphertext} envelope
-     * {@link com.carepath.security.NationalIdCipher} writes. Bytes everywhere above
-     * it: no DTO projects it, nothing decrypts it except
-     * {@code NationalIdCipher.revealForVerification}.
-     */
-    @Column(name = "national_id_enc")
-    private byte[] nationalIdEnc;
-
     @Column(name = "full_name", nullable = false, length = 200)
     private String fullName;
 
@@ -71,10 +62,6 @@ public class Person {
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "gender", length = 1, updatable = false)
     private String gender;
-
-    /** The governorate that issued the national ID, not residence. */
-    @Column(name = "birth_governorate", length = 50, updatable = false)
-    private String birthGovernorate;
 
     @Column(name = "phone", length = 30)
     private String phone;
@@ -103,23 +90,6 @@ public class Person {
         this.nationalIdHash = nationalIdHash;
     }
 
-    public String getNationalIdMasked() {
-        return nationalIdMasked;
-    }
-
-    public void setNationalIdMasked(String nationalIdMasked) {
-        this.nationalIdMasked = nationalIdMasked;
-    }
-
-    /** The raw ciphertext. Only the reveal path may pass it to the cipher. */
-    public byte[] getNationalIdEnc() {
-        return nationalIdEnc;
-    }
-
-    public void setNationalIdEnc(byte[] nationalIdEnc) {
-        this.nationalIdEnc = nationalIdEnc;
-    }
-
     public String getFullName() {
         return fullName;
     }
@@ -142,14 +112,6 @@ public class Person {
 
     public void setGender(String gender) {
         this.gender = gender;
-    }
-
-    public String getBirthGovernorate() {
-        return birthGovernorate;
-    }
-
-    public void setBirthGovernorate(String birthGovernorate) {
-        this.birthGovernorate = birthGovernorate;
     }
 
     public String getPhone() {
