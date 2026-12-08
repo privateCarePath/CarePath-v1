@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 [ -f .env ] || { echo "No .env here. Run: cp .env.example .env" >&2; exit 1; }
 
 secrets=(DB_OWNER_PASSWORD DB_PASSWORD REDIS_PASSWORD PLATFORM_ADMIN_PASSWORD
-         MANAGEMENT_PASSWORD JWT_SECRET NATIONAL_ID_PEPPER NATIONAL_ID_ENCRYPTION_KEY
+         MANAGEMENT_PASSWORD JWT_SECRET NATIONAL_ID_PEPPER
          RATE_LIMIT_KEY_SECRET BACKUP_PASSPHRASE)
 filled=()
 for name in "${secrets[@]}"; do

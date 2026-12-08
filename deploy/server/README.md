@@ -49,7 +49,8 @@ needs no open inbound port at all (only SSH, which you can also put behind Cloud
    ./gen-secrets.sh     # every other secret
    ```
    Then **copy the finished `.env` into a password manager.** Without
-   `NATIONAL_ID_ENCRYPTION_KEY` and `NATIONAL_ID_PEPPER`, no backup can be read back,
+   `NATIONAL_ID_PEPPER`, no ID card can be matched again to a patient already
+   verified (CarePath keeps only a fingerprint of the number, never the number),
    and without `BACKUP_PASSPHRASE` no backup can be opened.
 4. **Start.**
    ```bash

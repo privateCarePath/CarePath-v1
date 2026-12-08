@@ -122,23 +122,12 @@ public class CarePathSecurityProperties {
     /** HMAC-SHA256 key for national-ID hashes ({@code NATIONAL_ID_PEPPER}, min 32 characters). */
     private String nationalIdPepper;
 
-    /** AES-256-GCM key material for {@code person.national_id_enc} ({@code NATIONAL_ID_ENCRYPTION_KEY}). */
-    private String nationalIdEncryptionKey;
-
     public String getNationalIdPepper() {
         return nationalIdPepper;
     }
 
     public void setNationalIdPepper(String nationalIdPepper) {
         this.nationalIdPepper = nationalIdPepper;
-    }
-
-    public String getNationalIdEncryptionKey() {
-        return nationalIdEncryptionKey;
-    }
-
-    public void setNationalIdEncryptionKey(String nationalIdEncryptionKey) {
-        this.nationalIdEncryptionKey = nationalIdEncryptionKey;
     }
 
     public Cors getCors() {

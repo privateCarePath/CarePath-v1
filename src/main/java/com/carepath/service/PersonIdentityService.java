@@ -44,22 +44,6 @@ public class PersonIdentityService {
         return persons.save(person);
     }
 
-    /**
-     * A display-only rendition of a national ID: every character but the last four
-     * replaced. Values of four characters or fewer are masked entirely, so a short
-     * or malformed value never shows most of itself.
-     */
-    public static String mask(String nationalId) {
-        String trimmed = trimToNull(nationalId);
-        if (trimmed == null) {
-            return null;
-        }
-        if (trimmed.length() <= 4) {
-            return "•".repeat(trimmed.length());
-        }
-        return "•".repeat(trimmed.length() - 4) + trimmed.substring(trimmed.length() - 4);
-    }
-
     /** Trimmed and lower-cased (R6), or {@code null} for a blank value. */
     public static String normalizeEmail(String email) {
         String trimmed = trimToNull(email);

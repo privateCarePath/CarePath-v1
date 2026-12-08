@@ -63,14 +63,10 @@ public class RequiredSecretsEnvironmentPostProcessor implements EnvironmentPostP
                 new RequiredSecrets.Secret("JWT_SECRET (carepath.security.jwt.secret)",
                         environment.getProperty("carepath.security.jwt.secret"), 32),
                 // The HMAC-SHA256 key for national-ID hashes (D9): at least 32 characters.
+                // The only identity secret since D17: lose it and no new card can be
+                // matched to a fingerprint already stored.
                 new RequiredSecrets.Secret("NATIONAL_ID_PEPPER (carepath.security.national-id-pepper)",
                         environment.getProperty("carepath.security.national-id-pepper"), 32),
-                // Without this key the encrypted national IDs in person.national_id_enc
-                // are unreadable, and starting on the wrong one makes every reveal fail
-                // its AAD check. Both are better caught at boot than at a clinic desk.
-                new RequiredSecrets.Secret(
-                        "NATIONAL_ID_ENCRYPTION_KEY (carepath.security.national-id-encryption-key)",
-                        environment.getProperty("carepath.security.national-id-encryption-key"), 16),
                 new RequiredSecrets.Secret("DB_PASSWORD (spring.datasource.password)",
                         environment.getProperty("spring.datasource.password"), 1),
                 new RequiredSecrets.Secret("MANAGEMENT_PASSWORD (carepath.actuator.password)",

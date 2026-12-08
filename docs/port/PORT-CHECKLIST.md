@@ -360,8 +360,8 @@ Cloudflare (IP ranges + Turnstile، `deploy/cloudflare/*.tf`)، Redis (session c
 | [ ] | ID-R2 | Check digit (weighted mod-11، **مش متأكد منه رسمياً**) وراه runtime switch | `NationalIdParser` + `application.yml:270` | `NationalIdParserTest`، `PatientAuthServiceTest.register_whenTheCheckDigitFails_isRejected` | ✅ (الـ algorithm نفسه unverified) |
 | [ ] | ID-R3 | تاريخ الميلاد والنوع والمحافظة **derived من الرقم بس**، مش input | `PatientService.register` | `NationalIdDerivedFieldsIT` (14)، `PatientServiceTest.register_persistsANationalIdPatient_withDerivedDemographics…` | ✅ |
 | [x] | ID-R4 | **National-ID hash = SHA-256(pepper ‖ trim(id))**، الـ pepper في الـ config بس | `NationalIdHasher.hash` | `NationalIdHasherTest` (5) | ✅ — ملاحظة: concatenation مش HMAC (شوف Unknowns) — ✔ A1: **HMAC-SHA256** (D9), `NationalIdHasherTest` (7) |
-| [x] | ID-R5 | نسخة reversible: AES-256-GCM في `person.national_id_enc`، والـ `person_id` داخل في الـ GCM tag (ciphertext اتنقل لـ row تاني = فشل) | `NationalIdCipher` | `NationalIdCipherTest` (13)، `EncryptedNationalIdIT` (16) | ✅ — ✔ A1: `NationalIdCipherTest` (13); `EncryptedNationalIdIT` with its A4 callers |
-| [x] | ID-R6 | مفيش plaintext national ID في أي column ولا response ولا `toString()`؛ masked بس (`national_id_masked`) | `PersonIdentityService.mask`، DTO `toString` | `PlaintextNationalIdRemovedIT` (9)، `NoPlaintextNationalIdInResponsesTest` (2)، `NationalIdRedactedInToStringTest` (12) | ✅ — ✔ A1: `PersonToStringTest`, entity `toString` ids only; DTO cases A4 |
+| [—] | ID-R5 | نسخة reversible: AES-256-GCM في `person.national_id_enc`، والـ `person_id` داخل في الـ GCM tag (ciphertext اتنقل لـ row تاني = فشل) | — | — | not ported (D17): الـ column اتشال في V4، والرقم مش بيتخزن غير كـ HMAC fingerprint |
+| [x] | ID-R6 | مفيش plaintext national ID في أي column ولا response ولا `toString()`؛ masked بس (`national_id_masked`) | entity `toString`، DTO `toString` | `PersonToStringTest`، `V4DropReversibleNationalIdIT`؛ DTO cases A4 | ✅ — masked column dropped (D17): مفيش masked كمان، الـ UI بيعرض badge "verified" |
 | [ ] | ID-R7 | Person = spine: نفس الرقم = نفس الـ person عبر كل الـ clinics والـ roles | `PersonIdentityService.findOrCreate` | `StaffJoinFlowIT.signup_forANationalIdThatIsAlreadyAPatient_attachesToThatPersonAndCreatesNoDuplicate` | ✅ |
 | [ ] | ID-R8 | `national_id` مايتغيرش بعد ما يتسجل | `PersonIdentityService.attachNationalId` (`ImmutableFieldException`) | — | ⚠️ |
 | [ ] | ID-R9 | patient واحد لكل person في كل facility (`ux_patient_facility_person`)؛ نفس الرقم مسموح في facility تانية | `PatientService.findExactDuplicate` + constraint | `PatientIT.register_rejectsADuplicateNationalId_inTheSameFacility/register_allowsTheSameNationalId_inADifferentFacility` | ✅ |
@@ -373,7 +373,7 @@ Cloudflare (IP ranges + Turnstile، `deploy/cloudflare/*.tf`)، Redis (session c
 | [ ] | ID-R15 | Search: الاسم إجباري + qualifier واحد على الأقل (birth date / phone / gender)؛ دايماً list (مفيش auto-resolve)؛ cap + `truncated` | `PatientService.search`، `PatientRepository.searchLimited` | `PatientServiceTest.search_*` (8)، `PatientSearchQueryIT` (10)، `PatientIT.search_*` (2) | ✅ — ملاحظة: `like concat('%', :name, '%')` مش بيعمل escape لـ `%` و `_` |
 | [ ] | ID-R16 | Lookup miss بنوعيه (رقم مش موجود / person موجود بس مش في الـ facility) = نفس الـ 404 | `PatientService.lookup` | `PatientServiceTest.lookup_onEitherKindOfMiss_throwsAnIdenticalNotFound` | ✅ |
 | [ ] | ID-R17 | Lookup cache في Redis: key فيه الـ facility، بيخزن patient id بس، fail-open | `PatientLookupCache` | `PatientLookupCacheTest` (18)، `PatientLookupCacheIT` (6)، `PatientLookupCacheUnavailableIT` (5) | ✅ |
-| [ ] | ID-R18 | Reveal identity: audit **قبل** الرد، rate limit per caller، نفس الرد لـ "مش موجود" و "مش بتاعك" | `RevealIdentityService.revealForPatient/revealForSelf` | `RevealIdentityServiceTest` (9) | ✅ |
+| [—] | ID-R18 | Reveal identity: audit **قبل** الرد، rate limit per caller، نفس الرد لـ "مش موجود" و "مش بتاعك" | — | — | not ported (D17): مفيش رقم محفوظ يتكشف؛ الـ verification بيبقى بالكارت نفسه |
 | [ ] | ID-R19 | PATCH: immutable fields (identity) بترجع `ImmutableFieldException` | `PatientService.update` | `PatientClinicalDemographicIT` (13، جزء منه) | ✅ |
 | [ ] | ID-R20 | `photo_url` لازم https | `SafePhotoUrl` validator | `SafePhotoUrlTest` (3)، `PatientIT.register_refusesAPhotoUrlThatIsNotHttps…` | ✅ |
 | [ ] | ID-R21 | Capacity: full ⇔ override=RESTORED، أو (مفيش override و السن ≥ 21)؛ INTERDICTED = لأ؛ مفيش birth date = "unknown" | `CapacityService.isFullCapacity/isCapacityUnknown` | `CapacityServiceTest` (29) | ✅ |
@@ -387,17 +387,17 @@ Cloudflare (IP ranges + Turnstile، `deploy/cloudflare/*.tf`)، Redis (session c
 |---|---:|---|
 | `patient/NationalIdParserTest` | 19 | unit |
 | `security/NationalIdHasherTest` | 5 | unit |
-| `security/NationalIdCipherTest` | 13 | unit |
+| `security/NationalIdCipherTest` | 13 | unit — not ported (D17) |
 | `patient/ArabicNameNormalizerTest` | 25 | unit |
 | `repository/PatientSearchQueryIT` | 10 | TC |
 | `migration/NormalizedNameBackfillIT` | 4 | TC (migration — مش هيتنقل) |
 | `migration/RefoldNormalizedNamesIT` | 4 | TC (migration — مش هيتنقل) |
 | `service/PatientServiceTest` | 33 | unit |
 | `web/PatientIT` | 11 | TC |
-| `web/EncryptedNationalIdIT` | 16 | TC |
+| `web/EncryptedNationalIdIT` | 16 | TC — not ported (D17) |
 | `web/NationalIdDerivedFieldsIT` | 14 | TC |
 | `web/PlaintextNationalIdRemovedIT` | 9 | TC |
-| `service/RevealIdentityServiceTest` | 9 | unit |
+| `service/RevealIdentityServiceTest` | 9 | unit — not ported (D17) |
 | `web/dto/NationalIdRedactedInToStringTest` | 12 | unit |
 | `web/dto/NoPlaintextNationalIdInResponsesTest` | 2 | unit |
 | `cache/PatientLookupCacheTest` | 18 | unit |
