@@ -1,0 +1,9 @@
+carepath:
+  security:
+    jwt-secret: ${CP_JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    secure-cookies: false
+    allowed-origins: http://localhost:5173
+
+spring:
+  datasource:
+    password: ${CP_DB_PASSWORD:carepath}

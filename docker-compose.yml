@@ -1,0 +1,40 @@
+# Local and single-server deployment. Secrets come from .env (copy .env.example); never commit .env.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: carepath_hospital
+      POSTGRES_USER: carepath
+      POSTGRES_PASSWORD: ${CP_DB_PASSWORD:?set CP_DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carepath -d carepath_hospital"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: ${CP_PROFILE:-prod}
+      CP_DB_URL: jdbc:postgresql://db:5432/carepath_hospital
+      CP_DB_USER: carepath
+      CP_DB_PASSWORD: ${CP_DB_PASSWORD}
+      CP_JWT_SECRET: ${CP_JWT_SECRET:?set CP_JWT_SECRET in .env (32+ random bytes)}
+      CP_ALLOWED_ORIGINS: ${CP_ALLOWED_ORIGINS:-http://localhost:8081}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8081:8080"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  db-data:

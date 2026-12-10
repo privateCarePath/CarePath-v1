@@ -1,0 +1,92 @@
+# CarePath Hospital (M0 foundation + M1 admissions)
+
+The inpatient edition of CarePath: sign-in, departments, a per-screen permission matrix, the app shell
+and the first real screen (bed board). Built as a modular monolith so later milestones (admissions,
+orders, nursing, accounts) slot in as new packages, not new services.
+
+| Part | Stack |
+|---|---|
+| backend/ | Java 17, Spring Boot 3.5, Spring Security (JWT in HttpOnly cookies), JPA, Flyway, PostgreSQL 16 |
+| frontend/ | React 19, TypeScript, Vite, React Router, Arabic RTL, installable (PWA manifest) |
+| infra | Docker Compose, nginx with CSP/HSTS, GitHub Actions (tests, gitleaks, Trivy) |
+
+## Run it locally
+
+```bash
+cp .env.example .env            # fill CP_DB_PASSWORD and CP_JWT_SECRET (openssl rand -base64 48)
+echo CP_PROFILE=dev >> .env     # demo hospital + one user per department
+docker compose up --build
+```
+
+Open http://localhost:8081. Dev users: `admin`, `reception`, `doctor`, `nurse`, `finance`, `pharmacy`,
+`lab`, `outpatient`, and `reception.nurse` (two departments, so it sees the department picker).
+Dev password: `Dev-Only-123`. The dev profile never runs with `CP_PROFILE=prod`.
+
+Without Docker: run PostgreSQL, then `cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev`,
+and `cd frontend && npm install && npm run dev` (Vite proxies `/api` to :8080).
+
+## Tests
+
+```bash
+cd backend && mvn verify        # unit tests + Testcontainers integration tests (needs Docker)
+cd frontend && npm test && npm run build
+```
+
+`AdmissionFlowIT` covers: admit → bed occupied and shown on the board, one bed one patient, one patient one bed,
+same `Idempotency-Key` → same admission, transfer → old bed to cleaning with history, occupied bed can't be freed by
+hand, cancel within 24 h, nurse can view but not admit, clinic request reaches reception and closes on admission,
+another hospital's patient → 404, contract admission needs the contract name.
+
+`SecurityFlowIT` covers: anonymous → 401, generic login error, CSRF required, `/me` returns only the
+department's permissions, nurse → 403 on users, another hospital's bed → 404, refresh-token reuse
+revokes the sign-in, lockout after 5 wrong passwords, security headers.
+
+## How permissions work
+
+- A user belongs to one or more **departments**. Each sign-in is scoped to **one** active department
+  (claim `dept` in the access token). Switching department issues new tokens.
+- Each hospital has its own copy of the **matrix** `department × screen × {VIEW, EDIT, APPROVE}`
+  (`department_permissions`), seeded from `default_permissions` (Flyway V2). See `docs/permissions.md`.
+- Every endpoint declares what it needs:
+  `@PreAuthorize("@perm.can(authentication, 'BEDS', 'VIEW')")`. The server is the only authority; the
+  frontend uses `GET /api/v1/me` just to build the menu and hide screens.
+- Admins edit the matrix with `PUT /api/v1/admin/departments/{dept}/permissions`. ADMIN can never
+  remove its own `USERS.EDIT`.
+- Every query is scoped by `hospital_id`; another hospital's id returns 404. A Hibernate filter adds
+  the same condition as a second guard.
+
+## Security choices
+
+Access token 15 min + rotating refresh token 12 h (hash stored, reuse revokes the family), both
+HttpOnly/SameSite=Strict, Secure in prod. CSRF via `XSRF-TOKEN` cookie + `X-XSRF-TOKEN` header.
+BCrypt(12), lockout 15 min after 5 failures, one generic login error, constant-time path for unknown
+users. Bucket4j limits per IP (auth 10/min, API 300/min). New users get a single-use 30-minute
+password set-up token, never a password chosen by the admin. Audit log for sign-ins, user and
+permission changes, bed status (no secrets or clinical content). Errors never include stack traces.
+
+## Before the first real hospital
+
+- [ ] Move rate-limit buckets and the permission cache to Redis before running more than one backend
+- [ ] TLS at the edge (Cloudflare or a load balancer) and `CP_ALLOWED_ORIGINS` set to the real domain
+- [ ] Nightly `pg_dump` + an actual restore test
+- [ ] OWASP ZAP baseline scan against staging; two-account IDOR retest
+- [ ] Alerts on repeated `LOGIN_FAILED` and on 5xx rate
+
+## M1: admissions (done)
+
+| Screen | What it does | API |
+|---|---|---|
+| لوحة الأسرّة | Live board with counts, the patient in each bed, "cleaning done", "admit here", "move bed" | `GET /api/v1/wards`, `PATCH /api/v1/beds/{id}/status` |
+| دخول مريض | 3 steps: find or register the patient, pick a free bed, doctor/reason/payer. Clinic requests appear on top | `GET/POST /api/v1/patients`, `POST /api/v1/admissions` (+ `Idempotency-Key`), `POST /api/v1/admissions/{id}/cancel` |
+| النقل والحجز | Pick the inpatient, a free bed, a reason. The old bed goes to cleaning; history is kept | `GET /api/v1/admissions`, `POST /api/v1/admissions/{id}/transfers` |
+| طلب دخول | Clinic or doctor asks reception to admit a patient | `GET/POST /api/v1/admission-requests`, `POST /api/v1/admission-requests/{id}/cancel` |
+
+Rules enforced on the server: a bed holds one patient and a patient holds one bed (row locks + partial unique
+indexes), only FREE beds can be assigned, OCCUPIED is never set by hand, cancelling is allowed only in the first
+24 hours, file and admission numbers are per hospital and never repeat.
+
+## Milestones
+
+M0 foundation → M1 admissions, beds, transfers (done) → M2 rounds, orders, results → M3 nursing,
+nutrition → M4 patient account, payments, discharge → M5 contracts, price lists → M6 operations,
+pharmacy → M7 reports, devices, subscription, data import.

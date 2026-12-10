@@ -1,0 +1,11 @@
+{
+  "name": "CarePath · المستشفى",
+  "short_name": "CarePath",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f2f2",
+  "theme_color": "#f3f2f2",
+  "icons": []
+}
