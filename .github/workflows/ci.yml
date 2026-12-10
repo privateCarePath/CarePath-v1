@@ -20,8 +20,13 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      # Docker 29 on the runners refuses the old API version Testcontainers 1.21 asks for by default.
+      - name: Pin Docker API version for Testcontainers
+        run: echo "api.version=1.44" > ~/.docker-java.properties
       # Unit tests + Testcontainers integration tests (Docker is available on GitHub runners)
       - run: mvn -B verify
+        env:
+          DOCKER_API_VERSION: '1.44'
 
   frontend:
     runs-on: ubuntu-latest
@@ -51,7 +56,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Dependency and config scan (fails on CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        # Tags up to 0.34.2 were deleted after the March 2026 supply-chain attack (CVE-2026-33634); use a post-incident release.
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .

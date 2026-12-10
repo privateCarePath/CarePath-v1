@@ -29,6 +29,8 @@ and `cd frontend && npm install && npm run dev` (Vite proxies `/api` to :8080).
 
 ```bash
 cd backend && mvn verify        # unit tests + Testcontainers integration tests (needs Docker)
+# Docker 29+: if Testcontainers says "client version 1.32 is too old", run once:
+#   echo "api.version=1.44" > ~/.docker-java.properties
 cd frontend && npm test && npm run build
 ```
 
