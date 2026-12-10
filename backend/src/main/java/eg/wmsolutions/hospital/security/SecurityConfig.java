@@ -27,11 +27,12 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, CookieBearerTokenResolver tokenResolver, DepartmentJwtConverter converter,
-                            LoginRateLimitFilter rateLimit, CorsConfigurationSource cors) throws Exception {
+                            LoginRateLimitFilter rateLimit) throws Exception {
         CookieCsrfTokenRepository csrfRepo = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfRepo.setCookieCustomizer(c -> c.sameSite("Strict").path("/"));
         http
-            .cors(c -> c.configurationSource(cors))
+            // Uses the bean named corsConfigurationSource below (Spring MVC also exposes one, so we refer to it by name).
+            .cors(org.springframework.security.config.Customizer.withDefaults())
             .csrf(c -> c.csrfTokenRepository(csrfRepo).csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
