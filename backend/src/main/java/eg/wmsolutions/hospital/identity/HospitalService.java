@@ -15,7 +15,8 @@ public class HospitalService {
 
     @Transactional
     public Hospital create(String name) {
-        Hospital h = hospitals.save(new Hospital(name));
+        // Flush first: the permission copy below is plain SQL and needs the hospital row to exist for its foreign key.
+        Hospital h = hospitals.saveAndFlush(new Hospital(name));
         permissions.copyDefaults(h.getId());
         return h;
     }

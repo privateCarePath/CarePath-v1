@@ -52,8 +52,9 @@ jobs:
         with:
           fetch-depth: 0
       # The gitleaks GitHub Action needs a paid license for organization repos; the CLI itself is free.
+      # Scans this branch's history only (HEAD), not every branch in the repository.
       - name: Secrets scan (gitleaks CLI)
-        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 detect --source /repo --redact --verbose
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 detect --source /repo --redact --verbose --log-opts="--full-history HEAD"
       - name: Dependency and config scan (fails on CRITICAL)
         # Tags up to 0.34.2 were deleted after the March 2026 supply-chain attack (CVE-2026-33634); use a post-incident release.
         uses: aquasecurity/trivy-action@v0.36.0

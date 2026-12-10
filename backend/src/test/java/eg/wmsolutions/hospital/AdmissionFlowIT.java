@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 class AdmissionFlowIT extends IntegrationTestBase {
-    private static final String PASSWORD = "Strong-Pass-123";
+    private static final String PASSWORD = "Strong-Pass-123"; // gitleaks:allow (test-only password)
 
     @Autowired MockMvc mvc;
     @Autowired HospitalService hospitals;
