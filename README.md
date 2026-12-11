@@ -1,4 +1,4 @@
-# CarePath Hospital (M0 foundation + M1 admissions)
+# CarePath Hospital (M0 foundation, M1 admissions, M2 rounds/orders/results)
 
 The inpatient edition of CarePath: sign-in, departments, a per-screen permission matrix, the app shell
 and the first real screen (bed board). Built as a modular monolith so later milestones (admissions,
@@ -87,8 +87,25 @@ Rules enforced on the server: a bed holds one patient and a patient holds one be
 indexes), only FREE beds can be assigned, OCCUPIED is never set by hand, cancelling is allowed only in the first
 24 hours, file and admission numbers are per hospital and never repeat.
 
+## M2: rounds, orders, results (done)
+
+| Screen | Who | What it does | API |
+|---|---|---|---|
+| مرور الطبيب | doctors write, nurses read | Pick an inpatient; tabs for round notes (append-only), medications (prescribe / stop), orders, results; "new results" panel on top | `GET/POST /api/v1/admissions/{id}/rounds`, `GET/POST /api/v1/admissions/{id}/prescriptions`, `POST /api/v1/prescriptions/{id}/stop`, `GET /api/v1/results/unacknowledged`, `POST /api/v1/orders/{id}/acknowledge` |
+| الطلبات | doctors order; nurses, reception, finance, lab view | Tick tests from the catalog (lab / radiology / procedures), priority, one request | `GET /api/v1/catalog/services`, `POST /api/v1/admissions/{id}/orders` (+ `Idempotency-Key`), `POST /api/v1/orders/{id}/cancel` |
+| النتائج | lab enters and approves; doctors, nurses view | Worklist in three steps: receive sample → enter values (unit and normal range shown, LOW/HIGH flagged) → approve | `GET /api/v1/orders/queue?category=`, `POST /api/v1/orders/{id}/sample-received`, `POST /api/v1/orders/{id}/results`, `POST /api/v1/orders/{id}/results/approve` |
+
+Rules enforced on the server: doctors and nurses never see values before the lab approves them; approved results
+cannot be edited; an order can be cancelled only before its sample arrives; the worklist puts STAT before URGENT
+before ROUTINE; orders, notes and prescriptions are only added to patients still inside; Arabic digits and the
+Arabic decimal sign (٩٫١) are stored as 9.1. Each new hospital gets the default catalog (17 tests and procedures,
+Flyway V5); the adult reference ranges in it are general values that each hospital's lab should review.
+
+`ClinicalFlowIT` covers the full order → sample → result → approve → acknowledge cycle, who may do each step,
+cancel rules, locked approved results, idempotent ordering, notes and prescriptions, and tenant isolation.
+
 ## Milestones
 
-M0 foundation → M1 admissions, beds, transfers (done) → M2 rounds, orders, results → M3 nursing,
+M0 foundation → M1 admissions, beds, transfers (done) → M2 rounds, orders, results (done) → M3 nursing,
 nutrition → M4 patient account, payments, discharge → M5 contracts, price lists → M6 operations,
 pharmacy → M7 reports, devices, subscription, data import.
