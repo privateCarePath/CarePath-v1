@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, errorText } from '../../api/client';
 import { ROUTE_AR, type DrugRoute, type Prescription } from '../../api/clinical';
+import { FREQUENCY_AR, type FrequencyCode } from '../../api/nursing';
+
+const FREQUENCIES = Object.keys(FREQUENCY_AR) as FrequencyCode[];
 import { formatDateTime } from '../../utils/format';
 
 const ROUTES = Object.keys(ROUTE_AR) as DrugRoute[];
@@ -41,7 +44,7 @@ export function PrescriptionsPanel({ admissionId, canWrite }: { admissionId: str
           <li key={p.id} className="cp-list-row">
             <span className="cp-stack-tight">
               <strong dir="auto">{p.drugName} <bdi>{p.dose}</bdi></strong>
-              <span>{ROUTE_AR[p.route]} · {p.frequency}{p.durationDays ? ` · ${p.durationDays} يوم` : ''}</span>
+              <span>{ROUTE_AR[p.route]} · {FREQUENCY_AR[p.frequencyCode]}{p.frequency ? ' · ' + p.frequency : ''}{p.durationDays ? ` · ${p.durationDays} يوم` : ''}</span>
               {p.instructions && <span className="cp-muted">{p.instructions}</span>}
               <span className="cp-muted">{p.prescribedBy} · {formatDateTime(p.prescribedAt)}</span>
             </span>
@@ -72,12 +75,13 @@ function NewPrescription({ admissionId, onDone, onCancel }: { admissionId: strin
   const [drugName, setDrugName] = useState('');
   const [dose, setDose] = useState('');
   const [route, setRoute] = useState<DrugRoute>('ORAL');
+  const [frequencyCode, setFrequencyCode] = useState<FrequencyCode | ''>('');
   const [frequency, setFrequency] = useState('');
   const [days, setDays] = useState('');
   const [instructions, setInstructions] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const ready = drugName.trim() && dose.trim() && frequency.trim();
+  const ready = drugName.trim() && dose.trim() && frequencyCode;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -86,7 +90,7 @@ function NewPrescription({ admissionId, onDone, onCancel }: { admissionId: strin
     setError('');
     try {
       await api('POST', `/api/v1/admissions/${admissionId}/prescriptions`, {
-        drugName: drugName.trim(), dose: dose.trim(), route, frequency: frequency.trim(),
+        drugName: drugName.trim(), dose: dose.trim(), route, frequencyCode, frequency: frequency.trim() || null,
         durationDays: days ? Number(days) : null, instructions: instructions.trim() || null,
       });
       onDone();
@@ -111,11 +115,17 @@ function NewPrescription({ admissionId, onDone, onCancel }: { admissionId: strin
           <select id="rx-route" className="cp-input" value={route} onChange={(e) => setRoute(e.target.value as DrugRoute)}>
             {ROUTES.map((r) => <option key={r} value={r}>{ROUTE_AR[r]}</option>)}
           </select></div>
-        <div className="cp-stack"><label htmlFor="rx-freq" className="cp-label">كل قد إيه</label>
-          <input id="rx-freq" className="cp-input" value={frequency} onChange={(e) => setFrequency(e.target.value)} maxLength={50} placeholder="مثلاً كل 12 ساعة" /></div>
+        <div className="cp-stack"><label htmlFor="rx-freqc" className="cp-label">كل قد إيه</label>
+          <select id="rx-freqc" className="cp-input" value={frequencyCode} onChange={(e) => setFrequencyCode(e.target.value as FrequencyCode)}>
+            <option value="" disabled>اختار</option>
+            {FREQUENCIES.map((f) => <option key={f} value={f}>{FREQUENCY_AR[f]}</option>)}
+          </select></div>
         <div className="cp-stack"><label htmlFor="rx-days" className="cp-label">المدة بالأيام (اختياري)</label>
           <input id="rx-days" className="cp-input" type="number" min={1} max={90} inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} /></div>
       </div>
+      <label htmlFor="rx-freq" className="cp-label">ملاحظة التوقيت (اختياري)</label>
+      <input id="rx-freq" className="cp-input" value={frequency} onChange={(e) => setFrequency(e.target.value)} maxLength={50} placeholder="مثلاً قبل الأكل بنص ساعة" />
+      <p className="cp-muted">أول جرعة ميعادها الساعة دي، والتمريض هيشوف المواعيد الجاية لوحدها.</p>
       <label htmlFor="rx-instr" className="cp-label">تعليمات (اختياري)</label>
       <input id="rx-instr" className="cp-input" value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={500} placeholder="مثلاً بعد الأكل" />
       {error && <p className="cp-alert" role="alert">{error}</p>}

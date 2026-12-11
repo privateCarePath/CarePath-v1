@@ -8,6 +8,8 @@ import { NotesPanel } from '../components/chart/NotesPanel';
 import { OrdersPanel } from '../components/chart/OrdersPanel';
 import { PrescriptionsPanel } from '../components/chart/PrescriptionsPanel';
 import { ResultsPanel } from '../components/chart/ResultsPanel';
+import { VitalsPanel } from '../components/chart/VitalsPanel';
+import { FluidsPanel } from '../components/chart/FluidsPanel';
 import { TabPanel, Tabs } from '../components/Tabs';
 import { can } from '../config/screens';
 import { formatDateTime } from '../utils/format';
@@ -26,6 +28,7 @@ export function RoundPage() {
     { id: 'meds', label: 'العلاج' },
     ...(canSeeOrders ? [{ id: 'orders', label: 'الطلبات' }] : []),
     ...(canSeeResults ? [{ id: 'results', label: 'النتايج' }] : []),
+    ...(can(me.permissions, 'NURSING_ENTRY', 'VIEW') ? [{ id: 'nursing', label: 'التمريض' }] : []),
   ];
   return (
     <section className="cp-page">
@@ -40,6 +43,14 @@ export function RoundPage() {
               {tab === 'meds' && <PrescriptionsPanel admissionId={a.id} canWrite={canWrite} />}
               {tab === 'orders' && <OrdersPanel admissionId={a.id} canOrder={canOrder} />}
               {tab === 'results' && <ResultsPanel admissionId={a.id} canAcknowledge={canWrite} />}
+              {tab === 'nursing' && (
+                <>
+                  <h3 className="cp-h3">العلامات الحيوية</h3>
+                  <VitalsPanel admissionId={a.id} canWrite={false} />
+                  <h3 className="cp-h3">السوائل النهارده</h3>
+                  <FluidsPanel admissionId={a.id} canWrite={false} />
+                </>
+              )}
             </TabPanel>
           </>
         )}

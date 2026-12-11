@@ -53,7 +53,8 @@ class DoseScheduleTest {
     void currentShiftAroundMidnightBelongsToTheNightThatStartedTheDayBefore() {
         ShiftWindow w = ShiftWindow.current(Instant.parse("2026-12-10T23:30:00Z")); // 01:30 Cairo on the 11th
         assertThat(w.shift()).isEqualTo(Shift.NIGHT);
-        assertThat(w.date()).isEqualTo(LocalDate.of(2026, 12, 11));
+        assertThat(w.date()).isEqualTo(LocalDate.of(2026, 12, 10));
+        assertThat(w.from()).isEqualTo(Instant.parse("2026-12-10T18:00:00Z")); // 20:00 Cairo on the 10th
         ShiftWindow early = ShiftWindow.current(Instant.parse("2026-12-11T03:00:00Z")); // 05:00 Cairo on the 11th
         assertThat(early.date()).isEqualTo(LocalDate.of(2026, 12, 10));
         assertThat(ShiftWindow.current(Instant.parse("2026-12-11T07:00:00Z")).shift()).isEqualTo(Shift.DAY); // 09:00 Cairo

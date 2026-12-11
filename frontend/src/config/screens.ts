@@ -28,7 +28,7 @@ const META: Record<string, { path: string; milestone: string; inMenu?: boolean; 
   RESULTS: { path: '/results', milestone: 'M2' },
   OPERATIONS: { path: '/operations', milestone: 'M6' },
   NURSING: { path: '/nursing', milestone: 'M3' },
-  NURSING_ENTRY: { path: '/nursing/entry', milestone: 'M3', inMenu: false },
+  NURSING_ENTRY: { path: '/nursing/entry', milestone: 'M3' },
   NUTRITION: { path: '/nutrition', milestone: 'M3' },
   PHARMACY: { path: '/pharmacy', milestone: 'M6' },
   DEVICES: { path: '/devices', milestone: 'M7' },

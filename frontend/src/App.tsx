@@ -14,6 +14,9 @@ import { AdmissionRequestPage } from './pages/AdmissionRequestPage';
 import { RoundPage } from './pages/RoundPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { ResultsPage } from './pages/ResultsPage';
+import { NursingShiftPage } from './pages/NursingShiftPage';
+import { NursingEntryPage } from './pages/NursingEntryPage';
+import { NutritionPage } from './pages/NutritionPage';
 import type { ReactNode } from 'react';
 
 // Screens built so far; the rest show their milestone.
@@ -25,6 +28,9 @@ const BUILT: Record<string, () => ReactNode> = {
   ROUND: () => <RoundPage />,
   ORDERS: () => <OrdersPage />,
   RESULTS: () => <ResultsPage />,
+  NURSING: () => <NursingShiftPage />,
+  NURSING_ENTRY: () => <NursingEntryPage />,
+  NUTRITION: () => <NutritionPage />,
 };
 import { t } from './i18n/messages';
 

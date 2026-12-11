@@ -138,6 +138,26 @@ bdi { unicode-bidi: isolate; }
 .cp-list-row.is-muted { opacity: 0.7; }
 details > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 
+/* M3 */
+.cp-grow { flex: 1 1 auto; min-width: 0; }
+.cp-scroll { overflow-x: auto; }
+.cp-shiftbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: var(--space-3); padding: 10px 14px; background: var(--color-surface); border-radius: var(--radius); }
+.cp-dose { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 14px; background: var(--color-bg); border: 1px solid var(--color-divider); border-radius: var(--radius); }
+.cp-dose-time { min-width: 72px; font-size: 18px; font-weight: 700; }
+.cp-dose.is-overdue { border-inline-start: 4px solid var(--color-error-800); background: var(--color-error-100); }
+.cp-dose.is-due { border-inline-start: 4px solid var(--color-accent-700); background: var(--color-accent-100); }
+.cp-dose.is-given, .cp-dose.is-skipped { opacity: 0.75; }
+.cp-dose.is-upcoming .cp-dose-time { color: var(--color-muted); }
+.cp-tag.is-overdue, .cp-tag.is-skipped { background: var(--color-error-100); color: var(--color-error-800); }
+.cp-tag.is-due { background: var(--color-accent-200); color: var(--color-accent-800); }
+.cp-tag.is-given { background: var(--color-text); color: var(--color-bg); }
+.cp-count.is-overdue { background: var(--color-error-100); color: var(--color-error-800); }
+.cp-skip { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px dashed var(--color-divider); }
+.cp-vitals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 16px; }
+.cp-vitals-grid .cp-value-input .cp-input { width: 110px; }
+.cp-meals td, .cp-meals th { min-width: 120px; }
+.cp-meals tr.is-npo th, .cp-meals tr.is-npo td { background: var(--color-error-100); }
+
 @media (max-width: 860px) {
   .cp-nav { flex-basis: 100%; flex-direction: row; overflow-x: auto; border-inline-end: 0; border-bottom: 1px solid var(--color-divider); }
   .cp-page { padding: var(--space-4); }

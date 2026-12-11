@@ -7,7 +7,7 @@ import { t } from '../i18n/messages';
 const QUICK: Record<string, string[]> = {
   RECEPTION: ['ADT', 'BEDS', 'TRANSFER'],
   DOCTOR: ['ROUND', 'ORDERS', 'ADMISSION_REQUEST'],
-  NURSE: ['NURSING', 'ROUND', 'RESULTS'],
+  NURSE: ['NURSING', 'NURSING_ENTRY', 'NUTRITION'],
   FINANCE: ['PAYMENTS', 'ACCOUNT', 'CONTRACTS'],
   PHARMACY: ['PHARMACY'],
   LAB: ['RESULTS'],
