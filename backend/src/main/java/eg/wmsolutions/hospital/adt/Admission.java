@@ -39,6 +39,9 @@ public class Admission extends TenantScopedEntity {
     @Column(name = "contract_name", length = 200)
     private String contractName;
 
+    @Column(name = "contract_id")
+    private UUID contractId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private AdmissionStatus status;
@@ -83,6 +86,16 @@ public class Admission extends TenantScopedEntity {
         this.admittedBy = admittedBy;
         this.requestId = requestId;
         this.requestKey = requestKey;
+    }
+
+    /** CONTRACT admissions point to the contract; its name is copied for display on old bills. */
+    public void assignContract(UUID contractId, String contractName) {
+        this.contractId = contractId;
+        this.contractName = contractName;
+    }
+
+    public UUID getContractId() {
+        return contractId;
     }
 
     public boolean isActive() {

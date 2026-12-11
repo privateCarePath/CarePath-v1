@@ -30,7 +30,7 @@ public class AdmissionController {
             @NotBlank @Size(max = 200) String attendingDoctor,
             @NotBlank @Size(max = 500) String reason,
             @NotNull PayerType payerType,
-            @Size(max = 200) String contractName,
+            UUID contractId,
             UUID requestId) {
     }
 
@@ -70,7 +70,7 @@ public class AdmissionController {
             throw new IllegalArgumentException("bad Idempotency-Key");
         }
         return service.admit(new AdmissionService.AdmitCommand(body.patientId(), body.bedId(), body.attendingDoctor(), body.reason(),
-                body.payerType(), body.contractName(), body.requestId()), key, req.getRemoteAddr());
+                body.payerType(), body.contractId(), body.requestId()), key, req.getRemoteAddr());
     }
 
     @PostMapping("/{id}/cancel")

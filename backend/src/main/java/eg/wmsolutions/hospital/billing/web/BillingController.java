@@ -37,7 +37,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1")
 public class BillingController {
     public record NewCharge(@NotBlank @Size(max = 200) String description, @Min(1) @Max(1000) int quantity,
-                            @NotNull @DecimalMin("0.00") @DecimalMax("1000000.00") @Digits(integer = 9, fraction = 2) BigDecimal unitPrice) {
+                            @NotNull @DecimalMin("0.00") @DecimalMax("1000000.00") @Digits(integer = 9, fraction = 2) BigDecimal unitPrice,
+                            boolean patientOnly) {
     }
 
     public record Reason(@NotBlank @Size(min = 3, max = 300) String reason) {
@@ -75,7 +76,7 @@ public class BillingController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@perm.can(authentication, 'ACCOUNT', 'EDIT')")
     public BillingService.ChargeView addCharge(@PathVariable UUID id, @Valid @RequestBody NewCharge b, HttpServletRequest req) {
-        return billing.addCharge(id, b.description(), b.quantity(), b.unitPrice(), req.getRemoteAddr());
+        return billing.addCharge(id, b.description(), b.quantity(), b.unitPrice(), b.patientOnly(), req.getRemoteAddr());
     }
 
     @PostMapping("/charges/{id}/void")

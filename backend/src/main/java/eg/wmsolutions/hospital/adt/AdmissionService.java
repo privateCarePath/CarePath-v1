@@ -37,7 +37,7 @@ public class AdmissionService {
     static final Duration CANCEL_WINDOW = Duration.ofHours(24);
 
     public record AdmitCommand(UUID patientId, UUID bedId, String attendingDoctor, String reason, PayerType payerType,
-                               String contractName, UUID requestId) {
+                               UUID contractId, UUID requestId) {
     }
 
     public record BedRef(String id, String code, String wardName) {
@@ -62,9 +62,11 @@ public class AdmissionService {
     private final PatientService patients;
     private final Counters counters;
     private final AuditService audit;
+    private final eg.wmsolutions.hospital.pricing.ContractService contracts;
 
     public AdmissionService(AdmissionRepository admissions, AdmissionRequestRepository requests, BedTransferRepository transfers,
-                            BedRepository beds, WardRepository wards, PatientService patients, Counters counters, AuditService audit) {
+                            BedRepository beds, WardRepository wards, PatientService patients, Counters counters, AuditService audit,
+                            eg.wmsolutions.hospital.pricing.ContractService contracts) {
         this.admissions = admissions;
         this.requests = requests;
         this.transfers = transfers;
@@ -73,6 +75,7 @@ public class AdmissionService {
         this.patients = patients;
         this.counters = counters;
         this.audit = audit;
+        this.contracts = contracts;
     }
 
     /**
@@ -89,9 +92,12 @@ public class AdmissionService {
                 return views(List.of(earlier.get())).get(0);
             }
         }
-        String contract = Text.clean(c.contractName());
-        if (c.payerType() == PayerType.CONTRACT && contract == null) {
-            throw new FieldException("contractName", "اكتب اسم الجهة المتعاقدة.");
+        eg.wmsolutions.hospital.pricing.Contract contract = null;
+        if (c.payerType() == PayerType.CONTRACT) {
+            if (c.contractId() == null) {
+                throw new FieldException("contractId", "اختار الجهة المتعاقدة.");
+            }
+            contract = contracts.requireUsable(c.contractId());
         }
         Patient patient = patients.require(c.patientId());
         AdmissionRequest request = null;
@@ -113,8 +119,11 @@ public class AdmissionService {
         }
         String number = "A" + Year.now(HospitalClock.ZONE) + "-" + String.format("%05d", counters.next(h, "ADMISSION"));
         Admission a = admissions.save(new Admission(h, number, patient.getId(), bed.getId(), c.attendingDoctor().strip(),
-                c.reason().strip(), c.payerType(), c.payerType() == PayerType.CONTRACT ? contract : null, u.userId(),
+                c.reason().strip(), c.payerType(), contract == null ? null : contract.getName(), u.userId(),
                 request == null ? null : request.getId(), requestKey));
+        if (contract != null) {
+            a.assignContract(contract.getId(), contract.getName());
+        }
         bed.setStatus(BedStatus.OCCUPIED);
         if (request != null) {
             request.markAdmitted(a.getId(), Instant.now());

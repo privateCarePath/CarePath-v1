@@ -30,6 +30,12 @@ public class AccountCharge extends TenantScopedEntity {
     @Column(name = "source_id")
     private UUID sourceId;
 
+    @Column(name = "item_type", length = 10)
+    private String itemType;
+
+    @Column(name = "item_key", length = 32)
+    private String itemKey;
+
     @Column(nullable = false, length = 200)
     private String description;
 
@@ -41,6 +47,15 @@ public class AccountCharge extends TenantScopedEntity {
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal amount;
+
+    @Column(name = "contract_discount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal contractDiscount;
+
+    @Column(name = "payer_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal payerAmount;
+
+    @Column(name = "patient_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal patientAmount;
 
     @Column(name = "charged_at", nullable = false)
     private Instant chargedAt;
@@ -63,8 +78,8 @@ public class AccountCharge extends TenantScopedEntity {
     protected AccountCharge() {
     }
 
-    public AccountCharge(UUID hospitalId, UUID admissionId, ChargeKind kind, UUID sourceId, String description, int quantity,
-                         BigDecimal unitPrice, UUID chargedBy) {
+    public AccountCharge(UUID hospitalId, UUID admissionId, ChargeKind kind, UUID sourceId, String itemType, String itemKey, String description,
+                         int quantity, BigDecimal unitPrice, eg.wmsolutions.hospital.pricing.Terms.Split split, UUID chargedBy) {
         this.id = UUID.randomUUID();
         this.hospitalId = hospitalId;
         this.admissionId = admissionId;
@@ -74,6 +89,11 @@ public class AccountCharge extends TenantScopedEntity {
         this.quantity = quantity;
         this.unitPrice = Money.of(unitPrice);
         this.amount = Money.of(unitPrice.multiply(BigDecimal.valueOf(quantity)));
+        this.itemType = itemType;
+        this.itemKey = itemKey;
+        this.contractDiscount = split.contractDiscount();
+        this.payerAmount = split.payer();
+        this.patientAmount = split.patient();
         this.chargedAt = Instant.now();
         this.chargedBy = chargedBy;
     }
@@ -98,6 +118,9 @@ public class AccountCharge extends TenantScopedEntity {
     public int getQuantity() { return quantity; }
     public BigDecimal getUnitPrice() { return unitPrice; }
     public BigDecimal getAmount() { return amount; }
+    public BigDecimal getContractDiscount() { return contractDiscount; }
+    public BigDecimal getPayerAmount() { return payerAmount; }
+    public BigDecimal getPatientAmount() { return patientAmount; }
     public Instant getChargedAt() { return chargedAt; }
     public UUID getChargedBy() { return chargedBy; }
     public String getVoidReason() { return voidReason; }

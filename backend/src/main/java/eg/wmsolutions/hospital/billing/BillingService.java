@@ -20,6 +20,9 @@ import eg.wmsolutions.hospital.identity.PermissionService;
 import eg.wmsolutions.hospital.identity.Screen;
 import eg.wmsolutions.hospital.identity.UserDirectory;
 import eg.wmsolutions.hospital.patients.PatientService;
+import eg.wmsolutions.hospital.pricing.ItemType;
+import eg.wmsolutions.hospital.pricing.PricingService;
+import eg.wmsolutions.hospital.pricing.Terms;
 import eg.wmsolutions.hospital.security.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -27,7 +30,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Year;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -37,17 +39,20 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The patient account: charges (bed nights, performed orders, manual items), discounts and payments.
- * While the patient is inside, bed nights are computed as if they left now; at discharge they are written down.
+ * The patient account: charges (bed nights, performed orders, manual items), the split between payer and patient,
+ * discounts and payments. Prices come from the price list in force when an item is charged; while the patient is
+ * inside, bed nights are computed as if they left now, and are written down at discharge.
  */
 @Service
 public class BillingService {
     public record ChargeView(String id, ChargeKind kind, String description, int quantity, BigDecimal unitPrice, BigDecimal amount,
+                             BigDecimal contractDiscount, BigDecimal payerAmount, BigDecimal patientAmount,
                              Instant chargedAt, String chargedBy, boolean voided, String voidReason, boolean estimated) {
     }
 
@@ -60,7 +65,12 @@ public class BillingService {
                               String admissionId, String patientName) {
     }
 
-    public record Totals(BigDecimal gross, BigDecimal discount, BigDecimal net, BigDecimal paid, BigDecimal balance) {
+    /**
+     * gross: list prices. contractDiscount: the contract's discount. payer: what the insurer / company owes (after its cap).
+     * discount: hospital discounts on the patient's share. net: what the patient owes. paid and balance: the patient's.
+     */
+    public record Totals(BigDecimal gross, BigDecimal contractDiscount, BigDecimal payer, BigDecimal discount, BigDecimal net,
+                         BigDecimal paid, BigDecimal balance) {
     }
 
     public record Account(String admissionId, String admissionNo, PatientService.PatientView patient, String bedCode, String wardName,
@@ -69,7 +79,8 @@ public class BillingService {
     }
 
     public record AccountRow(String admissionId, String admissionNo, String patientName, String patientMrn, String bedCode,
-                             PayerType payerType, AdmissionStatus status, Instant admittedAt, Totals totals, boolean pendingDiscount) {
+                             PayerType payerType, String contractName, AdmissionStatus status, Instant admittedAt, Totals totals,
+                             boolean pendingDiscount) {
     }
 
     public record CashierDay(LocalDate date, Map<PaymentMethod, BigDecimal> byMethod, BigDecimal received, BigDecimal refunded,
@@ -78,6 +89,7 @@ public class BillingService {
 
     private final AdmissionService admissions;
     private final CatalogService catalog;
+    private final PricingService pricing;
     private final AccountChargeRepository charges;
     private final PaymentRepository payments;
     private final AccountDiscountRepository discounts;
@@ -88,11 +100,12 @@ public class BillingService {
     private final BillingProperties props;
     private final JdbcTemplate jdbc;
 
-    public BillingService(AdmissionService admissions, CatalogService catalog, AccountChargeRepository charges, PaymentRepository payments,
-                          AccountDiscountRepository discounts, Counters counters, PermissionService permissions, UserDirectory userDirectory,
-                          AuditService audit, BillingProperties props, JdbcTemplate jdbc) {
+    public BillingService(AdmissionService admissions, CatalogService catalog, PricingService pricing, AccountChargeRepository charges,
+                          PaymentRepository payments, AccountDiscountRepository discounts, Counters counters, PermissionService permissions,
+                          UserDirectory userDirectory, AuditService audit, BillingProperties props, JdbcTemplate jdbc) {
         this.admissions = admissions;
         this.catalog = catalog;
+        this.pricing = pricing;
         this.charges = charges;
         this.payments = payments;
         this.discounts = discounts;
@@ -107,45 +120,35 @@ public class BillingService {
     // ---------- seeding and automatic charges ----------
 
     @EventListener
+    @Order(2)
     public void onHospitalCreated(HospitalCreatedEvent event) {
         jdbc.update("insert into bed_class_rates (hospital_id, bed_class, daily_rate) select ?, bed_class, daily_rate from default_bed_class_rates",
                 event.hospitalId());
     }
 
-    /** A test or procedure is charged when it is performed (sample received / patient arrived), once. */
+    /** A test or procedure is charged when it is performed (sample received / patient arrived), once, at that moment's price. */
     @EventListener
     public void onOrderPerformed(OrderPerformedEvent e) {
         if (charges.existsByHospitalIdAndKindAndSourceId(e.hospitalId(), ChargeKind.ORDER, e.orderId())) {
             return;
         }
+        Admission a = admissions.require(e.admissionId());
+        Terms t = pricing.terms(a);
         ServiceItem s = catalog.requireService(e.serviceId());
-        charges.save(new AccountCharge(e.hospitalId(), e.admissionId(), ChargeKind.ORDER, e.orderId(), s.getNameAr(), 1, s.getPrice(), e.performedBy()));
+        BigDecimal price = pricing.price(e.hospitalId(), t.priceListId(), ItemType.SERVICE, s.getCode(), Instant.now());
+        charges.save(new AccountCharge(e.hospitalId(), e.admissionId(), ChargeKind.ORDER, e.orderId(), ItemType.SERVICE.name(), s.getCode(),
+                s.getNameAr(), 1, price, t.split(price, ItemType.SERVICE, s.getCode(), false), e.performedBy()));
     }
 
-    Map<String, BigDecimal> rates(UUID hospitalId) {
-        Map<String, BigDecimal> out = new HashMap<>();
-        jdbc.query("select bed_class, daily_rate from bed_class_rates where hospital_id = ?",
-                rs -> { out.put(rs.getString(1), rs.getBigDecimal(2)); }, hospitalId);
-        return out;
-    }
-
-    static String bedClassAr(String cls) {
-        return switch (cls) {
-            case "FIRST" -> "درجة أولى";
-            case "SECOND" -> "درجة تانية";
-            case "ICU" -> "رعاية مركزة";
-            case "SUITE" -> "جناح";
-            default -> cls;
-        };
-    }
-
-    /** Bed-night lines for a stay ending at {@code end}. */
-    private List<ChargeView> bedLines(Admission a, List<BedNights.Segment> segments, Instant end, Map<String, BigDecimal> rates) {
+    /** Bed-night lines for a stay ending at {@code end}, priced on the admission's list at that moment. */
+    private List<ChargeView> bedLines(Admission a, Terms t, List<BedNights.Segment> segments, Instant end) {
         List<ChargeView> out = new ArrayList<>();
         for (BedNights.Line l : BedNights.lines(a.getAdmittedAt(), end, segments, HospitalClock.ZONE)) {
-            BigDecimal rate = Money.of(rates.getOrDefault(l.bedClass(), BigDecimal.ZERO));
-            out.add(new ChargeView(null, ChargeKind.BED_DAY, "إقامة " + bedClassAr(l.bedClass()), l.nights(), rate,
-                    Money.of(rate.multiply(BigDecimal.valueOf(l.nights()))), null, null, false, null, true));
+            BigDecimal rate = Money.of(pricing.price(a.getHospitalId(), t.priceListId(), ItemType.BED, l.bedClass(), end));
+            BigDecimal amount = Money.of(rate.multiply(BigDecimal.valueOf(l.nights())));
+            Terms.Split sp = t.split(amount, ItemType.BED, l.bedClass(), false);
+            out.add(new ChargeView(null, ChargeKind.BED_DAY, "إقامة " + PricingService.bedClassAr(l.bedClass()), l.nights(), rate, amount,
+                    sp.contractDiscount(), sp.payer(), sp.patient(), null, null, false, null, true));
         }
         return out;
     }
@@ -157,26 +160,34 @@ public class BillingService {
         if (charges.existsByHospitalIdAndAdmissionIdAndKind(h, a.getId(), ChargeKind.BED_DAY)) {
             return;
         }
+        Terms t = pricing.terms(a);
         List<BedNights.Segment> segs = admissions.staySegments(List.of(a)).get(a.getId());
-        for (ChargeView l : bedLines(a, segs, end, rates(h))) {
-            charges.save(new AccountCharge(h, a.getId(), ChargeKind.BED_DAY, null, l.description(), l.quantity(), l.unitPrice(), null));
+        for (BedNights.Line l : BedNights.lines(a.getAdmittedAt(), end, segs, HospitalClock.ZONE)) {
+            BigDecimal rate = Money.of(pricing.price(h, t.priceListId(), ItemType.BED, l.bedClass(), end));
+            BigDecimal amount = rate.multiply(BigDecimal.valueOf(l.nights()));
+            charges.save(new AccountCharge(h, a.getId(), ChargeKind.BED_DAY, null, ItemType.BED.name(), l.bedClass(),
+                    "إقامة " + PricingService.bedClassAr(l.bedClass()), l.nights(), rate, t.split(amount, ItemType.BED, l.bedClass(), false), null));
         }
     }
 
     // ---------- reading accounts ----------
 
     private record Raw(Map<UUID, List<AccountCharge>> charges, Map<UUID, List<AccountDiscount>> discounts, Map<UUID, List<Payment>> payments,
-                       Map<UUID, List<BedNights.Segment>> segments, Map<String, BigDecimal> rates) {
+                       Map<UUID, List<BedNights.Segment>> segments, Map<UUID, Terms> terms) {
     }
 
     private Raw load(UUID h, List<Admission> list) {
         List<UUID> ids = list.stream().map(Admission::getId).toList();
+        Map<UUID, Terms> terms = new HashMap<>();
+        for (Admission a : list) {
+            terms.put(a.getId(), pricing.terms(a));
+        }
         return new Raw(
                 charges.findByHospitalIdAndAdmissionIdInOrderByChargedAt(h, ids).stream().collect(Collectors.groupingBy(AccountCharge::getAdmissionId)),
                 discounts.findByHospitalIdAndAdmissionIdInOrderByRequestedAt(h, ids).stream().collect(Collectors.groupingBy(AccountDiscount::getAdmissionId)),
                 payments.findByHospitalIdAndAdmissionIdInOrderByReceivedAt(h, ids).stream().collect(Collectors.groupingBy(Payment::getAdmissionId)),
                 admissions.staySegments(list),
-                rates(h));
+                terms);
     }
 
     private List<ChargeView> chargeLines(Admission a, Raw raw, Map<UUID, String> names, Instant now) {
@@ -184,27 +195,41 @@ public class BillingService {
         List<AccountCharge> stored = raw.charges().getOrDefault(a.getId(), List.of());
         boolean frozen = stored.stream().anyMatch(c -> c.getKind() == ChargeKind.BED_DAY);
         if (!frozen && a.getStatus() == AdmissionStatus.ACTIVE) {
-            out.addAll(bedLines(a, raw.segments().get(a.getId()), now, raw.rates()));
+            out.addAll(bedLines(a, raw.terms().get(a.getId()), raw.segments().get(a.getId()), now));
         }
         for (AccountCharge c : stored) {
             out.add(new ChargeView(c.getId().toString(), c.getKind(), c.getDescription(), c.getQuantity(), c.getUnitPrice(), c.getAmount(),
-                    c.getChargedAt(), c.getChargedBy() == null ? null : names.get(c.getChargedBy()), c.isVoided(), c.getVoidReason(), false));
+                    c.getContractDiscount(), c.getPayerAmount(), c.getPatientAmount(), c.getChargedAt(),
+                    c.getChargedBy() == null ? null : names.get(c.getChargedBy()), c.isVoided(), c.getVoidReason(), false));
         }
         return out;
     }
 
-    static BigDecimal discountAmount(AccountDiscount d, BigDecimal gross) {
-        return d.getKind() == DiscountKind.PERCENT ? Money.percentOf(gross, d.getValue()) : d.getValue();
+    static BigDecimal discountAmount(AccountDiscount d, BigDecimal base) {
+        return d.getKind() == DiscountKind.PERCENT ? Money.percentOf(base, d.getValue()) : d.getValue();
     }
 
-    private Totals totals(List<ChargeView> lines, List<AccountDiscount> ds, List<Payment> ps) {
-        BigDecimal gross = Money.of(lines.stream().filter(c -> !c.voided()).map(ChargeView::amount).reduce(BigDecimal.ZERO, BigDecimal::add));
-        BigDecimal disc = ds.stream().filter(d -> d.getStatus() == DiscountStatus.APPROVED).map(d -> discountAmount(d, gross))
+    private static BigDecimal sum(List<ChargeView> lines, java.util.function.Function<ChargeView, BigDecimal> f) {
+        return Money.of(lines.stream().filter(c -> !c.voided()).map(f).reduce(BigDecimal.ZERO, BigDecimal::add));
+    }
+
+    /** The payer's share is capped per admission; anything above the cap moves to the patient. Hospital discounts reduce the patient's share. */
+    private Totals totals(List<ChargeView> lines, Terms t, List<AccountDiscount> ds, List<Payment> ps) {
+        BigDecimal gross = sum(lines, ChargeView::amount);
+        BigDecimal contractDiscount = sum(lines, ChargeView::contractDiscount);
+        BigDecimal payer = sum(lines, ChargeView::payerAmount);
+        BigDecimal patient = sum(lines, ChargeView::patientAmount);
+        if (t.maxPerAdmission() != null && payer.compareTo(t.maxPerAdmission()) > 0) {
+            patient = patient.add(payer.subtract(t.maxPerAdmission()));
+            payer = Money.of(t.maxPerAdmission());
+        }
+        BigDecimal base = patient;
+        BigDecimal disc = ds.stream().filter(d -> d.getStatus() == DiscountStatus.APPROVED).map(d -> discountAmount(d, base))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        disc = Money.of(disc.min(gross));
-        BigDecimal net = Money.of(gross.subtract(disc));
+        disc = Money.of(disc.min(base));
+        BigDecimal net = Money.of(base.subtract(disc));
         BigDecimal paid = Money.of(ps.stream().filter(p -> !p.isVoided()).map(Payment::signedAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
-        return new Totals(gross, disc, net, paid, Money.of(net.subtract(paid)));
+        return new Totals(gross, contractDiscount, payer, disc, net, paid, Money.of(net.subtract(paid)));
     }
 
     private Map<UUID, String> names(Raw raw) {
@@ -213,6 +238,11 @@ public class BillingService {
                 raw.discounts().values().stream().flatMap(List::stream).flatMap(d -> Stream.of(d.getRequestedBy(), d.getDecidedBy())),
                 raw.payments().values().stream().flatMap(List::stream).map(Payment::getReceivedBy))
                 .flatMap(s -> s).filter(Objects::nonNull).collect(Collectors.toSet()));
+    }
+
+    private Totals totalsFor(Admission a, Raw raw, Map<UUID, String> names, Instant now) {
+        return totals(chargeLines(a, raw, names, now), raw.terms().get(a.getId()), raw.discounts().getOrDefault(a.getId(), List.of()),
+                raw.payments().getOrDefault(a.getId(), List.of()));
     }
 
     @Transactional(readOnly = true)
@@ -225,20 +255,20 @@ public class BillingService {
         List<ChargeView> lines = chargeLines(a, raw, names, now);
         List<AccountDiscount> ds = raw.discounts().getOrDefault(a.getId(), List.of());
         List<Payment> ps = raw.payments().getOrDefault(a.getId(), List.of());
-        Totals t = totals(lines, ds, ps);
+        Totals t = totals(lines, raw.terms().get(a.getId()), ds, ps);
+        BigDecimal base = Money.of(t.net().add(t.discount()));
         AdmissionService.AdmissionView v = admissions.viewsByIds(List.of(a.getId())).get(a.getId());
         return new Account(a.getId().toString(), a.getAdmissionNo(), v.patient(), v.bed() == null ? null : v.bed().code(),
                 v.bed() == null ? null : v.bed().wardName(), a.getPayerType(), a.getContractName(), a.getStatus(), a.getAdmittedAt(), a.getEndedAt(),
-                lines, ds.stream().map(d -> discountView(d, t.gross(), names, null)).toList(),
+                lines, ds.stream().map(d -> discountView(d, base, names, null)).toList(),
                 ps.stream().map(p -> paymentView(p, names, null)).toList(), t);
     }
 
-    /** Totals as they would stand if the patient left now (used by the discharge checklist). */
+    /** Totals as they would stand if the patient left now (discharge checklist, refunds, claims). */
     @Transactional(readOnly = true)
     public Totals totalsNow(Admission a) {
         Raw raw = load(a.getHospitalId(), List.of(a));
-        return totals(chargeLines(a, raw, Map.of(), Instant.now()), raw.discounts().getOrDefault(a.getId(), List.of()),
-                raw.payments().getOrDefault(a.getId(), List.of()));
+        return totalsFor(a, raw, Map.of(), Instant.now());
     }
 
     @Transactional(readOnly = true)
@@ -258,18 +288,18 @@ public class BillingService {
         Map<UUID, AdmissionService.AdmissionView> views = admissions.viewsByIds(list.stream().map(Admission::getId).toList());
         List<AccountRow> out = new ArrayList<>();
         for (Admission a : list) {
-            List<AccountDiscount> ds = raw.discounts().getOrDefault(a.getId(), List.of());
-            Totals t = totals(chargeLines(a, raw, Map.of(), now), ds, raw.payments().getOrDefault(a.getId(), List.of()));
+            Totals t = totalsFor(a, raw, Map.of(), now);
             AdmissionService.AdmissionView v = views.get(a.getId());
             out.add(new AccountRow(a.getId().toString(), a.getAdmissionNo(), v.patient() == null ? null : v.patient().fullName(),
-                    v.patient() == null ? null : v.patient().mrn(), v.bed() == null ? null : v.bed().code(), a.getPayerType(), a.getStatus(),
-                    a.getAdmittedAt(), t, ds.stream().anyMatch(d -> d.getStatus() == DiscountStatus.PENDING)));
+                    v.patient() == null ? null : v.patient().mrn(), v.bed() == null ? null : v.bed().code(), a.getPayerType(), a.getContractName(),
+                    a.getStatus(), a.getAdmittedAt(), t,
+                    raw.discounts().getOrDefault(a.getId(), List.of()).stream().anyMatch(d -> d.getStatus() == DiscountStatus.PENDING)));
         }
         return out;
     }
 
-    private DiscountView discountView(AccountDiscount d, BigDecimal gross, Map<UUID, String> names, String patientName) {
-        return new DiscountView(d.getId().toString(), d.getKind(), d.getValue(), discountAmount(d, gross), d.getReason(), d.getStatus(),
+    private DiscountView discountView(AccountDiscount d, BigDecimal base, Map<UUID, String> names, String patientName) {
+        return new DiscountView(d.getId().toString(), d.getKind(), d.getValue(), discountAmount(d, base), d.getReason(), d.getStatus(),
                 names.get(d.getRequestedBy()), d.getRequestedAt(), d.getDecidedBy() == null ? null : names.get(d.getDecidedBy()),
                 d.getAdmissionId().toString(), patientName);
     }
@@ -281,18 +311,21 @@ public class BillingService {
 
     // ---------- changing accounts ----------
 
+    /** A manual item is split like any other unless marked as the patient's alone (e.g. a private room upgrade). */
     @Transactional
-    public ChargeView addCharge(UUID admissionId, String description, int quantity, BigDecimal unitPrice, String ip) {
+    public ChargeView addCharge(UUID admissionId, String description, int quantity, BigDecimal unitPrice, boolean patientOnly, String ip) {
         CurrentUser u = CurrentUser.require();
         Admission a = admissions.require(admissionId);
         if (a.getStatus() == AdmissionStatus.CANCELLED) {
             throw new ConflictException("ADMISSION_CLOSED", "الدخول ده اتلغى.");
         }
-        AccountCharge c = charges.save(new AccountCharge(u.hospitalId(), a.getId(), ChargeKind.MANUAL, null, description.strip(), quantity,
-                unitPrice, u.userId()));
+        BigDecimal amount = Money.of(unitPrice).multiply(BigDecimal.valueOf(quantity));
+        AccountCharge c = charges.save(new AccountCharge(u.hospitalId(), a.getId(), ChargeKind.MANUAL, null, null, null, description.strip(),
+                quantity, unitPrice, pricing.terms(a).split(amount, null, null, patientOnly), u.userId()));
         audit.record(u.hospitalId(), u.userId(), "CHARGE_ADDED", "admission", admissionId.toString(), ip);
         return new ChargeView(c.getId().toString(), c.getKind(), c.getDescription(), c.getQuantity(), c.getUnitPrice(), c.getAmount(),
-                c.getChargedAt(), userDirectory.names(List.of(u.userId())).get(u.userId()), false, null, false);
+                c.getContractDiscount(), c.getPayerAmount(), c.getPatientAmount(), c.getChargedAt(),
+                userDirectory.names(List.of(u.userId())).get(u.userId()), false, null, false);
     }
 
     @Transactional
@@ -356,7 +389,8 @@ public class BillingService {
                 : value.compareTo(props.autoApproveDiscountAmount()) <= 0;
         AccountDiscount d = discounts.save(new AccountDiscount(u.hospitalId(), a.getId(), kind, value, reason.strip(), finance || small, u.userId()));
         audit.record(u.hospitalId(), u.userId(), "DISCOUNT_" + d.getStatus(), "admission", admissionId.toString(), ip);
-        return discountView(d, totalsNow(a).gross(), userDirectory.names(List.of(u.userId())), null);
+        Totals t = totalsNow(a);
+        return discountView(d, Money.of(t.net().add(t.discount())), userDirectory.names(List.of(u.userId())), null);
     }
 
     @Transactional
@@ -405,14 +439,10 @@ public class BillingService {
             if (p.getType() == PaymentType.REFUND) refunded = refunded.add(p.getAmount());
             else received = received.add(p.getAmount());
         }
-        List<PaymentView> views2 = list.stream().map(p -> {
+        List<PaymentView> rows = list.stream().map(p -> {
             AdmissionService.AdmissionView v = views.get(p.getAdmissionId());
             return paymentView(p, names, v == null || v.patient() == null ? null : v.patient().fullName());
         }).toList();
-        return new CashierDay(d, byMethod, Money.of(received), Money.of(refunded), Money.of(received.subtract(refunded)), views2);
-    }
-
-    static Collection<UUID> ids(Collection<Admission> list) {
-        return list.stream().map(Admission::getId).toList();
+        return new CashierDay(d, byMethod, Money.of(received), Money.of(refunded), Money.of(received.subtract(refunded)), rows);
     }
 }

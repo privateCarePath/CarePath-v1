@@ -201,9 +201,9 @@ class AdmissionFlowIT extends IntegrationTestBase {
     }
 
     @Test
-    void contractAdmissionNeedsTheContractName() throws Exception {
+    void contractAdmissionNeedsAContract() throws Exception {
         String p = newPatient(reception, "نادر " + s);
         postJson(reception, "/api/v1/admissions", admitJson(p, bed1).replace("\"CASH\"", "\"CONTRACT\""))
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.fields.contractName").exists());
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.fields.contractId").exists());
     }
 }

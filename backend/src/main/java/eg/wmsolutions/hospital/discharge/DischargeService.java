@@ -50,16 +50,19 @@ public class DischargeService {
     private final OrderService orders;
     private final RoundService rounds;
     private final DischargeOrderRepository dischargeOrders;
+    private final eg.wmsolutions.hospital.pricing.ContractService contracts;
     private final UserDirectory userDirectory;
     private final AuditService audit;
 
     public DischargeService(AdmissionService admissions, BillingService billing, OrderService orders, RoundService rounds,
-                            DischargeOrderRepository dischargeOrders, UserDirectory userDirectory, AuditService audit) {
+                            DischargeOrderRepository dischargeOrders, UserDirectory userDirectory, AuditService audit,
+                            eg.wmsolutions.hospital.pricing.ContractService contracts) {
         this.admissions = admissions;
         this.billing = billing;
         this.orders = orders;
         this.rounds = rounds;
         this.dischargeOrders = dischargeOrders;
+        this.contracts = contracts;
         this.userDirectory = userDirectory;
         this.audit = audit;
     }
@@ -107,14 +110,13 @@ public class DischargeService {
                 pending == 0 ? null : pending + " طلب لسه في المعمل أو الأشعة: كمّلها أو الغيها"));
         boolean pendingDiscount = billing.hasPendingDiscount(a.getId());
         items.add(new Item("PENDING_DISCOUNT", "مفيش خصم مستني اعتماد", !pendingDiscount, true, null));
-        if (a.getPayerType() == PayerType.CASH) {
-            boolean settled = t.balance().compareTo(BigDecimal.ZERO) <= 0;
-            items.add(new Item("BALANCE", "الحساب متسدد", settled, true,
-                    settled ? (t.balance().signum() < 0 ? "فيه " + Money.of(t.balance().negate()) + " ج.م مرتجع للمريض" : null)
-                            : "باقي " + t.balance() + " ج.م"));
-        } else {
-            items.add(new Item("BALANCE", "حساب الجهة المتعاقدة (" + a.getContractName() + ")", true, false,
-                    "المطلوب " + t.net() + " ج.م، بيتحصّل من الجهة"));
+        boolean settled = t.balance().compareTo(BigDecimal.ZERO) <= 0;
+        items.add(new Item("BALANCE", a.getPayerType() == PayerType.CASH ? "الحساب متسدد" : "نصيب المريض متسدد", settled, true,
+                settled ? (t.balance().signum() < 0 ? "فيه " + Money.of(t.balance().negate()) + " ج.م مرتجع للمريض" : null)
+                        : "باقي " + t.balance() + " ج.م"));
+        if (a.getPayerType() == PayerType.CONTRACT) {
+            items.add(new Item("PAYER", "نصيب الجهة المتعاقدة (" + a.getContractName() + ")", true, false,
+                    t.payer() + " ج.م، هيتسجل مطالبة على الجهة"));
         }
         boolean ready = a.getStatus() == AdmissionStatus.ACTIVE && items.stream().allMatch(i -> i.done() || !i.blocking());
         return new Checklist(a.getId().toString(), a.getStatus(), o == null || o.getOrderedAt() == null ? null : view(o), items, ready, t);
@@ -131,6 +133,7 @@ public class DischargeService {
         }
         Instant now = Instant.now();
         billing.freezeBedNights(a, now);
+        contracts.openClaim(a, billing.totalsNow(a).payer());
         rounds.stopAllActive(a.getId(), "خروج المريض", u.userId(), now);
         admissions.discharge(a.getId(), now);
         DischargeOrder o = dischargeOrders.findByHospitalIdAndAdmissionId(u.hospitalId(), a.getId()).orElseThrow(NotFoundException::new);

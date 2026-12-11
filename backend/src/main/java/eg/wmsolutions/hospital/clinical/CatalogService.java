@@ -35,6 +35,7 @@ public class CatalogService {
 
     /** Runs inside the hospital-creation transaction, so a hospital never exists without its catalog. */
     @EventListener
+    @org.springframework.core.annotation.Order(1)
     public void onHospitalCreated(HospitalCreatedEvent event) {
         jdbc.update("insert into services (id, hospital_id, code, name_ar, name_en, category, specimen, active, sort_order, price) "
                 + "select gen_random_uuid(), ?, code, name_ar, name_en, category, specimen, true, sort_order, price from default_services",
