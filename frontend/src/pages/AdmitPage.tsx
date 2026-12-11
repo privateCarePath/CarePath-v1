@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, ApiError, errorText } from '../api/client';
 import type { Admission, AdmissionRequest, Page, Patient, PayerType } from '../api/types';
+import type { Contract } from '../api/pricing';
 import { useAuth } from '../auth/AuthContext';
 import { FreeBedPicker } from '../components/FreeBedPicker';
 import { InpatientList } from '../components/InpatientList';
@@ -35,6 +36,10 @@ function AdmitWizard({ initialBed }: { initialBed: string | null }) {
   const [reason, setReason] = useState('');
   const [payer, setPayer] = useState<PayerType>('CASH');
   const [contract, setContract] = useState('');
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  useEffect(() => {
+    api<Contract[]>('GET', '/api/v1/contracts').then((c) => setContracts(c.filter((x) => x.usableToday))).catch(() => setContracts([]));
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState<Admission | null>(null);
@@ -70,7 +75,7 @@ function AdmitWizard({ initialBed }: { initialBed: string | null }) {
     try {
       const admission = await api<Admission>('POST', '/api/v1/admissions', {
         patientId: patient!.id, bedId: bed!.id, attendingDoctor: doctor.trim(), reason: reason.trim(), payerType: payer,
-        contractName: payer === 'CONTRACT' ? contract.trim() : null, requestId,
+        contractId: payer === 'CONTRACT' ? contract : null, requestId,
       }, { headers: { 'Idempotency-Key': key.current } });
       setDone(admission);
     } catch (err) {
@@ -164,7 +169,11 @@ function AdmitWizard({ initialBed }: { initialBed: string | null }) {
             {payer === 'CONTRACT' && (
               <>
                 <label htmlFor="contract" className="cp-label">{t('admit.contractName')}</label>
-                <input id="contract" className="cp-input" value={contract} onChange={(e) => setContract(e.target.value)} maxLength={200} />
+                <select id="contract" className="cp-input" value={contract} onChange={(e) => setContract(e.target.value)}>
+                  <option value="" disabled>اختار الجهة</option>
+                  {contracts.map((c) => <option key={c.id} value={c.id}>{c.name} · بتغطي {Number(c.coveragePercent)}%</option>)}
+                </select>
+                {contracts.length === 0 && <p className="cp-muted">مفيش تعاقدات شغالة. الماليات بتضيفها من شاشة التعاقدات.</p>}
               </>
             )}
           </div>

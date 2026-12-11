@@ -14,8 +14,10 @@ export function TotalsBox({ t, compact = false }: { t: Account['totals']; compac
   return (
     <dl className={compact ? 'cp-totals is-compact' : 'cp-totals'}>
       <div><dt>إجمالي الحساب</dt><dd>{money(t.gross)}</dd></div>
-      {Number(t.discount) > 0 && <div><dt>الخصم</dt><dd>− {money(t.discount)}</dd></div>}
-      <div><dt>الصافي</dt><dd>{money(t.net)}</dd></div>
+      {Number(t.contractDiscount) > 0 && <div><dt>خصم التعاقد</dt><dd>− {money(t.contractDiscount)}</dd></div>}
+      {Number(t.payer) > 0 && <div className="is-payer"><dt>على الجهة المتعاقدة</dt><dd>{money(t.payer)}</dd></div>}
+      {Number(t.discount) > 0 && <div><dt>خصم المستشفى</dt><dd>− {money(t.discount)}</dd></div>}
+      <div><dt>{Number(t.payer) > 0 ? 'على المريض' : 'الصافي'}</dt><dd>{money(t.net)}</dd></div>
       <div><dt>المدفوع</dt><dd>{money(t.paid)}</dd></div>
       <div className={due > 0 ? 'is-due' : due < 0 ? 'is-credit' : 'is-settled'}>
         <dt>{due > 0 ? 'الباقي على المريض' : due < 0 ? 'للمريض (مرتجع)' : 'الحساب متسدد'}</dt>
@@ -53,6 +55,7 @@ export function AccountView({ admissionId, reloadKey = 0 }: { admissionId: strin
   }
 
   if (!account) return error ? <p className="cp-alert" role="alert">{error}</p> : <p role="status">جاري التحميل…</p>;
+  const split = account.payerType === 'CONTRACT';
   return (
     <div className="cp-stack">
       <div className="cp-account-head">
@@ -74,7 +77,8 @@ export function AccountView({ admissionId, reloadKey = 0 }: { admissionId: strin
           <section key={k} aria-label={KIND_AR[k]}>
             <h3 className="cp-h3">{KIND_AR[k]}</h3>
             <table className="cp-table">
-              <thead><tr><th scope="col">البند</th><th scope="col">العدد</th><th scope="col">السعر</th><th scope="col">القيمة</th><th scope="col"><span className="cp-sr">إجراء</span></th></tr></thead>
+              <thead><tr><th scope="col">البند</th><th scope="col">العدد</th><th scope="col">السعر</th><th scope="col">القيمة</th>
+                {split && <><th scope="col">على الجهة</th><th scope="col">على المريض</th></>}<th scope="col"><span className="cp-sr">إجراء</span></th></tr></thead>
               <tbody>
                 {rows.map((c, i) => (
                   <tr key={c.id ?? 'est' + i} className={c.voided ? 'is-voided' : undefined}>
@@ -83,7 +87,8 @@ export function AccountView({ admissionId, reloadKey = 0 }: { admissionId: strin
                       {c.chargedBy && <span className="cp-muted"> · {c.chargedBy}</span>}</td>
                     <td>{c.quantity}{k === 'BED_DAY' ? ' ليلة' : ''}</td>
                     <td>{money(c.unitPrice)}</td>
-                    <td><strong>{money(c.amount)}</strong></td>
+                    <td><strong>{money(c.amount)}</strong>{Number(c.contractDiscount) > 0 && <span className="cp-muted"> (− {money(c.contractDiscount)})</span>}</td>
+                    {split && <><td>{money(c.payerAmount)}</td><td>{money(c.patientAmount)}</td></>}
                     <td>{canVoid && c.id && !c.voided && c.kind !== 'BED_DAY' && <button type="button" className="cp-link" onClick={() => void voidCharge(c)}>إلغاء</button>}</td>
                   </tr>
                 ))}

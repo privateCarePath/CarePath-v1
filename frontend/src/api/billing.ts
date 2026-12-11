@@ -8,7 +8,8 @@ export type DiscountStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type DischargeType = 'HOME' | 'TRANSFER_OUT' | 'AGAINST_ADVICE' | 'DECEASED';
 
 export interface Charge {
-  id: string | null; kind: ChargeKind; description: string; quantity: number; unitPrice: number; amount: number; chargedAt: string | null;
+  id: string | null; kind: ChargeKind; description: string; quantity: number; unitPrice: number; amount: number;
+  contractDiscount: number; payerAmount: number; patientAmount: number; chargedAt: string | null;
   chargedBy: string | null; voided: boolean; voidReason: string | null; estimated: boolean;
 }
 export interface Discount {
@@ -19,7 +20,7 @@ export interface Payment {
   id: string; receiptNo: string; type: PaymentType; method: PaymentMethod; amount: number; reference: string | null; note: string | null;
   receivedBy: string | null; receivedAt: string; voided: boolean; voidReason: string | null; admissionId: string; patientName: string | null;
 }
-export interface Totals { gross: number; discount: number; net: number; paid: number; balance: number }
+export interface Totals { gross: number; contractDiscount: number; payer: number; discount: number; net: number; paid: number; balance: number }
 export interface Account {
   admissionId: string; admissionNo: string; patient: Patient | null; bedCode: string | null; wardName: string | null; payerType: PayerType;
   contractName: string | null; status: 'ACTIVE' | 'DISCHARGED' | 'CANCELLED'; admittedAt: string; endedAt: string | null;
@@ -27,6 +28,7 @@ export interface Account {
 }
 export interface AccountRow {
   admissionId: string; admissionNo: string; patientName: string | null; patientMrn: string | null; bedCode: string | null; payerType: PayerType;
+  contractName: string | null;
   status: 'ACTIVE' | 'DISCHARGED' | 'CANCELLED'; admittedAt: string; totals: Totals; pendingDiscount: boolean;
 }
 export interface CashierDay { date: string; byMethod: Partial<Record<PaymentMethod, number>>; received: number; refunded: number; net: number; payments: Payment[] }

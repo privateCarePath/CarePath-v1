@@ -22,6 +22,7 @@ export function InvoicePrintPage() {
   }, [id]);
   if (!me || !account) return <p className="cp-page" role="status">جاري التحميل…</p>;
   const order = checklist?.order;
+  const split = account.payerType === 'CONTRACT';
   return (
     <article className="cp-invoice">
       <div className="cp-actions cp-noprint"><button type="button" className="cp-btn" onClick={() => window.print()}>طباعة / حفظ PDF</button></div>
@@ -38,15 +39,17 @@ export function InvoicePrintPage() {
         <p>دخل {formatDateTime(account.admittedAt)}{account.endedAt ? ' · خرج ' + formatDateTime(account.endedAt) : ''} · {account.payerType === 'CASH' ? 'نقدي' : 'جهة متعاقدة: ' + account.contractName}</p>
       </section>
       <table className="cp-table">
-        <thead><tr><th scope="col">البند</th><th scope="col">العدد</th><th scope="col">السعر</th><th scope="col">القيمة</th></tr></thead>
+        <thead><tr><th scope="col">البند</th><th scope="col">العدد</th><th scope="col">السعر</th><th scope="col">القيمة</th>
+          {split && <><th scope="col">على الجهة</th><th scope="col">على المريض</th></>}</tr></thead>
         {KINDS.map((k) => {
           const rows = account.charges.filter((c) => c.kind === k && !c.voided);
           if (rows.length === 0) return null;
           return (
             <tbody key={k}>
-              <tr className="cp-invoice-group"><th colSpan={4} scope="rowgroup">{KIND_AR[k]}</th></tr>
+              <tr className="cp-invoice-group"><th colSpan={split ? 6 : 4} scope="rowgroup">{KIND_AR[k]}</th></tr>
               {rows.map((c, i) => (
-                <tr key={(c.id ?? 'e') + i}><td>{c.description}</td><td>{c.quantity}</td><td>{money(c.unitPrice)}</td><td>{money(c.amount)}</td></tr>
+                <tr key={(c.id ?? 'e') + i}><td>{c.description}</td><td>{c.quantity}</td><td>{money(c.unitPrice)}</td><td>{money(c.amount)}</td>
+                  {split && <><td>{money(c.payerAmount)}</td><td>{money(c.patientAmount)}</td></>}</tr>
               ))}
             </tbody>
           );

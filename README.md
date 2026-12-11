@@ -1,4 +1,4 @@
-# CarePath Hospital (M0–M4: foundation, admissions, rounds/orders/results, nursing, billing and discharge)
+# CarePath Hospital (M0–M5: foundation, admissions, rounds/orders/results, nursing, billing and discharge, price lists and contracts)
 
 The inpatient edition of CarePath: sign-in, departments, a per-screen permission matrix, the app shell
 and the first real screen (bed board). Built as a modular monolith so later milestones (admissions,
@@ -37,7 +37,7 @@ cd frontend && npm test && npm run build
 `AdmissionFlowIT` covers: admit → bed occupied and shown on the board, one bed one patient, one patient one bed,
 same `Idempotency-Key` → same admission, transfer → old bed to cleaning with history, occupied bed can't be freed by
 hand, cancel within 24 h, nurse can view but not admit, clinic request reaches reception and closes on admission,
-another hospital's patient → 404, contract admission needs the contract name.
+another hospital's patient → 404, contract admission needs a contract.
 
 `SecurityFlowIT` covers: anonymous → 401, generic login error, CSRF required, `/me` returns only the
 department's permissions, nurse → 403 on users, another hospital's bed → 404, refresh-token reuse
@@ -136,15 +136,35 @@ Lines are voided with a reason, never edited. Refunds need finance and cannot ex
 to 10% or 500 EGP are approved at once (`carepath.billing.*`), larger ones wait for finance. Completing a discharge
 freezes the bed nights, stops every active medicine, sends the bed to cleaning and closes the admission.
 
-Prices are placeholders: each test has a cash price and each bed class a nightly rate (FIRST 1,500, SECOND 800,
-ICU 4,000, SUITE 3,000 EGP) until M5 brings price lists and contracts. Contract patients are not asked to settle
-at discharge; their share is collected from the payer in M5.
+The starting prices are placeholders (FIRST 1,500, SECOND 800, ICU 4,000, SUITE 3,000 EGP a night, and a price per
+test); since M5 they live in the hospital's cash price list, where finance changes them.
 
 `BillingFlowIT` covers bed nights, order charges, manual items, idempotent deposits, refund limits, discount
 approval, the full discharge checklist and completion, and who may see a bill.
 
+## M5: price lists, contracts, payer / patient split, claims (done)
+
+| Screen | Who | What it does | API |
+|---|---|---|---|
+| قوائم الأسعار | finance (edit and approve) | Each list has numbered versions. A change is a new version from a date (today or later); it applies only after approval and never to items already charged. Items left out of a new version keep their price. Each hospital starts with a cash list built from the default prices | `GET/POST /api/v1/price-lists`, `GET /api/v1/price-lists/{id}?version=`, `POST /api/v1/price-lists/{id}/versions`, `POST /api/v1/price-list-versions/{id}/approve\|reject` |
+| التعاقدات | finance; reception reads the list when admitting | Insurer / company / syndicate: price list, coverage %, contract discount %, optional cap per admission, validity dates, excluded items the patient pays in full. Claims tab: what each payer owes per discharged patient, and recording what arrived (cheque or transfer number, short payments shown) | `GET/POST/PUT /api/v1/contracts`, `GET /api/v1/claims`, `POST /api/v1/claims/{id}/settle` |
+| دخول مريض | reception | A contract admission picks a contract that is active and valid today (no free text) | `POST /api/v1/admissions` with `contractId` |
+| طلب تحاليل وأشعة | doctor | Shows what the selected tests will cost the patient and the payer before sending | `POST /api/v1/pricing/quote` |
+
+How a line is split: price from the admission's list at that moment (falling back to the cash list) → contract
+discount → the payer covers its % of the rest → the patient pays the remainder. Excluded items, and manual items
+marked "patient only", are the patient's in full. Each line stores its split, so changing a contract later doesn't
+rewrite old bills. If the payer's total passes the cap, the excess moves to the patient. Hospital discounts reduce
+the patient's share. At discharge the patient's share must be settled (cash and contract alike), and the payer's
+share becomes a claim.
+
+`PricingFlowIT` covers the opening cash list, who may see and change prices, no back-dated versions, an approved
+change applying only to new charges, the split with an exclusion and the order estimate, the cap, discharge
+blocked until the patient's share is paid, the claim and its settlement, and admission needing a usable contract.
+`TermsTest` checks the arithmetic, including rounding that always adds back to the line amount.
+
 ## Milestones
 
 M0 foundation → M1 admissions, beds, transfers (done) → M2 rounds, orders, results (done) → M3 nursing,
-nutrition (done) → M4 patient account, payments, discharge (done) → M5 contracts, price lists → M6 operations,
+nutrition (done) → M4 patient account, payments, discharge (done) → M5 contracts, price lists (done) → M6 operations,
 pharmacy → M7 reports, devices, subscription, data import.

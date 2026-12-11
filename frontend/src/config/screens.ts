@@ -35,7 +35,7 @@ const META: Record<string, { path: string; milestone: string; inMenu?: boolean; 
   ACCOUNT: { path: '/accounts', milestone: 'M4' },
   PAYMENTS: { path: '/payments', milestone: 'M4' },
   CONTRACTS: { path: '/contracts', milestone: 'M5' },
-  PRICE_LISTS: { path: '/price-lists', milestone: 'M5', inMenu: false },
+  PRICE_LISTS: { path: '/price-lists', milestone: 'M5' },
   REPORTS: { path: '/reports', milestone: 'M7' },
   USERS: { path: '/settings/users', milestone: 'M0' },
   SUBSCRIPTION: { path: '/settings/subscription', milestone: 'M7', inMenu: false },

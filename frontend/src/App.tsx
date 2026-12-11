@@ -21,6 +21,8 @@ import { AccountsPage } from './pages/AccountsPage';
 import { PaymentsPage } from './pages/PaymentsPage';
 import { DischargePage } from './pages/DischargePage';
 import { InvoicePrintPage } from './pages/InvoicePrintPage';
+import { PriceListsPage } from './pages/PriceListsPage';
+import { ContractsPage } from './pages/ContractsPage';
 import type { ReactNode } from 'react';
 
 // Screens built so far; the rest show their milestone.
@@ -38,6 +40,8 @@ const BUILT: Record<string, () => ReactNode> = {
   ACCOUNT: () => <AccountsPage />,
   PAYMENTS: () => <PaymentsPage />,
   DISCHARGE: () => <DischargePage />,
+  PRICE_LISTS: () => <PriceListsPage />,
+  CONTRACTS: () => <ContractsPage />,
 };
 import { t } from './i18n/messages';
 

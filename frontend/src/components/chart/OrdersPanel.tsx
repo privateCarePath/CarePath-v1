@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, errorText } from '../../api/client';
 import { CATEGORY_AR, PRIORITY_AR, STATUS_AR, type Order, type OrderPriority, type ServiceCategory, type ServiceItem } from '../../api/clinical';
+import { money } from '../../api/billing';
+import type { Quote } from '../../api/pricing';
 import { formatDateTime, newRequestKey } from '../../utils/format';
 import { ResultTable } from './ResultsPanel';
 
@@ -70,6 +72,15 @@ export function NewOrder({ admissionId, onDone, onCancel }: { admissionId: strin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const key = useRef(newRequestKey());
+  const [quote, setQuote] = useState<Quote | null>(null);
+
+  useEffect(() => {
+    if (picked.length === 0) { setQuote(null); return; }
+    const timer = setTimeout(() => {
+      api<Quote>('POST', '/api/v1/pricing/quote', { admissionId, serviceIds: picked }).then(setQuote).catch(() => setQuote(null));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [admissionId, picked]);
 
   useEffect(() => {
     api<ServiceItem[]>('GET', '/api/v1/catalog/services').then(setCatalog).catch(() => setError('معرفناش نحمّل قايمة التحاليل.'));
@@ -126,7 +137,10 @@ export function NewOrder({ admissionId, onDone, onCancel }: { admissionId: strin
         {catalog && shown.length === 0 && <p className="cp-muted">مفيش نتايج.</p>}
       </div>
       {picked.length > 0 && (
-        <p className="cp-chosen"><span><strong>هتطلب ({picked.length}): </strong>{picked.map((id) => byId.get(id)?.nameAr).join('، ')}</span></p>
+        <p className="cp-chosen"><span><strong>هتطلب ({picked.length}): </strong>{picked.map((id) => byId.get(id)?.nameAr).join('، ')}</span>
+          {quote && <span className="cp-muted">{Number(quote.payerTotal) > 0
+            ? `تقريباً: على المريض ${money(quote.patientTotal)} وعلى ${quote.contractName} ${money(quote.payerTotal)}`
+            : `التكلفة تقريباً ${money(quote.patientTotal)}`}</span>}</p>
       )}
       <fieldset className="cp-fieldset">
         <legend className="cp-label">الأولوية</legend>
