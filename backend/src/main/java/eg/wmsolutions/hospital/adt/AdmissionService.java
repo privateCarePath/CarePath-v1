@@ -224,6 +224,49 @@ public class AdmissionService {
         return out;
     }
 
+    /** For billing: active admissions and those discharged after {@code since}. */
+    @Transactional(readOnly = true)
+    public List<Admission> billable(Instant since) {
+        return admissions.billable(CurrentUser.require().hospitalId(), since);
+    }
+
+    /** For billing: where each patient stayed, as (from, bed class) segments in time order. */
+    @Transactional(readOnly = true)
+    public Map<UUID, List<eg.wmsolutions.hospital.billing.BedNights.Segment>> staySegments(Collection<Admission> list) {
+        if (list.isEmpty()) {
+            return Map.of();
+        }
+        UUID h = list.iterator().next().getHospitalId();
+        List<BedTransfer> moves = transfers.findByHospitalIdAndAdmissionIdInOrderByTransferredAt(h, list.stream().map(Admission::getId).toList());
+        Map<UUID, List<BedTransfer>> byAdmission = moves.stream().collect(Collectors.groupingBy(BedTransfer::getAdmissionId));
+        java.util.Set<UUID> bedIds = new java.util.HashSet<>();
+        list.forEach(a -> bedIds.add(a.getBedId()));
+        moves.forEach(m -> { bedIds.add(m.getFromBedId()); bedIds.add(m.getToBedId()); });
+        Map<UUID, String> cls = beds.findByHospitalIdAndIdIn(h, bedIds).stream().collect(Collectors.toMap(Bed::getId, Bed::getBedClass));
+        Map<UUID, List<eg.wmsolutions.hospital.billing.BedNights.Segment>> out = new java.util.HashMap<>();
+        for (Admission a : list) {
+            List<BedTransfer> m = byAdmission.getOrDefault(a.getId(), List.of());
+            List<eg.wmsolutions.hospital.billing.BedNights.Segment> segs = new ArrayList<>();
+            segs.add(new eg.wmsolutions.hospital.billing.BedNights.Segment(a.getAdmittedAt(),
+                    cls.get(m.isEmpty() ? a.getBedId() : m.get(0).getFromBedId())));
+            for (BedTransfer t : m) {
+                segs.add(new eg.wmsolutions.hospital.billing.BedNights.Segment(t.getTransferredAt(), cls.get(t.getToBedId())));
+            }
+            out.put(a.getId(), segs);
+        }
+        return out;
+    }
+
+    /** Close the admission and send the bed to cleaning. Callers check that discharge is allowed. */
+    @Transactional
+    public void discharge(UUID admissionId, Instant now) {
+        CurrentUser u = CurrentUser.require();
+        Admission a = admissions.findByIdAndHospitalId(admissionId, u.hospitalId()).orElseThrow(NotFoundException::new);
+        Bed bed = beds.lockByIdAndHospitalId(a.getBedId(), u.hospitalId()).orElseThrow(NotFoundException::new);
+        bed.setStatus(BedStatus.CLEANING);
+        a.discharge(now);
+    }
+
     /** Patients currently in a ward, by bed. 404 for a ward of another hospital. */
     @Transactional(readOnly = true)
     public List<AdmissionView> activeInWard(UUID wardId) {

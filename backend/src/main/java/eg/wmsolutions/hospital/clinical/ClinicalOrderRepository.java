@@ -13,6 +13,8 @@ public interface ClinicalOrderRepository extends JpaRepository<ClinicalOrder, UU
 
     List<ClinicalOrder> findByHospitalIdAndRequestKey(UUID hospitalId, String requestKey);
 
+    long countByHospitalIdAndAdmissionIdAndStatusIn(UUID hospitalId, UUID admissionId, Collection<OrderStatus> statuses);
+
     List<ClinicalOrder> findByHospitalIdAndAdmissionIdOrderByOrderedAtDesc(UUID hospitalId, UUID admissionId);
 
     Page<ClinicalOrder> findByHospitalIdAndCategoryAndStatusIn(UUID hospitalId, ServiceCategory category,

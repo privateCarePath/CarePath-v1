@@ -47,6 +47,7 @@ public class BedTransfer extends TenantScopedEntity {
         this.transferredBy = transferredBy;
     }
 
+    public UUID getAdmissionId() { return admissionId; }
     public UUID getFromBedId() { return fromBedId; }
     public UUID getToBedId() { return toBedId; }
     public String getReason() { return reason; }

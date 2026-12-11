@@ -40,6 +40,9 @@ management:
       show-details: never
 
 carepath:
+  billing:
+    auto-approve-discount-percent: 10
+    auto-approve-discount-amount: 500
   security:
     jwt-secret: ${CP_JWT_SECRET}
     access-token-ttl: 15m

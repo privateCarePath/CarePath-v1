@@ -92,6 +92,16 @@ public class RoundService {
         return views(List.of(p)).get(0);
     }
 
+    /** At discharge: every active medicine stops, with the reason recorded. */
+    @Transactional
+    public void stopAllActive(UUID admissionId, String reason, UUID by, Instant now) {
+        for (Prescription p : prescriptions.findByHospitalIdAndAdmissionIdIn(CurrentUser.require().hospitalId(), List.of(admissionId))) {
+            if (p.getStatus() == PrescriptionStatus.ACTIVE) {
+                p.stop(by, now, reason);
+            }
+        }
+    }
+
     /** For nursing: all prescriptions (active and stopped) of these admissions. */
     @Transactional(readOnly = true)
     public List<Prescription> forAdmissions(java.util.Collection<UUID> admissionIds) {

@@ -93,6 +93,11 @@ public class Admission extends TenantScopedEntity {
         this.bedId = newBedId;
     }
 
+    public void discharge(Instant now) {
+        this.status = AdmissionStatus.DISCHARGED;
+        this.endedAt = now;
+    }
+
     public void cancel(String reason, Instant now) {
         this.status = AdmissionStatus.CANCELLED;
         this.cancelReason = reason;
@@ -108,6 +113,8 @@ public class Admission extends TenantScopedEntity {
     public PayerType getPayerType() { return payerType; }
     public String getContractName() { return contractName; }
     public AdmissionStatus getStatus() { return status; }
+    public PayerType getPayerType() { return payerType; }
+    public String getContractName() { return contractName; }
     public Instant getAdmittedAt() { return admittedAt; }
     public Instant getEndedAt() { return endedAt; }
 }

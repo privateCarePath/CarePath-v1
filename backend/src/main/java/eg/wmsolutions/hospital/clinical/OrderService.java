@@ -28,6 +28,7 @@ import java.util.stream.Stream;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,10 +62,11 @@ public class OrderService {
     private final UserDirectory userDirectory;
     private final PermissionService permissions;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
 
     public OrderService(ClinicalOrderRepository orders, OrderResultRepository results, ServiceItemRepository services,
                         ServiceParameterRepository parameters, AdmissionService admissions, UserDirectory userDirectory,
-                        PermissionService permissions, AuditService audit) {
+                        PermissionService permissions, AuditService audit, ApplicationEventPublisher events) {
         this.orders = orders;
         this.results = results;
         this.services = services;
@@ -73,6 +75,7 @@ public class OrderService {
         this.userDirectory = userDirectory;
         this.permissions = permissions;
         this.audit = audit;
+        this.events = events;
     }
 
     /** Several tests in one go. The same Idempotency-Key returns the first batch instead of ordering twice. */
@@ -136,6 +139,7 @@ public class OrderService {
         ClinicalOrder o = require(orderId);
         o.collect(u.userId(), Instant.now());
         audit.record(u.hospitalId(), u.userId(), "SAMPLE_RECEIVED", "order", orderId.toString(), ip);
+        events.publishEvent(new OrderPerformedEvent(u.hospitalId(), o.getId(), o.getAdmissionId(), o.getServiceId(), u.userId()));
         return views(List.of(o)).get(0);
     }
 
@@ -195,6 +199,13 @@ public class OrderService {
         List<ClinicalOrder> list = orders.findByHospitalIdAndStatusAndAcknowledgedAtIsNull(h, OrderStatus.FINAL,
                 PageRequest.of(0, 200, Sort.by(Sort.Order.desc("critical"), Sort.Order.desc("approvedAt")))).getContent();
         return views(list);
+    }
+
+    /** Orders still in the lab or radiology for this admission (blocks discharge). */
+    @Transactional(readOnly = true)
+    public long pendingCount(UUID admissionId) {
+        return orders.countByHospitalIdAndAdmissionIdAndStatusIn(CurrentUser.require().hospitalId(), admissionId,
+                List.of(OrderStatus.ORDERED, OrderStatus.COLLECTED, OrderStatus.RESULTED));
     }
 
     static ResultFlag flag(String value, BigDecimal low, BigDecimal high) {

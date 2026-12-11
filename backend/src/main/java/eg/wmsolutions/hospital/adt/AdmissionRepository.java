@@ -20,6 +20,10 @@ public interface AdmissionRepository extends JpaRepository<Admission, UUID> {
 
     Page<Admission> findByHospitalIdAndStatus(UUID hospitalId, AdmissionStatus status, Pageable pageable);
 
+    @Query("select a from Admission a where a.hospitalId = :h and (a.status = eg.wmsolutions.hospital.adt.AdmissionStatus.ACTIVE "
+            + "or (a.status = eg.wmsolutions.hospital.adt.AdmissionStatus.DISCHARGED and a.endedAt > :since)) order by a.admittedAt desc")
+    List<Admission> billable(@Param("h") UUID hospitalId, @Param("since") java.time.Instant since);
+
     @Query("select a from Admission a, Bed b where b.id = a.bedId and a.hospitalId = :h and b.wardId = :w "
             + "and a.status = eg.wmsolutions.hospital.adt.AdmissionStatus.ACTIVE")
     List<Admission> activeInWard(@Param("h") UUID hospitalId, @Param("w") UUID wardId);

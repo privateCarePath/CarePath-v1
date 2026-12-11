@@ -38,6 +38,10 @@ public class ServiceItem extends TenantScopedEntity {
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 
+    /** Cash price in EGP (placeholder until M5 price lists). */
+    @Column(nullable = false, precision = 12, scale = 2)
+    private java.math.BigDecimal price;
+
     protected ServiceItem() {
     }
 
@@ -49,4 +53,5 @@ public class ServiceItem extends TenantScopedEntity {
     public String getSpecimen() { return specimen; }
     public boolean isActive() { return active; }
     public int getSortOrder() { return sortOrder; }
+    public java.math.BigDecimal getPrice() { return price; }
 }

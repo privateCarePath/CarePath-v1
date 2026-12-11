@@ -20,7 +20,7 @@ public class CatalogService {
     }
 
     public record ServiceView(String id, String code, String nameAr, String nameEn, ServiceCategory category, String specimen,
-                              List<ParameterView> parameters) {
+                              BigDecimal price, List<ParameterView> parameters) {
     }
 
     private final ServiceItemRepository services;
@@ -36,13 +36,19 @@ public class CatalogService {
     /** Runs inside the hospital-creation transaction, so a hospital never exists without its catalog. */
     @EventListener
     public void onHospitalCreated(HospitalCreatedEvent event) {
-        jdbc.update("insert into services (id, hospital_id, code, name_ar, name_en, category, specimen, active, sort_order) "
-                + "select gen_random_uuid(), ?, code, name_ar, name_en, category, specimen, true, sort_order from default_services",
+        jdbc.update("insert into services (id, hospital_id, code, name_ar, name_en, category, specimen, active, sort_order, price) "
+                + "select gen_random_uuid(), ?, code, name_ar, name_en, category, specimen, true, sort_order, price from default_services",
                 event.hospitalId());
         jdbc.update("insert into service_parameters (id, hospital_id, service_id, name, unit, ref_low, ref_high, sort_order) "
                 + "select gen_random_uuid(), s.hospital_id, s.id, p.name, p.unit, p.ref_low, p.ref_high, p.sort_order "
                 + "from services s join default_service_parameters p on p.service_code = s.code where s.hospital_id = ?",
                 event.hospitalId());
+    }
+
+    /** For billing: a service of the given order's hospital (no user context needed: called from an event). */
+    @Transactional(readOnly = true)
+    public ServiceItem requireService(UUID id) {
+        return services.findById(id).orElseThrow(eg.wmsolutions.hospital.common.NotFoundException::new);
     }
 
     /** The catalog is small (tens of items), so it is filtered in memory. */
@@ -61,6 +67,6 @@ public class CatalogService {
                         p -> new ParameterView(p.getId().toString(), p.getName(), p.getUnit(), p.getRefLow(), p.getRefHigh()),
                         Collectors.toList())));
         return found.stream().map(s -> new ServiceView(s.getId().toString(), s.getCode(), s.getNameAr(), s.getNameEn(), s.getCategory(),
-                s.getSpecimen(), params.getOrDefault(s.getId(), List.of()))).toList();
+                s.getSpecimen(), s.getPrice(), params.getOrDefault(s.getId(), List.of()))).toList();
     }
 }
