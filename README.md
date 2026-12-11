@@ -1,4 +1,4 @@
-# CarePath Hospital (M0 foundation, M1 admissions, M2 rounds/orders/results, M3 nursing)
+# CarePath Hospital (M0–M4: foundation, admissions, rounds/orders/results, nursing, billing and discharge)
 
 The inpatient edition of CarePath: sign-in, departments, a per-screen permission matrix, the app shell
 and the first real screen (bed board). Built as a modular monolith so later milestones (admissions,
@@ -121,8 +121,30 @@ hour. A fasting (NPO) patient cannot be served a meal. The vital-sign flags use 
 `NursingFlowIT` covers giving and correcting doses, skip reasons, invalid and too-early times, PRN doses, who may
 record what, vital-sign flags and limits, fluid balance, diet and NPO meals, nursing notes and tenant isolation.
 
+## M4: patient account, payments, discharge (done)
+
+| Screen | Who | What it does | API |
+|---|---|---|---|
+| حساب المريض | reception and finance view, finance adds items | Bill grouped by stay / tests / other items, discounts, payments, totals; printable invoice | `GET /api/v1/accounts`, `GET /api/v1/admissions/{id}/account`, `POST /api/v1/admissions/{id}/charges`, `POST /api/v1/charges/{id}/void` |
+| الماليات | reception and finance take money, finance approves | Deposit / payment (+ `Idempotency-Key`, receipt number), refund, discount requests and the approval queue, today's cash by method | `POST /api/v1/admissions/{id}/payments`, `POST /api/v1/payments/{id}/void`, `POST /api/v1/admissions/{id}/discounts`, `GET /api/v1/discounts/pending`, `POST /api/v1/discounts/{id}/approve`, `GET /api/v1/cashier/day` |
+| خروج مريض | doctor writes the order, reception completes | Checklist (doctor's order, no tests in progress, no discount waiting, cash bill settled), discharge order form, completion, printable discharge summary | `GET /api/v1/discharges`, `GET /api/v1/admissions/{id}/discharge-checklist`, `POST /api/v1/admissions/{id}/discharge-order`, `POST /api/v1/admissions/{id}/discharge` |
+
+Billing rules: bed nights follow the hotel rule (one night per change of Cairo date, at least one, each night at the
+class of the bed held at midnight) and are computed while the patient is inside, then written down at discharge.
+A test is charged once, when its sample (or the patient) reaches the lab or radiology, at the price of that moment.
+Lines are voided with a reason, never edited. Refunds need finance and cannot exceed the overpayment. Discounts up
+to 10% or 500 EGP are approved at once (`carepath.billing.*`), larger ones wait for finance. Completing a discharge
+freezes the bed nights, stops every active medicine, sends the bed to cleaning and closes the admission.
+
+Prices are placeholders: each test has a cash price and each bed class a nightly rate (FIRST 1,500, SECOND 800,
+ICU 4,000, SUITE 3,000 EGP) until M5 brings price lists and contracts. Contract patients are not asked to settle
+at discharge; their share is collected from the payer in M5.
+
+`BillingFlowIT` covers bed nights, order charges, manual items, idempotent deposits, refund limits, discount
+approval, the full discharge checklist and completion, and who may see a bill.
+
 ## Milestones
 
 M0 foundation → M1 admissions, beds, transfers (done) → M2 rounds, orders, results (done) → M3 nursing,
-nutrition (done) → M4 patient account, payments, discharge → M5 contracts, price lists → M6 operations,
+nutrition (done) → M4 patient account, payments, discharge (done) → M5 contracts, price lists → M6 operations,
 pharmacy → M7 reports, devices, subscription, data import.

@@ -160,7 +160,8 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 
 /* M4 */
 .cp-account-head { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-start; justify-content: space-between; }
-.cp-totals { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; flex: 1 1 520px; }
+.cp-totals { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; align-content: start; }
+.cp-account-head .cp-totals { flex: 1 1 520px; }
 .cp-totals > div { padding: 10px 14px; background: var(--color-surface); border-radius: var(--radius); }
 .cp-totals dt { font-size: 13px; color: var(--color-muted); }
 .cp-totals dd { margin: 2px 0 0; font-size: 18px; font-weight: 700; }

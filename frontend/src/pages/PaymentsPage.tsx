@@ -69,7 +69,9 @@ function Cashier({ admissionId, canTake, canApprove, onChange }: { admissionId: 
 
 export function PaymentForm({ account, canRefund, onDone }: { account: Account; canRefund: boolean; onDone: (p: Payment) => void }) {
   const due = Number(account.totals.balance);
-  const [type, setType] = useState<PaymentType>(due > 0 && account.status === 'ACTIVE' ? 'DEPOSIT' : due > 0 ? 'PAYMENT' : 'REFUND');
+  // First money in while the patient is inside is the deposit; later money settles the bill; a credit is refunded.
+  const firstDeposit = account.status === 'ACTIVE' && account.payments.every((p) => p.voided);
+  const [type, setType] = useState<PaymentType>(due > 0 ? (firstDeposit ? 'DEPOSIT' : 'PAYMENT') : canRefund ? 'REFUND' : 'PAYMENT');
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const [amount, setAmount] = useState(due !== 0 ? Math.abs(due).toFixed(2) : '');
   const [reference, setReference] = useState('');
