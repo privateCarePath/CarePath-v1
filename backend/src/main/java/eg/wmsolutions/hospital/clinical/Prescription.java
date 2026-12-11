@@ -32,7 +32,12 @@ public class Prescription extends TenantScopedEntity {
     @Column(nullable = false, length = 16)
     private DrugRoute route;
 
-    @Column(nullable = false, length = 50)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "frequency_code", nullable = false, length = 8)
+    private FrequencyCode frequencyCode;
+
+    /** Optional free-text timing note (e.g. "بعد الأكل"); the schedule comes from frequencyCode. */
+    @Column(length = 50)
     private String frequency;
 
     @Column(name = "duration_days")
@@ -66,14 +71,15 @@ public class Prescription extends TenantScopedEntity {
     protected Prescription() {
     }
 
-    public Prescription(UUID hospitalId, UUID admissionId, String drugName, String dose, DrugRoute route, String frequency,
-                        Integer durationDays, String instructions, UUID prescribedBy) {
+    public Prescription(UUID hospitalId, UUID admissionId, String drugName, String dose, DrugRoute route, FrequencyCode frequencyCode,
+                        String frequency, Integer durationDays, String instructions, UUID prescribedBy) {
         this.id = UUID.randomUUID();
         this.hospitalId = hospitalId;
         this.admissionId = admissionId;
         this.drugName = drugName;
         this.dose = dose;
         this.route = route;
+        this.frequencyCode = frequencyCode;
         this.frequency = frequency;
         this.durationDays = durationDays;
         this.instructions = instructions;
@@ -97,6 +103,7 @@ public class Prescription extends TenantScopedEntity {
     public String getDrugName() { return drugName; }
     public String getDose() { return dose; }
     public DrugRoute getRoute() { return route; }
+    public FrequencyCode getFrequencyCode() { return frequencyCode; }
     public String getFrequency() { return frequency; }
     public Integer getDurationDays() { return durationDays; }
     public String getInstructions() { return instructions; }

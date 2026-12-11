@@ -23,12 +23,14 @@ public class RoundService {
     public record NoteView(String id, String note, String plan, String author, Instant createdAt) {
     }
 
-    public record PrescriptionView(String id, String drugName, String dose, DrugRoute route, String frequency, Integer durationDays,
+    public record PrescriptionView(String id, String drugName, String dose, DrugRoute route, FrequencyCode frequencyCode, String frequency,
+                                   Integer durationDays,
                                    String instructions, PrescriptionStatus status, String prescribedBy, Instant prescribedAt,
                                    String stoppedBy, Instant stoppedAt, String stopReason) {
     }
 
-    public record NewPrescription(String drugName, String dose, DrugRoute route, String frequency, Integer durationDays, String instructions) {
+    public record NewPrescription(String drugName, String dose, DrugRoute route, FrequencyCode frequencyCode, String frequency,
+                                  Integer durationDays, String instructions) {
     }
 
     private final RoundNoteRepository notes;
@@ -76,7 +78,7 @@ public class RoundService {
         CurrentUser u = CurrentUser.require();
         Admission a = admissions.requireActive(admissionId);
         Prescription saved = prescriptions.save(new Prescription(u.hospitalId(), a.getId(), p.drugName().strip(), Text.latinDigits(p.dose().strip()),
-                p.route(), p.frequency().strip(), p.durationDays(), Text.clean(p.instructions()), u.userId()));
+                p.route(), p.frequencyCode(), Text.clean(p.frequency()), p.durationDays(), Text.clean(p.instructions()), u.userId()));
         audit.record(u.hospitalId(), u.userId(), "PRESCRIBED", "prescription", saved.getId().toString(), ip);
         return views(List.of(saved)).get(0);
     }
@@ -90,10 +92,24 @@ public class RoundService {
         return views(List.of(p)).get(0);
     }
 
+    /** For nursing: all prescriptions (active and stopped) of these admissions. */
+    @Transactional(readOnly = true)
+    public List<Prescription> forAdmissions(java.util.Collection<UUID> admissionIds) {
+        if (admissionIds.isEmpty()) {
+            return List.of();
+        }
+        return prescriptions.findByHospitalIdAndAdmissionIdIn(CurrentUser.require().hospitalId(), admissionIds);
+    }
+
+    @Transactional(readOnly = true)
+    public Prescription requirePrescription(UUID id) {
+        return prescriptions.findByIdAndHospitalId(id, CurrentUser.require().hospitalId()).orElseThrow(NotFoundException::new);
+    }
+
     private List<PrescriptionView> views(List<Prescription> list) {
         Map<UUID, String> names = userDirectory.names(list.stream().flatMap(p -> Stream.of(p.getPrescribedBy(), p.getStoppedBy()))
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
-        return list.stream().map(p -> new PrescriptionView(p.getId().toString(), p.getDrugName(), p.getDose(), p.getRoute(), p.getFrequency(),
+        return list.stream().map(p -> new PrescriptionView(p.getId().toString(), p.getDrugName(), p.getDose(), p.getRoute(), p.getFrequencyCode(), p.getFrequency(),
                 p.getDurationDays(), p.getInstructions(), p.getStatus(), names.get(p.getPrescribedBy()), p.getPrescribedAt(),
                 names.get(p.getStoppedBy()), p.getStoppedAt(), p.getStopReason())).toList();
     }

@@ -2,6 +2,7 @@ package eg.wmsolutions.hospital.clinical.web;
 
 import eg.wmsolutions.hospital.clinical.CatalogService;
 import eg.wmsolutions.hospital.clinical.DrugRoute;
+import eg.wmsolutions.hospital.clinical.FrequencyCode;
 import eg.wmsolutions.hospital.clinical.OrderPriority;
 import eg.wmsolutions.hospital.clinical.OrderService;
 import eg.wmsolutions.hospital.clinical.OrderStatus;
@@ -51,7 +52,7 @@ public class ClinicalController {
     }
 
     public record Prescribe(@NotBlank @Size(max = 200) String drugName, @NotBlank @Size(max = 50) String dose, @NotNull DrugRoute route,
-                            @NotBlank @Size(max = 50) String frequency, @Min(1) @Max(90) Integer durationDays,
+                            @NotNull FrequencyCode frequencyCode, @Size(max = 50) String frequency, @Min(1) @Max(90) Integer durationDays,
                             @Size(max = 500) String instructions) {
     }
 
@@ -167,7 +168,7 @@ public class ClinicalController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@perm.can(authentication, 'ROUND', 'EDIT')")
     public RoundService.PrescriptionView prescribe(@PathVariable UUID id, @Valid @RequestBody Prescribe body, HttpServletRequest req) {
-        return rounds.prescribe(id, new RoundService.NewPrescription(body.drugName(), body.dose(), body.route(), body.frequency(),
+        return rounds.prescribe(id, new RoundService.NewPrescription(body.drugName(), body.dose(), body.route(), body.frequencyCode(), body.frequency(),
                 body.durationDays(), body.instructions()), req.getRemoteAddr());
     }
 

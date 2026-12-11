@@ -224,6 +224,16 @@ public class AdmissionService {
         return out;
     }
 
+    /** Patients currently in a ward, by bed. 404 for a ward of another hospital. */
+    @Transactional(readOnly = true)
+    public List<AdmissionView> activeInWard(UUID wardId) {
+        UUID h = CurrentUser.require().hospitalId();
+        if (wards.findByHospitalIdAndIdIn(h, List.of(wardId)).isEmpty()) {
+            throw new NotFoundException();
+        }
+        return views(admissions.activeInWard(h, wardId));
+    }
+
     /** Builds views for many admissions with three queries in total, whatever the list size. */
     private List<AdmissionView> views(List<Admission> list) {
         if (list.isEmpty()) {

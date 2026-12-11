@@ -212,7 +212,7 @@ class ClinicalFlowIT extends IntegrationTestBase {
         postJson(nurse, "/api/v1/admissions/" + admission + "/rounds", "{\"note\":\"x\"}").andExpect(status().isForbidden());
 
         String rx = JsonPath.read(body(postJson(doctor, "/api/v1/admissions/" + admission + "/prescriptions",
-                "{\"drugName\":\"Ceftriaxone\",\"dose\":\"١ جم\",\"route\":\"IV\",\"frequency\":\"كل 12 ساعة\",\"durationDays\":5}")
+                "{\"drugName\":\"Ceftriaxone\",\"dose\":\"١ جم\",\"route\":\"IV\",\"frequencyCode\":\"Q12H\",\"durationDays\":5}")
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.dose").value("1 جم"))), "$.id");
         postJson(doctor, "/api/v1/prescriptions/" + rx + "/stop", "{\"reason\":\"خلص الكورس\"}").andExpect(jsonPath("$.status").value("STOPPED"));
         postJson(doctor, "/api/v1/prescriptions/" + rx + "/stop", "{\"reason\":\"تاني\"}").andExpect(status().isConflict());

@@ -28,7 +28,7 @@ public class BedBoardController {
     }
 
     @GetMapping("/wards")
-    @PreAuthorize("@perm.can(authentication, 'BEDS', 'VIEW')")
+    @PreAuthorize("@perm.can(authentication, 'BEDS', 'VIEW') or @perm.can(authentication, 'NURSING', 'VIEW') or @perm.can(authentication, 'NUTRITION', 'VIEW')")
     public List<BedBoardService.WardView> wards() {
         return service.board();
     }
