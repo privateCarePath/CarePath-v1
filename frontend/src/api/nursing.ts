@@ -39,8 +39,8 @@ export const DOSE_STATE_AR: Record<DoseState, string> = {
 };
 export const SKIP_REASONS = ['المريض رفض', 'المريض صايم', 'الدوا مش موجود', 'المريض مش في السرير (أشعة / عمليات)', 'أمر الطبيب'];
 export const DIET_AR: Record<DietType, string> = {
-  REGULAR: 'عادي', SOFT: 'طري', LIQUID: 'سوائل', CLEAR_LIQUID: 'سوائل شفافة', DIABETIC: 'سكر', LOW_SALT: 'قليل الملح',
-  RENAL: 'كلى', LOW_FAT: 'قليل الدهون', TUBE_FEEDING: 'تغذية بالأنبوب', NPO: 'صايم (NPO)',
+  REGULAR: 'عادي', SOFT: 'طري', LIQUID: 'سوائل', CLEAR_LIQUID: 'سوائل شفافة', DIABETIC: 'سكري', LOW_SALT: 'قليل الملح',
+  RENAL: 'مرضى الكلى', LOW_FAT: 'قليل الدهون', TUBE_FEEDING: 'تغذية بالأنبوب', NPO: 'صايم (NPO)',
 };
 export const MEAL_AR: Record<Meal, string> = { BREAKFAST: 'الفطار', LUNCH: 'الغدا', DINNER: 'العشا' };
 export const FLUID_KIND_AR: Record<FluidKind, string> = {

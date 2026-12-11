@@ -51,7 +51,7 @@ export function NursingShiftPage() {
       {mar && (
         <div className="cp-shiftbar">
           <button type="button" className="cp-link" onClick={() => shiftStep(-1)}>→ الوردية اللي فاتت</button>
-          <strong>{mar.window.shift === 'DAY' ? 'وردية النهار' : 'وردية الليل'} · {mar.window.date} · {formatTime(mar.window.from)} – {formatTime(mar.window.to)}</strong>
+          <strong>{mar.window.shift === 'DAY' ? 'وردية النهار' : 'وردية الليل'} · <bdi dir="ltr">{mar.window.date}</bdi> · {formatTime(mar.window.from)} – {formatTime(mar.window.to)}</strong>
           <button type="button" className="cp-link" onClick={() => shiftStep(1)}>الوردية الجاية ←</button>
           {pick && <button type="button" className="cp-link" onClick={() => setPick(null)}>الوردية الحالية</button>}
         </div>

@@ -42,7 +42,7 @@ export function FluidsPanel({ admissionId, canWrite }: { admissionId: string; ca
           <li className="cp-count"><strong>{day.intakeMl}</strong> مل داخل</li>
           <li className="cp-count"><strong>{day.outputMl}</strong> مل خارج</li>
           <li className={'cp-count' + (day.balanceMl < 0 ? ' is-overdue' : ' is-free')}><strong dir="ltr">{day.balanceMl > 0 ? '+' : ''}{day.balanceMl}</strong> مل الميزان</li>
-          <li className="cp-count cp-muted">يوم {day.date} من 8 الصبح لـ 8 الصبح</li>
+          <li className="cp-count cp-muted">يوم <bdi dir="ltr">{day.date}</bdi> من 8 الصبح لـ 8 الصبح</li>
         </ul>
       )}
       {canWrite && (

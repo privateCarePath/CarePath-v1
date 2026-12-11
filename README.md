@@ -1,4 +1,4 @@
-# CarePath Hospital (M0 foundation, M1 admissions, M2 rounds/orders/results)
+# CarePath Hospital (M0 foundation, M1 admissions, M2 rounds/orders/results, M3 nursing)
 
 The inpatient edition of CarePath: sign-in, departments, a per-screen permission matrix, the app shell
 and the first real screen (bed board). Built as a modular monolith so later milestones (admissions,
@@ -104,8 +104,25 @@ Flyway V5); the adult reference ranges in it are general values that each hospit
 `ClinicalFlowIT` covers the full order → sample → result → approve → acknowledge cycle, who may do each step,
 cancel rules, locked approved results, idempotent ordering, notes and prescriptions, and tenant isolation.
 
+## M3: nursing and nutrition (done)
+
+| Screen | Who | What it does | API |
+|---|---|---|---|
+| وردية التمريض | nurses record, doctors view | Ward and shift (DAY 08-20, NIGHT 20-08 Cairo); each patient's doses as overdue / due / upcoming / given / not given; give, not-give with a preset reason, undo own record within an hour; as-needed (PRN) doses | `GET /api/v1/wards/{id}/mar?date=&shift=`, `POST /api/v1/prescriptions/{id}/doses`, `POST /api/v1/doses/{id}/void` |
+| تسجيل التمريض | nurses and reception record, doctors view | Vital signs (plausibility limits, adult LOW/HIGH flags), fluid intake/output with the 08-08 balance, nursing notes | `GET/POST /api/v1/admissions/{id}/vitals`, `/fluids`, `/nursing-notes` |
+| التغذية | doctors and nurses edit, admin views | Ward meal sheet: each patient's diet, breakfast / lunch / dinner delivered or refused; counts per diet for the kitchen | `GET /api/v1/wards/{id}/meals`, `GET/POST /api/v1/admissions/{id}/diet`, `POST /api/v1/admissions/{id}/meals` |
+
+How doses are scheduled: prescriptions now carry a fixed frequency (once, every 4/6/8/12/24 hours, or as needed).
+The first dose is due at the hour the drug was prescribed, then every N hours until the course ends or the drug is
+stopped. Dose times are computed, never stored; only what the nurse records is stored. A dose can be recorded from
+one hour before its time, once; a mistaken record is voided (kept, marked VOIDED) only by the same nurse within an
+hour. A fasting (NPO) patient cannot be served a meal. The vital-sign flags use general adult thresholds.
+
+`NursingFlowIT` covers giving and correcting doses, skip reasons, invalid and too-early times, PRN doses, who may
+record what, vital-sign flags and limits, fluid balance, diet and NPO meals, nursing notes and tenant isolation.
+
 ## Milestones
 
 M0 foundation → M1 admissions, beds, transfers (done) → M2 rounds, orders, results (done) → M3 nursing,
-nutrition → M4 patient account, payments, discharge → M5 contracts, price lists → M6 operations,
+nutrition (done) → M4 patient account, payments, discharge → M5 contracts, price lists → M6 operations,
 pharmacy → M7 reports, devices, subscription, data import.
