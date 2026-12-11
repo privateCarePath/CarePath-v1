@@ -101,3 +101,12 @@ create table discharge_orders (
     discharged_at   timestamptz,
     version         bigint        not null default 0
 );
+
+-- Any EDIT or APPROVE grant includes VIEW: a department must be able to open the screen it works on.
+-- The seed had two grants without it (reception: PAYMENTS.EDIT, NURSING_ENTRY.EDIT).
+insert into default_permissions (department_code, screen, action)
+select distinct department_code, screen, 'VIEW' from default_permissions where action <> 'VIEW'
+on conflict do nothing;
+insert into department_permissions (hospital_id, department_code, screen, action)
+select distinct hospital_id, department_code, screen, 'VIEW' from department_permissions where action <> 'VIEW'
+on conflict do nothing;

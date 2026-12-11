@@ -159,6 +159,10 @@ class BillingFlowIT extends IntegrationTestBase {
         assertThat(total("balance")).isEqualByComparingTo("0.00");
         mvc.perform(get("/api/v1/cashier/day").cookie(finance))
                 .andExpect(jsonPath("$.received").value(2000.0)).andExpect(jsonPath("$.refunded").value(500.0));
+        // Reception opens the cashier screen (EDIT implies VIEW) and sees only what it took itself.
+        mvc.perform(get("/api/v1/me").cookie(reception)).andExpect(jsonPath("$.permissions.PAYMENTS").value(org.hamcrest.Matchers.hasItem("VIEW")));
+        mvc.perform(get("/api/v1/cashier/day").cookie(reception))
+                .andExpect(jsonPath("$.received").value(2000.0)).andExpect(jsonPath("$.refunded").value(0.0));
     }
 
     @Test

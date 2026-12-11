@@ -38,3 +38,5 @@ Departments: `RECEPTION` (الاستقبال الداخلي), `OUTPATIENT` (ال
 
 
 > `ADMISSION_REQUEST` was added in M1 (Flyway V4). The clinic or a doctor sends the request; reception sees it on the admit screen and completes it there.
+
+> Any EDIT or APPROVE grant includes VIEW (a department can always open the screen it works on). Flyway V7 added the two VIEW grants the first seed missed: reception on PAYMENTS and NURSING_ENTRY.

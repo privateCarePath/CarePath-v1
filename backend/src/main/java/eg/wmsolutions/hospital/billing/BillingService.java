@@ -379,14 +379,19 @@ public class BillingService {
         }).toList();
     }
 
-    /** One cashier day (Cairo date). Without PAYMENTS.VIEW a user sees only the money they handled themselves. */
+    /**
+     * One cashier day (Cairo date). Finance (PAYMENTS.APPROVE) and view-only roles such as admin see every payment;
+     * a cashier who takes payments (PAYMENTS.EDIT without APPROVE) sees only the money they handled themselves.
+     */
     @Transactional(readOnly = true)
     public CashierDay cashierDay(LocalDate date) {
         CurrentUser u = CurrentUser.require();
         LocalDate d = date == null ? LocalDate.now(HospitalClock.ZONE) : date;
         Instant from = d.atStartOfDay(HospitalClock.ZONE).toInstant();
         Instant to = d.plusDays(1).atStartOfDay(HospitalClock.ZONE).toInstant();
-        boolean all = permissions.can(u.hospitalId(), u.department(), Screen.PAYMENTS, Action.VIEW);
+        boolean approve = permissions.can(u.hospitalId(), u.department(), Screen.PAYMENTS, Action.APPROVE);
+        boolean takes = permissions.can(u.hospitalId(), u.department(), Screen.PAYMENTS, Action.EDIT);
+        boolean all = approve || !takes;
         List<Payment> list = payments.findByHospitalIdAndReceivedAtGreaterThanEqualAndReceivedAtLessThanOrderByReceivedAt(u.hospitalId(), from, to)
                 .stream().filter(p -> all || p.getReceivedBy().equals(u.userId())).toList();
         Map<UUID, String> names = userDirectory.names(list.stream().map(Payment::getReceivedBy).collect(Collectors.toSet()));
