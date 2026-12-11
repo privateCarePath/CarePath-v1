@@ -11,6 +11,9 @@ import { ComingSoonPage } from './pages/ComingSoonPage';
 import { AdmitPage } from './pages/AdmitPage';
 import { TransfersPage } from './pages/TransfersPage';
 import { AdmissionRequestPage } from './pages/AdmissionRequestPage';
+import { RoundPage } from './pages/RoundPage';
+import { OrdersPage } from './pages/OrdersPage';
+import { ResultsPage } from './pages/ResultsPage';
 import type { ReactNode } from 'react';
 
 // Screens built so far; the rest show their milestone.
@@ -19,6 +22,9 @@ const BUILT: Record<string, () => ReactNode> = {
   ADT: () => <AdmitPage />,
   TRANSFER: () => <TransfersPage />,
   ADMISSION_REQUEST: () => <AdmissionRequestPage />,
+  ROUND: () => <RoundPage />,
+  ORDERS: () => <OrdersPage />,
+  RESULTS: () => <ResultsPage />,
 };
 import { t } from './i18n/messages';
 

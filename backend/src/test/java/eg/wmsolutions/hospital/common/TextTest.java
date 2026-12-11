@@ -9,6 +9,7 @@ class TextTest {
     void arabicDigitsBecomeLatin() {
         assertThat(Text.latinDigits("٠١٠١٢٣٤٥٦٧٨")).isEqualTo("01012345678");
         assertThat(Text.latinDigits("۱۲۳")).isEqualTo("123");
+        assertThat(Text.latinDigits("٩٫١")).isEqualTo("9.1");
     }
 
     @Test
