@@ -14,6 +14,8 @@ public interface AdmissionRepository extends JpaRepository<Admission, UUID> {
 
     Optional<Admission> findByHospitalIdAndRequestKey(UUID hospitalId, String requestKey);
 
+    List<Admission> findByHospitalIdAndIdIn(UUID hospitalId, java.util.Collection<UUID> ids);
+
     boolean existsByHospitalIdAndPatientIdAndStatus(UUID hospitalId, UUID patientId, AdmissionStatus status);
 
     Page<Admission> findByHospitalIdAndStatus(UUID hospitalId, AdmissionStatus status, Pageable pageable);

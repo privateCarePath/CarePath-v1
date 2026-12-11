@@ -1,0 +1,100 @@
+package eg.wmsolutions.hospital.clinical;
+
+import eg.wmsolutions.hospital.adt.Admission;
+import eg.wmsolutions.hospital.adt.AdmissionService;
+import eg.wmsolutions.hospital.audit.AuditService;
+import eg.wmsolutions.hospital.common.NotFoundException;
+import eg.wmsolutions.hospital.common.Text;
+import eg.wmsolutions.hospital.identity.UserDirectory;
+import eg.wmsolutions.hospital.security.CurrentUser;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Doctor's round: notes and medication orders for an inpatient. */
+@Service
+public class RoundService {
+    public record NoteView(String id, String note, String plan, String author, Instant createdAt) {
+    }
+
+    public record PrescriptionView(String id, String drugName, String dose, DrugRoute route, String frequency, Integer durationDays,
+                                   String instructions, PrescriptionStatus status, String prescribedBy, Instant prescribedAt,
+                                   String stoppedBy, Instant stoppedAt, String stopReason) {
+    }
+
+    public record NewPrescription(String drugName, String dose, DrugRoute route, String frequency, Integer durationDays, String instructions) {
+    }
+
+    private final RoundNoteRepository notes;
+    private final PrescriptionRepository prescriptions;
+    private final AdmissionService admissions;
+    private final UserDirectory userDirectory;
+    private final AuditService audit;
+
+    public RoundService(RoundNoteRepository notes, PrescriptionRepository prescriptions, AdmissionService admissions,
+                        UserDirectory userDirectory, AuditService audit) {
+        this.notes = notes;
+        this.prescriptions = prescriptions;
+        this.admissions = admissions;
+        this.userDirectory = userDirectory;
+        this.audit = audit;
+    }
+
+    @Transactional(readOnly = true)
+    public List<NoteView> notes(UUID admissionId) {
+        UUID h = CurrentUser.require().hospitalId();
+        admissions.require(admissionId);
+        List<RoundNote> list = notes.findByHospitalIdAndAdmissionIdOrderByCreatedAtDesc(h, admissionId);
+        Map<UUID, String> names = userDirectory.names(list.stream().map(RoundNote::getAuthorId).collect(Collectors.toSet()));
+        return list.stream().map(n -> new NoteView(n.getId().toString(), n.getNote(), n.getPlan(), names.get(n.getAuthorId()), n.getCreatedAt())).toList();
+    }
+
+    @Transactional
+    public NoteView addNote(UUID admissionId, String note, String plan, String ip) {
+        CurrentUser u = CurrentUser.require();
+        Admission a = admissions.requireActive(admissionId);
+        RoundNote n = notes.save(new RoundNote(u.hospitalId(), a.getId(), u.userId(), note.strip(), Text.clean(plan)));
+        audit.record(u.hospitalId(), u.userId(), "ROUND_NOTE", "admission", admissionId.toString(), ip);
+        return new NoteView(n.getId().toString(), n.getNote(), n.getPlan(), userDirectory.names(List.of(u.userId())).get(u.userId()), n.getCreatedAt());
+    }
+
+    @Transactional(readOnly = true)
+    public List<PrescriptionView> prescriptions(UUID admissionId) {
+        UUID h = CurrentUser.require().hospitalId();
+        admissions.require(admissionId);
+        return views(prescriptions.findByHospitalIdAndAdmissionIdOrderByPrescribedAtDesc(h, admissionId));
+    }
+
+    @Transactional
+    public PrescriptionView prescribe(UUID admissionId, NewPrescription p, String ip) {
+        CurrentUser u = CurrentUser.require();
+        Admission a = admissions.requireActive(admissionId);
+        Prescription saved = prescriptions.save(new Prescription(u.hospitalId(), a.getId(), p.drugName().strip(), Text.latinDigits(p.dose().strip()),
+                p.route(), p.frequency().strip(), p.durationDays(), Text.clean(p.instructions()), u.userId()));
+        audit.record(u.hospitalId(), u.userId(), "PRESCRIBED", "prescription", saved.getId().toString(), ip);
+        return views(List.of(saved)).get(0);
+    }
+
+    @Transactional
+    public PrescriptionView stop(UUID prescriptionId, String reason, String ip) {
+        CurrentUser u = CurrentUser.require();
+        Prescription p = prescriptions.findByIdAndHospitalId(prescriptionId, u.hospitalId()).orElseThrow(NotFoundException::new);
+        p.stop(u.userId(), Instant.now(), reason.strip());
+        audit.record(u.hospitalId(), u.userId(), "PRESCRIPTION_STOPPED", "prescription", prescriptionId.toString(), ip);
+        return views(List.of(p)).get(0);
+    }
+
+    private List<PrescriptionView> views(List<Prescription> list) {
+        Map<UUID, String> names = userDirectory.names(list.stream().flatMap(p -> Stream.of(p.getPrescribedBy(), p.getStoppedBy()))
+                .filter(Objects::nonNull).collect(Collectors.toSet()));
+        return list.stream().map(p -> new PrescriptionView(p.getId().toString(), p.getDrugName(), p.getDose(), p.getRoute(), p.getFrequency(),
+                p.getDurationDays(), p.getInstructions(), p.getStatus(), names.get(p.getPrescribedBy()), p.getPrescribedAt(),
+                names.get(p.getStoppedBy()), p.getStoppedAt(), p.getStopReason())).toList();
+    }
+}

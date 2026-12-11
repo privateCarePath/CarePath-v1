@@ -194,6 +194,36 @@ public class AdmissionService {
         return new AdmissionDetail(views(List.of(a)).get(0), history);
     }
 
+    /** For other modules: an admission of the caller's hospital, or 404. */
+    @Transactional(readOnly = true)
+    public Admission require(UUID id) {
+        return admissions.findByIdAndHospitalId(id, CurrentUser.require().hospitalId()).orElseThrow(NotFoundException::new);
+    }
+
+    /** For other modules: orders, notes and prescriptions are only added while the patient is inside. */
+    @Transactional(readOnly = true)
+    public Admission requireActive(UUID id) {
+        Admission a = require(id);
+        if (!a.isActive()) {
+            throw new ConflictException("ADMISSION_CLOSED", "المريض ده خرج من المستشفى. مينفعش تضيف عليه طلبات جديدة.");
+        }
+        return a;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, AdmissionView> viewsByIds(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        List<Admission> found = admissions.findByHospitalIdAndIdIn(CurrentUser.require().hospitalId(), ids);
+        List<AdmissionView> v = views(found);
+        Map<UUID, AdmissionView> out = new java.util.HashMap<>();
+        for (int i = 0; i < found.size(); i++) {
+            out.put(found.get(i).getId(), v.get(i));
+        }
+        return out;
+    }
+
     /** Builds views for many admissions with three queries in total, whatever the list size. */
     private List<AdmissionView> views(List<Admission> list) {
         if (list.isEmpty()) {

@@ -15,4 +15,6 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     Page<AppUser> findByHospitalId(UUID hospitalId, Pageable pageable);
 
     boolean existsByUsername(String username);
+
+    java.util.List<AppUser> findByHospitalIdAndIdIn(UUID hospitalId, java.util.Collection<UUID> ids);
 }
