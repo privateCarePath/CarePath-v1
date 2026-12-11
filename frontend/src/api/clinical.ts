@@ -7,7 +7,7 @@ export type DrugRoute = 'ORAL' | 'IV' | 'IM' | 'SC' | 'INHALED' | 'TOPICAL' | 'R
 export interface ServiceParameter { id: string; name: string; unit: string | null; refLow: number | null; refHigh: number | null }
 export interface ServiceItem {
   id: string; code: string; nameAr: string; nameEn: string | null; category: ServiceCategory; specimen: string | null;
-  parameters: ServiceParameter[];
+  price?: number; parameters: ServiceParameter[];
 }
 export interface ResultValue { name: string; value: string; unit: string | null; refLow: number | null; refHigh: number | null; flag: ResultFlag | null }
 export interface Order {

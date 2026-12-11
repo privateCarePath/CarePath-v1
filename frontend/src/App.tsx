@@ -17,6 +17,10 @@ import { ResultsPage } from './pages/ResultsPage';
 import { NursingShiftPage } from './pages/NursingShiftPage';
 import { NursingEntryPage } from './pages/NursingEntryPage';
 import { NutritionPage } from './pages/NutritionPage';
+import { AccountsPage } from './pages/AccountsPage';
+import { PaymentsPage } from './pages/PaymentsPage';
+import { DischargePage } from './pages/DischargePage';
+import { InvoicePrintPage } from './pages/InvoicePrintPage';
 import type { ReactNode } from 'react';
 
 // Screens built so far; the rest show their milestone.
@@ -31,6 +35,9 @@ const BUILT: Record<string, () => ReactNode> = {
   NURSING: () => <NursingShiftPage />,
   NURSING_ENTRY: () => <NursingEntryPage />,
   NUTRITION: () => <NutritionPage />,
+  ACCOUNT: () => <AccountsPage />,
+  PAYMENTS: () => <PaymentsPage />,
+  DISCHARGE: () => <DischargePage />,
 };
 import { t } from './i18n/messages';
 
@@ -54,6 +61,7 @@ export function App() {
       <Route path="/departments" element={<DepartmentPickerPage />} />
       <Route element={<AppShell />}>
         <Route index element={<HomePage />} />
+        <Route path="/accounts/print" element={<RequirePermission screen="ACCOUNT"><InvoicePrintPage /></RequirePermission>} />
         {SCREENS.filter((s) => s.code !== 'HOME').map((s) => (
           <Route
             key={s.code}

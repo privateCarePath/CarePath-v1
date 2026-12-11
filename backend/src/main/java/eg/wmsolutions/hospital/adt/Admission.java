@@ -113,8 +113,6 @@ public class Admission extends TenantScopedEntity {
     public PayerType getPayerType() { return payerType; }
     public String getContractName() { return contractName; }
     public AdmissionStatus getStatus() { return status; }
-    public PayerType getPayerType() { return payerType; }
-    public String getContractName() { return contractName; }
     public Instant getAdmittedAt() { return admittedAt; }
     public Instant getEndedAt() { return endedAt; }
 }
