@@ -2,7 +2,7 @@
 # Encrypted database backups.
 #   backup.sh schedule   every day at CP_BACKUP_TIME (Cairo time), and at start if the last one is over a day old
 #   backup.sh once       one backup now
-# Each dump is encrypted with an age PUBLIC key (CP_BACKUP_RECIPIENT). The matching private key is kept off the
+# Each dump is encrypted with an age PUBLIC key (CP_BACKUP_RECIPIENT, post-quantum: age-keygen -pq). The private key is kept off the
 # server, so a stolen server, disk or NAS does not expose patient data. Keeps 14 daily, 8 weekly, 12 monthly.
 set -eu
 set -o pipefail

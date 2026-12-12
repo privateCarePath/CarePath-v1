@@ -79,6 +79,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 class AuthorizationSweepIT extends IntegrationTestBase {
     private static final String PASSWORD = "Strong-Pass-123"; // gitleaks:allow (test-only password)
     private static final Pattern CAN = Pattern.compile("@perm\\.can\\(authentication,\\s*'(\\w+)',\\s*'(\\w+)'\\)");
+    private static final org.springframework.core.ParameterNameDiscoverer NAMES = new org.springframework.core.DefaultParameterNameDiscoverer();
     private static final Set<String> PUBLIC_PREFIXES = Set.of("/api/v1/auth/", "/api/v1/me");
 
     @Autowired MockMvc mvc;
@@ -216,6 +217,7 @@ class AuthorizationSweepIT extends IntegrationTestBase {
         Map<String, String> vars = new HashMap<>();
         Map<String, String> params = new LinkedHashMap<>();
         for (MethodParameter p : e.handler().getMethodParameters()) {
+            p.initParameterNameDiscovery(NAMES);
             PathVariable pv = p.getParameterAnnotation(PathVariable.class);
             if (pv != null) {
                 String name = !pv.value().isEmpty() ? pv.value() : !pv.name().isEmpty() ? pv.name() : p.getParameterName();

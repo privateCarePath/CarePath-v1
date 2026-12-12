@@ -16,7 +16,7 @@ orders, nursing, accounts) slot in as new packages, not new services.
 cp .env.example .env            # fill CP_DB_PASSWORD and CP_JWT_SECRET (openssl rand -base64 48)
 echo CP_PROFILE=dev >> .env     # demo hospital + one user per department
 deploy/make-certs.sh localhost 127.0.0.1                 # HTTPS (installs nothing; trust certs/ca.crt to avoid warnings)
-age-keygen -o backup.key && echo CP_BACKUP_RECIPIENT=$(grep -o 'age1[0-9a-z]*' backup.key) >> .env
+age-keygen -pq -o backup.key && echo CP_BACKUP_RECIPIENT=$(grep -o 'age1[0-9a-z]*' backup.key) >> .env
 mkdir -p backups && sudo chown 70 backups                # the backup container runs as uid 70
 docker compose up --build
 ```

@@ -19,7 +19,7 @@ jobs:
       - name: Certificates and backup key (made fresh for this run)
         run: |
           deploy/make-certs.sh carepath.hospital.local localhost 127.0.0.1
-          docker run --rm alpine:3.20 sh -c "apk add -q age >/dev/null && age-keygen 2>/dev/null" > backup.key
+          docker build -q -t cp-backup deploy/backup >/dev/null && docker run --rm --entrypoint age-keygen cp-backup -pq 2>/dev/null > backup.key
           recipient=$(grep -o 'age1[0-9a-z]*' backup.key)
           mkdir backups && chmod 777 backups
           {
@@ -65,8 +65,9 @@ jobs:
       - name: Backup now
         run: |
           docker compose exec -T backup backup.sh once
-          f=$(ls backups/daily/*.dump.age | head -1); echo "$f"
+          f=$(ls -t backups/daily/*.dump.age | head -1); echo "$f"   # newest: the service also backs up once at start
           head -c 21 "$f" | grep -q 'age-encryption.org/v1' && echo "encrypted (age)"
+          grep -qa 'mlkem768x25519' <(head -c 2000 "$f") && echo "post-quantum recipient (ML-KEM hybrid)" || echo "recipient stanza: $(head -c 300 "$f" | sed -n 2p | cut -c1-40)"
           if head -c 64 "$f" | grep -qa PGDMP; then echo "NOT ENCRYPTED"; exit 1; fi
           echo "BACKUP=$f" >> "$GITHUB_ENV"
       - name: Restore into a scratch database and compare
