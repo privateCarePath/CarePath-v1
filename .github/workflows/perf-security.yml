@@ -26,6 +26,8 @@ jobs:
             echo "CP_JWT_SECRET=$(openssl rand -hex 32)"
             echo "CP_PROFILE=dev"
             echo "CP_ALLOWED_ORIGINS=http://localhost:8081"
+            # The test signs in 300 people within minutes from one address; a real shift change is far slower.
+            echo "CP_LOGINS_PER_MINUTE=600"
           } > .env
       - name: Cap the app and database at 4 CPUs / 8 GB in total
         run: |
@@ -50,10 +52,30 @@ jobs:
             sleep 5
           done
           docker compose logs backend | tail -100; exit 1
+      - name: Security headers on every kind of page
+        run: |
+          asset=$(curl -fs http://localhost:8081/ | grep -oE '/assets/[^"]+\.js' | head -1)
+          for path in / /beds "$asset" /api/v1/auth/csrf; do
+            h=$(curl -s -D - -o /dev/null "http://localhost:8081$path")
+            for need in content-security-policy x-content-type-options x-frame-options strict-transport-security; do
+              echo "$h" | grep -qi "^$need:" || { echo "MISSING $need on $path"; exit 1; }
+            done
+            echo "$path: $(echo "$h" | grep -i '^cache-control:' | tr -d '\r')"
+          done
+      - name: Wait for the demo hospital (created just after the web server starts)
+        run: |
+          for i in $(seq 1 60); do
+            n=$(docker compose exec -T db psql -U carepath -d carepath_hospital -tAc "select count(*) from patients" 2>/dev/null || echo 0)
+            if [ "${n:-0}" -gt 0 ]; then echo "demo data ready ($n patients)"; exit 0; fi
+            sleep 2
+          done
+          docker compose logs backend | tail -60; exit 1
       - name: Fill with a year of data
         run: docker compose exec -T db psql -U carepath -d carepath_hospital < perf/seed.sql
       - name: Load test (k6)
+        shell: bash
         run: |
+          set -o pipefail
           docker run --rm --network host -v "$PWD/perf:/perf" -e BASE_URL=http://localhost:8081 -e CP_PASSWORD=Dev-Only-123 \
             -e PEAK=${{ inputs.peak || '150' }} -e START_MS=$(date +%s%3N) \
             grafana/k6:0.57.0 run --summary-export=/perf/k6-summary.json /perf/load.js | tee perf/k6-output.txt

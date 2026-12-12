@@ -2,6 +2,9 @@
 -- 8 wards x 25 beds, 170 inpatients with medicines, 20,000 patients on file, 6,000 past admissions with bills.
 \set ON_ERROR_STOP on
 begin;
+do $$ begin
+  if not exists (select 1 from hospitals) then raise exception 'demo hospital not created yet'; end if;
+end $$;
 create temp table ctx as
 select h.id as hospital_id, (select id from app_users where username = 'admin') as user_id from hospitals h limit 1;
 

@@ -29,6 +29,7 @@ export const options = {
     'http_req_duration{phase:normal}': ['p(95)<500', 'p(99)<1500'],
   },
   summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
+  noCookiesReset: true, // each virtual user stays signed in across rounds, like a person at a workstation
 };
 
 const ROLES = ['nurse', 'nurse', 'nurse', 'doctor', 'doctor', 'reception', 'finance', 'pharmacy', 'lab'];
@@ -75,12 +76,14 @@ function page(fn) {
 
 let wards = null;
 let inpatients = null;
+let signedIn = false;
 
 export default function () {
   const role = ROLES[(__VU - 1) % ROLES.length];
-  if (__ITER === 0) {
+  if (!signedIn) {
     sleep(Math.random() * 20); // people don't all press "login" in the same second
-    if (!login(role)) { sleep(5); return; }
+    if (!login(role)) { sleep(10); return; }
+    signedIn = true;
     get('/api/v1/me', 'me');
   }
   const seesBeds = ['nurse', 'doctor', 'reception', 'finance'].includes(role);
