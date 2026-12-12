@@ -304,7 +304,8 @@ function nurse() {
   }
   if (chance(0.25)) {
     page('ask pharmacy', () => {
-      const p = j(get(`/api/v1/admissions/${adm}/dispense-proposal`, 'dispense proposal'));
+      // 409: the patient left while the nurse was on the round
+      const p = j(call('GET', `/api/v1/admissions/${adm}/dispense-proposal`, null, 'dispense proposal', [409]));
       if (!p || p.open) return;
       const lines = (p.lines || []).filter((l) => l.suggested > 0).map((l) => ({ prescriptionId: l.prescriptionId, quantity: Math.min(l.suggested, 200) }));
       if (!lines.length) return;

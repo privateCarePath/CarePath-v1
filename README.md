@@ -202,14 +202,14 @@ that HTTPS, the backup and a full restore work.
 ## Load and security test
 
 The **Load and security test** workflow (run it from the Actions tab, or push to a `perf/...` branch) starts the
-whole system as one server would run it, capped at 4 CPUs and 8 GB, fills it with a year of a 200-bed hospital
-(`perf/seed.sql`: 20,000 patients, 6,000 past stays, 170 inpatients with medicines) and runs `perf/load.js`:
-150 staff with their own logins for a busy shift, then 300. It then checks the security headers and runs an
-OWASP ZAP baseline scan. Results are uploaded as the `perf-and-security` artifact.
+whole system as one server would run it, capped at 4 CPUs and 8 GB, fills it with a year of a 200-bed hospital and
+1,000 staff accounts (`perf/seed.sql`), and plays a real working day with `perf/load.js`: every virtual user is one
+person with their own login doing their real work, from admission to discharge. Modes: `day` (pass/fail),
+`ceiling` (how many staff before it slows), `soak` (long run for leaks) and `smoke`. Afterwards `perf/integrity.sql`
+checks that beds, stock, bills and the audit log are still correct, and a `day` run also gets an OWASP ZAP baseline
+scan. The report is on the run's summary page; files are in the `perf-and-security` artifact.
 
-Last run (Dec 2026): 99.7% of checks passed. The 45 failed logins came from up to 100 test users sharing one
-account at the same moment, not something staff do. 95% of requests answered within 45 ms (99% within 290 ms)
-during the normal shift; the app used 1.2 GB of memory and the database 135 MB. ZAP: 0 failures, 0 warnings.
+To test on the hospital's own server before go-live, see [docs/load-test.md](docs/load-test.md).
 
 The scan is a gate: any ZAP failure or new warning fails the run. Three informational findings are accepted in
 `perf/zap-rules.tsv` with their reasons. The run also fails if a page, a script file or an API response lacks the

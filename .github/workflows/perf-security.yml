@@ -27,7 +27,8 @@ jobs:
   load-and-scan:
     runs-on: ubuntu-latest   # the containers are capped below to the size of the recommended server
     env:
-      MODE: ${{ inputs.mode || 'day' }}
+      # From the Actions tab: the chosen mode. On push: perf/ceiling-... and perf/soak-... branches pick that mode.
+      MODE: ${{ inputs.mode || (contains(github.ref_name, 'ceiling') && 'ceiling') || (contains(github.ref_name, 'soak') && 'soak') || 'day' }}
       STAFF: ${{ inputs.staff || '100' }}
     timeout-minutes: 120
     steps:
@@ -109,7 +110,7 @@ jobs:
           echo "START=$(date -u +%FT%TZ)" >> "$GITHUB_ENV"
           perf/watch.sh perf/resources.csv & echo $! > perf/watch.pid
           set +e
-          docker run --rm --network host -v "$PWD/perf:/perf" -e BASE_URL=https://localhost -e CP_PASSWORD=Load-Test-123 \
+          docker run --rm --name load-generator --network host -v "$PWD/perf:/perf" -e BASE_URL=https://localhost -e CP_PASSWORD=Load-Test-123 \
             -e MODE="$MODE" -e STAFF="$STAFF" -e SOAK_MIN=${{ inputs.soak_minutes || '60' }} -e OUT=/perf \
             grafana/k6:0.57.0 run --no-usage-report --quiet /perf/load.js 2>&1 | tee perf/k6-output.txt
           code=$?
@@ -119,6 +120,7 @@ jobs:
           exit $code
       - name: Data still correct after the load (beds, stock, bills, audit log)
         if: always() && steps.k6.conclusion != 'skipped'
+        shell: bash
         run: |
           docker compose exec -T db psql -U carepath -d carepath_hospital -v since="$START" < perf/integrity.sql | tee perf/integrity.txt
       - name: Report

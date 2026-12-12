@@ -79,7 +79,7 @@ jobs:
             n=$(docker compose exec -T db psql -U carepath -d carepath_hospital -tAc "select count(*) from patients" 2>/dev/null || echo 0)
             [ "${n:-0}" -gt 0 ] && break; sleep 2
           done
-          docker compose exec -T db psql -U carepath -d carepath_hospital < perf/seed.sql
+          docker compose exec -T db psql -U carepath -d carepath_hospital -v pw=Load-Test-123 < perf/seed.sql
       - name: Backup now
         run: |
           docker compose exec -T backup backup.sh once
