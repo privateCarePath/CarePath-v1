@@ -190,6 +190,24 @@ another hospital's data. `PharmacyFlowIT` covers the day's-supply proposal, one 
 dispensing, the drug charge, the units shown in the nurses' round, refusing more than is in stock, expiry on
 receipt, returns (limits, restock, credit) and permissions. `FefoTest` checks the allocation and the daily units.
 
+## Load and security test
+
+The **Load and security test** workflow (run it from the Actions tab, or push to a `perf/...` branch) starts the
+whole system as one server would run it, capped at 4 CPUs and 8 GB, fills it with a year of a 200-bed hospital
+(`perf/seed.sql`: 20,000 patients, 6,000 past stays, 170 inpatients with medicines) and runs `perf/load.js`:
+150 staff with their own logins for a busy shift, then 300. It then checks the security headers and runs an
+OWASP ZAP baseline scan. Results are uploaded as the `perf-and-security` artifact.
+
+Last run (Dec 2026): 99.7% of checks passed. The 45 failed logins came from up to 100 test users sharing one
+account at the same moment, not something staff do. 95% of requests answered within 45 ms (99% within 290 ms)
+during the normal shift; the app used 1.2 GB of memory and the database 135 MB. ZAP: 0 failures, 3
+informational warnings.
+
+Request limits: logins 60 per minute per IP address (`CP_LOGINS_PER_MINUTE`), signed-in requests 600 per minute
+per session (`CP_SESSION_PER_MINUTE`), anything else 600 per minute per IP (`CP_ANON_PER_MINUTE`). Staff behind
+one hospital address no longer share one allowance; password guessing is also stopped per account (5 tries,
+15 minutes).
+
 ## Milestones
 
 M0 foundation → M1 admissions, beds, transfers (done) → M2 rounds, orders, results (done) → M3 nursing,
