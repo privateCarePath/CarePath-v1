@@ -4,6 +4,8 @@ import { AppShell } from './app/AppShell';
 import { RequirePermission } from './app/RequirePermission';
 import { SCREENS } from './config/screens';
 import { LoginPage } from './pages/LoginPage';
+import { SetupPasswordPage } from './pages/SetupPasswordPage';
+import { UsersPage } from './pages/UsersPage';
 import { DepartmentPickerPage } from './pages/DepartmentPickerPage';
 import { HomePage } from './pages/HomePage';
 import { BedBoardPage } from './pages/BedBoardPage';
@@ -44,6 +46,7 @@ const BUILT: Record<string, () => ReactNode> = {
   DISCHARGE: () => <DischargePage />,
   PRICE_LISTS: () => <PriceListsPage />,
   OPERATIONS: () => <OperationsPage />,
+  USERS: () => <UsersPage />,
   PHARMACY: () => <PharmacyPage />,
   CONTRACTS: () => <ContractsPage />,
 };
@@ -58,6 +61,7 @@ export function App() {
     return (
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/setup-password" element={<SetupPasswordPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -67,6 +71,7 @@ export function App() {
       {/* Just signed in: staff with more than one department choose where they work today. */}
       <Route path="/login" element={<Navigate to={me.departments.length > 1 ? '/departments' : '/'} replace />} />
       <Route path="/departments" element={<DepartmentPickerPage />} />
+      <Route path="/setup-password" element={<SetupPasswordPage />} />
       <Route element={<AppShell />}>
         <Route index element={<HomePage />} />
         <Route path="/accounts/print" element={<RequirePermission screen="ACCOUNT"><InvoicePrintPage /></RequirePermission>} />

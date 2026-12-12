@@ -97,6 +97,18 @@ public class AdminController {
         return new CreateUserResponse(UserRow.of(created), token);
     }
 
+    /** A new single-use link for a forgotten password; the current password keeps working until the link is used. */
+    @PostMapping("/users/{id}/setup-link")
+    @PreAuthorize("@perm.can(authentication, 'USERS', 'APPROVE')")
+    @Transactional
+    public CreateUserResponse newSetupLink(@PathVariable UUID id, HttpServletRequest req) {
+        CurrentUser u = CurrentUser.require();
+        AppUser user = users.findByIdAndHospitalId(id, u.hospitalId()).orElseThrow(NotFoundException::new);
+        String token = auth.createSetupToken(user);
+        audit.record(u.hospitalId(), u.userId(), "SETUP_LINK_ISSUED", "user", id.toString(), req.getRemoteAddr());
+        return new CreateUserResponse(UserRow.of(user), token);
+    }
+
     @PostMapping("/users/{id}/unlock")
     @PreAuthorize("@perm.can(authentication, 'USERS', 'APPROVE')")
     @Transactional

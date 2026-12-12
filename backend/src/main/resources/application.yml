@@ -47,7 +47,7 @@ carepath:
     jwt-secret: ${CP_JWT_SECRET}
     access-token-ttl: 15m
     refresh-token-ttl: 12h
-    password-setup-ttl: 30m
+    password-setup-ttl: ${CP_SETUP_LINK_TTL:24h}
     max-failed-logins: 5
     lock-duration: 15m
     secure-cookies: ${CP_SECURE_COOKIES:true}

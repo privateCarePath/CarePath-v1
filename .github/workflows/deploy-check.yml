@@ -55,6 +55,24 @@ jobs:
             -d '{"username":"admin","password":"Dev-Only-123"}' https://localhost/api/v1/auth/login)
           echo "$hdrs" | grep -i '^set-cookie: cp_at=' | tee /dev/stderr | grep -qi 'secure' && echo "$hdrs" | grep -i '^set-cookie: cp_at=' | grep -qi 'httponly'
           echo "session cookie is Secure and HttpOnly"
+      - name: First run of a production install (bootstrap command, password link, admin login)
+        run: |
+          out=$(docker compose run --rm -e CAREPATH_BOOTSTRAP_HOSPITAL="مستشفى النور" -e CAREPATH_BOOTSTRAP_ADMIN=boss \
+                -e CAREPATH_BOOTSTRAP_BASE_URL=https://localhost backend 2>&1)
+          echo "$out" | grep -E '^(====|Hospital:|Admin username:|BOOTSTRAP)' || true
+          token=$(echo "$out" | grep -o 'setup-password#token=[A-Za-z0-9_-]*' | cut -d= -f2)
+          [ -n "$token" ] || { echo "no setup link printed"; exit 1; }
+          rm -f jar; curl -s --cacert certs/ca.crt -c jar https://localhost/api/v1/auth/csrf -o /dev/null
+          xsrf=$(awk '$6=="XSRF-TOKEN"{print $7}' jar)
+          curl -fs --cacert certs/ca.crt -b jar -c jar -H "X-XSRF-TOKEN: $xsrf" -H 'Content-Type: application/json' \
+            -d "{\"token\":\"$token\",\"newPassword\":\"First-Admin-2026\"}" https://localhost/api/v1/auth/password/setup -o /dev/null
+          curl -fs --cacert certs/ca.crt -b jar -c jar -H "X-XSRF-TOKEN: $xsrf" -H 'Content-Type: application/json' \
+            -d '{"username":"boss","password":"First-Admin-2026"}' https://localhost/api/v1/auth/login -o /dev/null
+          curl -fs --cacert certs/ca.crt -b jar https://localhost/api/v1/admin/users | grep -q '"username":"boss"'
+          echo "bootstrap admin set a password and signed in"
+          if docker compose run --rm -e CAREPATH_BOOTSTRAP_HOSPITAL="تاني" -e CAREPATH_BOOTSTRAP_ADMIN=boss backend >/dev/null 2>&1; then
+            echo "bootstrap ran twice for the same admin"; exit 1; fi
+          echo "a second bootstrap with the same admin is refused"
       - name: Wait for the demo hospital and add a year of data
         run: |
           for i in $(seq 1 60); do
