@@ -217,7 +217,8 @@ Last runs (Dec 2026), on GitHub's 2-CPU, 7 GB machine shared by the app, the dat
 |---|---|
 | Day: 100 staff, then 200 in a surge | p95 18 ms normal, 17 ms surge, 0.00% errors; 125 admissions, 90 discharges in 21 min |
 | Ceiling at a human pace: 100 to 800 staff | still fast at 800 (p95 44 ms, no errors); the 1,000 test accounts were the limit |
-| Ceiling at a faster pace | fast up to the load of about 1,300 staff (p95 838 ms); past that both CPUs are full and it slows down |
+| Ceiling at a faster pace | fast up to the load of about 1,300 staff; past that both CPUs are full |
+| Same, with overload protection | at 2,700 to 5,300 staff-equivalent: errors 0.8-1% (were 6-19%), served requests p95 1.3-1.8 s (were 5-11 s), useful work held at about 130 requests/s (fell to 105) |
 | Soak: 100 staff for 1 hour | p95 21 ms, no errors, app memory flat (630 MB, +0%), 390 silent session refreshes |
 
 Every run passed the data check: no bed or patient admitted twice, stock and bills add up, audit log complete.
