@@ -5,16 +5,24 @@
 -- Works on the dev demo hospital and on a fresh production install (one hospital, made by the bootstrap command).
 -- NEVER run it on a hospital's real data: it is for a test install that is wiped afterwards.
 \set ON_ERROR_STOP on
+-- Which hospital: the only one, or the one named with -v hospital='<name>'.
+\if :{?hospital}
+\else
+\set hospital ''
+\endif
 begin;
-do $$ begin
-  if (select count(*) from hospitals) <> 1 then raise exception 'expected exactly one hospital (a test install)'; end if;
-  if exists (select 1 from app_users where username like 'lt-%') then raise exception 'load-test data is already here'; end if;
-end $$;
 create temp table ctx as
 select h.id as hospital_id,
        (select u.id from app_users u join user_departments d on d.user_id = u.id
         where u.hospital_id = h.id and d.department_code = 'ADMIN' order by u.created_at limit 1) as user_id
-from hospitals h;
+from hospitals h
+where h.name = :'hospital' or (:'hospital' = '' and (select count(*) from hospitals) = 1);
+do $$ begin
+  if (select count(*) from ctx) <> 1 then
+    raise exception 'pick one hospital: an install with a single hospital, or psql -v hospital=<its name>';
+  end if;
+  if exists (select 1 from app_users where username like 'lt-%') then raise exception 'load-test data is already here'; end if;
+end $$;
 
 -- Staff: one BCrypt hash (same cost as the app) shared by every test account.
 select exists (select 1 from pg_extension where extname = 'pgcrypto') as had_pgcrypto \gset
