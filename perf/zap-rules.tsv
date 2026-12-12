@@ -1,0 +1,3 @@
+10027	IGNORE	(Information Disclosure - Suspicious Comments: false positive. The match is the text '/*' inside an error-message string of the React Router library in the built bundle, not a comment.)
+10049	IGNORE	(Storable and Cacheable Content: only the fingerprinted files under /assets are cacheable, on purpose; they hold no patient data. The page shell and every API response are checked for no-store in the 'Security headers' step.)
+10109	IGNORE	(Modern Web Application: informational only; ZAP notes the site is a single-page app.)
