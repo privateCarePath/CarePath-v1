@@ -1,12 +1,22 @@
 name: Load and security test
-# Runs the whole system (web server, app, database) as it would run at a hospital, fills it with a year of data,
-# then measures it under a busy shift and scans it with OWASP ZAP. Results are uploaded as artifacts.
+# Runs the whole system (web server, app, database) as it would run at a hospital, fills it with a year of data and
+# 1,000 staff accounts, then runs a real working day against it (perf/load.js): every virtual user is one person with
+# their own login doing their real work. Afterwards it checks the data is still correct (perf/integrity.sql) and,
+# on a normal day run, scans the site with OWASP ZAP. The report is on the run's summary page and in the artifact.
 on:
   workflow_dispatch:
     inputs:
-      peak:
-        description: Staff online at the same time (the stress stage doubles it)
-        default: '150'
+      mode:
+        description: 'day = shift + surge (pass/fail), ceiling = find the limit, soak = long run for leaks, smoke = 2 minutes'
+        type: choice
+        options: [day, ceiling, soak, smoke]
+        default: day
+      staff:
+        description: Staff working at the same time (day and soak; the day surge doubles it)
+        default: '100'
+      soak_minutes:
+        description: Length of a soak run
+        default: '60'
   push:
     branches: ['perf/**']
 
@@ -15,10 +25,15 @@ permissions:
 
 jobs:
   load-and-scan:
-    runs-on: ubuntu-latest   # 4 vCPU, 16 GB: the containers are capped below to the size of the recommended server
-    timeout-minutes: 45
+    runs-on: ubuntu-latest   # the containers are capped below to the size of the recommended server
+    env:
+      MODE: ${{ inputs.mode || 'day' }}
+      STAFF: ${{ inputs.staff || '100' }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      - name: Size of this test machine (the load generator runs here too)
+        run: echo "$(nproc) CPUs, $(free -g | awk '/Mem:/{print $2}') GB memory" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Settings for this run (random secrets, dev profile for the demo users, certificates, backup key)
         run: |
           deploy/make-certs.sh carepath.hospital.local localhost 127.0.0.1
@@ -31,7 +46,7 @@ jobs:
             echo "CP_JWT_SECRET=$(openssl rand -hex 32)"
             echo "CP_PROFILE=dev"
             echo "CP_ALLOWED_ORIGINS=https://localhost"
-            # The test signs in 300 people within minutes from one address; a real shift change is far slower.
+            # Every test user signs in from this one address; at a hospital they come from many workstations.
             echo "CP_LOGINS_PER_MINUTE=600"
           } > .env
       - name: Cap the app and database at 4 CPUs / 8 GB in total
@@ -83,20 +98,38 @@ jobs:
             sleep 2
           done
           docker compose logs backend | tail -60; exit 1
-      - name: Fill with a year of data
-        run: docker compose exec -T db psql -U carepath -d carepath_hospital < perf/seed.sql
+      - name: Fill with a year of data and 1,000 staff accounts
+        run: docker compose exec -T db psql -U carepath -d carepath_hospital -v pw=Load-Test-123 < perf/seed.sql
       - name: Load test (k6)
+        id: k6
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm --network host -v "$PWD/perf:/perf" -e BASE_URL=https://localhost -e CP_PASSWORD=Dev-Only-123 \
-            -e PEAK=${{ inputs.peak || '150' }} -e START_MS=$(date +%s%3N) \
-            grafana/k6:0.57.0 run --summary-export=/perf/k6-summary.json /perf/load.js | tee perf/k6-output.txt
-      - name: Resource use at the end of the test
+          chmod a+w perf
+          echo "START=$(date -u +%FT%TZ)" >> "$GITHUB_ENV"
+          perf/watch.sh perf/resources.csv & echo $! > perf/watch.pid
+          set +e
+          docker run --rm --network host -v "$PWD/perf:/perf" -e BASE_URL=https://localhost -e CP_PASSWORD=Load-Test-123 \
+            -e MODE="$MODE" -e STAFF="$STAFF" -e SOAK_MIN=${{ inputs.soak_minutes || '60' }} -e OUT=/perf \
+            grafana/k6:0.57.0 run --no-usage-report --quiet /perf/load.js 2>&1 | tee perf/k6-output.txt
+          code=$?
+          kill "$(cat perf/watch.pid)" || true
+          # A ceiling run is a measurement: going past the limit is the point, so its speed marks do not fail the job.
+          if [ "$MODE" = ceiling ] && [ $code -eq 99 ]; then exit 0; fi
+          exit $code
+      - name: Data still correct after the load (beds, stock, bills, audit log)
+        if: always() && steps.k6.conclusion != 'skipped'
+        run: |
+          docker compose exec -T db psql -U carepath -d carepath_hospital -v since="$START" < perf/integrity.sql | tee perf/integrity.txt
+      - name: Report
         if: always()
-        run: docker stats --no-stream | tee perf/docker-stats.txt
+        run: |
+          python3 perf/watch-summary.py perf/resources.csv > perf/resources.md || true
+          { cat perf/report.md 2>/dev/null; echo; cat perf/resources.md; echo; echo '## Data check'; echo '```';
+            cat perf/integrity.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat perf/resources.md
       - name: Security scan (OWASP ZAP baseline) - any failure or new warning fails the run
-        if: always()
+        if: always() && (env.MODE == 'day' || env.MODE == 'smoke')
         run: |
           chmod a+w perf
           set +e

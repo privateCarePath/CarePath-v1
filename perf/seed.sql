@@ -1,12 +1,38 @@
--- Load-test data on top of the dev seed: a 200-bed hospital about a year into use.
--- 8 wards x 25 beds, 170 inpatients with medicines, 20,000 patients on file, 6,000 past admissions with bills.
+-- Load-test data: a 200-bed hospital about a year into use, plus one login per member of staff.
+-- 8 wards x 25 beds, 170 inpatients with medicines, 20,000 patients on file, 6,000 past admissions with bills,
+-- and 1,000 staff accounts named lt-<role>-<n> (440 nurses, 200 doctors, 80 each of reception, pharmacy, lab and finance,
+-- 40 outpatient clerks), all with the password given as: psql -v pw=...
+-- Works on the dev demo hospital and on a fresh production install (one hospital, made by the bootstrap command).
+-- NEVER run it on a hospital's real data: it is for a test install that is wiped afterwards.
 \set ON_ERROR_STOP on
 begin;
 do $$ begin
-  if not exists (select 1 from hospitals) then raise exception 'demo hospital not created yet'; end if;
+  if (select count(*) from hospitals) <> 1 then raise exception 'expected exactly one hospital (a test install)'; end if;
+  if exists (select 1 from app_users where username like 'lt-%') then raise exception 'load-test data is already here'; end if;
 end $$;
 create temp table ctx as
-select h.id as hospital_id, (select id from app_users where username = 'admin') as user_id from hospitals h limit 1;
+select h.id as hospital_id,
+       (select u.id from app_users u join user_departments d on d.user_id = u.id
+        where u.hospital_id = h.id and d.department_code = 'ADMIN' order by u.created_at limit 1) as user_id
+from hospitals h;
+
+-- Staff: one BCrypt hash (same cost as the app) shared by every test account.
+select exists (select 1 from pg_extension where extname = 'pgcrypto') as had_pgcrypto \gset
+create extension if not exists pgcrypto;
+create temp table pw as select crypt(:'pw', gen_salt('bf', 12)) as hash;
+\if :had_pgcrypto
+\else
+drop extension pgcrypto;
+\endif
+create temp table staff_roles (code text, dept text, n int);
+insert into staff_roles values ('nurse', 'NURSE', 440), ('doctor', 'DOCTOR', 200), ('reception', 'RECEPTION', 80),
+  ('outpatient', 'OUTPATIENT', 40), ('pharmacy', 'PHARMACY', 80), ('lab', 'LAB', 80), ('finance', 'FINANCE', 80);
+create temp table staff as
+select gen_random_uuid() as id, r.code, r.dept, g from staff_roles r cross join lateral generate_series(1, r.n) g;
+insert into app_users (id, hospital_id, username, full_name, password_hash, status)
+select s.id, c.hospital_id, 'lt-' || s.code || '-' || s.g, 'موظف اختبار ' || s.code || ' ' || s.g, (select hash from pw), 'ACTIVE'
+from staff s, ctx c;
+insert into user_departments (user_id, department_code) select id, dept from staff;
 
 insert into wards (id, hospital_id, name, floor)
 select gen_random_uuid(), c.hospital_id, 'قسم ' || g, 'الدور ' || (g + 3) from ctx c, generate_series(1, 8) g;
@@ -61,5 +87,5 @@ select gen_random_uuid(), d.hospital_id, d.id, 'LT-' || d.code, current_date + 2
 where d.hospital_id = (select hospital_id from ctx);
 commit;
 analyze;
-select (select count(*) from patients) patients, (select count(*) from admissions) admissions, (select count(*) from account_charges) charges,
+select (select count(*) from app_users where username like 'lt-%') staff, (select count(*) from patients) patients, (select count(*) from admissions) admissions, (select count(*) from account_charges) charges,
        (select count(*) from prescriptions) prescriptions;
