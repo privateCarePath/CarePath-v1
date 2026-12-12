@@ -23,8 +23,8 @@ from ctx c, generate_series(1, 20000) g;
 
 -- Past stays: discharged, with a few lines each on the bill.
 create temp table past as
-select gen_random_uuid() as id, p.id as patient_id, row_number() over () as n from patients p
-join ctx c on c.hospital_id = p.hospital_id where p.mrn like 'P%' order by p.mrn limit 6000;
+select gen_random_uuid() as id, s.patient_id, row_number() over (order by s.mrn) as n from (
+  select p.id as patient_id, p.mrn from patients p join ctx c on c.hospital_id = p.hospital_id where p.mrn like 'P%' order by p.mrn limit 6000) s;
 insert into admissions (id, hospital_id, admission_no, patient_id, bed_id, attending_doctor, reason, payer_type, status, admitted_at, admitted_by, ended_at)
 select x.id, c.hospital_id, 'H-' || x.n, x.patient_id, (select id from beds where code = 'L' || (1 + x.n % 200)), 'د. سامي', 'بيانات اختبار', 'CASH', 'DISCHARGED',
        now() - ((x.n % 360) || ' days')::interval - interval '5 days', c.user_id, now() - ((x.n % 360) || ' days')::interval
@@ -37,8 +37,8 @@ from past x, ctx c, generate_series(1, 5) k;
 
 -- Current inpatients: 170 of the 200 beds.
 create temp table cur as
-select gen_random_uuid() as id, p.id as patient_id, row_number() over () as n from patients p
-join ctx c on c.hospital_id = p.hospital_id where p.mrn like 'P%' order by p.mrn desc limit 170;
+select gen_random_uuid() as id, s.patient_id, row_number() over (order by s.mrn desc) as n from (
+  select p.id as patient_id, p.mrn from patients p join ctx c on c.hospital_id = p.hospital_id where p.mrn like 'P%' order by p.mrn desc limit 170) s;
 insert into admissions (id, hospital_id, admission_no, patient_id, bed_id, attending_doctor, reason, payer_type, status, admitted_at, admitted_by)
 select x.id, c.hospital_id, 'C-' || x.n, x.patient_id, (select id from beds where code = 'L' || x.n), 'د. سامي', 'بيانات اختبار', 'CASH', 'ACTIVE',
        now() - ((x.n % 9) || ' days')::interval, c.user_id
