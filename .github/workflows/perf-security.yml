@@ -17,6 +17,9 @@ on:
       soak_minutes:
         description: Length of a soak run
         default: '60'
+      think:
+        description: Pause between pages in seconds, min-max (people take 5-15)
+        default: '5-15'
   push:
     branches: ['perf/**']
 
@@ -30,6 +33,9 @@ jobs:
       # From the Actions tab: the chosen mode. On push: perf/ceiling-... and perf/soak-... branches pick that mode.
       MODE: ${{ inputs.mode || (contains(github.ref_name, 'ceiling') && 'ceiling') || (contains(github.ref_name, 'soak') && 'soak') || 'day' }}
       STAFF: ${{ inputs.staff || '100' }}
+      # Seconds a virtual user pauses between pages. People take 5-15; a perf/...-fast branch uses 1-2 to push the
+      # server past what 1,000 accounts can do at a human pace.
+      THINK: ${{ inputs.think || (contains(github.ref_name, 'fast') && '1-2') || '5-15' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -112,6 +118,7 @@ jobs:
           set +e
           docker run --rm --name load-generator --network host -v "$PWD/perf:/perf" -e BASE_URL=https://localhost -e CP_PASSWORD=Load-Test-123 \
             -e MODE="$MODE" -e STAFF="$STAFF" -e SOAK_MIN=${{ inputs.soak_minutes || '60' }} -e OUT=/perf \
+            -e THINK_MIN="${THINK%-*}" -e THINK_MAX="${THINK#*-}" \
             grafana/k6:0.57.0 run --no-usage-report --quiet /perf/load.js 2>&1 | tee perf/k6-output.txt
           code=$?
           kill "$(cat perf/watch.pid)" || true

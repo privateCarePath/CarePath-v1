@@ -529,7 +529,13 @@ export function handleSummary(data) {
   const lines = [`# CarePath load test: ${MODE}`, ''];
   const holdSeconds = {};
   for (const [s, target, label] of PLAN) if (LABELS.includes(label)) holdSeconds[label] = { s: (holdSeconds[label] ? holdSeconds[label].s : 0) + s, target };
-  lines.push('| Stage | Staff online | Requests/s | p95 | p99 | Errors | Page p95 |', '|---|---|---|---|---|---|---|');
+  // Faster-than-human pauses put more work on the server per virtual user: show what that equals in real people.
+  const pace = 10 / ((THINK_MIN + THINK_MAX) / 2);
+  if (pace !== 1) {
+    lines.push(`Each virtual user pauses ${THINK_MIN}-${THINK_MAX} s between pages instead of a person's 5-15 s, so it does the work of about `
+      + `${pace.toFixed(1)} people. "Equals" is the number of real staff that load stands for.`, '');
+  }
+  lines.push('| Stage | Staff online | Equals | Requests/s | p95 | p99 | Errors | Page p95 |', '|---|---|---|---|---|---|---|---|');
   let ceiling = null;
   for (const label of LABELS) {
     const count = v(data, `http_reqs{stage:${label}}`, 'count') || 0;
@@ -537,12 +543,12 @@ export function handleSummary(data) {
     const p99 = v(data, `http_req_duration{stage:${label}}`, 'p(99)');
     const failed = v(data, `http_req_failed{stage:${label}}`, 'rate');
     const page95 = v(data, `page_time{stage:${label}}`, 'p(95)');
-    lines.push(`| ${label} | ${holdSeconds[label].target} | ${(count / holdSeconds[label].s).toFixed(1)} | ${ms(p95)} | ${ms(p99)} | `
+    lines.push(`| ${label} | ${holdSeconds[label].target} | ${Math.round(holdSeconds[label].target * pace)} | ${(count / holdSeconds[label].s).toFixed(1)} | ${ms(p95)} | ${ms(p99)} | `
       + `${failed == null ? '-' : (failed * 100).toFixed(2) + '%'} | ${ms(page95)} |`);
-    if (MODE === 'ceiling' && p95 != null && p95 < 1000 && (failed || 0) < 0.01) ceiling = holdSeconds[label].target;
+    if (MODE === 'ceiling' && p95 != null && p95 < 1000 && (failed || 0) < 0.01) ceiling = Math.round(holdSeconds[label].target * pace);
   }
   if (MODE === 'ceiling') {
-    lines.push('', ceiling ? `**Stayed fast (p95 under 1 second, under 1% errors) up to ${ceiling} staff working at the same time.**`
+    lines.push('', ceiling ? `**Stayed fast (p95 under 1 second, under 1% errors) up to the load of ${ceiling} staff working at the same time.**`
       : '**Not fast even at the first step.**');
   }
   lines.push('', '## Work done', '', '| What | Count |', '|---|---|');
