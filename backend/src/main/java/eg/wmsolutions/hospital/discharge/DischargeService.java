@@ -51,18 +51,24 @@ public class DischargeService {
     private final RoundService rounds;
     private final DischargeOrderRepository dischargeOrders;
     private final eg.wmsolutions.hospital.pricing.ContractService contracts;
+    private final eg.wmsolutions.hospital.operations.OperationsService operations;
+    private final eg.wmsolutions.hospital.pharmacy.PharmacyService pharmacy;
     private final UserDirectory userDirectory;
     private final AuditService audit;
 
     public DischargeService(AdmissionService admissions, BillingService billing, OrderService orders, RoundService rounds,
                             DischargeOrderRepository dischargeOrders, UserDirectory userDirectory, AuditService audit,
-                            eg.wmsolutions.hospital.pricing.ContractService contracts) {
+                            eg.wmsolutions.hospital.pricing.ContractService contracts,
+                            eg.wmsolutions.hospital.operations.OperationsService operations,
+                            eg.wmsolutions.hospital.pharmacy.PharmacyService pharmacy) {
         this.admissions = admissions;
         this.billing = billing;
         this.orders = orders;
         this.rounds = rounds;
         this.dischargeOrders = dischargeOrders;
         this.contracts = contracts;
+        this.operations = operations;
+        this.pharmacy = pharmacy;
         this.userDirectory = userDirectory;
         this.audit = audit;
     }
@@ -109,6 +115,9 @@ public class DischargeService {
         items.add(new Item("PENDING_ORDERS", "مفيش تحاليل أو أشعة لسه شغالة", pending == 0, true,
                 pending == 0 ? null : pending + " طلب لسه في المعمل أو الأشعة: كمّلها أو الغيها"));
         boolean pendingDiscount = billing.hasPendingDiscount(a.getId());
+        long surgeries = operations.openCount(a.getId());
+        items.add(new Item("SURGERY", "مفيش عملية محجوزة أو شغالة", surgeries == 0, true,
+                surgeries == 0 ? null : "فيه " + surgeries + " عملية: تتعمل أو تتأجل الأول"));
         items.add(new Item("PENDING_DISCOUNT", "مفيش خصم مستني اعتماد", !pendingDiscount, true, null));
         boolean settled = t.balance().compareTo(BigDecimal.ZERO) <= 0;
         items.add(new Item("BALANCE", a.getPayerType() == PayerType.CASH ? "الحساب متسدد" : "نصيب المريض متسدد", settled, true,
@@ -135,6 +144,7 @@ public class DischargeService {
         billing.freezeBedNights(a, now);
         contracts.openClaim(a, billing.totalsNow(a).payer());
         rounds.stopAllActive(a.getId(), "خروج المريض", u.userId(), now);
+        pharmacy.cancelOpen(a.getId());
         admissions.discharge(a.getId(), now);
         DischargeOrder o = dischargeOrders.findByHospitalIdAndAdmissionId(u.hospitalId(), a.getId()).orElseThrow(NotFoundException::new);
         o.completed(u.userId(), now);

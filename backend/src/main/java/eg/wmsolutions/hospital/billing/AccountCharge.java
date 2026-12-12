@@ -119,6 +119,8 @@ public class AccountCharge extends TenantScopedEntity {
     public BigDecimal getUnitPrice() { return unitPrice; }
     public BigDecimal getAmount() { return amount; }
     public BigDecimal getContractDiscount() { return contractDiscount; }
+    public String getItemType() { return itemType; }
+    public String getItemKey() { return itemKey; }
     public BigDecimal getPayerAmount() { return payerAmount; }
     public BigDecimal getPatientAmount() { return patientAmount; }
     public Instant getChargedAt() { return chargedAt; }

@@ -51,7 +51,7 @@ public class ClinicalController {
     public record AddNote(@NotBlank @Size(max = 4000) String note, @Size(max = 2000) String plan) {
     }
 
-    public record Prescribe(@NotBlank @Size(max = 200) String drugName, @NotBlank @Size(max = 50) String dose, @NotNull DrugRoute route,
+    public record Prescribe(UUID drugId, @Size(max = 200) String drugName, @NotBlank @Size(max = 50) String dose, @NotNull DrugRoute route,
                             @NotNull FrequencyCode frequencyCode, @Size(max = 50) String frequency, @Min(1) @Max(90) Integer durationDays,
                             @Size(max = 500) String instructions) {
     }
@@ -168,7 +168,7 @@ public class ClinicalController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@perm.can(authentication, 'ROUND', 'EDIT')")
     public RoundService.PrescriptionView prescribe(@PathVariable UUID id, @Valid @RequestBody Prescribe body, HttpServletRequest req) {
-        return rounds.prescribe(id, new RoundService.NewPrescription(body.drugName(), body.dose(), body.route(), body.frequencyCode(), body.frequency(),
+        return rounds.prescribe(id, new RoundService.NewPrescription(body.drugId(), body.drugName(), body.dose(), body.route(), body.frequencyCode(), body.frequency(),
                 body.durationDays(), body.instructions()), req.getRemoteAddr());
     }
 

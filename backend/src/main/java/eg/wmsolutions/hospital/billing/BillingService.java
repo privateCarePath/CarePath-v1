@@ -140,6 +140,38 @@ public class BillingService {
                 s.getNameAr(), 1, price, t.split(price, ItemType.SERVICE, s.getCode(), false), e.performedBy()));
     }
 
+    /**
+     * A surgery or a dispensed medicine: charged once per source at the price list in force now, split by the admission's terms.
+     * Returns the charge id, or null when the source was already charged.
+     */
+    @Transactional
+    public UUID chargeItem(Admission a, ChargeKind kind, UUID sourceId, ItemType type, String key, String description, int quantity, UUID by) {
+        if (charges.existsByHospitalIdAndKindAndSourceId(a.getHospitalId(), kind, sourceId)) {
+            return null;
+        }
+        Terms t = pricing.terms(a);
+        BigDecimal price = Money.of(pricing.price(a.getHospitalId(), t.priceListId(), type, key, Instant.now()));
+        BigDecimal amount = price.multiply(BigDecimal.valueOf(quantity));
+        return charges.save(new AccountCharge(a.getHospitalId(), a.getId(), kind, sourceId, type.name(), key, description, quantity, price,
+                t.split(amount, type, key, false), by)).getId();
+    }
+
+    /** Medicines sent back: the line is voided with the reason and, if any units remain, recharged for them at the same unit price. */
+    @Transactional
+    public UUID replaceQuantity(UUID chargeId, int newQuantity, UUID newSourceId, String reason, UUID by) {
+        UUID h = CurrentUser.require().hospitalId();
+        AccountCharge c = charges.findByIdAndHospitalId(chargeId, h).orElseThrow(NotFoundException::new);
+        c.voidBy(by, Instant.now(), reason);
+        if (newQuantity <= 0) {
+            return null;
+        }
+        Admission a = admissions.require(c.getAdmissionId());
+        ItemType type = c.getItemType() == null ? null : ItemType.valueOf(c.getItemType());
+        BigDecimal amount = c.getUnitPrice().multiply(BigDecimal.valueOf(newQuantity));
+        return charges.save(new AccountCharge(h, a.getId(), c.getKind(), newSourceId, c.getItemType(), c.getItemKey(), c.getDescription(), newQuantity,
+                c.getUnitPrice(), pricing.terms(a).split(amount, type, c.getItemKey(), false), by)).getId();
+    }
+
     /** Bed-night lines for a stay ending at {@code end}, priced on the admission's list at that moment. */
     private List<ChargeView> bedLines(Admission a, Terms t, List<BedNights.Segment> segments, Instant end) {
         List<ChargeView> out = new ArrayList<>();

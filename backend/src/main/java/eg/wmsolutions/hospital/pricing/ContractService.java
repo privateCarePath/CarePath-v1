@@ -150,6 +150,8 @@ public class ContractService {
     private void saveExclusions(UUID contractId, List<ItemRef> refs) {
         UUID h = CurrentUser.require().hospitalId();
         Set<String> known = new HashSet<>(jdbc.queryForList("select 'SERVICE:' || code from services where hospital_id = ?", String.class, h));
+        known.addAll(jdbc.queryForList("select 'SURGERY:' || code from procedures where hospital_id = ?", String.class, h));
+        known.addAll(jdbc.queryForList("select 'DRUG:' || code from drugs where hospital_id = ?", String.class, h));
         List.of("FIRST", "SECOND", "ICU", "SUITE").forEach(cls -> known.add("BED:" + cls));
         Set<String> seen = new HashSet<>();
         for (ItemRef r : refs == null ? List.<ItemRef>of() : refs) {

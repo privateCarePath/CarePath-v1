@@ -79,6 +79,19 @@ public class PricingService {
                 + "select ?, 'SERVICE', code, price from services where hospital_id = ?", v.getId(), e.hospitalId());
         jdbc.update("insert into price_list_lines (version_id, item_type, item_key, price) "
                 + "select ?, 'BED', bed_class, daily_rate from bed_class_rates where hospital_id = ?", v.getId(), e.hospitalId());
+        jdbc.update("insert into price_list_lines (version_id, item_type, item_key, price) "
+                + "select ?, 'SURGERY', code, price from procedures where hospital_id = ?", v.getId(), e.hospitalId());
+        jdbc.update("insert into price_list_lines (version_id, item_type, item_key, price) "
+                + "select ?, 'DRUG', code, price from drugs where hospital_id = ?", v.getId(), e.hospitalId());
+    }
+
+    /** Every item a price list can hold in this hospital, as TYPE:KEY. */
+    public Set<String> knownKeys(UUID hospitalId) {
+        Set<String> known = new HashSet<>(jdbc.queryForList("select 'SERVICE:' || code from services where hospital_id = ?", String.class, hospitalId));
+        known.addAll(jdbc.queryForList("select 'SURGERY:' || code from procedures where hospital_id = ?", String.class, hospitalId));
+        known.addAll(jdbc.queryForList("select 'DRUG:' || code from drugs where hospital_id = ?", String.class, hospitalId));
+        List.of("FIRST", "SECOND", "ICU", "SUITE").forEach(c -> known.add("BED:" + c));
+        return known;
     }
 
     // ---------- prices ----------
@@ -187,6 +200,14 @@ public class PricingService {
                 rs -> {
                     out.add(new Line(ItemType.SERVICE, rs.getString(1), rs.getString(2), rs.getString(3), prices.get("SERVICE:" + rs.getString(1))));
                 }, hospitalId);
+        jdbc.query("select code, name_ar from procedures where hospital_id = ? and active order by sort_order",
+                rs -> {
+                    out.add(new Line(ItemType.SURGERY, rs.getString(1), rs.getString(2), "SURGERY", prices.get("SURGERY:" + rs.getString(1))));
+                }, hospitalId);
+        jdbc.query("select code, name || ' ' || strength from drugs where hospital_id = ? and active order by sort_order",
+                rs -> {
+                    out.add(new Line(ItemType.DRUG, rs.getString(1), rs.getString(2), "DRUG", prices.get("DRUG:" + rs.getString(1))));
+                }, hospitalId);
         return out;
     }
 
@@ -229,8 +250,7 @@ public class PricingService {
         if (validFrom.isBefore(today)) {
             throw new FieldException("validFrom", "الأسعار الجديدة تبدأ من النهارده أو بعد كده، مش بأثر رجعي.");
         }
-        Set<String> known = new HashSet<>(jdbc.queryForList("select 'SERVICE:' || code from services where hospital_id = ?", String.class, h));
-        List.of("FIRST", "SECOND", "ICU", "SUITE").forEach(c -> known.add("BED:" + c));
+        Set<String> known = knownKeys(h);
         Set<String> seen = new HashSet<>();
         for (LineInput in : input) {
             String k = in.itemType() + ":" + in.itemKey();

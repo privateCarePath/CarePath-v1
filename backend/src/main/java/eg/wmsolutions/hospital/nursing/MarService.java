@@ -34,11 +34,11 @@ public class MarService {
 
     public record DoseView(String prescriptionId, String drugName, String dose, DrugRoute route, FrequencyCode frequency,
                            String instructions, Instant scheduledAt, DoseState state, String recordId, String recordedBy,
-                           Instant recordedAt, String reason) {
+                           Instant recordedAt, String reason, Integer onWard) {
     }
 
     public record PrnView(String prescriptionId, String drugName, String dose, DrugRoute route, String instructions,
-                          List<Instant> givenThisShift) {
+                          List<Instant> givenThisShift, Integer onWard) {
     }
 
     public record PatientMar(String admissionId, String patientName, String patientMrn, String bedCode, List<DoseView> doses,
@@ -53,14 +53,17 @@ public class MarService {
     private final DoseRecordRepository records;
     private final UserDirectory userDirectory;
     private final AuditService audit;
+    private final eg.wmsolutions.hospital.pharmacy.WardStock wardStock;
 
-    public MarService(AdmissionService admissions, RoundService rounds, DoseRecordRepository records, UserDirectory userDirectory,
+    public MarService(eg.wmsolutions.hospital.pharmacy.WardStock wardStock, AdmissionService admissions, RoundService rounds,
+                      DoseRecordRepository records, UserDirectory userDirectory,
                       AuditService audit) {
         this.admissions = admissions;
         this.rounds = rounds;
         this.records = records;
         this.userDirectory = userDirectory;
         this.audit = audit;
+        this.wardStock = wardStock;
     }
 
     static DoseSchedule.Plan plan(Prescription p) {
@@ -81,6 +84,7 @@ public class MarService {
                 .stream().collect(Collectors.toMap(r -> r.getPrescriptionId() + "@" + r.getScheduledAt(), r -> r, (a, b) -> a));
         Map<UUID, String> names = userDirectory.names(byKey.values().stream().map(DoseRecord::getRecordedBy).collect(Collectors.toSet()));
         Map<UUID, List<Prescription>> rxByAdmission = rx.stream().collect(Collectors.groupingBy(Prescription::getAdmissionId));
+        Map<UUID, Integer> stock = wardStock.balances(rx.stream().filter(p -> p.getDrugId() != null).map(Prescription::getId).toList());
 
         List<PatientMar> out = new ArrayList<>();
         for (AdmissionService.AdmissionView a : patients) {
@@ -91,7 +95,8 @@ public class MarService {
                     if (p.getStatus() == PrescriptionStatus.ACTIVE) {
                         List<Instant> given = byKey.values().stream().filter(r -> r.getPrescriptionId().equals(p.getId()))
                                 .map(DoseRecord::getScheduledAt).sorted().toList();
-                        prn.add(new PrnView(p.getId().toString(), p.getDrugName(), p.getDose(), p.getRoute(), p.getInstructions(), given));
+                        prn.add(new PrnView(p.getId().toString(), p.getDrugName(), p.getDose(), p.getRoute(), p.getInstructions(), given,
+                                p.getDrugId() == null ? null : stock.getOrDefault(p.getId(), 0)));
                     }
                     continue;
                 }
@@ -102,7 +107,8 @@ public class MarService {
                             : now.isBefore(t.minus(DoseSchedule.WINDOW)) ? DoseState.UPCOMING : DoseState.DUE;
                     doses.add(new DoseView(p.getId().toString(), p.getDrugName(), p.getDose(), p.getRoute(), p.getFrequencyCode(),
                             p.getInstructions(), t, state, r == null ? null : r.getId().toString(),
-                            r == null ? null : names.get(r.getRecordedBy()), r == null ? null : r.getRecordedAt(), r == null ? null : r.getReason()));
+                            r == null ? null : names.get(r.getRecordedBy()), r == null ? null : r.getRecordedAt(), r == null ? null : r.getReason(),
+                            p.getDrugId() == null ? null : stock.getOrDefault(p.getId(), 0)));
                 }
             }
             doses.sort(Comparator.comparing(DoseView::scheduledAt).thenComparing(DoseView::drugName));
@@ -152,7 +158,7 @@ public class MarService {
         audit.record(u.hospitalId(), u.userId(), status == DoseStatus.GIVEN ? "DOSE_GIVEN" : "DOSE_SKIPPED", "dose", r.getId().toString(), ip);
         return new DoseView(p.getId().toString(), p.getDrugName(), p.getDose(), p.getRoute(), p.getFrequencyCode(), p.getInstructions(), at,
                 status == DoseStatus.GIVEN ? DoseState.GIVEN : DoseState.SKIPPED, r.getId().toString(),
-                userDirectory.names(List.of(u.userId())).get(u.userId()), r.getRecordedAt(), why);
+                userDirectory.names(List.of(u.userId())).get(u.userId()), r.getRecordedAt(), why, null);
     }
 
     /** Withdraw a mistaken record: only by the nurse who made it, within an hour. The record is kept, marked VOIDED. */

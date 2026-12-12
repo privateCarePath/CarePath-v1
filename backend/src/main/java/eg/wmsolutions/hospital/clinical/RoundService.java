@@ -23,13 +23,13 @@ public class RoundService {
     public record NoteView(String id, String note, String plan, String author, Instant createdAt) {
     }
 
-    public record PrescriptionView(String id, String drugName, String dose, DrugRoute route, FrequencyCode frequencyCode, String frequency,
+    public record PrescriptionView(String id, String drugId, String drugName, String dose, DrugRoute route, FrequencyCode frequencyCode, String frequency,
                                    Integer durationDays,
                                    String instructions, PrescriptionStatus status, String prescribedBy, Instant prescribedAt,
                                    String stoppedBy, Instant stoppedAt, String stopReason) {
     }
 
-    public record NewPrescription(String drugName, String dose, DrugRoute route, FrequencyCode frequencyCode, String frequency,
+    public record NewPrescription(java.util.UUID drugId, String drugName, String dose, DrugRoute route, FrequencyCode frequencyCode, String frequency,
                                   Integer durationDays, String instructions) {
     }
 
@@ -38,14 +38,16 @@ public class RoundService {
     private final AdmissionService admissions;
     private final UserDirectory userDirectory;
     private final AuditService audit;
+    private final eg.wmsolutions.hospital.pharmacy.DrugRepository drugs;
 
     public RoundService(RoundNoteRepository notes, PrescriptionRepository prescriptions, AdmissionService admissions,
-                        UserDirectory userDirectory, AuditService audit) {
+                        UserDirectory userDirectory, AuditService audit, eg.wmsolutions.hospital.pharmacy.DrugRepository drugs) {
         this.notes = notes;
         this.prescriptions = prescriptions;
         this.admissions = admissions;
         this.userDirectory = userDirectory;
         this.audit = audit;
+        this.drugs = drugs;
     }
 
     @Transactional(readOnly = true)
@@ -77,8 +79,20 @@ public class RoundService {
     public PrescriptionView prescribe(UUID admissionId, NewPrescription p, String ip) {
         CurrentUser u = CurrentUser.require();
         Admission a = admissions.requireActive(admissionId);
-        Prescription saved = prescriptions.save(new Prescription(u.hospitalId(), a.getId(), p.drugName().strip(), Text.latinDigits(p.dose().strip()),
-                p.route(), p.frequencyCode(), Text.clean(p.frequency()), p.durationDays(), Text.clean(p.instructions()), u.userId()));
+        eg.wmsolutions.hospital.pharmacy.Drug drug = null;
+        if (p.drugId() != null) {
+            drug = drugs.findByIdAndHospitalId(p.drugId(), u.hospitalId()).filter(eg.wmsolutions.hospital.pharmacy.Drug::isActive)
+                    .orElseThrow(() -> new eg.wmsolutions.hospital.common.FieldException("drugId", "الدوا ده مش في قايمة الصيدلية."));
+        } else if (p.drugName() == null || p.drugName().isBlank()) {
+            throw new eg.wmsolutions.hospital.common.FieldException("drugName", "اختار الدوا أو اكتب اسمه.");
+        }
+        String name = drug != null ? drug.label() : p.drugName().strip();
+        Prescription rx = new Prescription(u.hospitalId(), a.getId(), name, Text.latinDigits(p.dose().strip()),
+                p.route(), p.frequencyCode(), Text.clean(p.frequency()), p.durationDays(), Text.clean(p.instructions()), u.userId());
+        if (drug != null) {
+            rx.linkDrug(drug.getId());
+        }
+        Prescription saved = prescriptions.save(rx);
         audit.record(u.hospitalId(), u.userId(), "PRESCRIBED", "prescription", saved.getId().toString(), ip);
         return views(List.of(saved)).get(0);
     }
@@ -119,7 +133,7 @@ public class RoundService {
     private List<PrescriptionView> views(List<Prescription> list) {
         Map<UUID, String> names = userDirectory.names(list.stream().flatMap(p -> Stream.of(p.getPrescribedBy(), p.getStoppedBy()))
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
-        return list.stream().map(p -> new PrescriptionView(p.getId().toString(), p.getDrugName(), p.getDose(), p.getRoute(), p.getFrequencyCode(), p.getFrequency(),
+        return list.stream().map(p -> new PrescriptionView(p.getId().toString(), p.getDrugId() == null ? null : p.getDrugId().toString(), p.getDrugName(), p.getDose(), p.getRoute(), p.getFrequencyCode(), p.getFrequency(),
                 p.getDurationDays(), p.getInstructions(), p.getStatus(), names.get(p.getPrescribedBy()), p.getPrescribedAt(),
                 names.get(p.getStoppedBy()), p.getStoppedAt(), p.getStopReason())).toList();
     }

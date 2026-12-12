@@ -25,6 +25,9 @@ public class Prescription extends TenantScopedEntity {
     @Column(name = "drug_name", nullable = false, length = 200)
     private String drugName;
 
+    @Column(name = "drug_id")
+    private UUID drugId;
+
     @Column(nullable = false, length = 50)
     private String dose;
 
@@ -100,6 +103,13 @@ public class Prescription extends TenantScopedEntity {
 
     public UUID getId() { return id; }
     public UUID getAdmissionId() { return admissionId; }
+
+    public UUID getDrugId() { return drugId; }
+
+    /** Set when the doctor picked the medicine from the pharmacy's list; the pharmacy can then dispense it. */
+    public void linkDrug(UUID drugId) {
+        this.drugId = drugId;
+    }
     public String getDrugName() { return drugName; }
     public String getDose() { return dose; }
     public DrugRoute getRoute() { return route; }
