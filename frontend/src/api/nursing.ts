@@ -11,9 +11,9 @@ export type FluidKind = 'ORAL' | 'IV' | 'TUBE' | 'URINE' | 'DRAIN' | 'VOMIT' | '
 
 export interface Dose {
   prescriptionId: string; drugName: string; dose: string; route: DrugRoute; frequency: FrequencyCode; instructions: string | null;
-  scheduledAt: string; state: DoseState; recordId: string | null; recordedBy: string | null; recordedAt: string | null; reason: string | null;
+  scheduledAt: string; state: DoseState; recordId: string | null; recordedBy: string | null; recordedAt: string | null; reason: string | null; onWard: number | null;
 }
-export interface Prn { prescriptionId: string; drugName: string; dose: string; route: DrugRoute; instructions: string | null; givenThisShift: string[] }
+export interface Prn { prescriptionId: string; drugName: string; dose: string; route: DrugRoute; instructions: string | null; givenThisShift: string[]; onWard: number | null }
 export interface PatientMar { admissionId: string; patientName: string; patientMrn: string; bedCode: string; doses: Dose[]; prn: Prn[] }
 export interface Mar { window: { date: string; shift: Shift; from: string; to: string }; patients: PatientMar[] }
 

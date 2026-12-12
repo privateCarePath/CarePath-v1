@@ -122,6 +122,7 @@ function PatientRound({ patient, canGive, canChart, myName, onChange, onError }:
               <strong dir="auto">{d.drugName} <bdi>{d.dose}</bdi></strong>
               <span className="cp-muted">{ROUTE_AR[d.route]}{d.instructions ? ' · ' + d.instructions : ''}</span>
               {d.recordedBy && <span className="cp-muted">{d.recordedBy} · {formatTime(d.recordedAt)}{d.reason ? ' · ' + d.reason : ''}</span>}
+              {d.onWard !== null && !d.recordId && <WardUnits n={d.onWard} />}
             </span>
             <span className="cp-order-tags">
               <span className={'cp-tag is-' + d.state.toLowerCase()}>{DOSE_STATE_AR[d.state]}</span>
@@ -149,6 +150,7 @@ function PatientRound({ patient, canGive, canChart, myName, onChange, onError }:
                   <strong dir="auto">{p.drugName} <bdi>{p.dose}</bdi></strong>
                   <span className="cp-muted">{ROUTE_AR[p.route]}{p.instructions ? ' · ' + p.instructions : ''}
                     {p.givenThisShift.length ? ` · اتدّت ${p.givenThisShift.length} مرة: ${p.givenThisShift.map(formatTime).join('، ')}` : ''}</span>
+                  {p.onWard !== null && <WardUnits n={p.onWard} />}
                 </span>
                 {canGive && <button type="button" className="cp-btn cp-btn-secondary" onClick={() => void prn(p.prescriptionId)}>إدّي جرعة دلوقتي</button>}
               </li>
@@ -176,4 +178,10 @@ function SkipReason({ onPick, onCancel }: { onPick: (reason: string) => void; on
       </div>
     </div>
   );
+}
+
+/** Units of this medicine on the ward from the pharmacy; none left is a reminder to request more, not a block. */
+function WardUnits({ n }: { n: number }) {
+  return n > 0 ? <span className="cp-muted">في القسم: <bdi dir="ltr">{n}</bdi></span>
+    : <span className="cp-ward-empty">مفيش رصيد في القسم · اطلب من الصيدلية</span>;
 }

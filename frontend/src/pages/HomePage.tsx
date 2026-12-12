@@ -6,8 +6,8 @@ import { t } from '../i18n/messages';
 // Quick actions per department. Task counts come from GET /api/v1/me/home in M1; the shortcuts already respect permissions.
 const QUICK: Record<string, string[]> = {
   RECEPTION: ['ADT', 'DISCHARGE', 'PAYMENTS'],
-  DOCTOR: ['ROUND', 'ORDERS', 'ADMISSION_REQUEST'],
-  NURSE: ['NURSING', 'NURSING_ENTRY', 'NUTRITION'],
+  DOCTOR: ['ROUND', 'ORDERS', 'OPERATIONS'],
+  NURSE: ['NURSING', 'NURSING_ENTRY', 'PHARMACY'],
   FINANCE: ['PAYMENTS', 'CONTRACTS', 'PRICE_LISTS'],
   PHARMACY: ['PHARMACY'],
   LAB: ['RESULTS'],

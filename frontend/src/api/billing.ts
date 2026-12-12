@@ -1,6 +1,6 @@
 import type { Patient, PayerType } from './types';
 
-export type ChargeKind = 'BED_DAY' | 'ORDER' | 'MANUAL';
+export type ChargeKind = 'BED_DAY' | 'ORDER' | 'SURGERY' | 'DRUG' | 'MANUAL';
 export type PaymentType = 'DEPOSIT' | 'PAYMENT' | 'REFUND';
 export type PaymentMethod = 'CASH' | 'CARD' | 'INSTAPAY' | 'WALLET' | 'BANK_TRANSFER' | 'CHEQUE';
 export type DiscountKind = 'PERCENT' | 'AMOUNT';
@@ -40,7 +40,7 @@ export const PAYMENT_TYPE_AR: Record<PaymentType, string> = { DEPOSIT: 'تأمي
 export const METHOD_AR: Record<PaymentMethod, string> = {
   CASH: 'كاش', CARD: 'فيزا / كارت', INSTAPAY: 'إنستاباي', WALLET: 'محفظة موبايل', BANK_TRANSFER: 'تحويل بنكي', CHEQUE: 'شيك',
 };
-export const KIND_AR: Record<ChargeKind, string> = { BED_DAY: 'الإقامة', ORDER: 'تحاليل وأشعة وإجراءات', MANUAL: 'بنود تانية' };
+export const KIND_AR: Record<ChargeKind, string> = { BED_DAY: 'الإقامة', ORDER: 'تحاليل وأشعة وإجراءات', SURGERY: 'العمليات', DRUG: 'الأدوية', MANUAL: 'بنود تانية' };
 export const DISCHARGE_AR: Record<DischargeType, string> = {
   HOME: 'خروج للبيت (تحسن)', TRANSFER_OUT: 'تحويل لمستشفى تانية', AGAINST_ADVICE: 'خروج على مسئولية المريض', DECEASED: 'وفاة',
 };

@@ -7,7 +7,7 @@ import { can } from '../../config/screens';
 import { toLatinDigits } from '../../utils/digits';
 import { formatDateTime } from '../../utils/format';
 
-const KINDS: ChargeKind[] = ['BED_DAY', 'ORDER', 'MANUAL'];
+const KINDS: ChargeKind[] = ['BED_DAY', 'ORDER', 'SURGERY', 'DRUG', 'MANUAL'];
 
 export function TotalsBox({ t, compact = false }: { t: Account['totals']; compact?: boolean }) {
   const due = Number(t.balance);
@@ -89,7 +89,7 @@ export function AccountView({ admissionId, reloadKey = 0 }: { admissionId: strin
                     <td>{money(c.unitPrice)}</td>
                     <td><strong>{money(c.amount)}</strong>{Number(c.contractDiscount) > 0 && <span className="cp-muted"> (− {money(c.contractDiscount)})</span>}</td>
                     {split && <><td>{money(c.payerAmount)}</td><td>{money(c.patientAmount)}</td></>}
-                    <td>{canVoid && c.id && !c.voided && c.kind !== 'BED_DAY' && <button type="button" className="cp-link" onClick={() => void voidCharge(c)}>إلغاء</button>}</td>
+                    <td>{canVoid && c.id && !c.voided && c.kind !== 'BED_DAY' && c.kind !== 'DRUG' && <button type="button" className="cp-link" onClick={() => void voidCharge(c)}>إلغاء</button>}</td>
                   </tr>
                 ))}
               </tbody>

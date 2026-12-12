@@ -22,6 +22,8 @@ import { PaymentsPage } from './pages/PaymentsPage';
 import { DischargePage } from './pages/DischargePage';
 import { InvoicePrintPage } from './pages/InvoicePrintPage';
 import { PriceListsPage } from './pages/PriceListsPage';
+import { OperationsPage } from './pages/OperationsPage';
+import { PharmacyPage } from './pages/PharmacyPage';
 import { ContractsPage } from './pages/ContractsPage';
 import type { ReactNode } from 'react';
 
@@ -41,6 +43,8 @@ const BUILT: Record<string, () => ReactNode> = {
   PAYMENTS: () => <PaymentsPage />,
   DISCHARGE: () => <DischargePage />,
   PRICE_LISTS: () => <PriceListsPage />,
+  OPERATIONS: () => <OperationsPage />,
+  PHARMACY: () => <PharmacyPage />,
   CONTRACTS: () => <ContractsPage />,
 };
 import { t } from './i18n/messages';

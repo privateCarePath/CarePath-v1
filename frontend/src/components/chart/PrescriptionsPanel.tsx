@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, errorText } from '../../api/client';
 import { ROUTE_AR, type DrugRoute, type Prescription } from '../../api/clinical';
 import { FREQUENCY_AR, type FrequencyCode } from '../../api/nursing';
+import type { DrugItem } from '../../api/pharmacy';
 
 const FREQUENCIES = Object.keys(FREQUENCY_AR) as FrequencyCode[];
 import { formatDateTime } from '../../utils/format';
@@ -43,7 +44,7 @@ export function PrescriptionsPanel({ admissionId, canWrite }: { admissionId: str
         {active.map((p) => (
           <li key={p.id} className="cp-list-row">
             <span className="cp-stack-tight">
-              <strong dir="auto">{p.drugName} <bdi>{p.dose}</bdi></strong>
+              <strong dir="auto">{p.drugName} <bdi>{p.dose}</bdi>{!p.drugId && <span className="cp-tag">من بره</span>}</strong>
               <span>{ROUTE_AR[p.route]} · {FREQUENCY_AR[p.frequencyCode]}{p.frequency ? ' · ' + p.frequency : ''}{p.durationDays ? ` · ${p.durationDays} يوم` : ''}</span>
               {p.instructions && <span className="cp-muted">{p.instructions}</span>}
               <span className="cp-muted">{p.prescribedBy} · {formatDateTime(p.prescribedAt)}</span>
@@ -72,7 +73,14 @@ export function PrescriptionsPanel({ admissionId, canWrite }: { admissionId: str
 }
 
 function NewPrescription({ admissionId, onDone, onCancel }: { admissionId: string; onDone: () => void; onCancel: () => void }) {
+  const [drugs, setDrugs] = useState<DrugItem[]>([]);
+  const [drugId, setDrugId] = useState('');
   const [drugName, setDrugName] = useState('');
+  useEffect(() => {
+    api<DrugItem[]>('GET', '/api/v1/pharmacy/drugs').then(setDrugs).catch(() => setDrugs([]));
+  }, []);
+  const picked = drugs.find((d) => d.id === drugId);
+  const other = drugId === 'OTHER';
   const [dose, setDose] = useState('');
   const [route, setRoute] = useState<DrugRoute>('ORAL');
   const [frequencyCode, setFrequencyCode] = useState<FrequencyCode | ''>('');
@@ -81,7 +89,7 @@ function NewPrescription({ admissionId, onDone, onCancel }: { admissionId: strin
   const [instructions, setInstructions] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const ready = drugName.trim() && dose.trim() && frequencyCode;
+  const ready = (picked || (other && drugName.trim())) && dose.trim() && frequencyCode;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -90,7 +98,7 @@ function NewPrescription({ admissionId, onDone, onCancel }: { admissionId: strin
     setError('');
     try {
       await api('POST', `/api/v1/admissions/${admissionId}/prescriptions`, {
-        drugName: drugName.trim(), dose: dose.trim(), route, frequencyCode, frequency: frequency.trim() || null,
+        drugId: picked ? picked.id : null, drugName: picked ? null : drugName.trim(), dose: dose.trim(), route, frequencyCode, frequency: frequency.trim() || null,
         durationDays: days ? Number(days) : null, instructions: instructions.trim() || null,
       });
       onDone();
@@ -105,8 +113,19 @@ function NewPrescription({ admissionId, onDone, onCancel }: { admissionId: strin
     <form onSubmit={submit} noValidate className="cp-stack cp-panel">
       <h3 className="cp-h3">علاج جديد</h3>
       <div className="cp-row">
-        <div className="cp-stack"><label htmlFor="rx-drug" className="cp-label">اسم الدوا</label>
-          <input id="rx-drug" className="cp-input" dir="auto" value={drugName} onChange={(e) => setDrugName(e.target.value)} maxLength={200} /></div>
+        <div className="cp-stack"><label htmlFor="rx-drug" className="cp-label">الدوا</label>
+          <select id="rx-drug" className="cp-input" value={drugId} onChange={(e) => {
+            setDrugId(e.target.value);
+            const d = drugs.find((x) => x.id === e.target.value);
+            if (d && !dose) setDose(d.strength);
+          }}>
+            <option value="" disabled>اختار من أدوية الصيدلية</option>
+            {drugs.map((d) => <option key={d.id} value={d.id}>{d.name} {d.strength} · {d.form}{d.onHand === 0 ? ' (مش متوفر)' : ''}</option>)}
+            <option value="OTHER">دوا تاني مش في القايمة…</option>
+          </select>
+          {other && <input aria-label="اسم الدوا" className="cp-input" dir="auto" value={drugName} onChange={(e) => setDrugName(e.target.value)} maxLength={200} placeholder="اسم الدوا" />}
+          {other && <span className="cp-muted">الصيدلية مش هتصرفه، بيتجاب من بره.</span>}
+        </div>
         <div className="cp-stack"><label htmlFor="rx-dose" className="cp-label">الجرعة</label>
           <input id="rx-dose" className="cp-input" value={dose} onChange={(e) => setDose(e.target.value)} maxLength={50} placeholder="مثلاً 1 جم" /></div>
       </div>

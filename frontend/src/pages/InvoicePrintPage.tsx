@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import { TotalsBox } from '../components/billing/AccountView';
 import { formatDateTime } from '../utils/format';
 
-const KINDS: ChargeKind[] = ['BED_DAY', 'ORDER', 'MANUAL'];
+const KINDS: ChargeKind[] = ['BED_DAY', 'ORDER', 'SURGERY', 'DRUG', 'MANUAL'];
 
 /** Printable invoice (and discharge summary once discharged). The browser's print dialog saves it as PDF. */
 export function InvoicePrintPage() {

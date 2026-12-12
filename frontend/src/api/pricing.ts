@@ -1,4 +1,4 @@
-export type ItemType = 'SERVICE' | 'BED';
+export type ItemType = 'SERVICE' | 'BED' | 'SURGERY' | 'DRUG';
 export type VersionStatus = 'PENDING' | 'ACTIVE' | 'REJECTED';
 export type PayerKind = 'INSURER' | 'COMPANY' | 'SYNDICATE' | 'OTHER';
 
@@ -20,8 +20,8 @@ export interface QuoteLine { serviceId: string; nameAr: string; price: number; c
 export interface Quote { contractName: string | null; lines: QuoteLine[]; patientTotal: number; payerTotal: number }
 
 export const PAYER_KIND_AR: Record<PayerKind, string> = { INSURER: 'شركة تأمين', COMPANY: 'شركة / جهة عمل', SYNDICATE: 'نقابة', OTHER: 'جهة تانية' };
-export const GROUP_AR: Record<string, string> = { BED: 'الإقامة (الليلة)', LAB: 'تحاليل', RADIOLOGY: 'أشعة', PROCEDURE: 'إجراءات' };
-export const GROUPS = ['BED', 'LAB', 'RADIOLOGY', 'PROCEDURE'];
+export const GROUP_AR: Record<string, string> = { BED: 'الإقامة (الليلة)', LAB: 'تحاليل', RADIOLOGY: 'أشعة', PROCEDURE: 'إجراءات', SURGERY: 'عمليات', DRUG: 'أدوية (للوحدة)' };
+export const GROUPS = ['BED', 'LAB', 'RADIOLOGY', 'PROCEDURE', 'SURGERY', 'DRUG'];
 
 const DAY = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric' });
 

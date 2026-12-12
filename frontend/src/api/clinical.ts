@@ -19,7 +19,7 @@ export interface Order {
 }
 export interface RoundNote { id: string; note: string; plan: string | null; author: string | null; createdAt: string }
 export interface Prescription {
-  id: string; drugName: string; dose: string; route: DrugRoute; frequencyCode: import('./nursing').FrequencyCode; frequency: string | null;
+  id: string; drugId: string | null; drugName: string; dose: string; route: DrugRoute; frequencyCode: import('./nursing').FrequencyCode; frequency: string | null;
   durationDays: number | null; instructions: string | null;
   status: 'ACTIVE' | 'STOPPED'; prescribedBy: string | null; prescribedAt: string; stoppedBy: string | null; stoppedAt: string | null;
   stopReason: string | null;

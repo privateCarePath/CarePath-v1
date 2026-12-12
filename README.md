@@ -1,4 +1,4 @@
-# CarePath Hospital (M0–M5: foundation, admissions, rounds/orders/results, nursing, billing and discharge, price lists and contracts)
+# CarePath Hospital (M0–M6: foundation, admissions, rounds/orders/results, nursing, billing and discharge, price lists and contracts, theatre and pharmacy)
 
 The inpatient edition of CarePath: sign-in, departments, a per-screen permission matrix, the app shell
 and the first real screen (bed board). Built as a modular monolith so later milestones (admissions,
@@ -163,8 +163,35 @@ change applying only to new charges, the split with an exclusion and the order e
 blocked until the patient's share is paid, the claim and its settlement, and admission needing a usable contract.
 `TermsTest` checks the arithmetic, including rounding that always adds back to the line amount.
 
+## M6: operating theatre and inpatient pharmacy (done)
+
+| Screen | Who | What it does | API |
+|---|---|---|---|
+| العمليات | doctors book, start, finish, postpone and sign; nurses, reception, finance see the schedule | Day schedule by room; booking that refuses a room or a patient already taken at that time; surgery and anaesthesia consents (needed to start); finishing charges the procedure; postponing keeps the reason and can book a new slot; operation report signed by whoever saves it, corrections are new versions | `GET /api/v1/operations?date=`, `/rooms`, `/procedures`, `/postponed`, `/{id}`, `POST /api/v1/operations` (+ `Idempotency-Key`), `POST /{id}/consents\|start\|finish\|postpone\|reports` |
+| الصيدلية (pharmacy) | the pharmacy dispenses, receives returns and stock | Ward requests queue, dispense panel with stock and the patient's price / share, returns to receive, shortages; stock tab with batches, expiry, receiving and count corrections | `GET /api/v1/pharmacy/requests[/{id}]`, `POST /pharmacy/requests/{id}/dispense`, `GET /pharmacy/stock`, `POST /pharmacy/drugs/{id}/batches`, `POST /pharmacy/batches/{id}/adjust`, `GET /pharmacy/returns`, `POST /pharmacy/returns/{id}/receive` |
+| الصيدلية (ward) | nurses | Pick a patient: a day's supply proposed from active prescriptions minus what is on the ward; send it; send back unused units | `GET /api/v1/admissions/{id}/dispense-proposal`, `POST /admissions/{id}/dispense-requests` (+ `Idempotency-Key`), `GET /admissions/{id}/dispensed`, `POST /pharmacy/lines/{id}/returns`, `POST /pharmacy/requests/{id}/cancel` |
+| مرور الطبيب | doctors | Medicines are picked from the pharmacy's list (with what is in stock); anything else can still be typed and is marked "from outside" | `GET /api/v1/pharmacy/drugs` |
+| وردية التمريض | nurses | Each medicine shows the units on the ward, or a reminder to request more (never a block) | `GET /api/v1/wards/{id}/mar` (`onWard`) |
+
+Rules: room bookings are made one at a time per room (row lock), so two people can't take the same slot; one
+operation runs per room. Stock leaves the earliest-expiring usable batch first; expired batches are never
+dispensed and stock is never back-dated on receipt. Each dispensed line is charged once at the list price of that
+moment and split by the admission's contract; a received return puts units back (latest expiry first) and replaces
+the line on the bill with the remaining quantity, keeping the voided line visible. Every stock change is written to
+`stock_movements`. One waiting request per patient. Units on the ward = dispensed − sent back − doses given since
+the first dispensing, assuming one unit per dose. Discharge now waits for booked or running operations and closes
+any request the pharmacy hasn't dispensed. Price lists and contracts accept operations and medicines (groups
+"عمليات" and "أدوية"). The 8 procedures and 12 medicines, and their prices, are placeholders for each hospital to
+replace.
+
+`OperationsFlowIT` covers room and patient clashes, idempotent booking, past times, consents before start, the
+procedure charge, versioned reports, postponing and re-booking the freed slot, the discharge check, permissions and
+another hospital's data. `PharmacyFlowIT` covers the day's-supply proposal, one open request, earliest-expiry
+dispensing, the drug charge, the units shown in the nurses' round, refusing more than is in stock, expiry on
+receipt, returns (limits, restock, credit) and permissions. `FefoTest` checks the allocation and the daily units.
+
 ## Milestones
 
 M0 foundation → M1 admissions, beds, transfers (done) → M2 rounds, orders, results (done) → M3 nursing,
 nutrition (done) → M4 patient account, payments, discharge (done) → M5 contracts, price lists (done) → M6 operations,
-pharmacy → M7 reports, devices, subscription, data import.
+pharmacy (done) → M7 reports, devices, subscription, data import.
