@@ -200,8 +200,11 @@ OWASP ZAP baseline scan. Results are uploaded as the `perf-and-security` artifac
 
 Last run (Dec 2026): 99.7% of checks passed. The 45 failed logins came from up to 100 test users sharing one
 account at the same moment, not something staff do. 95% of requests answered within 45 ms (99% within 290 ms)
-during the normal shift; the app used 1.2 GB of memory and the database 135 MB. ZAP: 0 failures, 3
-informational warnings.
+during the normal shift; the app used 1.2 GB of memory and the database 135 MB. ZAP: 0 failures, 0 warnings.
+
+The scan is a gate: any ZAP failure or new warning fails the run. Three informational findings are accepted in
+`perf/zap-rules.tsv` with their reasons. The run also fails if a page, a script file or an API response lacks the
+security headers, or if the page or any API response can be stored by a browser (`no-store`).
 
 Request limits: logins 60 per minute per IP address (`CP_LOGINS_PER_MINUTE`), signed-in requests 600 per minute
 per session (`CP_SESSION_PER_MINUTE`), anything else 600 per minute per IP (`CP_ANON_PER_MINUTE`). Staff behind
