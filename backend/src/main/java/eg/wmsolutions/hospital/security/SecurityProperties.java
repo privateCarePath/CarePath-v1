@@ -17,6 +17,10 @@ public record SecurityProperties(
         Duration lockDuration,
         boolean secureCookies,
         List<String> allowedOrigins,
+        /** Login attempts per IP address. */
         int authRequestsPerMinute,
-        int apiRequestsPerMinute) {
+        /** Requests without a session (CSRF token, refresh, anonymous) per IP address. */
+        int apiRequestsPerMinute,
+        /** Requests per signed-in session. */
+        int sessionRequestsPerMinute) {
 }

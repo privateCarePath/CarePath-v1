@@ -1,0 +1,76 @@
+name: Load and security test
+# Runs the whole system (web server, app, database) as it would run at a hospital, fills it with a year of data,
+# then measures it under a busy shift and scans it with OWASP ZAP. Results are uploaded as artifacts.
+on:
+  workflow_dispatch:
+    inputs:
+      peak:
+        description: Staff online at the same time (the stress stage doubles it)
+        default: '150'
+  push:
+    branches: ['perf/**']
+
+permissions:
+  contents: read
+
+jobs:
+  load-and-scan:
+    runs-on: ubuntu-latest   # 4 vCPU, 16 GB: the containers are capped below to the size of the recommended server
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Settings for this run (random secrets, dev profile for the demo users)
+        run: |
+          {
+            echo "CP_DB_PASSWORD=$(openssl rand -hex 16)"
+            echo "CP_JWT_SECRET=$(openssl rand -hex 32)"
+            echo "CP_PROFILE=dev"
+            echo "CP_ALLOWED_ORIGINS=http://localhost:8081"
+          } > .env
+      - name: Cap the app and database at 4 CPUs / 8 GB in total
+        run: |
+          cat > docker-compose.limits.yml <<'EOF'
+          services:
+            db:
+              cpus: 1.5
+              mem_limit: 3g
+            backend:
+              cpus: 2
+              mem_limit: 4g
+            frontend:
+              cpus: 0.5
+              mem_limit: 512m
+          EOF
+      - name: Build and start
+        run: docker compose -f docker-compose.yml -f docker-compose.limits.yml up -d --build
+      - name: Wait for the app
+        run: |
+          for i in $(seq 1 90); do
+            if curl -fs http://localhost:8081/api/v1/auth/csrf -o /dev/null; then echo up; exit 0; fi
+            sleep 5
+          done
+          docker compose logs backend | tail -100; exit 1
+      - name: Fill with a year of data
+        run: docker compose exec -T db psql -U carepath -d carepath_hospital < perf/seed.sql
+      - name: Load test (k6)
+        run: |
+          docker run --rm --network host -v "$PWD/perf:/perf" -e BASE_URL=http://localhost:8081 -e CP_PASSWORD=Dev-Only-123 \
+            -e PEAK=${{ inputs.peak || '150' }} -e START_MS=$(date +%s%3N) \
+            grafana/k6:0.57.0 run --summary-export=/perf/k6-summary.json /perf/load.js | tee perf/k6-output.txt
+      - name: Resource use at the end of the test
+        if: always()
+        run: docker stats --no-stream | tee perf/docker-stats.txt
+      - name: Security scan (OWASP ZAP baseline)
+        if: always()
+        run: |
+          chmod a+w perf
+          docker run --rm --network host -v "$PWD/perf:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8081 -m 3 -r zap-report.html -J zap-report.json -I || true
+      - name: Backend log (errors only)
+        if: always()
+        run: docker compose logs backend | grep -E "ERROR|Exception" | head -50 > perf/backend-errors.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-and-security
+          path: perf/

@@ -31,5 +31,6 @@ public abstract class IntegrationTestBase {
         r.add("carepath.security.allowed-origins", () -> "http://localhost:5173");
         r.add("carepath.security.auth-requests-per-minute", () -> "100000");
         r.add("carepath.security.api-requests-per-minute", () -> "100000");
+        r.add("carepath.security.session-requests-per-minute", () -> "100000");
     }
 }

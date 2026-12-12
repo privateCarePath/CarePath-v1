@@ -52,8 +52,10 @@ carepath:
     lock-duration: 15m
     secure-cookies: true
     allowed-origins: ${CP_ALLOWED_ORIGINS:https://app.carepath.eg}
-    auth-requests-per-minute: 10
-    api-requests-per-minute: 300
+    # A hospital's staff usually share one public IP, so only logins and anonymous calls are counted per IP.
+    auth-requests-per-minute: ${CP_LOGINS_PER_MINUTE:60}
+    api-requests-per-minute: ${CP_ANON_PER_MINUTE:600}
+    session-requests-per-minute: ${CP_SESSION_PER_MINUTE:600}
 
 logging:
   level:
