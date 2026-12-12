@@ -8,7 +8,7 @@ document shared with each hospital.
 ## 1. Server
 
 - 4 CPU cores, 16 GB RAM, 2 x 500 GB SSD in RAID 1, a UPS, Linux with Docker Engine and the compose plugin.
-  The load test (README) ran a 200-bed hospital on 4 CPUs and 8 GB, so this is twice the tested size.
+  The load tests (README) ran on a 2-CPU, 7 GB machine shared with the test itself: still fast at 800 staff online.
 - A fixed internal IP address and, if the hospital has internal DNS, a name such as `carepath.hospital.local`.
 - A backup box (NAS) mounted on the server, for example at `/mnt/nas/carepath`.
 - Remote support only through an outgoing VPN (WireGuard or Tailscale). Open no ports to the internet.
