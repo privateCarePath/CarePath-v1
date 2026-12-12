@@ -27,6 +27,10 @@ services:
       CP_LOGINS_PER_MINUTE: ${CP_LOGINS_PER_MINUTE:-60}
       CP_SESSION_PER_MINUTE: ${CP_SESSION_PER_MINUTE:-600}
       CP_SECURE_COOKIES: ${CP_SECURE_COOKIES:-true}
+      CP_DB_POOL: ${CP_DB_POOL:-20}
+      CP_MAX_ACTIVE_REQUESTS: ${CP_MAX_ACTIVE_REQUESTS:-24}
+      CP_MAX_QUEUED_REQUESTS: ${CP_MAX_QUEUED_REQUESTS:-100}
+      CP_MAX_WAIT: ${CP_MAX_WAIT:-1s}
     depends_on:
       db:
         condition: service_healthy

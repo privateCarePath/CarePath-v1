@@ -40,6 +40,12 @@ management:
       show-details: never
 
 carepath:
+  # Work taken on at once. Past this, requests wait up to max-wait in line; when the line is full or the wait runs out
+  # they get "busy" (503) at once and the app retries by itself. Keep max-active close to CP_DB_POOL.
+  load:
+    max-active: ${CP_MAX_ACTIVE_REQUESTS:24}
+    max-queued: ${CP_MAX_QUEUED_REQUESTS:100}
+    max-wait: ${CP_MAX_WAIT:1s}
   billing:
     auto-approve-discount-percent: 10
     auto-approve-discount-amount: 500

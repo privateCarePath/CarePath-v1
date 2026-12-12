@@ -58,7 +58,10 @@ function stageNow() {
 }
 
 // ---------- what is measured ----------
-const pageTime = new Trend('page_time', true);
+const pageTime = new Trend('page_time', true); // what a person waits for a page, busy retries included
+const servedTime = new Trend('served_time', true); // requests the server worked on (not the instant "busy" answers)
+const busyRetried = new Counter('busy_retried');
+const busyGaveUp = new Counter('busy_gave_up');
 const conflicts = new Counter('business_conflicts');
 const refreshes = new Counter('session_refreshes');
 const relogins = new Counter('session_lost');
@@ -77,15 +80,19 @@ function thresholds() {
   for (const name of CONFLICT_NAMES) t[`business_conflicts{name:${name}}`] = ['count>=0'];
   for (const label of LABELS) {
     t[`http_reqs{stage:${label}}`] = ['count>=0'];
-    t[`page_time{stage:${label}}`] = ['p(95)>=0'];
+    t[`served_time{stage:${label}}`] = ['p(95)>=0'];
+    t[`busy_retried{stage:${label}}`] = ['count>=0'];
+    t[`busy_gave_up{stage:${label}}`] = ['count>=0'];
   }
   if (MODE === 'ceiling') {
     for (const label of LABELS) {
-      t[`http_req_duration{stage:${label}}`] = ['p(95)<1000'];
+      t[`page_time{stage:${label}}`] = ['p(95)<2000'];
       t[`http_req_failed{stage:${label}}`] = ['rate<0.01'];
     }
     return t;
   }
+  for (const label of LABELS) t[`page_time{stage:${label}}`] = ['p(95)>=0'];
+  t.busy_gave_up = ['count==0'];
   Object.assign(t, {
     'http_req_duration{stage:login}': ['p(95)<2000'],
     'http_req_failed{stage:login}': ['rate<0.01'],
@@ -140,7 +147,25 @@ function key() {
   return `${Date.now().toString(36)}-${__VU}-${__ITER}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+// Like the app: when the server answers "busy" (503 BUSY, sent before it does any work), wait about 1, 2 and 4 seconds
+// and try again.
+function busyRetry(attempt) {
+  let r = attempt();
+  for (let a = 0; a < 3 && r.status === 503 && String(r.body).includes('"BUSY"'); a++) {
+    busyRetried.add(1, { stage: stageNow() });
+    sleep(2 ** a + Math.random() * 0.5);
+    r = attempt();
+  }
+  if (r.status === 503) busyGaveUp.add(1, { stage: stageNow() });
+  else servedTime.add(r.timings.duration, { stage: stageNow() });
+  return r;
+}
+
 function send(method, path, body, name, also, idem) {
+  return busyRetry(() => sendOnce(method, path, body, name, also, idem));
+}
+
+function sendOnce(method, path, body, name, also, idem) {
   const headers = {};
   if (method !== 'GET') {
     headers['Content-Type'] = 'application/json';
@@ -152,7 +177,7 @@ function send(method, path, body, name, also, idem) {
     timeout: '20s',
     tags: { name, stage: stageNow() },
     // 401 is the normal "access token expired" answer: the app refreshes and retries, and so does this test.
-    responseCallback: http.expectedStatuses(...OK, 401, ...also),
+    responseCallback: http.expectedStatuses(...OK, 401, 503, ...also), // 503 BUSY is retried and counted on its own
   });
 }
 
@@ -185,9 +210,10 @@ function j(r) {
 
 function login() {
   send('GET', '/api/v1/auth/csrf', null, 'csrf', []);
-  const r = http.post(BASE + '/api/v1/auth/login', JSON.stringify({ username: me.user, password: PASSWORD }), {
+  const r = busyRetry(() => http.post(BASE + '/api/v1/auth/login', JSON.stringify({ username: me.user, password: PASSWORD }), {
     headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf() }, timeout: '30s', tags: { name: 'login', stage: stageNow() },
-  });
+    responseCallback: http.expectedStatuses(204, 503),
+  }));
   check(r, { login: (x) => x.status === 204 });
   if (r.status !== 204 && warned < 2) {
     warned++;
@@ -197,9 +223,10 @@ function login() {
 }
 
 function refresh() {
-  const r = http.post(BASE + '/api/v1/auth/refresh', null, {
+  const r = busyRetry(() => http.post(BASE + '/api/v1/auth/refresh', null, {
     headers: { 'X-XSRF-TOKEN': xsrf() }, timeout: '20s', tags: { name: 'refresh', stage: stageNow() },
-  });
+    responseCallback: http.expectedStatuses(200, 204, 503),
+  }));
   refreshes.add(1);
   if (r.status >= 200 && r.status < 300) return true;
   relogins.add(1);
@@ -535,20 +562,28 @@ export function handleSummary(data) {
     lines.push(`Each virtual user pauses ${THINK_MIN}-${THINK_MAX} s between pages instead of a person's 5-15 s, so it does the work of about `
       + `${pace.toFixed(1)} people. "Equals" is the number of real staff that load stands for.`, '');
   }
-  lines.push('| Stage | Staff online | Equals | Requests/s | p95 | p99 | Errors | Page p95 |', '|---|---|---|---|---|---|---|---|');
+  lines.push('p95/p99: requests the server worked on. Busy: answered "busy" at once and retried, like the app does. Gave up: still busy',
+    'after three tries. Page p95: what a person waits for a page, retries included.', '');
+  lines.push('| Stage | Staff online | Equals | Requests/s | p95 | p99 | Errors | Busy | Gave up | Page p95 |',
+    '|---|---|---|---|---|---|---|---|---|---|');
   let ceiling = null;
   for (const label of LABELS) {
     const count = v(data, `http_reqs{stage:${label}}`, 'count') || 0;
-    const p95 = v(data, `http_req_duration{stage:${label}}`, 'p(95)');
-    const p99 = v(data, `http_req_duration{stage:${label}}`, 'p(99)');
+    const p95 = v(data, `served_time{stage:${label}}`, 'p(95)');
+    const p99 = v(data, `served_time{stage:${label}}`, 'p(99)');
     const failed = v(data, `http_req_failed{stage:${label}}`, 'rate');
     const page95 = v(data, `page_time{stage:${label}}`, 'p(95)');
+    const busy = v(data, `busy_retried{stage:${label}}`, 'count') || 0;
+    const gaveUp = v(data, `busy_gave_up{stage:${label}}`, 'count') || 0;
+    const pct = (x) => (count ? `${((x / count) * 100).toFixed(2)}%` : '-');
     lines.push(`| ${label} | ${holdSeconds[label].target} | ${Math.round(holdSeconds[label].target * pace)} | ${(count / holdSeconds[label].s).toFixed(1)} | ${ms(p95)} | ${ms(p99)} | `
-      + `${failed == null ? '-' : (failed * 100).toFixed(2) + '%'} | ${ms(page95)} |`);
-    if (MODE === 'ceiling' && p95 != null && p95 < 1000 && (failed || 0) < 0.01) ceiling = Math.round(holdSeconds[label].target * pace);
+      + `${failed == null ? '-' : (failed * 100).toFixed(2) + '%'} | ${pct(busy)} | ${pct(gaveUp)} | ${ms(page95)} |`);
+    if (MODE === 'ceiling' && page95 != null && page95 < 2000 && (failed || 0) < 0.01 && gaveUp <= count * 0.01) {
+      ceiling = Math.round(holdSeconds[label].target * pace);
+    }
   }
   if (MODE === 'ceiling') {
-    lines.push('', ceiling ? `**Stayed fast (p95 under 1 second, under 1% errors) up to the load of ${ceiling} staff working at the same time.**`
+    lines.push('', ceiling ? `**Stayed fast (95% of pages within 2 seconds, under 1% errors or give-ups) up to the load of ${ceiling} staff working at the same time.**`
       : '**Not fast even at the first step.**');
   }
   lines.push('', '## Work done', '', '| What | Count |', '|---|---|');

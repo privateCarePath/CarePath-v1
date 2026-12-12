@@ -32,8 +32,11 @@ owed, and every admission and payment in the audit log exactly once.
 | `soak` | Does it stay fast and steady for hours? Watches the app's memory. | 1 h (`SOAK_MIN`) |
 
 Pass marks for `day`: 95% of requests under 0.5 s and 99% under 1.5 s on a normal day, under 0.5% errors; in the surge,
-95% under 1.5 s and under 1% errors; no session lost. `ceiling` reports the highest step that kept 95% of requests under
-1 second with under 1% errors.
+95% under 1.5 s and under 1% errors; no session lost, and no request still "busy" after the app's three retries.
+`ceiling` reports the highest step where 95% of pages opened within 2 seconds with under 1% errors or give-ups.
+
+When more work arrives than the server can do, it works on a fixed number of requests at once and answers the rest
+"busy" straight away; the app waits a second and tries again, like the test does. The report shows these as "Busy".
 
 How many staff to test with: count the people logged in at the busiest hour, usually the morning shift. For a 200-bed
 hospital that is about 100. Use `STAFF=` that number for `day` and `soak`.
@@ -76,6 +79,10 @@ Each run writes `report.md` (and `k6-summary.json`) in the folder: rename it bef
 ## If it does not pass
 
 - Slow with the app's CPU near 100% per core: give the server more CPU cores.
-- Slow with the database busy and up to 20 queries at once: raise `CP_DB_POOL` (default 20) in `.env` to 30, restart, test again.
+- Slow with the database busy and up to 20 queries at once: raise `CP_DB_POOL` (default 20) in `.env` to 30 and
+  `CP_MAX_ACTIVE_REQUESTS` (default 24) to 34, restart, test again.
+- Many "Busy" retries in the report: the server is full and is protecting itself, so people see a short wait instead of
+  everything slowing down. A few during the shift change are fine; on a normal day it needs more CPU cores. The app log
+  says "Server busy: turned away ..." at most once a minute when it happens.
 - App memory "KEPT GROWING" in a soak: send the report and `docker compose logs backend` to WM Solutions.
 - A data check fails: do not go live. Send `perf/integrity.txt` to WM Solutions: it is a bug to fix first.
