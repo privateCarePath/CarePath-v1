@@ -19,13 +19,18 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Settings for this run (random secrets, dev profile for the demo users)
+      - name: Settings for this run (random secrets, dev profile for the demo users, certificates, backup key)
         run: |
+          deploy/make-certs.sh carepath.hospital.local localhost 127.0.0.1
+          docker run --rm alpine:3.20 sh -c "apk add -q age >/dev/null && age-keygen 2>/dev/null" > backup.key
+          mkdir backups && chmod 777 backups
           {
+            echo "CP_BACKUP_RECIPIENT=$(grep -o 'age1[0-9a-z]*' backup.key)"
+            echo "CP_SECURE_COOKIES=true"
             echo "CP_DB_PASSWORD=$(openssl rand -hex 16)"
             echo "CP_JWT_SECRET=$(openssl rand -hex 32)"
             echo "CP_PROFILE=dev"
-            echo "CP_ALLOWED_ORIGINS=http://localhost:8081"
+            echo "CP_ALLOWED_ORIGINS=https://localhost"
             # The test signs in 300 people within minutes from one address; a real shift change is far slower.
             echo "CP_LOGINS_PER_MINUTE=600"
           } > .env
@@ -42,21 +47,24 @@ jobs:
             frontend:
               cpus: 0.5
               mem_limit: 512m
+            backup:
+              cpus: 0.25
+              mem_limit: 256m
           EOF
       - name: Build and start
         run: docker compose -f docker-compose.yml -f docker-compose.limits.yml up -d --build
       - name: Wait for the app
         run: |
           for i in $(seq 1 90); do
-            if curl -fs http://localhost:8081/api/v1/auth/csrf -o /dev/null; then echo up; exit 0; fi
+            if curl -fs --cacert certs/ca.crt https://localhost/api/v1/auth/csrf -o /dev/null; then echo up; exit 0; fi
             sleep 5
           done
           docker compose logs backend | tail -100; exit 1
       - name: Security headers on every kind of page
         run: |
-          asset=$(curl -fs http://localhost:8081/ | grep -oE '/assets/[^"]+\.js' | head -1)
+          asset=$(curl -fs --cacert certs/ca.crt https://localhost/ | grep -oE '/assets/[^"]+\.js' | head -1)
           for path in / /beds "$asset" /api/v1/auth/csrf; do
-            h=$(curl -s -D - -o /dev/null "http://localhost:8081$path")
+            h=$(curl -s --cacert certs/ca.crt -D - -o /dev/null "https://localhost$path")
             for need in content-security-policy x-content-type-options x-frame-options strict-transport-security; do
               echo "$h" | grep -qi "^$need:" || { echo "MISSING $need on $path"; exit 1; }
             done
@@ -64,7 +72,7 @@ jobs:
           done
           # Nothing but the fingerprinted static files may be stored: not the page, not any API answer.
           for path in / /beds /api/v1/auth/csrf; do
-            curl -s -D - -o /dev/null "http://localhost:8081$path" | grep -i '^cache-control:' | grep -qi 'no-store' \
+            curl -s --cacert certs/ca.crt -D - -o /dev/null "https://localhost$path" | grep -i '^cache-control:' | grep -qi 'no-store' \
               || { echo "CACHEABLE: $path has no 'no-store'"; exit 1; }
           done
       - name: Wait for the demo hospital (created just after the web server starts)
@@ -81,7 +89,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm --network host -v "$PWD/perf:/perf" -e BASE_URL=http://localhost:8081 -e CP_PASSWORD=Dev-Only-123 \
+          docker run --rm --network host -v "$PWD/perf:/perf" -e BASE_URL=https://localhost -e CP_PASSWORD=Dev-Only-123 \
             -e PEAK=${{ inputs.peak || '150' }} -e START_MS=$(date +%s%3N) \
             grafana/k6:0.57.0 run --summary-export=/perf/k6-summary.json /perf/load.js | tee perf/k6-output.txt
       - name: Resource use at the end of the test
@@ -93,7 +101,7 @@ jobs:
           chmod a+w perf
           set +e
           docker run --rm --network host -v "$PWD/perf:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t http://localhost:8081 -m 3 -c zap-rules.tsv -r zap-report.html -J zap-report.json
+            zap-baseline.py -t https://localhost -m 3 -c zap-rules.tsv -r zap-report.html -J zap-report.json
           code=$?
           python3 - <<'PY'
           import json

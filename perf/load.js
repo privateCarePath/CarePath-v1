@@ -4,7 +4,7 @@ import http from 'k6/http';
 import { check, sleep, group } from 'k6';
 import { Trend } from 'k6/metrics';
 
-const BASE = __ENV.BASE_URL || 'http://localhost:8081';
+const BASE = __ENV.BASE_URL || 'https://localhost';
 const PASSWORD = __ENV.CP_PASSWORD;
 const PEAK = Number(__ENV.PEAK || 150);
 const pageTime = new Trend('page_time', true);
@@ -29,6 +29,7 @@ export const options = {
     'http_req_duration{phase:normal}': ['p(95)<500', 'p(99)<1500'],
   },
   summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
+  insecureSkipTLSVerify: true, // the run's own CA is not in k6's trust store; HTTPS is checked separately
   noCookiesReset: true, // each virtual user stays signed in across rounds, like a person at a workstation
 };
 

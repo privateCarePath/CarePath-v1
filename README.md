@@ -15,10 +15,13 @@ orders, nursing, accounts) slot in as new packages, not new services.
 ```bash
 cp .env.example .env            # fill CP_DB_PASSWORD and CP_JWT_SECRET (openssl rand -base64 48)
 echo CP_PROFILE=dev >> .env     # demo hospital + one user per department
+deploy/make-certs.sh localhost 127.0.0.1                 # HTTPS (installs nothing; trust certs/ca.crt to avoid warnings)
+age-keygen -o backup.key && echo CP_BACKUP_RECIPIENT=$(grep -o 'age1[0-9a-z]*' backup.key) >> .env
+mkdir -p backups && sudo chown 70 backups                # the backup container runs as uid 70
 docker compose up --build
 ```
 
-Open http://localhost:8081. Dev users: `admin`, `reception`, `doctor`, `nurse`, `finance`, `pharmacy`,
+Open https://localhost. Dev users: `admin`, `reception`, `doctor`, `nurse`, `finance`, `pharmacy`,
 `lab`, `outpatient`, and `reception.nurse` (two departments, so it sees the department picker).
 Dev password: `Dev-Only-123`. The dev profile never runs with `CP_PROFILE=prod`.
 
@@ -189,6 +192,12 @@ procedure charge, versioned reports, postponing and re-booking the freed slot, t
 another hospital's data. `PharmacyFlowIT` covers the day's-supply proposal, one open request, earliest-expiry
 dispensing, the drug charge, the units shown in the nurses' round, refusing more than is in stock, expiry on
 receipt, returns (limits, restock, credit) and permissions. `FefoTest` checks the allocation and the daily units.
+
+## Running at a hospital
+
+See [docs/go-live.md](docs/go-live.md): server, HTTPS with the hospital's own certificate authority, encrypted
+nightly backups and restores, and what to check before go-live. The **Deploy check** workflow proves on every push
+that HTTPS, the backup and a full restore work.
 
 ## Load and security test
 

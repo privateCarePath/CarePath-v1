@@ -1,7 +1,7 @@
 carepath:
   security:
     jwt-secret: ${CP_JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
-    secure-cookies: false
+    secure-cookies: ${CP_SECURE_COOKIES:false}
     allowed-origins: http://localhost:5173
 
 spring:

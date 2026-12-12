@@ -50,7 +50,7 @@ carepath:
     password-setup-ttl: 30m
     max-failed-logins: 5
     lock-duration: 15m
-    secure-cookies: true
+    secure-cookies: ${CP_SECURE_COOKIES:true}
     allowed-origins: ${CP_ALLOWED_ORIGINS:https://app.carepath.eg}
     # A hospital's staff usually share one public IP, so only logins and anonymous calls are counted per IP.
     auth-requests-per-minute: ${CP_LOGINS_PER_MINUTE:60}
