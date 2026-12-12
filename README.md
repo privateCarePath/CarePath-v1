@@ -211,6 +211,17 @@ scan. The report is on the run's summary page; files are in the `perf-and-securi
 
 To test on the hospital's own server before go-live, see [docs/load-test.md](docs/load-test.md).
 
+Last runs (Dec 2026), on GitHub's 2-CPU, 7 GB machine shared by the app, the database and the load generator:
+
+| Run | Result |
+|---|---|
+| Day: 100 staff, then 200 in a surge | p95 18 ms normal, 17 ms surge, 0.00% errors; 125 admissions, 90 discharges in 21 min |
+| Ceiling at a human pace: 100 to 800 staff | still fast at 800 (p95 44 ms, no errors); the 1,000 test accounts were the limit |
+| Ceiling at a faster pace | fast up to the load of about 1,300 staff (p95 838 ms); past that both CPUs are full and it slows down |
+| Soak: 100 staff for 1 hour | p95 21 ms, no errors, app memory flat (630 MB, +0%), 390 silent session refreshes |
+
+Every run passed the data check: no bed or patient admitted twice, stock and bills add up, audit log complete.
+
 The scan is a gate: any ZAP failure or new warning fails the run. Three informational findings are accepted in
 `perf/zap-rules.tsv` with their reasons. The run also fails if a page, a script file or an API response lacks the
 security headers, or if the page or any API response can be stored by a browser (`no-store`).
