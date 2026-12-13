@@ -1,0 +1,138 @@
+{
+  "departments": [
+    {
+      "code": "RECEPTION",
+      "nameAr": "الاستقبال الداخلي"
+    },
+    {
+      "code": "OUTPATIENT",
+      "nameAr": "الاستقبال الخارجي"
+    },
+    {
+      "code": "DOCTOR",
+      "nameAr": "الأطباء"
+    },
+    {
+      "code": "NURSE",
+      "nameAr": "التمريض"
+    },
+    {
+      "code": "FINANCE",
+      "nameAr": "الإدارة المالية"
+    },
+    {
+      "code": "PHARMACY",
+      "nameAr": "الصيدلية"
+    },
+    {
+      "code": "LAB",
+      "nameAr": "المعامل والأشعة والمناظير"
+    },
+    {
+      "code": "ADMIN",
+      "nameAr": "الإدارة والتحكم"
+    }
+  ],
+  "screens": [
+    {
+      "code": "HOME",
+      "nameAr": "الرئيسية"
+    },
+    {
+      "code": "BEDS",
+      "nameAr": "لوحة الأسرّة"
+    },
+    {
+      "code": "ADT",
+      "nameAr": "دخول مريض"
+    },
+    {
+      "code": "TRANSFER",
+      "nameAr": "النقل والحجز"
+    },
+    {
+      "code": "ADMISSION_REQUEST",
+      "nameAr": "طلب دخول"
+    },
+    {
+      "code": "ROUND",
+      "nameAr": "مرور الطبيب"
+    },
+    {
+      "code": "ORDERS",
+      "nameAr": "الطلبات"
+    },
+    {
+      "code": "RESULTS",
+      "nameAr": "النتائج"
+    },
+    {
+      "code": "OPERATIONS",
+      "nameAr": "العمليات"
+    },
+    {
+      "code": "NURSING",
+      "nameAr": "وردية التمريض"
+    },
+    {
+      "code": "NURSING_ENTRY",
+      "nameAr": "تسجيل التمريض"
+    },
+    {
+      "code": "NUTRITION",
+      "nameAr": "التغذية"
+    },
+    {
+      "code": "PHARMACY",
+      "nameAr": "الصيدلية"
+    },
+    {
+      "code": "DEVICES",
+      "nameAr": "الأجهزة"
+    },
+    {
+      "code": "ACCOUNT",
+      "nameAr": "حساب المريض"
+    },
+    {
+      "code": "PAYMENTS",
+      "nameAr": "الماليات"
+    },
+    {
+      "code": "DISCHARGE",
+      "nameAr": "خروج مريض"
+    },
+    {
+      "code": "PRICE_LISTS",
+      "nameAr": "قوائم الأسعار"
+    },
+    {
+      "code": "CONTRACTS",
+      "nameAr": "التعاقدات"
+    },
+    {
+      "code": "REPORTS",
+      "nameAr": "التقارير"
+    },
+    {
+      "code": "USERS",
+      "nameAr": "المستخدمين والصلاحيات"
+    },
+    {
+      "code": "SUBSCRIPTION",
+      "nameAr": "الاشتراك"
+    },
+    {
+      "code": "DATA_IMPORT",
+      "nameAr": "رفع البيانات"
+    },
+    {
+      "code": "SYSTEM_STATUS",
+      "nameAr": "حالة النظام"
+    },
+    {
+      "code": "INSTALL",
+      "nameAr": "تثبيت التطبيق"
+    }
+  ]
+}

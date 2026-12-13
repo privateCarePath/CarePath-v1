@@ -1,0 +1,31 @@
+/* CarePath Broadsheet tokens (from the design system's tokens.json). */
+:root {
+  --color-bg: #f3f2f2;
+  --color-surface: #eae9e9;
+  --color-text: #201e1d;
+  --color-muted: rgba(32, 30, 29, 0.7);
+  --color-divider: rgba(32, 30, 29, 0.16);
+  --color-border: rgba(32, 30, 29, 0.45);
+  --color-accent: #0088b0;
+  --color-accent-100: #e9f8ff;
+  --color-accent-200: #cbeeff;
+  --color-accent-400: #62c5ee;
+  --color-accent-700: #006786;
+  --color-accent-800: #004961;
+  --color-error-100: #fff1f4;
+  --color-error-400: #ff90b1;
+  --color-error-800: #790e3d;
+  --color-neutral-200: #eae7e7;
+  --color-neutral-300: #d7d3d3;
+  --color-neutral-700: #605d5d;
+  --color-neutral-800: #444141;
+  --font-body: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-heading: 'Amiri', 'IBM Plex Sans Arabic', serif;
+  --radius: 2px;
+  --space-1: 5px;
+  --space-2: 10px;
+  --space-3: 15px;
+  --space-4: 20px;
+  --space-6: 30px;
+  --space-8: 40px;
+}

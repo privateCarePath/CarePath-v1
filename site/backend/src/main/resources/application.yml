@@ -1,0 +1,68 @@
+spring:
+  application:
+    name: carepath-hospital
+  datasource:
+    url: ${CP_DB_URL:jdbc:postgresql://localhost:5432/carepath_hospital}
+    username: ${CP_DB_USER:carepath}
+    password: ${CP_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${CP_DB_POOL:20}
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+  mvc:
+    problemdetails:
+      enabled: false
+
+server:
+  port: 8080
+  error:
+    include-stacktrace: never
+    include-message: never
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+carepath:
+  # Work taken on at once. Past this, requests wait up to max-wait in line; when the line is full or the wait runs out
+  # they get "busy" (503) at once and the app retries by itself. Keep max-active close to CP_DB_POOL.
+  load:
+    max-active: ${CP_MAX_ACTIVE_REQUESTS:24}
+    max-queued: ${CP_MAX_QUEUED_REQUESTS:100}
+    max-wait: ${CP_MAX_WAIT:1s}
+  billing:
+    auto-approve-discount-percent: 10
+    auto-approve-discount-amount: 500
+  security:
+    jwt-secret: ${CP_JWT_SECRET}
+    access-token-ttl: 15m
+    refresh-token-ttl: 12h
+    password-setup-ttl: ${CP_SETUP_LINK_TTL:24h}
+    max-failed-logins: 5
+    lock-duration: 15m
+    secure-cookies: ${CP_SECURE_COOKIES:true}
+    allowed-origins: ${CP_ALLOWED_ORIGINS:https://app.carepath.eg}
+    # A hospital's staff usually share one public IP, so only logins and anonymous calls are counted per IP.
+    auth-requests-per-minute: ${CP_LOGINS_PER_MINUTE:60}
+    api-requests-per-minute: ${CP_ANON_PER_MINUTE:600}
+    session-requests-per-minute: ${CP_SESSION_PER_MINUTE:600}
+
+logging:
+  level:
+    root: INFO

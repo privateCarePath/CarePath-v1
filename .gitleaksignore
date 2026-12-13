@@ -1,0 +1,3 @@
+# Test-only password in the first hospital commit (now marked gitleaks:allow in the source). Not a real secret.
+a2bdfff252d2a1ba50e94dabc79184e23dbe79f9:backend/src/test/java/eg/wmsolutions/hospital/AdmissionFlowIT.java:generic-api-key:34
+a2bdfff252d2a1ba50e94dabc79184e23dbe79f9:backend/src/test/java/eg/wmsolutions/hospital/SecurityFlowIT.java:generic-api-key:31

@@ -1,0 +1,13 @@
+.env
+*.log
+backend/target/
+frontend/node_modules/
+frontend/dist/
+.idea/
+.vscode/
+
+# Never commit: certificates, keys and backups
+certs/
+backups/
+*.key
+backup.key
