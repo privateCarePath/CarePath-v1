@@ -1,3 +1,11 @@
 # Test-only password in the first hospital commit (now marked gitleaks:allow in the source). Not a real secret.
 a2bdfff252d2a1ba50e94dabc79184e23dbe79f9:backend/src/test/java/eg/wmsolutions/hospital/AdmissionFlowIT.java:generic-api-key:34
 a2bdfff252d2a1ba50e94dabc79184e23dbe79f9:backend/src/test/java/eg/wmsolutions/hospital/SecurityFlowIT.java:generic-api-key:31
+# Test-only values in the clinic code's tests (now hub/), checked by hand on 2026-12-13: a dummy password and
+# made-up key material for the rate limiter and test profile. Not real secrets; the commits predate the merge.
+d631f0eb2f159a97278479ff66b9fa9d1e656a27:src/test/java/com/carepath/web/dto/PasswordHandlingTest.java:generic-api-key:17
+e72b776feec5591066dc6df519ee2f6f0ffb117c:src/test/java/com/carepath/security/RedisRateLimiterFailureTest.java:generic-api-key:132
+de3f0a83bb2533c7385e7d8d4c165ac8b945adbb:src/test/java/com/carepath/security/RedisRateLimiterIT.java:generic-api-key:146
+d6158f7470ebd9e770d7afb22171e3cbb2abb5af:src/test/java/com/carepath/security/RedisRateLimiterIT.java:generic-api-key:87
+ee48cd0f5755f646c4a6be06ea5ef8af3e54b21b:src/test/resources/application-test.yml:generic-api-key:15
+ee48cd0f5755f646c4a6be06ea5ef8af3e54b21b:src/test/resources/application-test.yml:generic-api-key:17
