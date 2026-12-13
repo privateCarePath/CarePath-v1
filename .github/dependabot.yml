@@ -1,4 +1,5 @@
-# Weekly update pull requests for every dependency manifest in the repository.
+# Weekly update pull requests for every dependency manifest in the repository:
+# the cloud hub (hub/) and the box installed at each hospital and clinic (site/).
 # Security updates for known vulnerabilities also need "Dependabot alerts" and
 # "Dependabot security updates" switched on in the repository's settings
 # (Settings → Code security).
@@ -12,7 +13,7 @@
 version: 2
 updates:
   - package-ecosystem: maven
-    directory: /
+    directories: [/hub, /site/backend]
     schedule:
       interval: weekly
     ignore:
@@ -24,7 +25,7 @@ updates:
         update-types: ["minor", "patch"]
 
   - package-ecosystem: npm
-    directory: /frontend
+    directories: [/hub/frontend, /site/frontend]
     schedule:
       interval: weekly
     ignore:
@@ -46,14 +47,14 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: docker
-    directory: /deploy/server
+    directories: [/hub/deploy/server, /site/backend, /site/frontend, /site/deploy/backup]
     schedule:
       interval: weekly
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
       # The build image's tag also names its JDK (3.9-eclipse-temurin-21), which
-      # must match <java.version> in pom.xml and the eclipse-temurin runtime
+      # must match <java.version> in the pom and the eclipse-temurin runtime
       # image, so it moves by hand along with them.
       - dependency-name: "maven"
         update-types: ["version-update:semver-minor"]

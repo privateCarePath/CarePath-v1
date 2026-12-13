@@ -1,0 +1,49 @@
+name: Site CI
+# The box installed at each hospital and clinic (site/). Runs when site/ changes.
+on:
+  push:
+    paths: ['site/**', '.github/workflows/site-ci.yml']
+  pull_request:
+    paths: ['site/**', '.github/workflows/site-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      # Docker 29 on the runners refuses the old API version Testcontainers 1.21 asks for by default.
+      - name: Pin Docker API version for Testcontainers
+        run: echo "api.version=1.44" > ~/.docker-java.properties
+      # Unit tests + Testcontainers integration tests (Docker is available on GitHub runners)
+      - run: mvn -B verify
+        env:
+          DOCKER_API_VERSION: '1.44'
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: site/frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=critical
