@@ -1,4 +1,6 @@
-# CarePath Hospital (M0–M6: foundation, admissions, rounds/orders/results, nursing, billing and discharge, price lists and contracts, theatre and pharmacy)
+# CarePath site box (hospital modules M0–M6: foundation, admissions, rounds/orders/results, nursing, billing and discharge, price lists and contracts, theatre and pharmacy)
+
+> This folder is the box installed at each hospital and clinic. It was the `hospital` branch until December 2026; the cloud hub is in [`../hub`](../hub) and the overview in the [root README](../README.md). Commands below run from this folder.
 
 The inpatient edition of CarePath: sign-in, departments, a per-screen permission matrix, the app shell
 and the first real screen (bed board). Built as a modular monolith so later milestones (admissions,
