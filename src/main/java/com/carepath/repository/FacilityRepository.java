@@ -105,4 +105,19 @@ public interface FacilityRepository extends JpaRepository<Facility, Long> {
              LIMIT 1
             """, nativeQuery = true)
     List<Object[]> firstAdmin(@Param("facilityId") long facilityId);
+
+    /**
+     * The live clinic (PENDING, VERIFIED or SUSPENDED) holding a licence, as one row
+     * {@code [id, name, verification_status]}. Compared through
+     * {@code carepath_license_key}, the same key the V8 unique index uses.
+     */
+    @Query(value = """
+            SELECT id, name, verification_status
+              FROM facility
+             WHERE license_key = carepath_license_key(:licence)
+               AND verification_status IN ('PENDING', 'VERIFIED', 'SUSPENDED')
+             ORDER BY id
+             LIMIT 1
+            """, nativeQuery = true)
+    List<Object[]> findLiveByLicenceKeyOf(@Param("licence") String licence);
 }

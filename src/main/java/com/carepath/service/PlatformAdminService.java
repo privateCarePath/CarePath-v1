@@ -102,6 +102,7 @@ public class PlatformAdminService {
         if (firstAdmin.isAlsoDoctor() && specialty == null) {
             throw new DomainException(DomainError.DOCTOR_SPECIALTY_REQUIRED);
         }
+        requireLicenceFree(request.licenseNumber());
         Facility facility = new Facility();
         facility.setType(request.type().name());
         facility.setName(request.name().trim());
@@ -150,6 +151,19 @@ public class PlatformAdminService {
 
         audit.recordDecision(PlatformAdminAuditAction.ONBOARD, platformAdminId, facility.getId(), null);
         return new Onboarded(facility, onboarded(facility, user, grant));
+    }
+
+    /**
+     * Refuses a licence that a live clinic holds ({@code FACILITY_LICENSE_EXISTS}).
+     * Onboarding checks first; the V8 unique index is the backstop for two operators
+     * at once, and the controller calls this again after that rollback to name the holder.
+     */
+    @Transactional(readOnly = true)
+    public void requireLicenceFree(String licence) {
+        facilities.findLiveByLicenceKeyOf(licence).stream().findFirst().ifPresent(row -> {
+            throw new LicenceTakenException(new LicenceTakenException.Holder(
+                    ((Number) row[0]).longValue(), (String) row[1], (String) row[2]));
+        });
     }
 
     /**

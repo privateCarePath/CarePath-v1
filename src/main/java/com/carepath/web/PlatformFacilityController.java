@@ -18,6 +18,7 @@ import com.carepath.web.dto.OnboardFacilityResponse;
 import com.carepath.web.dto.RejectFacilityRequest;
 import com.carepath.web.dto.SuspendFacilityRequest;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -61,7 +62,15 @@ public class PlatformFacilityController {
     @PostMapping
     public ResponseEntity<OnboardFacilityResponse> onboard(@Valid @RequestBody OnboardFacilityRequest request,
                                                            @AuthenticationPrincipal PlatformAdminPrincipal admin) {
-        var onboarded = platformAdminService.onboard(request, admin.platformAdminId());
+        PlatformAdminService.Onboarded onboarded;
+        try {
+            onboarded = platformAdminService.onboard(request, admin.platformAdminId());
+        } catch (DataIntegrityViolationException clash) {
+            // Two operators adding one licence at once: the V8 index refused the second
+            // after its check passed. Name the holder now that the first has committed.
+            platformAdminService.requireLicenceFree(request.licenseNumber());
+            throw clash;
+        }
         var facility = onboarded.facility();
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
                 .body(new OnboardFacilityResponse(facility.getId(), facility.getVerificationStatus(),

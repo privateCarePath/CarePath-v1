@@ -10,10 +10,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import com.carepath.domain.StaffRole;
 import com.carepath.repository.StaffRoleRepository;
@@ -31,6 +36,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -174,11 +180,121 @@ class FacilityOnboardingIT extends IntegrationTest {
     @Test
     void onboard_storesLicenceAndPhone() throws Exception {
         long facilityId = json(onboard(request("Licensed", uniqueEmail(),
-                Map.of("license_number", "MOH-MN-2024-04417", "phone", "0862345561"), Map.of()))
+                Map.of("license_number", "MOH-MN-2024-" + tag(), "phone", "0862345561"), Map.of()))
                 .andExpect(status().isCreated())).get("facility_id").asLong();
 
         Map<String, Object> row = jdbc.queryForMap("SELECT license_number, phone FROM facility WHERE id = ?", facilityId);
-        assertThat(row).containsEntry("license_number", "MOH-MN-2024-04417").containsEntry("phone", "0862345561");
+        assertThat((String) row.get("license_number")).startsWith("MOH-MN-2024-");
+        assertThat(row).containsEntry("phone", "0862345561");
+    }
+
+    // ------------------------------------------------------------------ licence and phone (#3)
+
+    @Test
+    void onboard_withoutLicence_is400() throws Exception {
+        Map<String, Object> body = request("No licence", uniqueEmail(), Map.of(), Map.of());
+        body.remove("license_number");
+        int before = count("facility");
+        onboard(body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.field_errors.license_number").exists());
+        assertThat(count("facility")).isEqualTo(before);
+    }
+
+    @Test
+    void onboard_withoutPhone_is400() throws Exception {
+        Map<String, Object> body = request("No phone", uniqueEmail(), Map.of(), Map.of());
+        body.remove("phone");
+        int before = count("facility");
+        onboard(body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.field_errors.phone").exists());
+        assertThat(count("facility")).isEqualTo(before);
+    }
+
+    @Test
+    void onboard_storesLicenceWithAsciiDigits() throws Exception {
+        String tag = tag();
+        long facilityId = json(onboard(request("Arabic digits", uniqueEmail(),
+                Map.of("license_number", " MOH-MN-٢٠٢٤-" + tag + " "), Map.of()))
+                .andExpect(status().isCreated())).get("facility_id").asLong();
+        assertThat(jdbc.queryForObject("SELECT license_number FROM facility WHERE id = ?", String.class, facilityId))
+                .isEqualTo("MOH-MN-2024-" + tag);
+    }
+
+    @Test
+    void onboard_sameLicenceInAnotherSpelling_is409() throws Exception {
+        String tag = tag();
+        long first = json(onboard(request("First holder", uniqueEmail(),
+                Map.of("license_number", "MOH-MN-2024-" + tag), Map.of()))
+                .andExpect(status().isCreated())).get("facility_id").asLong();
+        int facilities = count("facility");
+        int persons = count("person");
+        int users = count("app_user");
+        int audits = count("platform_admin_audit_log");
+
+        onboard(request("Second holder", uniqueEmail(),
+                Map.of("license_number", "moh mn ٢٠٢٤ " + tag.toLowerCase()), Map.of()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("FACILITY_LICENSE_EXISTS"))
+                .andExpect(jsonPath("$.existing.id").value(first))
+                .andExpect(jsonPath("$.existing.name").value("First holder"))
+                .andExpect(jsonPath("$.existing.status").value("PENDING"));
+
+        assertThat(count("facility")).isEqualTo(facilities);
+        assertThat(count("person")).isEqualTo(persons);
+        assertThat(count("app_user")).isEqualTo(users);
+        assertThat(count("platform_admin_audit_log")).isEqualTo(audits);
+    }
+
+    @Test
+    void onboard_licenceOfARejectedClinic_isAllowed() throws Exception {
+        String licence = "MOH-MN-2024-" + tag();
+        long first = json(onboard(request("Rejected holder", uniqueEmail(), Map.of("license_number", licence), Map.of()))
+                .andExpect(status().isCreated())).get("facility_id").asLong();
+        mockMvc.perform(post("/api/v1/platform/facilities/{id}/reject", first).with(platformAdmin(adminId))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Licence could not be confirmed\"}"))
+                .andExpect(status().isOk());
+
+        onboard(request("Real holder", uniqueEmail(), Map.of("license_number", licence), Map.of()))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void concurrentOnboarding_ofOneLicence_yieldsOneCreatedAndOneExists() throws Exception {
+        String licence = "MOH-MN-2024-" + tag();
+        int before = count("facility");
+        List<String> bodies = List.of(
+                objectMapper.writeValueAsString(request("Race one", uniqueEmail(), Map.of("license_number", licence), Map.of())),
+                objectMapper.writeValueAsString(request("Race two", uniqueEmail(), Map.of("license_number", licence), Map.of())));
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<MockHttpServletResponse>> calls = new ArrayList<>();
+            for (String body : bodies) {
+                calls.add(pool.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(post("/api/v1/platform/facilities").with(platformAdmin(adminId))
+                            .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse();
+                }));
+            }
+            start.countDown();
+            List<String> outcomes = new ArrayList<>();
+            for (Future<MockHttpServletResponse> call : calls) {
+                MockHttpServletResponse response = call.get();
+                JsonNode json = response.getStatus() == 201 ? null : objectMapper.readTree(response.getContentAsString());
+                outcomes.add(json == null ? "201" : response.getStatus() + " " + json.path("code").asText()
+                        + (json.path("existing").path("id").isNumber() ? " with existing" : ""));
+            }
+            assertThat(outcomes).containsExactlyInAnyOrder("201", "409 FACILITY_LICENSE_EXISTS with existing");
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(count("facility")).isEqualTo(before + 1);
+    }
+
+    private static String tag() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
     }
 
     @Test
@@ -260,7 +376,8 @@ class FacilityOnboardingIT extends IntegrationTest {
         Map<String, Object> admin = new HashMap<>(Map.of("full_name", "Founder of " + name, "email", email));
         admin.putAll(adminExtra);
         Map<String, Object> request = new HashMap<>(Map.of("type", "CLINIC", "name", name, "address", "1 Corniche",
-                "timezone", "Africa/Cairo", "first_admin", admin));
+                "timezone", "Africa/Cairo", "phone", "0862345561", "license_number", uniqueLicence(),
+                "first_admin", admin));
         request.putAll(extra);
         return request;
     }
@@ -272,19 +389,20 @@ class FacilityOnboardingIT extends IntegrationTest {
     }
 
     private ResultActions onboard(String name, String email) throws Exception {
-        Map<String, Object> request = Map.of(
-                "type", "CLINIC",
-                "name", name,
-                "address", "1 Corniche",
-                "timezone", "Africa/Cairo",
-                "first_admin", Map.of("full_name", "Founder of " + name, "email", email));
-        return mockMvc.perform(post("/api/v1/platform/facilities").with(platformAdmin(adminId))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(request)));
+        return onboard(request(name, email, Map.of(), Map.of()));
     }
 
     private JsonNode json(ResultActions actions) throws Exception {
         return objectMapper.readTree(actions.andReturn().getResponse().getContentAsString());
+    }
+
+    /** Two live clinics cannot share a licence (V8), so each onboarding gets its own. */
+    private static String uniqueLicence() {
+        return "MOH-T-" + UUID.randomUUID();
+    }
+
+    private int count(String table) {
+        return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
     }
 
     private static String uniqueEmail() {
