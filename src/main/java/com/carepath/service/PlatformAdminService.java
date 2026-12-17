@@ -1,7 +1,10 @@
 package com.carepath.service;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.carepath.domain.AppUser;
@@ -87,12 +90,19 @@ public class PlatformAdminService {
      */
     @Transactional
     public Onboarded onboard(OnboardFacilityRequest request, long platformAdminId) {
+        OnboardFacilityRequest.FirstAdmin firstAdmin = request.firstAdmin();
+        String specialty = firstAdmin.specialty() == null || firstAdmin.specialty().isBlank()
+                ? null : firstAdmin.specialty().trim();
+        if (firstAdmin.isAlsoDoctor() && specialty == null) {
+            throw new DomainException(DomainError.DOCTOR_SPECIALTY_REQUIRED);
+        }
         Facility facility = new Facility();
         facility.setType(request.type().name());
         facility.setName(request.name().trim());
         facility.setAddress(request.address());
         facility.setPhone(request.phone());
         facility.setTimezone(request.timezone());
+        facility.setLicenseNumber(blankToNull(request.licenseNumber()));
         facility = facilities.save(facility);
 
         Person person = persons.createWithoutNationalId(request.firstAdmin().fullName(), request.firstAdmin().email());
@@ -107,6 +117,9 @@ public class PlatformAdminService {
             user.setFullName(person.getFullName());
             user.setEmail(person.getEmail());
             user.setActive(false); // no password until the invite is accepted (A2)
+            if (firstAdmin.isAlsoDoctor()) {
+                user.setSpecialty(specialty);
+            }
             user = users.save(user);
 
             grant = new StaffRole();
@@ -116,6 +129,17 @@ public class PlatformAdminService {
             grant.setStaffType(StaffType.ADMIN.name());
             grant.setStatus(StaffRoleStatus.PENDING.name());
             grant = staffRoles.save(grant);
+
+            if (firstAdmin.isAlsoDoctor()) {
+                StaffRole doctor = new StaffRole();
+                doctor.setPersonId(person.getId());
+                doctor.setClinicId(facility.getId());
+                doctor.setAppUserId(user.getId());
+                doctor.setStaffType(StaffType.DOCTOR.name());
+                doctor.setStatus(StaffRoleStatus.PENDING.name());
+                doctor.setSpecialty(specialty);
+                staffRoles.save(doctor);
+            }
         }
 
         audit.recordDecision(PlatformAdminAuditAction.ONBOARD, platformAdminId, facility.getId(), null);
@@ -171,5 +195,25 @@ public class PlatformAdminService {
         }
         audit.recordDecision(action, platformAdminId, facilityId, auditReason);
         return facilities.findById(facilityId).orElseThrow(() -> new DomainException(DomainError.FACILITY_NOT_FOUND));
+    }
+
+    /**
+     * Where each facility's first admin stands: the facility's oldest ADMIN grant
+     * and its credential. One query for the whole page.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, FirstAdminStatus> firstAdminStatuses(Collection<Long> facilityIds) {
+        if (facilityIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, FirstAdminStatus> statuses = new HashMap<>();
+        for (Object[] row : facilities.firstAdminStatuses(facilityIds)) {
+            statuses.put(((Number) row[0]).longValue(), FirstAdminStatus.valueOf((String) row[1]));
+        }
+        return statuses;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

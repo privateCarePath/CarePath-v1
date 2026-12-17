@@ -1,11 +1,14 @@
 package com.carepath.web;
 
 import java.util.List;
+import java.util.Map;
 
 import jakarta.validation.Valid;
 
+import com.carepath.domain.Facility;
 import com.carepath.domain.FacilityVerificationStatus;
 import com.carepath.security.PlatformAdminPrincipal;
+import com.carepath.service.FirstAdminStatus;
 import com.carepath.service.PlatformAdminService;
 import com.carepath.web.dto.FacilityReviewSummary;
 import com.carepath.web.dto.OnboardFacilityRequest;
@@ -44,7 +47,12 @@ public class PlatformFacilityController {
     @GetMapping
     public List<FacilityReviewSummary> list(
             @RequestParam(name = "status", required = false) FacilityVerificationStatus status) {
-        return platformAdminService.listFacilities(status).stream().map(FacilityReviewSummary::from).toList();
+        List<Facility> facilities = platformAdminService.listFacilities(status);
+        Map<Long, FirstAdminStatus> firstAdmins = platformAdminService.firstAdminStatuses(
+                facilities.stream().map(Facility::getId).toList());
+        return facilities.stream()
+                .map(f -> FacilityReviewSummary.from(f, firstAdmins.getOrDefault(f.getId(), FirstAdminStatus.NONE)))
+                .toList();
     }
 
     @PreAuthorize("hasRole('PLATFORM_ADMIN')")

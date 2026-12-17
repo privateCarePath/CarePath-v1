@@ -65,4 +65,26 @@ public interface FacilityRepository extends JpaRepository<Facility, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select f from Facility f where f.id = :id")
     Optional<Facility> lockById(@Param("id") Long id);
+
+    /**
+     * Each facility's first-admin status as {@code [facility_id, status]}: the oldest
+     * ADMIN grant's credential is JOINED when active, else INVITED while it has an
+     * open unexpired invite, else INVITE_EXPIRED; no ADMIN grant is NONE.
+     */
+    @Query(value = """
+            SELECT f.id,
+                   CASE WHEN g.id IS NULL THEN 'NONE'
+                        WHEN u.active THEN 'JOINED'
+                        WHEN EXISTS (SELECT 1 FROM invite_token t
+                                     WHERE t.user_id = u.id AND t.used_at IS NULL
+                                       AND t.superseded_at IS NULL AND t.expires_at > now()) THEN 'INVITED'
+                        ELSE 'INVITE_EXPIRED' END
+              FROM facility f
+              LEFT JOIN LATERAL (SELECT r.id, r.app_user_id FROM staff_role r
+                                  WHERE r.clinic_id = f.id AND r.staff_type = 'ADMIN'
+                                  ORDER BY r.id LIMIT 1) g ON true
+              LEFT JOIN app_user u ON u.id = g.app_user_id
+             WHERE f.id IN (:ids)
+            """, nativeQuery = true)
+    List<Object[]> firstAdminStatuses(@Param("ids") Collection<Long> ids);
 }
