@@ -37,7 +37,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 @AutoConfigureMockMvc
-class PatientRegisterIT extends IntegrationTest {
+public class PatientRegisterIT extends IntegrationTest {
 
     private static final Pattern FOURTEEN_DIGITS = Pattern.compile("\\d{14}");
     private static final ZoneId CAIRO = ZoneId.of("Africa/Cairo");
@@ -397,7 +397,7 @@ class PatientRegisterIT extends IntegrationTest {
         return jdbc.queryForObject("SELECT person_id FROM patient WHERE id = ?", Long.class, patientId);
     }
 
-    static Map<String, Object> byNationalId(String nationalId, String name, String phone) {
+    public static Map<String, Object> byNationalId(String nationalId, String name, String phone) {
         Map<String, Object> body = new HashMap<>();
         body.put("identifier_type", "NATIONAL_ID");
         body.put("national_id", nationalId);
@@ -419,7 +419,7 @@ class PatientRegisterIT extends IntegrationTest {
     }
 
     /** A valid, random 14-digit national ID for the given birth date, governorate and sex. */
-    static String nationalId(LocalDate born, String governorate, boolean male) {
+    public static String nationalId(LocalDate born, String governorate, boolean male) {
         int century = born.getYear() >= 2000 ? 3 : 2;
         ThreadLocalRandom random = ThreadLocalRandom.current();
         int serial = random.nextInt(1000);
@@ -428,7 +428,7 @@ class PatientRegisterIT extends IntegrationTest {
                 born.getDayOfMonth(), governorate, serial, sex, random.nextInt(10));
     }
 
-    static String toArabicDigits(String digits) {
+    public static String toArabicDigits(String digits) {
         StringBuilder out = new StringBuilder();
         for (char c : digits.toCharArray()) {
             out.append(Character.isDigit(c) ? (char) ('٠' + (c - '0')) : c);

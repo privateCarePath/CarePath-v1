@@ -62,4 +62,18 @@ public final class PatientInput {
     public static String lastFour(String phone) {
         return phone == null || phone.length() < 4 ? null : phone.substring(phone.length() - 4);
     }
+
+    /** Like {@link #text} but a blank stays {@code ""}: on an edit, blank means "clear it". */
+    public static String textOrBlank(String value) {
+        return value == null ? null : value.strip().replaceAll("\\s+", " ");
+    }
+
+    /** Like {@link #number} but a blank stays {@code ""}: on an edit, blank means "clear it". */
+    public static String numberOrBlank(String value) {
+        if (value == null) {
+            return null;
+        }
+        String cleaned = number(value);
+        return cleaned == null ? "" : cleaned;
+    }
 }

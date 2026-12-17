@@ -250,6 +250,12 @@ public class CarePathSecurityProperties {
          */
         private Bucket identityCheckStaff = new Bucket(30, Duration.ofHours(1));
 
+        /**
+         * Patient lookups by national ID, per staff member (A4). Fails closed: the
+         * lookup is the one route that answers "is this number a patient here".
+         */
+        private Bucket patientLookupStaff = new Bucket(10, Duration.ofMinutes(1));
+
         public boolean isEnabled() {
             return enabled;
         }
@@ -280,6 +286,10 @@ public class CarePathSecurityProperties {
 
         public Bucket getIdentityCheckStaff() {
             return identityCheckStaff;
+        }
+
+        public Bucket getPatientLookupStaff() {
+            return patientLookupStaff;
         }
 
         /** One bucket's allowance: {@code capacity} requests per {@code window}. */
