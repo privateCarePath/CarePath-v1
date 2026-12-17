@@ -31,8 +31,9 @@ identifier for 15 minutes. Recovery and signup SMS codes are `123456`.
 | `src/styles/auth.css` | Auth screen layout (360px reference, 17px text, 52px touch targets) |
 | `src/i18n/messages.ts` | `auth.*` / `signup.*` / `consent.*` / `recovery.*` keys, Arabic (design copy) + English |
 | `src/lib/normalize.ts` | Identifier normalization (٠–٩ → 0–9, `+20` → `0`, `cp-` → `CP-`) and S1 format checks |
-| `src/api/` | `http.ts` (shared fetch with one refresh retry), `staff.ts`, `clinicAdmin.ts`, `platform.ts` (today's API), Track B contract types, live client, mock |
-| `src/screens/staff/` | Staff sign-in, invite acceptance, the clinic admin's staff list (live build) |
+| `src/api/` | `http.ts` (shared fetch with one refresh retry), `staff.ts`, `clinicAdmin.ts`, `platform.ts`, `patients.ts` (today's API), Track B contract types, live client, mock |
+| `src/screens/staff/` | Staff sign-in, invite acceptance, the clinic admin's staff list, the role gate (live build) |
+| `src/screens/patients/` | Find a patient, register one (national ID or passport, duplicate warning), the patient file and its edit form (live build) |
 | `src/screens/platform/` | Platform console: clinic list, add a clinic, review and decide (live build) |
 | `src/components/admin/` | Shared admin parts: header, tabs, table, dialog, invite-link panel |
 | `src/styles/admin.css` | Admin screen layout (tables become cards under 860px) |

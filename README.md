@@ -30,12 +30,21 @@ no open ports, encrypted nightly backups, roughly €5–10 a month.
 ## Status
 
 Built: facilities and staff (A1), staff and platform login (A2), the clinic ID
-check, and the screens a live build serves:
+check, patients and the access log (A3, A4), and the screens a live build serves:
 - `/invite`: set a password from an invite link.
 - `/staff/login`: choose the clinic, then email and password.
-- `/staff`: for a clinic admin, the staff list (active people and open invites,
-  invite by link, WhatsApp or QR code, resend, cancel, remove with a reason).
-  Other staff see a signed-in placeholder until their screens exist.
+- `/staff/patients`: for doctors, nurses and receptionists, find a patient by
+  national ID, file number, or name plus mobile, birth date or sex (always a
+  list), and register a new one by national ID (birth date and sex read from the
+  number) or by passport, with a duplicate warning that can be confirmed past.
+  `/staff/patients/{id}` opens the file: details and an edit form; visits come
+  later. Patients under 21 are refused in this version.
+- `/staff` (or `/staff/team` for an admin who is also clinical staff): for a
+  clinic admin, the staff list (active people and open invites, invite by link,
+  WhatsApp or QR code, resend, cancel, remove with a reason).
+- Every patient read and write leaves an append-only access-log row; a clinic
+  admin reads a patient's log at `GET /api/v1/patients/{id}/access-log` (no
+  screen yet).
 - `/platform`: the platform console (add a clinic and its first admin, check the
   licence, verify, reject, suspend, resend the first admin's invite). In
   production it sits behind Cloudflare Access; see
@@ -43,7 +52,7 @@ check, and the screens a live build serves:
 
 The Track B screens (one-identifier login, recovery, signup) appear only in mock
 mode, as the design preview, until the backend serves that contract (B1, B3).
-Next: audit log, patients, visits, the patient portal. The plan and its decisions
+Next: visits, the patient portal. The plan and its decisions
 are in [`docs/superpowers/plans/2026-11-28-carepath-v1-roadmap.md`](docs/superpowers/plans/2026-11-28-carepath-v1-roadmap.md);
 what is left out of the first version on purpose is in [`docs/LATER.md`](docs/LATER.md).
 
