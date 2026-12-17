@@ -57,7 +57,8 @@ public enum DomainError {
     IMMUTABLE_FIELD(HttpStatus.BAD_REQUEST, "This detail comes from the patient's ID and cannot be changed"),
     INVALID_PATIENT_SEARCH(HttpStatus.BAD_REQUEST,
             "Search by national ID, file number, or a name with a mobile number, birth date or sex"),
-    PATIENT_LOOKUP_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many ID lookups; please wait and try again");
+    PATIENT_LOOKUP_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many ID lookups; please wait and try again"),
+    INVALID_PAGINATION(HttpStatus.BAD_REQUEST, "This page request is not valid");
 
     private final HttpStatus status;
     private final String message;

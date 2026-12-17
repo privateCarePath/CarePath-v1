@@ -26,7 +26,10 @@ class ActorStaffTypesIsDisplayOnlyTest {
 
     static final Set<String> ALLOWED = Set.of(
             "domain/AccessLog.java",
-            "audit/AccessLogWriter.java");
+            "audit/AccessLogWriter.java",
+            "audit/AccessLogReader.java",
+            "repository/AccessLogRepository.java",
+            "web/dto/AccessLogEntry.java");
 
     private static final List<String> AUTHORIZATION_CONSTRUCTS = List.of(
             "@PreAuthorize", "@PostAuthorize", "@Secured", "@RolesAllowed",
