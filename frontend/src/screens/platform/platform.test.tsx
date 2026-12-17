@@ -153,7 +153,38 @@ describe('add clinic', () => {
     fireEvent.change(d.getByLabelText('Clinic name'), { target: { value: 'Nile Family Clinic' } });
     fireEvent.change(d.getByLabelText('Full name'), { target: { value: 'Dr. Mona Adel' } });
     fireEvent.change(d.getByLabelText('Email'), { target: { value: 'mona@nile.test' } });
+    fireEvent.change(d.getByLabelText('Clinic phone'), { target: { value: '0101234567' } });
+    fireEvent.change(d.getByLabelText('Ministry of Health licence number'), { target: { value: 'MOH-GZ-0' } });
   }
+
+  it('add clinic: licence and phone are required', async () => {
+    const { fetchMock, dialog } = await openAdd();
+    fireEvent.change(dialog.getByLabelText('Clinic name'), { target: { value: 'Nile Family Clinic' } });
+    fireEvent.change(dialog.getByLabelText('Full name'), { target: { value: 'Dr. Mona Adel' } });
+    fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'mona@nile.test' } });
+    fireEvent.change(dialog.getByLabelText('Ministry of Health licence number'), { target: { value: '   ' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Add clinic and create invite' }));
+
+    await waitFor(() => expect(dialog.getByLabelText('Clinic phone')).toHaveAccessibleDescription(/Required\./));
+    expect(dialog.getByLabelText('Ministry of Health licence number')).toHaveAccessibleDescription('Required.');
+    expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit).method === 'POST')).toHaveLength(0);
+  });
+
+  it('add clinic: a taken licence names the clinic that holds it and links to it', async () => {
+    const { fetchMock, dialog } = await openAdd();
+    fetchMock.mockImplementation(async (_input, init = {}) =>
+      (init as RequestInit).method === 'POST'
+        ? json(409, { code: 'FACILITY_LICENSE_EXISTS', existing: { id: 7, name: 'Al Noor Clinic', status: 'VERIFIED' } })
+        : json(200, CLINICS),
+    );
+    fillValid(dialog);
+    fireEvent.click(dialog.getByRole('button', { name: 'Add clinic and create invite' }));
+
+    const licence = dialog.getByLabelText('Ministry of Health licence number');
+    await waitFor(() => expect(licence).toHaveAccessibleDescription(/Al Noor Clinic/));
+    expect(licence).toHaveAccessibleDescription(/Verified/);
+    expect(dialog.getByRole('link', { name: 'Open its review' })).toHaveAttribute('href', '/platform/clinics/7');
+  });
 
   it('add clinic: validates phone and requires specialty when also a doctor', async () => {
     const { fetchMock, dialog } = await openAdd();
@@ -238,9 +269,13 @@ describe('clinic review', () => {
     return fetchMock;
   }
 
-  it('review: Verify stays disabled until all three checks are ticked', async () => {
+  it('review: Verify sends the three checks, once all three are ticked', async () => {
+    let sent: unknown;
     const fetchMock = await openReview(detail(), {
-      '/api/v1/platform/facilities/1/verify': () => json(200, clinic(1, 'Nile Family Clinic', 'VERIFIED')),
+      '/api/v1/platform/facilities/1/verify': (body) => {
+        sent = body;
+        return json(200, clinic(1, 'Nile Family Clinic', 'VERIFIED'));
+      },
     });
     const verify = screen.getByRole('button', { name: 'Verify clinic' });
     expect(verify).toBeDisabled();
@@ -253,6 +288,50 @@ describe('clinic review', () => {
 
     fireEvent.click(verify);
     await waitFor(() => expect(requestsTo(fetchMock, '/api/v1/platform/facilities/1/verify')).toHaveLength(1));
+    expect(sent).toEqual({ checks: ['LICENCE', 'PHONE', 'ADDRESS'] });
+  });
+
+  function tickAll() {
+    fireEvent.click(screen.getByLabelText('Licence number checked with the Ministry'));
+    fireEvent.click(screen.getByLabelText('Spoke to the owner on the clinic phone'));
+    fireEvent.click(screen.getByLabelText('Address confirmed'));
+  }
+
+  it('review: a clinic with no licence or phone cannot be verified, and says why', async () => {
+    const body = detail();
+    await openReview({ ...body, facility: { ...body.facility, license_number: null } });
+    tickAll();
+
+    expect(screen.getByRole('button', { name: 'Verify clinic' })).toBeDisabled();
+    expect(screen.getByText(/has no licence number or no clinic phone/)).toBeInTheDocument();
+  });
+
+  it('review: a refused verify reloads the clinic and says why', async () => {
+    let loads = 0;
+    await openReview(detail(), {
+      '/api/v1/platform/facilities/1': () => {
+        loads += 1;
+        return json(200, detail());
+      },
+      '/api/v1/platform/facilities/1/verify': () => json(400, { code: 'VERIFICATION_CHECKS_REQUIRED' }),
+    });
+    tickAll();
+    fireEvent.click(screen.getByRole('button', { name: 'Verify clinic' }));
+
+    expect(await screen.findByText('Confirm the licence, the clinic phone and the address before verifying.')).toBeInTheDocument();
+    await waitFor(() => expect(loads).toBe(2));
+  });
+
+  it('review: the history shows the recorded checks', async () => {
+    await openReview(
+      detail('VERIFIED', 'JOINED', [{ action: 'VERIFY', at: '2026-12-05T10:00:00Z', reason: 'checks:LICENCE,PHONE,ADDRESS' }]),
+    );
+
+    const item = within(screen.getByRole('list', { name: 'Decision history' })).getByRole('listitem');
+    expect(item).toHaveTextContent('Licence number checked with the Ministry');
+    expect(item).toHaveTextContent('Spoke to the owner on the clinic phone');
+    expect(item).toHaveTextContent('Address confirmed');
+    expect(item).not.toHaveTextContent('checks:');
   });
 
   it('review: reject needs a reason and offers presets', async () => {
