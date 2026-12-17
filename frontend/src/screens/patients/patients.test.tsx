@@ -315,7 +315,8 @@ describe("the patient's file", () => {
     expect(screen.getByText('Your opening of this file is logged under your name.')).toBeInTheDocument();
     expect(screen.getByText('Only what was recorded at your clinic shows here.')).toBeInTheDocument();
     expect(screen.getByText('National ID')).toBeInTheDocument();
-    expect(screen.getByText('12 Nile St')).toBeInTheDocument();
+    // Typed text is isolated, so a Latin address reads right on an Arabic page.
+    expect(screen.getByText('12 Nile St').tagName).toBe('BDI');
     expect(document.body.textContent).not.toMatch(/\d{14}/);
   });
 

@@ -270,13 +270,15 @@ export function NewPatientDialog({
                       <span>{c.fullName}</span>
                     </Link>
                     <span className="cell-sub">
-                      {[
-                        t('patients.form.candidate', { fileNo: c.fileNo }),
-                        c.age === null ? null : t('patients.age', { age: c.age }),
-                        c.phoneLast4 ? `•••• ${c.phoneLast4}` : null,
-                      ]
+                      {[t('patients.form.candidate', { fileNo: c.fileNo }), c.age === null ? null : t('patients.age', { age: c.age })]
                         .filter(Boolean)
                         .join(' · ')}
+                      {c.phoneLast4 && (
+                        <>
+                          {' · '}
+                          <bdi dir="ltr">{`•••• ${c.phoneLast4}`}</bdi>
+                        </>
+                      )}
                     </span>
                   </li>
                 ))}

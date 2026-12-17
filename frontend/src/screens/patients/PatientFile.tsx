@@ -86,6 +86,8 @@ export function PatientFile() {
     t('patients.file.fileNo', { fileNo: p.fileNo }),
   ].filter(Boolean);
   const none = t('patients.file.none');
+  /** Free text the staff typed: isolated, so a Latin address reads right on an Arabic page. */
+  const text = (v: string | null) => (v ? <bdi>{v}</bdi> : none);
   const marital = p.maritalStatus ? t(`patients.marital.${p.maritalStatus}` as MessageKey) : none;
   const details: [MessageKey, ReactNode][] = [
     ['patients.field.phone', p.phone ? <bdi dir="ltr">{p.phone}</bdi> : none],
@@ -93,13 +95,13 @@ export function PatientFile() {
       ? ([['patients.field.passport', p.passportNumber ? <bdi dir="ltr">{p.passportNumber}</bdi> : none]] as [MessageKey, ReactNode][])
       : []),
     ...(p.birthDate ? ([['patients.field.birthDate', <bdi dir="ltr">{p.birthDate}</bdi>]] as [MessageKey, ReactNode][]) : []),
-    ['patients.field.address', p.address ?? none],
-    ['patients.field.governorate', p.governorate ?? none],
-    ['patients.field.occupation', p.occupation ?? none],
+    ['patients.field.address', text(p.address)],
+    ['patients.field.governorate', text(p.governorate)],
+    ['patients.field.occupation', text(p.occupation)],
     ['patients.field.maritalStatus', marital],
-    ['patients.field.emergencyName', p.emergencyContactName ?? none],
+    ['patients.field.emergencyName', text(p.emergencyContactName)],
     ['patients.field.emergencyPhone', p.emergencyContactPhone ? <bdi dir="ltr">{p.emergencyContactPhone}</bdi> : none],
-    ['patients.field.emergencyRelation', p.emergencyContactRelation ?? none],
+    ['patients.field.emergencyRelation', text(p.emergencyContactRelation)],
     ['patients.field.bloodType', p.bloodType ? <bdi dir="ltr">{p.bloodType}</bdi> : none],
   ];
 
