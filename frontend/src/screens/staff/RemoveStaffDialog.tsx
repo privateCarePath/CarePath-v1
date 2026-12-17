@@ -15,10 +15,14 @@ const REASONS: MessageKey[] = ['staffAdmin.remove.left', 'staffAdmin.remove.role
  */
 export function RemoveStaffDialog({
   person,
+  otherAdmins,
   onClose,
   onAuthLost,
 }: {
   person: StaffPerson | null;
+  /** How many other people hold ADMIN. With none, removing an admin is refused before any call:
+   *  revoking their other roles first and then hitting LAST_ADMIN would leave them half removed. */
+  otherAdmins: number;
   onClose: (changed: boolean) => void;
   onAuthLost: (err: unknown) => boolean;
 }) {
@@ -43,6 +47,10 @@ export function RemoveStaffDialog({
 
   async function remove() {
     if (busy || !person || !reason) return;
+    if (person.roles.includes('ADMIN') && otherAdmins === 0) {
+      setFailure('staffAdmin.remove.lastAdmin');
+      return;
+    }
     setBusy(true);
     setFailure(null);
     const grants = [...person.grants].sort((a, b) => Number(a.staffType === 'ADMIN') - Number(b.staffType === 'ADMIN'));

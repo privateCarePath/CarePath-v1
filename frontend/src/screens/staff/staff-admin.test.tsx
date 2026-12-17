@@ -221,6 +221,23 @@ describe('clinic admin', () => {
     expect(within(screen.getByRole('table')).getByText('Samir Fawzy')).toBeInTheDocument();
   });
 
+  it('refuses to remove the only admin before revoking any role', async () => {
+    const { fetchMock } = await adminReady({
+      '/api/v1/clinic/staff': () => json(200, ROSTER.filter((r) => r.user_id !== 9)),
+      '/api/v1/clinic/staff/1/revoke': () => json(409, { code: 'LAST_ADMIN' }),
+      '/api/v1/clinic/staff/2/revoke': () => new Response(null, { status: 204 }),
+    });
+
+    fireEvent.click(within(rowOf('Dr. Mona Adel')).getByRole('button', { name: 'Remove' }));
+    const d = within(await screen.findByRole('dialog'));
+    fireEvent.click(d.getByLabelText('Left the clinic'));
+    fireEvent.click(d.getByRole('button', { name: 'Remove' }));
+
+    expect(await d.findByText('The clinic must keep at least one admin.')).toBeInTheDocument();
+    expect(requestsTo(fetchMock, '/api/v1/clinic/staff/2/revoke')).toHaveLength(0);
+    expect(requestsTo(fetchMock, '/api/v1/clinic/staff/1/revoke')).toHaveLength(0);
+  });
+
   it('disables the action while the request is in flight', async () => {
     const { fetchMock } = await adminReady({ '/api/v1/clinic/staff/3/revoke': () => new Promise<Response>(() => undefined) });
 
