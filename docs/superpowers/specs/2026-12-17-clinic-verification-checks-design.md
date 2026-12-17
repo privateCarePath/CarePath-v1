@@ -14,8 +14,10 @@ check stays manual; what changes is that the server enforces and records it.
 ## Goals
 
 1. Adding a clinic requires a licence number and a clinic phone, on the server and in the form.
-2. Licence numbers are stored in one canonical form: Arabic-Indic (٠–٩) and Persian (۰–۹)
-   digits become ASCII, spaces and dashes are removed, letters are upper-cased.
+2. Licence numbers are stored as typed but trimmed, with Arabic-Indic (٠–٩) and Persian
+   (۰–۹) digits as ASCII, and compared by one key that also drops spaces and dashes and
+   ignores case, so two spellings of one number are the same licence. (Amended while
+   planning: storing the key itself would show Ministry numbers without their dashes.)
 3. A second clinic with a licence number that a PENDING, VERIFIED or SUSPENDED clinic
    already holds is refused (`409 FACILITY_LICENSE_EXISTS`, naming that clinic). A REJECTED
    clinic does not block: a rejected clinic is added again. A database rule backs this up
@@ -39,7 +41,7 @@ check stays manual; what changes is that the server enforces and records it.
 
 - Two clinics that are not rejected sharing one licence, by any path (two tabs, two operators).
 - A verify that the server accepts without the three confirmations.
-- A licence stored in a second spelling of the same number.
+- Two spellings of one licence number treated as two licences.
 
 ## Approaches
 
@@ -58,7 +60,7 @@ check stays manual; what changes is that the server enforces and records it.
    shows as the three translated lines.
 - The 409 body adds one field, `existing: {id, name, status}`, so the form can say which
    clinic holds the number and link to its review page (platform realm only).
-- Existing licence values are normalised by the migration; if two non-rejected clinics then
+- Existing licence values are trimmed and their digits converted by the migration; if two non-rejected clinics then
    share one, the migration fails loudly rather than guess (dev data only today).
 
 ## Left to the builder
