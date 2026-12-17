@@ -35,6 +35,8 @@ interface StaffSessionValue {
   clinicStatus: ClinicStatus | null;
   /** The clinic is still waiting for review: only the Team page is open, patients are not. */
   clinicPending: boolean;
+  /** Reads the status again: a pending clinic's pages call it so verification shows on the next click. */
+  refreshClinicStatus(): Promise<void>;
 }
 
 function currentClaims() {
@@ -129,6 +131,11 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     setRestoring(false);
   }, []);
 
+  const refreshClinicStatus = useCallback(async () => {
+    const status = await loadClinicStatus();
+    if (status) setClinicStatus(status);
+  }, []);
+
   const signOut = useCallback(async () => {
     await logout();
     forgetFacility();
@@ -149,8 +156,9 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
       displayName,
       clinicStatus,
       clinicPending: clinicStatus?.status === 'PENDING',
+      refreshClinicStatus,
     }),
-    [session, restoring, signIn, signOut, staffTypes, displayName, clinicStatus],
+    [session, restoring, signIn, signOut, staffTypes, displayName, clinicStatus, refreshClinicStatus],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

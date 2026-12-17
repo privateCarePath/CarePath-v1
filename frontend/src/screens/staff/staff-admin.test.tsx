@@ -342,6 +342,30 @@ describe('pending clinic', () => {
     expect(within(screen.getByRole('dialog')).getByText(/works once it is verified/)).toBeInTheDocument();
   });
 
+  it('pending clinic: once verified, the next page change shows Patients', async () => {
+    let verified = false;
+    const { view, fetchMock } = await signInAs(['ADMIN', 'DOCTOR'], {
+      '/api/v1/clinic/status': () => json(200, verified ? VERIFIED : PENDING),
+    });
+    await screen.findByText(/waiting for review since/);
+
+    verified = true;
+    await userEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Staff' }));
+
+    await waitFor(() => expect(view.path()).toBe('/staff/patients'));
+    expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Patients' })).toBeInTheDocument();
+    expect(screen.queryByText(/waiting for review/)).not.toBeInTheDocument();
+    expect(requestsTo(fetchMock, '/api/v1/clinic/status').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('verified clinic: does not re-read the status on every page change', async () => {
+    const { fetchMock } = await adminReady();
+    await userEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Patients' }));
+    await userEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Staff' }));
+
+    expect(requestsTo(fetchMock, '/api/v1/clinic/status')).toHaveLength(1);
+  });
+
   it('verified clinic: no banner', async () => {
     await adminReady();
 
