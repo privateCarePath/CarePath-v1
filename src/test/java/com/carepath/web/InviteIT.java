@@ -229,6 +229,67 @@ class InviteIT extends IntegrationTest {
         accept(token).andExpect(status().isOk());
     }
 
+    @Test
+    void invite_withTwoRoles_createsTwoPendingGrants_bothActivateOnAccept() throws Exception {
+        JsonNode invite = json(invite("ADMIN,DOCTOR", "Cardiology").andExpect(status().isCreated()));
+        long userId = invite.get("user_id").asLong();
+        List<Map<String, Object>> grants = jdbc.queryForList("SELECT staff_type, status, specialty FROM staff_role "
+                + "WHERE app_user_id = ? ORDER BY staff_type", userId);
+        assertThat(grants).extracting(g -> g.get("staff_type")).containsExactly("ADMIN", "DOCTOR");
+        assertThat(grants).extracting(g -> g.get("status")).containsOnly("PENDING");
+        assertThat(grants.get(0).get("specialty")).isNull();
+        assertThat(grants.get(1).get("specialty")).isEqualTo("Cardiology");
+
+        accept(token(invite)).andExpect(status().isOk());
+
+        assertThat(jdbc.queryForList("SELECT status FROM staff_role WHERE app_user_id = ?", String.class, userId))
+                .containsOnly("ACTIVE").hasSize(2);
+    }
+
+    @Test
+    void invite_duplicateRoles_is400() throws Exception {
+        invite("NURSE,NURSE", null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.field_errors.staff_types").exists());
+    }
+
+    @Test
+    void invite_noRoles_is400() throws Exception {
+        invite("", null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.field_errors.staff_types").exists());
+    }
+
+    @Test
+    void invite_doctorAmongRoles_needsSpecialty() throws Exception {
+        invite("ADMIN,DOCTOR", null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("DOCTOR_SPECIALTY_REQUIRED"));
+    }
+
+    @Test
+    void pending_carriesUserIdAndExpiry() throws Exception {
+        JsonNode invite = json(invite("RECEPTIONIST", null).andExpect(status().isCreated()));
+        long userId = invite.get("user_id").asLong();
+
+        JsonNode pending = json(mockMvc.perform(get("/api/v1/clinic/staff/pending").with(admin.auth()))
+                .andExpect(status().isOk()));
+        JsonNode mine = null;
+        for (JsonNode entry : pending) {
+            if (entry.get("user_id").asLong() == userId) {
+                mine = entry;
+            }
+        }
+        assertThat(mine).isNotNull();
+        java.time.OffsetDateTime expires = java.time.OffsetDateTime.parse(mine.get("invite_expires_at").asText());
+        assertThat(expires).isBetween(java.time.OffsetDateTime.now().plusHours(71), java.time.OffsetDateTime.now().plusHours(73));
+    }
+
+    @Test
+    void roster_carriesUserId() throws Exception {
+        JsonNode roster = json(mockMvc.perform(get("/api/v1/clinic/staff").with(admin.auth())).andExpect(status().isOk()));
+        assertThat(roster.get(0).get("user_id").asLong()).isEqualTo(admin.userId());
+    }
+
     private ResultActions invite(String type, String specialty) throws Exception {
         return inviteWith("staff-" + UUID.randomUUID() + "@example.test", type, specialty);
     }
@@ -239,8 +300,9 @@ class InviteIT extends IntegrationTest {
     }
 
     private String body(String email, String type, String specialty) throws Exception {
+        // Several roles are written comma-separated: "ADMIN,DOCTOR".
         Map<String, Object> body = new java.util.HashMap<>(Map.of("full_name", "New Staff", "email", email,
-                "staff_type", type));
+                "staff_types", type.isEmpty() ? List.of() : List.of(type.split(","))));
         if (specialty != null) {
             body.put("specialty", specialty);
         }

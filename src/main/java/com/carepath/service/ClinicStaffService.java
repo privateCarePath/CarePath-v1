@@ -1,5 +1,6 @@
 package com.carepath.service;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -82,6 +83,7 @@ public class ClinicStaffService {
         Map<Long, Person> people = peopleFor(active);
         return active.stream().map(grant -> new StaffRosterEntry(
                 grant.getId(),
+                grant.getAppUserId(),
                 grant.getPersonId(),
                 fullName(people, grant),
                 grant.getStaffType(),
@@ -97,17 +99,21 @@ public class ClinicStaffService {
         List<StaffRole> invites = ListCap.enforce("pending staff invites",
                 staffRoles.findByClinicAndStatusLimited(clinicId, StaffRoleStatus.PENDING.name(), ListCap.limit()));
         Map<Long, Person> people = peopleFor(invites);
+        Map<Long, OffsetDateTime> expiries = this.invites.openInviteExpiries(clinicId,
+                invites.stream().map(StaffRole::getAppUserId).filter(java.util.Objects::nonNull).distinct().toList());
         return invites.stream().map(grant -> {
             Person person = people.get(grant.getPersonId());
             return new PendingStaffInvite(
                     grant.getId(),
+                    grant.getAppUserId(),
                     grant.getPersonId(),
                     grant.getStaffType(),
                     person == null ? null : person.getFullName(),
                     person == null ? null : person.getEmail(),
                     grant.getSpecialty(),
                     grant.getJobTitle(),
-                    grant.getCreatedAt());
+                    grant.getCreatedAt(),
+                    grant.getAppUserId() == null ? null : expiries.get(grant.getAppUserId()));
         }).toList();
     }
 

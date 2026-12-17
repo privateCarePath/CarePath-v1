@@ -4,6 +4,7 @@ import com.carepath.domain.AppUser;
 import com.carepath.domain.Person;
 import com.carepath.domain.StaffRole;
 import com.carepath.domain.StaffRoleStatus;
+import com.carepath.domain.StaffType;
 import com.carepath.repository.AppUserRepository;
 import com.carepath.repository.StaffRoleRepository;
 import com.carepath.web.dto.InviteRequest;
@@ -53,7 +54,7 @@ public class UserService {
         String email = PersonIdentityService.normalizeEmail(request.email());
         String specialty = request.specialty() == null || request.specialty().isBlank()
                 ? null : request.specialty().trim();
-        if (request.staffType().requiresSpecialty() && specialty == null) {
+        if (request.staffTypes().stream().anyMatch(StaffType::requiresSpecialty) && specialty == null) {
             throw new DomainException(DomainError.DOCTOR_SPECIALTY_REQUIRED);
         }
         if (users.findByEmail(email).isPresent()) {
@@ -69,17 +70,24 @@ public class UserService {
         user.setActive(false);
         user = users.save(user);
 
-        StaffRole grant = new StaffRole();
-        grant.setPersonId(person.getId());
-        grant.setClinicId(clinicId);
-        grant.setAppUserId(user.getId());
-        grant.setStaffType(request.staffType().name());
-        grant.setStatus(StaffRoleStatus.PENDING.name());
-        grant.setSpecialty(specialty);
-        grant = staffRoles.save(grant);
+        // One PENDING grant per role; the specialty belongs on the DOCTOR grant only.
+        Long firstGrantId = null;
+        for (StaffType type : request.staffTypes()) {
+            StaffRole grant = new StaffRole();
+            grant.setPersonId(person.getId());
+            grant.setClinicId(clinicId);
+            grant.setAppUserId(user.getId());
+            grant.setStaffType(type.name());
+            grant.setStatus(StaffRoleStatus.PENDING.name());
+            grant.setSpecialty(type.requiresSpecialty() ? specialty : null);
+            grant = staffRoles.save(grant);
+            if (firstGrantId == null) {
+                firstGrantId = grant.getId();
+            }
+        }
 
         IssuedInvite invite = invites.issue(clinicId, user.getId());
-        return new InviteResponse(user.getId(), grant.getId(), invite.inviteUrl(), invite.expiresAt());
+        return new InviteResponse(user.getId(), firstGrantId, invite.inviteUrl(), invite.expiresAt());
     }
 
     /** A new link for a user who has not accepted yet; the old link stops working. */

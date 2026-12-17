@@ -1,6 +1,9 @@
 package com.carepath.service;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 
 import com.carepath.config.AppProperties;
 import com.carepath.domain.InviteToken;
@@ -58,6 +61,24 @@ public class InviteService {
         notifications.afterCommit("staff invite for user #" + userId,
                 () -> emailNotifier.sendInvite(userId, facilityId, url));
         return new IssuedInvite(url, invite.getExpiresAt());
+    }
+
+    /**
+     * When each user's open invite in this facility runs out. A user with no open
+     * invite (accepted, superseded or cancelled) is missing from the map; an
+     * expired one is present with a past time.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, OffsetDateTime> openInviteExpiries(long facilityId,
+                                                                           Collection<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, OffsetDateTime> expiries = new HashMap<>();
+        for (var token : invites.findOpen(facilityId, userIds)) {
+            expiries.merge(token.getUserId(), token.getExpiresAt(), (a, b) -> a.isAfter(b) ? a : b);
+        }
+        return expiries;
     }
 
     /** Closes the user's open invite (cancel). */
