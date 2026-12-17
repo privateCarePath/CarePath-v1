@@ -18,6 +18,8 @@ export class ApiError extends Error {
     readonly code: string,
     readonly retryAfter?: number,
     readonly fieldErrors: Record<string, string> = {},
+    /** The parsed error JSON, for refusals that carry more than a code (a duplicate's `match`). */
+    readonly body: unknown = undefined,
   ) {
     super(code);
     this.name = 'ApiError';
@@ -33,7 +35,9 @@ export interface RequestOptions {
   turnstile?: string;
 }
 
-async function send(method: 'GET' | 'POST', path: string, opts: RequestOptions): Promise<Response> {
+export type Method = 'GET' | 'POST' | 'PATCH';
+
+async function send(method: Method, path: string, opts: RequestOptions): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const token = opts.token?.() ?? null;
@@ -74,10 +78,10 @@ function refusal(res: Response, data: unknown): ApiError {
   const retryAfter = Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : undefined;
   const fieldErrors =
     payload.field_errors && typeof payload.field_errors === 'object' ? (payload.field_errors as Record<string, string>) : {};
-  return new ApiError(res.status, code, retryAfter, fieldErrors);
+  return new ApiError(res.status, code, retryAfter, fieldErrors, data);
 }
 
-export async function request<T>(method: 'GET' | 'POST', path: string, opts: RequestOptions = {}): Promise<T> {
+export async function request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
   let res = await send(method, path, opts);
   if (res.status === 401 && opts.refresh && (await opts.refresh())) {
     res = await send(method, path, opts);
