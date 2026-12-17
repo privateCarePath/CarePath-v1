@@ -5,10 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -166,6 +169,106 @@ class FacilityOnboardingIT extends IntegrationTest {
                                 + "{\"full_name\":\"A\",\"email\":\"not-an-email\"}}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void onboard_storesLicenceAndPhone() throws Exception {
+        long facilityId = json(onboard(request("Licensed", uniqueEmail(),
+                Map.of("license_number", "MOH-MN-2024-04417", "phone", "0862345561"), Map.of()))
+                .andExpect(status().isCreated())).get("facility_id").asLong();
+
+        Map<String, Object> row = jdbc.queryForMap("SELECT license_number, phone FROM facility WHERE id = ?", facilityId);
+        assertThat(row).containsEntry("license_number", "MOH-MN-2024-04417").containsEntry("phone", "0862345561");
+    }
+
+    @Test
+    void onboard_ownerWhoIsAlsoADoctor_getsTwoPendingGrants() throws Exception {
+        JsonNode body = json(onboard(request("Owner doctor", uniqueEmail(), Map.of(),
+                Map.of("also_doctor", true, "specialty", "Pediatrics"))).andExpect(status().isCreated()));
+        long facilityId = body.get("facility_id").asLong();
+
+        List<Map<String, Object>> grants = jdbc.queryForList("SELECT staff_type, status, app_user_id, specialty "
+                + "FROM staff_role WHERE clinic_id = ? ORDER BY staff_type", facilityId);
+        assertThat(grants).extracting(g -> g.get("staff_type")).containsExactly("ADMIN", "DOCTOR");
+        assertThat(grants).extracting(g -> g.get("status")).containsOnly("PENDING");
+        assertThat(grants.get(0).get("app_user_id")).isNotNull().isEqualTo(grants.get(1).get("app_user_id"));
+        assertThat(grants.get(1).get("specialty")).isEqualTo("Pediatrics");
+
+        verify(facilityId);
+        accept(body.get("invite_url").asText()).andExpect(status().isOk());
+        assertThat(jdbc.queryForList("SELECT status FROM staff_role WHERE clinic_id = ?", String.class, facilityId))
+                .containsOnly("ACTIVE").hasSize(2);
+    }
+
+    @Test
+    void onboard_alsoDoctorWithoutSpecialty_is400() throws Exception {
+        onboard(request("No specialty", uniqueEmail(), Map.of(), Map.of("also_doctor", true)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("DOCTOR_SPECIALTY_REQUIRED"));
+    }
+
+    @Test
+    void onboard_badPhone_is400() throws Exception {
+        onboard(request("Bad phone", uniqueEmail(), Map.of("phone", "12345"), Map.of()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.field_errors.phone").exists());
+    }
+
+    @Test
+    void list_showsFirstAdminStatus() throws Exception {
+        JsonNode body = json(onboard("Status", uniqueEmail()).andExpect(status().isCreated()));
+        long facilityId = body.get("facility_id").asLong();
+        long bare = PlatformFixtures.facility(jdbc, "VERIFIED");
+
+        assertThat(firstAdminStatus(facilityId)).isEqualTo("INVITED");
+        assertThat(firstAdminStatus(bare)).isEqualTo("NONE");
+
+        jdbc.update("UPDATE invite_token SET expires_at = now() - interval '1 hour' WHERE facility_id = ?", facilityId);
+        assertThat(firstAdminStatus(facilityId)).isEqualTo("INVITE_EXPIRED");
+
+        jdbc.update("UPDATE invite_token SET expires_at = now() + interval '1 hour' WHERE facility_id = ?", facilityId);
+        verify(facilityId);
+        accept(body.get("invite_url").asText()).andExpect(status().isOk());
+        assertThat(firstAdminStatus(facilityId)).isEqualTo("JOINED");
+    }
+
+    private String firstAdminStatus(long facilityId) throws Exception {
+        JsonNode list = json(mockMvc.perform(get("/api/v1/platform/facilities").with(platformAdmin(adminId)))
+                .andExpect(status().isOk()));
+        for (JsonNode facility : list) {
+            if (facility.get("id").asLong() == facilityId) {
+                return facility.get("first_admin_status").asText();
+            }
+        }
+        throw new AssertionError("facility " + facilityId + " not listed");
+    }
+
+    private void verify(long facilityId) throws Exception {
+        mockMvc.perform(post("/api/v1/platform/facilities/{id}/verify", facilityId).with(platformAdmin(adminId)))
+                .andExpect(status().isOk());
+    }
+
+    private ResultActions accept(String inviteUrl) throws Exception {
+        String token = inviteUrl.substring(inviteUrl.indexOf("#token=") + "#token=".length());
+        return mockMvc.perform(post("/api/v1/auth/accept-invite").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("token", token, "password", "Owner-Pass-123"))));
+    }
+
+    private Map<String, Object> request(String name, String email, Map<String, Object> extra,
+                                        Map<String, Object> adminExtra) {
+        Map<String, Object> admin = new HashMap<>(Map.of("full_name", "Founder of " + name, "email", email));
+        admin.putAll(adminExtra);
+        Map<String, Object> request = new HashMap<>(Map.of("type", "CLINIC", "name", name, "address", "1 Corniche",
+                "timezone", "Africa/Cairo", "first_admin", admin));
+        request.putAll(extra);
+        return request;
+    }
+
+    private ResultActions onboard(Map<String, Object> request) throws Exception {
+        return mockMvc.perform(post("/api/v1/platform/facilities").with(platformAdmin(adminId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)));
     }
 
     private ResultActions onboard(String name, String email) throws Exception {

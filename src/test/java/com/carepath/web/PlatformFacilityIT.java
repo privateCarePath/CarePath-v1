@@ -74,6 +74,8 @@ class PlatformFacilityIT extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"x\"}"),
                 post("/api/v1/platform/facilities/{id}/suspend", facility)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"),
+                get("/api/v1/platform/facilities/{id}", facility),
+                post("/api/v1/platform/facilities/{id}/first-admin/invite", facility),
         };
     }
 }

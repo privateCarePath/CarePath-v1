@@ -10,13 +10,16 @@ import java.time.OffsetDateTime;
  */
 public record PendingStaffInvite(
         Long staffRoleId,
+        Long userId,
         Long personId,
         String staffType,
         String fullName,
         String email,
         String specialty,
         String jobTitle,
-        OffsetDateTime invitedAt) {
+        OffsetDateTime invitedAt,
+        /** When the open link runs out; null once no link is open (re-send to get one). */
+        OffsetDateTime inviteExpiresAt) {
 
     @Override
     public String toString() {

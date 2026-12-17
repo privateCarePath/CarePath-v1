@@ -13,7 +13,8 @@ import org.junit.jupiter.api.Test;
 class PersonIdentityServiceTest {
 
     private final PersonRepository persons = mock(PersonRepository.class);
-    private final PersonIdentityService service = new PersonIdentityService(persons);
+    private final PersonIdentityService service =
+            new PersonIdentityService(persons, mock(com.carepath.security.NationalIdHasher.class));
 
     @Test
     void createWithoutNationalId_storesNoIdentityAndALowerCaseEmail() {

@@ -3,6 +3,8 @@ package com.carepath.service;
 import java.util.Locale;
 
 import com.carepath.domain.Person;
+import com.carepath.identity.ParsedNationalId;
+import com.carepath.security.NationalIdHasher;
 import com.carepath.repository.PersonRepository;
 
 import org.springframework.stereotype.Service;
@@ -23,9 +25,29 @@ import org.springframework.transaction.annotation.Transactional;
 public class PersonIdentityService {
 
     private final PersonRepository persons;
+    private final NationalIdHasher hasher;
 
-    public PersonIdentityService(PersonRepository persons) {
+    public PersonIdentityService(PersonRepository persons, NationalIdHasher hasher) {
         this.persons = persons;
+        this.hasher = hasher;
+    }
+
+    /**
+     * The one person a national ID names, created on first sight with the birth date
+     * and sex decoded from it. Concurrent first sightings (two clinics at once) are
+     * safe: the insert is {@code ON CONFLICT DO NOTHING} on the fingerprint, and both
+     * then read the one row. An existing person keeps the name and mobile it has.
+     */
+    @Transactional
+    public Person findOrCreateByNationalId(ParsedNationalId nationalId, String fullName, String phone) {
+        String name = trimToNull(fullName);
+        if (name == null) {
+            throw new IllegalArgumentException("A person needs a full name");
+        }
+        String hash = hasher.hash(nationalId.digits());
+        persons.insertIfAbsent(hash, name, nationalId.dateOfBirth(), nationalId.gender(), trimToNull(phone));
+        return persons.findByNationalIdHash(hash)
+                .orElseThrow(() -> new IllegalStateException("A person row vanished after its insert"));
     }
 
     /**

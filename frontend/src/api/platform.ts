@@ -1,0 +1,149 @@
+// The platform operator's client: onboard clinics, review them, re-send the owner's link.
+//
+// The platform token is held in memory only. There is no refresh cookie in this realm, so a reload
+// signs the operator out; that is deliberate (the screens send them to /platform/login).
+
+import { request } from './http';
+
+export type ClinicStatus = 'PENDING' | 'VERIFIED' | 'REJECTED' | 'SUSPENDED';
+export type FirstAdminStatus = 'INVITED' | 'INVITE_EXPIRED' | 'JOINED' | 'NONE';
+export type ClinicType = 'CLINIC' | 'HOSPITAL';
+
+export interface InviteLink {
+  inviteUrl: string;
+  expiresAt: string;
+}
+
+export interface ClinicSummary {
+  id: number;
+  name: string;
+  type: ClinicType;
+  address: string | null;
+  phone: string | null;
+  licenseNumber: string | null;
+  status: ClinicStatus;
+  verifiedAt: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+  firstAdminStatus: FirstAdminStatus | null;
+}
+
+export interface ClinicDetail {
+  clinic: ClinicSummary;
+  firstAdmin: { fullName: string; email: string; status: FirstAdminStatus; inviteExpiresAt: string | null } | null;
+  history: { action: string; at: string; reason: string | null }[];
+}
+
+export interface OnboardInput {
+  type: ClinicType;
+  name: string;
+  address?: string;
+  phone?: string;
+  licenseNumber?: string;
+  firstAdmin: { fullName: string; email: string; alsoDoctor: boolean; specialty?: string };
+}
+
+type Raw = Record<string, unknown>;
+
+let token: string | null = null;
+const auth = { token: () => token };
+
+function toSummary(r: Raw): ClinicSummary {
+  return {
+    id: r.id as number,
+    name: r.name as string,
+    type: r.type as ClinicType,
+    address: (r.address as string | null) ?? null,
+    phone: (r.phone as string | null) ?? null,
+    licenseNumber: (r.license_number as string | null) ?? null,
+    status: r.verification_status as ClinicStatus,
+    verifiedAt: (r.verified_at as string | null) ?? null,
+    rejectionReason: (r.rejection_reason as string | null) ?? null,
+    createdAt: r.created_at as string,
+    firstAdminStatus: (r.first_admin_status as FirstAdminStatus | null) ?? null,
+  };
+}
+
+function toLink(r: Raw): InviteLink {
+  return { inviteUrl: r.invite_url as string, expiresAt: r.expires_at as string };
+}
+
+function blankToUndefined(value: string | undefined) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+export const platformApi = {
+  hasSession: (): boolean => token !== null,
+  signOut(): void {
+    token = null;
+  },
+
+  async login(email: string, password: string, turnstile?: string): Promise<void> {
+    const res = await request<{ token: string }>('POST', '/platform/auth/login', { body: { email, password }, turnstile });
+    token = res.token;
+  },
+
+  async listClinics(status?: ClinicStatus): Promise<ClinicSummary[]> {
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    const rows = await request<Raw[]>('GET', `/platform/facilities${query}`, auth);
+    return rows.map(toSummary);
+  },
+
+  async clinic(id: number): Promise<ClinicDetail> {
+    const r = await request<Raw>('GET', `/platform/facilities/${id}`, auth);
+    const fa = r.first_admin as Raw | null;
+    return {
+      clinic: toSummary(r.facility as Raw),
+      firstAdmin: fa
+        ? {
+            fullName: fa.full_name as string,
+            email: fa.email as string,
+            status: fa.status as FirstAdminStatus,
+            inviteExpiresAt: (fa.invite_expires_at as string | null) ?? null,
+          }
+        : null,
+      history: ((r.history as Raw[]) ?? []).map((h) => ({
+        action: h.action as string,
+        at: h.at as string,
+        reason: (h.reason as string | null) ?? null,
+      })),
+    };
+  },
+
+  async onboard(input: OnboardInput): Promise<{ clinicId: number; invite: InviteLink }> {
+    const fa = input.firstAdmin;
+    const body = {
+      type: input.type,
+      name: input.name.trim(),
+      address: blankToUndefined(input.address),
+      phone: blankToUndefined(input.phone),
+      license_number: blankToUndefined(input.licenseNumber),
+      first_admin: {
+        full_name: fa.fullName.trim(),
+        email: fa.email.trim(),
+        also_doctor: fa.alsoDoctor,
+        specialty: fa.alsoDoctor ? blankToUndefined(fa.specialty) : undefined,
+      },
+    };
+    const r = await request<Raw>('POST', '/platform/facilities', { ...auth, body });
+    return { clinicId: r.facility_id as number, invite: toLink(r) };
+  },
+
+  async verify(id: number): Promise<ClinicSummary> {
+    return toSummary(await request<Raw>('POST', `/platform/facilities/${id}/verify`, auth));
+  },
+
+  async reject(id: number, reason: string): Promise<ClinicSummary> {
+    return toSummary(await request<Raw>('POST', `/platform/facilities/${id}/reject`, { ...auth, body: { reason } }));
+  },
+
+  async suspend(id: number, reason?: string): Promise<ClinicSummary> {
+    const body = reason?.trim() ? { reason: reason.trim() } : {};
+    return toSummary(await request<Raw>('POST', `/platform/facilities/${id}/suspend`, { ...auth, body }));
+  },
+
+  async reinviteFirstAdmin(id: number): Promise<InviteLink> {
+    return toLink(await request<Raw>('POST', `/platform/facilities/${id}/first-admin/invite`, auth));
+  },
+};

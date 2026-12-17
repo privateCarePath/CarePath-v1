@@ -1,6 +1,7 @@
 package com.carepath.repository;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import com.carepath.domain.InviteToken;
@@ -14,6 +15,12 @@ import org.springframework.data.repository.query.Param;
 public interface InviteTokenRepository extends JpaRepository<InviteToken, Long> {
 
     Optional<InviteToken> findByTokenHash(String tokenHash);
+
+    /** The open (unused, not superseded) invite of each user in one facility: at most one per user. */
+    @Query("SELECT t FROM InviteToken t WHERE t.facilityId = :facilityId AND t.userId IN :userIds "
+            + "AND t.usedAt IS NULL AND t.supersededAt IS NULL")
+    List<InviteToken> findOpen(@Param("facilityId") Long facilityId,
+                               @Param("userIds") java.util.Collection<Long> userIds);
 
     /** Uses the invite exactly once (AUTH-R12): open, not expired, not superseded. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)

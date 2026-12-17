@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { clinicAdminApi } from '../api/clinicAdmin';
 import { login, logout, staffAuth, type FacilitySearchResult, type StaffUser } from '../api/staff';
+import { readClaims, type StaffType } from '../lib/jwt';
 
 // The staff session (roadmap A9; legacy state/session.tsx), reduced to what the A2 backend gives:
 // the sign-in response's user and the facility chosen on the form. Roles and the capability
@@ -24,6 +26,16 @@ interface StaffSessionValue {
   restoring: boolean;
   signIn(email: string, password: string, facility: FacilitySearchResult, turnstileToken: string | undefined): Promise<void>;
   signOut(): Promise<void>;
+  /** From the access token's claims: they choose which screens to show, the backend decides access. */
+  staffTypes: StaffType[];
+  isAdmin: boolean;
+  /** The signed-in person's name: from the sign-in response, or GET /users/{id} after a reload. */
+  displayName: string | null;
+}
+
+function currentClaims() {
+  const token = staffAuth.get();
+  return token ? readClaims(token) : null;
 }
 
 function rememberFacility(facility: FacilitySearchResult) {
@@ -62,6 +74,8 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   const [remembered] = useState(recallFacility);
   const [session, setSession] = useState<StaffSession | null>(null);
   const [restoring, setRestoring] = useState(remembered !== null);
+  const [staffTypes, setStaffTypes] = useState<StaffType[]>([]);
+  const [displayName, setDisplayName] = useState<string | null>(null);
 
   // A reload drops the in-memory access token; the refresh cookie gets one chance to bring it back.
   useEffect(() => {
@@ -69,8 +83,20 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     void staffAuth.restore().then((ok) => {
       if (cancelled) return;
-      if (ok) setSession({ facility: remembered, user: null });
-      else forgetFacility();
+      if (ok) {
+        const claims = currentClaims();
+        setStaffTypes(claims?.staffTypes ?? []);
+        setSession({ facility: remembered, user: null });
+        // The name is not in the token; read it back so the header can greet the person.
+        if (claims) {
+          clinicAdminApi
+            .me(claims.sub)
+            .then((me) => {
+              if (!cancelled) setDisplayName(me.fullName);
+            })
+            .catch(() => undefined);
+        }
+      } else forgetFacility();
       setRestoring(false);
     });
     return () => {
@@ -81,6 +107,8 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback<StaffSessionValue['signIn']>(async (email, password, facility, turnstileToken) => {
     const res = await login(email, password, facility.id, turnstileToken);
     rememberFacility(facility);
+    setStaffTypes(currentClaims()?.staffTypes ?? []);
+    setDisplayName(res.user.full_name);
     setSession({ facility, user: res.user });
     setRestoring(false);
   }, []);
@@ -88,10 +116,15 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await logout();
     forgetFacility();
+    setStaffTypes([]);
+    setDisplayName(null);
     setSession(null);
   }, []);
 
-  const value = useMemo(() => ({ session, restoring, signIn, signOut }), [session, restoring, signIn, signOut]);
+  const value = useMemo(
+    () => ({ session, restoring, signIn, signOut, staffTypes, isAdmin: staffTypes.includes('ADMIN'), displayName }),
+    [session, restoring, signIn, signOut, staffTypes, displayName],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

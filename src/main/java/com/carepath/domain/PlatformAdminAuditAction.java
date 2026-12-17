@@ -9,6 +9,7 @@ public enum PlatformAdminAuditAction {
     VERIFY,
     REJECT,
     SUSPEND,
+    REINVITE,
     LOGIN_SUCCEEDED,
     LOGIN_FAILED
 }

@@ -1,0 +1,88 @@
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+
+/**
+ * A modal on the Broadsheet `.dialog`. Escape and the backdrop close it (unless `busy`); focus
+ * moves inside on open, stays inside on Tab, and goes back to where it was on close.
+ * `variant="sheet"` is the side panel: beside the page on desktop, full screen on phones.
+ */
+export function Dialog({
+  title,
+  open,
+  onClose,
+  busy = false,
+  variant = 'dialog',
+  children,
+}: {
+  title: ReactNode;
+  open: boolean;
+  onClose: () => void;
+  busy?: boolean;
+  variant?: 'dialog' | 'sheet';
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    const first = box.current?.querySelector<HTMLElement>(
+      'input:not([disabled]), select, textarea, button:not([disabled]), [href]',
+    );
+    (first ?? box.current)?.focus();
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !busyRef.current) {
+        e.preventDefault();
+        closeRef.current();
+      } else if (e.key === 'Tab' && box.current) {
+        const items = [
+          ...box.current.querySelectorAll<HTMLElement>('input, select, textarea, button, [href]'),
+        ].filter((el) => !el.hasAttribute('disabled'));
+        if (items.length === 0) return;
+        const firstEl = items[0];
+        const lastEl = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === firstEl) {
+          e.preventDefault();
+          lastEl.focus();
+        } else if (!e.shiftKey && document.activeElement === lastEl) {
+          e.preventDefault();
+          firstEl.focus();
+        }
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      before?.focus?.();
+    };
+  }, [open]);
+
+  if (!open) return null;
+  return (
+    <div
+      className={variant === 'sheet' ? 'dialog-backdrop sheet-backdrop' : 'dialog-backdrop'}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose();
+      }}
+    >
+      <div
+        ref={box}
+        className={variant === 'sheet' ? 'dialog sheet' : 'dialog'}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <h2 id={titleId} className="dialog-title">
+          {title}
+        </h2>
+        {children}
+      </div>
+    </div>
+  );
+}

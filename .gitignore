@@ -2,3 +2,6 @@ target/
 .superpowers/
 .idea/
 *.iml
+
+# Local Redis snapshot from running redis-server in the repo root
+dump.rdb

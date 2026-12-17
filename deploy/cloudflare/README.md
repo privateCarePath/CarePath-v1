@@ -9,7 +9,7 @@ here is applied yet: CarePath has no domain and no deployment. Apply it once bot
 | `tunnel.tf` | Cloudflare Tunnel to the app (no inbound ports), `api.<domain>` DNS, `/actuator` → 404 |
 | `waf.tf` | Custom rules (block Actuator, odd methods, scanner probes like `/.env`, optional geo); auth rate limit; managed rulesets on paid plans |
 | `turnstile.tf` | Turnstile widget for the public auth forms |
-| `access.tf` | Zero Trust Access login in front of the platform API (`/api/v1/platform`), and optionally staging and admin hostnames |
+| `access.tf` | Zero Trust Access login in front of the platform console (`/platform` screens and `/api/v1/platform`), and optionally staging and admin hostnames |
 
 ## Plan limits this is written for
 
@@ -38,20 +38,22 @@ reviewing Security Events, because clinical free-text fields can trip it.
    `frontend/README.md`). `terraform output -raw turnstile_secret_key` →
    `TURNSTILE_SECRET_KEY` on the backend once A2's filter verifies tokens.
 
-## The platform API behind Access
+## The platform console behind Access
 
 The platform admin's sign-in is the most privileged in the system, and it is served
 on the same hostname as the clinic app. With `enable_access = true`, Cloudflare Access
-sits in front of `/api/v1/platform` on the API host: only the emails in
-`access_allowed_emails` get through, and clinic staff routes are untouched. Leave it
+sits in front of the platform screens (`/platform`, `/platform/login`,
+`/platform/clinics/…`) and their API (`/api/v1/platform`) on the API host: only the
+emails in `access_allowed_emails` get through, and clinic staff routes are untouched.
+The API path is the one that protects data; covering the screens too keeps the
+platform sign-in form itself out of sight. Leave it
 off and the platform login is open to anyone who can reach the site, guarded only by
 its password, the lockout and the rate limits.
 
 The backend refuses any path with percent-encoding in it, so `/api/v1/%70latform/...`
 cannot reach the platform routes around this rule.
 
-A browser gets the Access login page the first time it opens a URL under
-`/api/v1/platform`. From a terminal, sign in with `cloudflared` first:
+A browser gets the Access login page the first time it opens `/platform`. From a terminal, sign in with `cloudflared` first:
 
 ```bash
 cloudflared access login https://api.<domain>/api/v1/platform

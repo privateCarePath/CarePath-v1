@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from 'react';
+import type { InviteLink } from '../../api/platform';
+import { T, useI18n } from '../../i18n/I18n';
+import { formatDate } from '../../lib/dates';
+import { IconLink, IconMessageOff, IconQr, IconWhatsApp } from './Icons';
+
+/**
+ * Shows a freshly issued invite link once. Messages are not switched on yet, so the admin sends
+ * it themselves: copy, WhatsApp (wa.me, which opens their own WhatsApp with the text filled in),
+ * or a QR code for someone standing at the desk.
+ *
+ * The link is a one-time secret. It lives in this component's props only: nothing here writes it
+ * to storage, the page URL or the console, and closing the panel drops it.
+ */
+export function InviteLinkPanel({
+  link,
+  clinicName,
+  onClose,
+  showTitle = true,
+}: {
+  link: InviteLink;
+  clinicName: string;
+  onClose: () => void;
+  /** False inside a dialog whose own title already says it. */
+  showTitle?: boolean;
+}) {
+  const { t, locale } = useI18n();
+  const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle');
+  const [qr, setQr] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const date = formatDate(link.expiresAt, locale);
+
+  useEffect(() => {
+    if (!qr || !canvas.current) return;
+    let cancelled = false;
+    void import('qrcode').then((QRCode) => {
+      if (cancelled || !canvas.current) return;
+      return QRCode.toCanvas(canvas.current, link.inviteUrl, { width: 220, margin: 1 });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [qr, link.inviteUrl]);
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(link.inviteUrl);
+      setCopy('done');
+    } catch {
+      setCopy('failed');
+      input.current?.select();
+    }
+  }
+
+  const message = t('admin.invite.message', { clinic: clinicName, date, url: link.inviteUrl });
+  const whatsapp = `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+  return (
+    <section className="invite-panel" aria-label={t('admin.invite.title')}>
+      {showTitle && <h2 className="invite-panel-title">{t('admin.invite.title')}</h2>}
+
+      <div className="notice notice-accent">
+        <IconMessageOff />
+        <p>{t('admin.invite.notSent')}</p>
+      </div>
+
+      <label className="field">
+        <span className="field-label">{t('admin.invite.linkLabel')}</span>
+        <input ref={input} className="input invite-url num" dir="ltr" readOnly value={link.inviteUrl} onFocus={(e) => e.currentTarget.select()} />
+      </label>
+      <p className="invite-validity">
+        <T k="admin.invite.validity" vars={{ date }} />
+      </p>
+
+      <div className="invite-actions">
+        <button type="button" className="btn btn-primary" onClick={() => void copyLink()}>
+          <IconLink />
+          {t('admin.invite.copy')}
+        </button>
+        <a className="btn btn-secondary" href={whatsapp} target="_blank" rel="noopener noreferrer">
+          <IconWhatsApp />
+          {t('admin.invite.whatsapp')}
+        </a>
+        <button type="button" className="btn btn-secondary" aria-expanded={qr} onClick={() => setQr((v) => !v)}>
+          <IconQr />
+          {qr ? t('admin.invite.hideQr') : t('admin.invite.showQr')}
+        </button>
+      </div>
+
+      <p role="status" className="invite-status">
+        {copy === 'done' ? t('admin.invite.copied') : copy === 'failed' ? t('admin.invite.copyFailed') : ''}
+      </p>
+
+      {qr && (
+        <figure className="invite-qr">
+          <canvas ref={canvas} role="img" aria-label={t('admin.invite.qrLabel')} />
+          <figcaption className="text-muted">{t('admin.invite.qrHelp')}</figcaption>
+        </figure>
+      )}
+
+      <p className="text-muted invite-once">{t('admin.invite.onceOnly')}</p>
+      <div className="dialog-actions">
+        <button type="button" className="btn btn-primary" onClick={onClose}>
+          {t('admin.invite.done')}
+        </button>
+      </div>
+    </section>
+  );
+}

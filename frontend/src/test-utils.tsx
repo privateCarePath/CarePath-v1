@@ -3,6 +3,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { AppRoutes } from './App';
 import { I18nProvider, type Locale } from './i18n/I18n';
 import { FlowProvider, type FlowState } from './state/flow';
+import { PlatformSessionProvider } from './state/platformSession';
 import { StaffSessionProvider } from './state/staffSession';
 
 let currentPath = '';
@@ -23,10 +24,12 @@ export function renderAt(path: string, options: { flow?: FlowState; locale?: Loc
     <I18nProvider initialLocale={options.locale ?? 'ar'}>
       <FlowProvider initial={options.flow}>
         <StaffSessionProvider>
-          <MemoryRouter initialEntries={[path]}>
-            <AppRoutes live={options.live} />
-            <LocationProbe />
-          </MemoryRouter>
+          <PlatformSessionProvider>
+            <MemoryRouter initialEntries={[path]}>
+              <AppRoutes live={options.live} />
+              <LocationProbe />
+            </MemoryRouter>
+          </PlatformSessionProvider>
         </StaffSessionProvider>
       </FlowProvider>
     </I18nProvider>,
