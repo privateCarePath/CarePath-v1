@@ -9,10 +9,7 @@
 // /api/v1/auth; nothing here can read it, and nothing should try to. Requests are same-origin,
 // so the browser attaches it to /auth/refresh and /auth/logout by itself.
 
-import { TURNSTILE_HEADER } from '../lib/turnstile';
-
-const BASE = '/api/v1';
-const TIMEOUT_MS = 30_000;
+import { ApiError, request } from './http';
 
 /** A public facility search hit: the four fields the backend exposes and nothing else. */
 export interface FacilitySearchResult {
@@ -42,67 +39,15 @@ export interface StaffAuthResponse {
 /**
  * A refusal, by the backend's machine-readable `code` (roadmap D7): INVALID_CREDENTIALS,
  * ACCOUNT_LOCKED, RATE_LIMITED, FACILITY_NOT_VERIFIED, INVITE_INVALID, VALIDATION_ERROR,
- * CHALLENGE_FAILED... The `message` text is never shown: it is English meant for logs.
- * NETWORK (status 0) means no answer at all, and is never treated as wrong credentials.
+ * CHALLENGE_FAILED... Now the shared {@link ApiError}; the name stays for the staff screens.
  */
-export class StaffApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    readonly retryAfter?: number,
-    readonly fieldErrors: Record<string, string> = {},
-  ) {
-    super(code);
-    this.name = 'StaffApiError';
-  }
-}
+export { ApiError as StaffApiError };
 
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
 
-async function send(path: string, body?: unknown, turnstileToken?: string): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    return await fetch(BASE + path, {
-      method: 'POST',
-      credentials: 'same-origin',
-      signal: controller.signal,
-      headers: {
-        Accept: 'application/json',
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(turnstileToken ? { [TURNSTILE_HEADER]: turnstileToken } : {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new StaffApiError(0, 'NETWORK');
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function post<T>(path: string, body?: unknown, turnstileToken?: string): Promise<T> {
-  const res = await send(path, body, turnstileToken);
-  const text = await res.text().catch(() => '');
-  let data: unknown = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null; // an HTML error page from a proxy, say
-  }
-  if (res.ok) return data as T;
-
-  const payload = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
-  const code = typeof payload.code === 'string' ? payload.code : 'UNKNOWN';
-  const retryHeader = Number(res.headers.get('Retry-After'));
-  const retryAfter = Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : undefined;
-  const fieldErrors =
-    payload.field_errors && typeof payload.field_errors === 'object'
-      ? (payload.field_errors as Record<string, string>)
-      : {};
-  throw new StaffApiError(res.status, code, retryAfter, fieldErrors);
-}
+const post = <T>(path: string, body?: unknown, turnstile?: string): Promise<T> =>
+  request<T>('POST', path, { body, turnstile });
 
 export const staffAuth = {
   get: (): string | null => accessToken,
