@@ -210,3 +210,6 @@ textarea.input { min-height: 84px; resize: vertical; }
 .review-resend { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-3); }
 .review-notice { margin-top: var(--space-3); }
 .admin-status { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+
+.you-chip { margin-inline-start: 8px; vertical-align: middle; }
+.invites-notice { margin-top: var(--space-3); }
