@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import com.carepath.domain.FacilityType;
+import com.carepath.patient.PatientInput;
 
 /**
  * D10: one call creates the facility, its first admin's person and credential, and
@@ -17,9 +18,9 @@ public record OnboardFacilityRequest(
         @NotNull FacilityType type,
         @NotBlank @Size(max = 200) String name,
         @Size(max = 500) String address,
-        @Pattern(regexp = "^0\\d{8,10}$", message = "phone must be 0 followed by 8 to 10 digits") String phone,
+        @NotBlank @Pattern(regexp = "^0\\d{8,10}$", message = "phone must be 0 followed by 8 to 10 digits") String phone,
         @Size(max = 64) String timezone,
-        @Size(max = 100) String licenseNumber,
+        @NotBlank @Size(max = 100) String licenseNumber,
         @NotNull @Valid FirstAdmin firstAdmin) {
 
     public record FirstAdmin(
@@ -37,6 +38,11 @@ public record OnboardFacilityRequest(
         public String toString() {
             return "FirstAdmin[redacted]";
         }
+    }
+
+    /** The licence is kept as typed, trimmed, with its digits in ASCII (#3). */
+    public OnboardFacilityRequest {
+        licenseNumber = licenseNumber == null ? null : PatientInput.westernDigits(licenseNumber).trim();
     }
 
     @Override

@@ -48,9 +48,9 @@ class PlatformFacilityDecisionIT extends IntegrationTest {
 
     @Test
     void verify_fromPending() throws Exception {
-        long facility = PlatformFixtures.facility(jdbc, "PENDING");
+        long facility = PlatformFixtures.completeFacility(jdbc, "PENDING");
 
-        decide(facility, "verify", null)
+        decide(facility, "verify", PlatformFixtures.ALL_CHECKS)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verification_status").value("VERIFIED"))
                 .andExpect(jsonPath("$.verified_by").value(adminId));
@@ -65,6 +65,71 @@ class PlatformFacilityDecisionIT extends IntegrationTest {
         long facility = PlatformFixtures.facility(jdbc, "SUSPENDED");
         decide(facility, "verify", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.verification_status").value("VERIFIED"));
+    }
+
+    // ------------------------------------------------------------------ the three checks (#3)
+
+    @Test
+    void verify_fromPending_withoutChecks_is400() throws Exception {
+        long facility = PlatformFixtures.completeFacility(jdbc, "PENDING");
+        decide(facility, "verify", null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VERIFICATION_CHECKS_REQUIRED"));
+        decide(facility, "verify", "{\"checks\":[\"LICENCE\",\"PHONE\"]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VERIFICATION_CHECKS_REQUIRED"));
+        assertThat(statusOf(facility)).isEqualTo("PENDING");
+        assertThat(audits(facility, "VERIFY")).isZero();
+    }
+
+    @Test
+    void verify_fromPending_recordsTheChecks() throws Exception {
+        long facility = PlatformFixtures.completeFacility(jdbc, "PENDING");
+        decide(facility, "verify", "{\"checks\":[\"ADDRESS\",\"LICENCE\",\"PHONE\"]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verification_status").value("VERIFIED"));
+        assertThat(jdbc.queryForObject("SELECT reason FROM platform_admin_audit_log WHERE facility_id = ? "
+                + "AND action = 'VERIFY'", String.class, facility)).isEqualTo("checks:LICENCE,PHONE,ADDRESS");
+    }
+
+    @Test
+    void verify_repeatedOrUnknownChecks_is400() throws Exception {
+        long facility = PlatformFixtures.completeFacility(jdbc, "PENDING");
+        decide(facility, "verify", "{\"checks\":[\"LICENCE\",\"LICENCE\",\"PHONE\"]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VERIFICATION_CHECKS_REQUIRED"));
+        decide(facility, "verify", "{\"checks\":[\"FOO\"]}").andExpect(status().isBadRequest());
+        assertThat(statusOf(facility)).isEqualTo("PENDING");
+        assertThat(audits(facility, "VERIFY")).isZero();
+    }
+
+    @Test
+    void verify_pendingWithoutLicenceOrPhone_is422() throws Exception {
+        long noLicence = PlatformFixtures.completeFacility(jdbc, "PENDING");
+        jdbc.update("UPDATE facility SET license_number = NULL WHERE id = ?", noLicence);
+        long noPhone = PlatformFixtures.completeFacility(jdbc, "PENDING");
+        jdbc.update("UPDATE facility SET phone = NULL WHERE id = ?", noPhone);
+
+        for (long facility : new long[] {noLicence, noPhone}) {
+            decide(facility, "verify", PlatformFixtures.ALL_CHECKS)
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.code").value("FACILITY_DETAILS_INCOMPLETE"));
+            assertThat(statusOf(facility)).isEqualTo("PENDING");
+        }
+    }
+
+    @Test
+    void verify_fromSuspended_needsNoChecks() throws Exception {
+        long facility = PlatformFixtures.completeFacility(jdbc, "PENDING");
+        decide(facility, "verify", PlatformFixtures.ALL_CHECKS).andExpect(status().isOk());
+        decide(facility, "suspend", "{\"reason\":\"complaint\"}").andExpect(status().isOk());
+
+        decide(facility, "verify", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verification_status").value("VERIFIED"));
+        assertThat(jdbc.queryForList("SELECT reason FROM platform_admin_audit_log WHERE facility_id = ? "
+                + "AND action = 'VERIFY' ORDER BY id", String.class, facility))
+                .containsExactly("checks:LICENCE,PHONE,ADDRESS", null);
     }
 
     @Test
@@ -102,9 +167,9 @@ class PlatformFacilityDecisionIT extends IntegrationTest {
 
     @Test
     void decision_isAuditedOnce() throws Exception {
-        long facility = PlatformFixtures.facility(jdbc, "PENDING");
-        decide(facility, "verify", null).andExpect(status().isOk());
-        decide(facility, "verify", null)
+        long facility = PlatformFixtures.completeFacility(jdbc, "PENDING");
+        decide(facility, "verify", PlatformFixtures.ALL_CHECKS).andExpect(status().isOk());
+        decide(facility, "verify", PlatformFixtures.ALL_CHECKS)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("FACILITY_STATE_CHANGED"));
         decide(facility, "reject", "{\"reason\":\"too late\"}").andExpect(status().isConflict());
@@ -126,14 +191,14 @@ class PlatformFacilityDecisionIT extends IntegrationTest {
     @Test
     void concurrentDecisions_oneWins() throws Exception {
         for (int round = 0; round < 20; round++) {
-            long facility = PlatformFixtures.facility(jdbc, "PENDING");
+            long facility = PlatformFixtures.completeFacility(jdbc, "PENDING");
             CountDownLatch start = new CountDownLatch(1);
             ExecutorService pool = Executors.newFixedThreadPool(2);
             List<Future<Integer>> outcomes = new ArrayList<>();
             try {
                 outcomes.add(pool.submit(() -> {
                     start.await();
-                    return decide(facility, "verify", null).andReturn().getResponse().getStatus();
+                    return decide(facility, "verify", PlatformFixtures.ALL_CHECKS).andReturn().getResponse().getStatus();
                 }));
                 outcomes.add(pool.submit(() -> {
                     start.await();
@@ -159,6 +224,10 @@ class PlatformFacilityDecisionIT extends IntegrationTest {
             request.contentType(MediaType.APPLICATION_JSON).content(body);
         }
         return mockMvc.perform(request);
+    }
+
+    private String statusOf(long facility) {
+        return jdbc.queryForObject("SELECT verification_status FROM facility WHERE id = ?", String.class, facility);
     }
 
     private int audits(long facility, String action) {

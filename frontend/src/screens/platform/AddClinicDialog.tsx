@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { platformApi, type ClinicType, type InviteLink } from '../../api/platform';
+import { licenceTakenBy, platformApi, type ClinicStatus, type ClinicType, type InviteLink } from '../../api/platform';
 import { Dialog } from '../../components/admin/Dialog';
 import { InviteLinkPanel } from '../../components/admin/InviteLinkPanel';
 import { T, useI18n } from '../../i18n/I18n';
@@ -30,11 +30,14 @@ function TextField({
   label,
   hint,
   error,
+  errorContent,
   children,
 }: {
   label: string;
   hint?: string;
   error?: MessageKey;
+  /** Shown in place of the error's text when the message needs more than a string, such as a link. */
+  errorContent?: ReactNode;
   children: (props: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) => ReactNode;
 }) {
   const { t } = useI18n();
@@ -53,7 +56,7 @@ function TextField({
       )}
       {error && (
         <span id={`${id}-err`} className="field-error">
-          {t(error)}
+          {errorContent ?? t(error)}
         </span>
       )}
     </div>
@@ -79,6 +82,7 @@ export function AddClinicDialog({ open, onClose }: { open: boolean; onClose: (ad
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const [taken, setTaken] = useState<{ id: number; name: string; status: string } | null>(null);
   const [done, setDone] = useState<{ clinicId: number; name: string; invite: InviteLink } | null>(null);
 
   function reset() {
@@ -93,6 +97,7 @@ export function AddClinicDialog({ open, onClose }: { open: boolean; onClose: (ad
     setSpecialty('');
     setErrors({});
     setFailure(null);
+    setTaken(null);
     setDone(null);
   }
 
@@ -107,8 +112,10 @@ export function AddClinicDialog({ open, onClose }: { open: boolean; onClose: (ad
     const e: Errors = {};
     if (!name.trim()) e.name = 'form.required';
     const p = normalizePhone(phone);
-    if (p && !PHONE.test(p)) e.phone = 'form.phone';
-    if (licence.trim().length > 100) e.licence = 'form.tooLong';
+    if (!p) e.phone = 'form.required';
+    else if (!PHONE.test(p)) e.phone = 'form.phone';
+    if (!licence.trim()) e.licence = 'form.required';
+    else if (licence.trim().length > 100) e.licence = 'form.tooLong';
     if (!adminName.trim()) e.adminName = 'form.required';
     const mail = normalizeEmail(adminEmail);
     if (!mail) e.adminEmail = 'form.required';
@@ -123,6 +130,7 @@ export function AddClinicDialog({ open, onClose }: { open: boolean; onClose: (ad
     const found = validate();
     setErrors(found);
     setFailure(null);
+    setTaken(null);
     if (Object.keys(found).length > 0) return;
     setBusy(true);
     try {
@@ -139,7 +147,11 @@ export function AddClinicDialog({ open, onClose }: { open: boolean; onClose: (ad
       setDone({ clinicId: out.clinicId, name: name.trim(), invite: out.invite });
     } catch (err) {
       const code = codeOf(err);
-      if (code === 'EMAIL_TAKEN') setErrors({ adminEmail: 'form.emailTaken' });
+      const holder = licenceTakenBy(err);
+      if (holder) {
+        setTaken(holder);
+        setErrors({ licence: 'platform.add.licenceTaken' });
+      } else if (code === 'EMAIL_TAKEN') setErrors({ adminEmail: 'form.emailTaken' });
       else if (code === 'DOCTOR_SPECIALTY_REQUIRED') setErrors({ specialty: 'form.specialty' });
       else if (code === 'VALIDATION_ERROR') {
         const mapped: Errors = {};
@@ -212,7 +224,23 @@ export function AddClinicDialog({ open, onClose }: { open: boolean; onClose: (ad
               />
             )}
           </TextField>
-          <TextField label={t('platform.add.licence')} error={errors.licence}>
+          <TextField
+            label={t('platform.add.licence')}
+            error={errors.licence}
+            errorContent={
+              errors.licence === 'platform.add.licenceTaken' && taken ? (
+                <>
+                  <T
+                    k="platform.add.licenceTaken"
+                    vars={{ name: taken.name, status: t(`platform.status.${taken.status as ClinicStatus}`) }}
+                  />{' '}
+                  <Link to={`/platform/clinics/${taken.id}`} onClick={close}>
+                    {t('platform.add.openHolder')}
+                  </Link>
+                </>
+              ) : undefined
+            }
+          >
             {(p) => <input {...p} className="input" dir="auto" value={licence} maxLength={100} onChange={(e) => setLicence(e.target.value)} />}
           </TextField>
           <div className="span-2">

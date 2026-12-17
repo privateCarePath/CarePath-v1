@@ -1,7 +1,11 @@
 package com.carepath.web;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.validation.Valid;
 
@@ -10,6 +14,7 @@ import com.carepath.domain.FacilityVerificationStatus;
 import com.carepath.security.PlatformAdminPrincipal;
 import com.carepath.service.FirstAdminStatus;
 import com.carepath.service.PlatformAdminService;
+import com.carepath.service.VerificationCheck;
 import com.carepath.web.dto.FacilityDetail;
 import com.carepath.web.dto.FacilityReviewSummary;
 import com.carepath.web.dto.InviteLinkResponse;
@@ -17,7 +22,9 @@ import com.carepath.web.dto.OnboardFacilityRequest;
 import com.carepath.web.dto.OnboardFacilityResponse;
 import com.carepath.web.dto.RejectFacilityRequest;
 import com.carepath.web.dto.SuspendFacilityRequest;
+import com.carepath.web.dto.VerifyFacilityRequest;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -61,7 +68,15 @@ public class PlatformFacilityController {
     @PostMapping
     public ResponseEntity<OnboardFacilityResponse> onboard(@Valid @RequestBody OnboardFacilityRequest request,
                                                            @AuthenticationPrincipal PlatformAdminPrincipal admin) {
-        var onboarded = platformAdminService.onboard(request, admin.platformAdminId());
+        PlatformAdminService.Onboarded onboarded;
+        try {
+            onboarded = platformAdminService.onboard(request, admin.platformAdminId());
+        } catch (DataIntegrityViolationException clash) {
+            // Two operators adding one licence at once: the V8 index refused the second
+            // after its check passed. Name the holder now that the first has committed.
+            platformAdminService.requireLicenceFree(request.licenseNumber());
+            throw clash;
+        }
         var facility = onboarded.facility();
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
                 .body(new OnboardFacilityResponse(facility.getId(), facility.getVerificationStatus(),
@@ -87,8 +102,12 @@ public class PlatformFacilityController {
     @PreAuthorize("hasRole('PLATFORM_ADMIN')")
     @PostMapping("/{id}/verify")
     public FacilityReviewSummary verify(@PathVariable("id") long facilityId,
+                                        @Valid @RequestBody(required = false) VerifyFacilityRequest request,
                                         @AuthenticationPrincipal PlatformAdminPrincipal admin) {
-        return FacilityReviewSummary.from(platformAdminService.verify(facilityId, admin.platformAdminId()));
+        Set<VerificationCheck> checks = request == null || request.checks() == null ? Set.of()
+                : request.checks().stream().filter(Objects::nonNull)
+                        .collect(Collectors.toCollection(() -> EnumSet.noneOf(VerificationCheck.class)));
+        return FacilityReviewSummary.from(platformAdminService.verify(facilityId, checks, admin.platformAdminId()));
     }
 
     @PreAuthorize("hasRole('PLATFORM_ADMIN')")

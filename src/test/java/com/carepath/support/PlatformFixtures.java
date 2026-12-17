@@ -23,4 +23,14 @@ public final class PlatformFixtures {
         return jdbc.queryForObject("INSERT INTO facility (type, name, verification_status) "
                 + "VALUES ('CLINIC', 'Fixture clinic', ?) RETURNING id", Long.class, status);
     }
+
+    /** A clinic with the details verification needs: a phone and a licence of its own (V8). */
+    public static long completeFacility(JdbcTemplate jdbc, String status) {
+        return jdbc.queryForObject("INSERT INTO facility (type, name, phone, license_number, verification_status) "
+                + "VALUES ('CLINIC', 'Fixture clinic', '0862345561', ?, ?) RETURNING id", Long.class,
+                "MOH-FX-" + java.util.UUID.randomUUID(), status);
+    }
+
+    /** The body that verifies a PENDING clinic: the three checks (#3). */
+    public static final String ALL_CHECKS = "{\"checks\":[\"LICENCE\",\"PHONE\",\"ADDRESS\"]}";
 }

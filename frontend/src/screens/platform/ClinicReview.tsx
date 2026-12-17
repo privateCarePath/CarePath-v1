@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { platformApi, type ClinicDetail, type InviteLink } from '../../api/platform';
+import { platformApi, VERIFICATION_CHECKS, type ClinicDetail, type InviteLink, type VerificationCheck } from '../../api/platform';
 import { Dialog } from '../../components/admin/Dialog';
 import { IconArrowBack, IconShieldCheck } from '../../components/admin/Icons';
 import { InviteLinkPanel } from '../../components/admin/InviteLinkPanel';
@@ -13,7 +13,14 @@ import { formatDate } from '../../lib/dates';
 import { usePlatformSession } from '../../state/platformSession';
 import { ClinicStatusTag, FirstAdminTag } from './tags';
 
-const CHECKS: MessageKey[] = ['review.check.licence', 'review.check.phone', 'review.check.address'];
+const CHECK_LABEL: Record<VerificationCheck, MessageKey> = {
+  LICENCE: 'review.check.licence',
+  PHONE: 'review.check.phone',
+  ADDRESS: 'review.check.address',
+};
+const CHECKS: MessageKey[] = VERIFICATION_CHECKS.map((c) => CHECK_LABEL[c]);
+/** How the server records the checks behind a verification, in the decision's reason. */
+const CHECKS_PREFIX = 'checks:';
 const REASONS: MessageKey[] = ['review.reason.licence', 'review.reason.phone', 'review.reason.mismatch', 'review.reason.duplicate'];
 const REASON_MAX = 2000;
 
@@ -64,8 +71,14 @@ export function ClinicReview() {
       load();
     } catch (err) {
       setDecision(null);
-      if (codeOf(err) === 'FACILITY_STATE_CHANGED') {
-        setNotice('review.stateChanged');
+      const refused: Record<string, MessageKey> = {
+        FACILITY_STATE_CHANGED: 'review.stateChanged',
+        VERIFICATION_CHECKS_REQUIRED: 'review.checksRequired',
+        FACILITY_DETAILS_INCOMPLETE: 'review.incomplete',
+      };
+      const key = refused[codeOf(err)];
+      if (key) {
+        setNotice(key);
         load();
       } else setNotice(genericErrorKey(err));
     } finally {
@@ -103,6 +116,7 @@ export function ClinicReview() {
   const { clinic, firstAdmin, history } = detail;
   const rejectReason = preset === 'other' ? reason.trim() : preset ? t(preset) : '';
   const allChecked = checks.every(Boolean);
+  const incomplete = !clinic.licenseNumber || !clinic.phone;
   const canResend = firstAdmin !== null && firstAdmin.status !== 'JOINED' && firstAdmin.status !== 'NONE';
 
   const actions =
@@ -114,9 +128,9 @@ export function ClinicReview() {
         <button
           type="button"
           className="btn btn-primary"
-          disabled={busy || !allChecked}
+          disabled={busy || !allChecked || incomplete}
           aria-busy={busy || undefined}
-          onClick={() => void act(() => platformApi.verify(id))}
+          onClick={() => void act(() => platformApi.verify(id, VERIFICATION_CHECKS))}
         >
           <IconShieldCheck />
           {t('review.verify')}
@@ -233,6 +247,7 @@ export function ClinicReview() {
                 ))}
               </ul>
               <p className="field-hint">{t('review.checkHint')}</p>
+              {incomplete && <p className="notice notice-warn">{t('review.incomplete')}</p>}
             </section>
           )}
         </div>
@@ -248,7 +263,7 @@ export function ClinicReview() {
               {history.map((h, i) => (
                 <li key={i}>
                   <strong>{historyLabel(h.action, t)}</strong>
-                  {h.reason && <span> — {h.reason}</span>}
+                  {h.reason && <span> — {historyReason(h.reason, t, locale)}</span>}
                   <span className="history-when">{formatDate(h.at, locale)}</span>
                 </li>
               ))}
@@ -364,6 +379,16 @@ export function ClinicReview() {
       </Dialog>
     </>
   );
+}
+
+/** A decision's reason; the checks recorded with a verification read as the checklist's own labels. */
+function historyReason(reason: string, t: (k: MessageKey) => string, locale: string): string {
+  if (!reason.startsWith(CHECKS_PREFIX)) return reason;
+  return reason
+    .slice(CHECKS_PREFIX.length)
+    .split(',')
+    .map((code) => (code in CHECK_LABEL ? t(CHECK_LABEL[code as VerificationCheck]) : code))
+    .join(locale === 'ar' ? '، ' : ', ');
 }
 
 function historyLabel(action: string, t: (k: MessageKey) => string): string {

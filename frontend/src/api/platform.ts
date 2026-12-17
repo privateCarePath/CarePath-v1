@@ -3,11 +3,14 @@
 // The platform token is held in memory only. There is no refresh cookie in this realm, so a reload
 // signs the operator out; that is deliberate (the screens send them to /platform/login).
 
-import { request } from './http';
+import { ApiError, request } from './http';
 
 export type ClinicStatus = 'PENDING' | 'VERIFIED' | 'REJECTED' | 'SUSPENDED';
 export type FirstAdminStatus = 'INVITED' | 'INVITE_EXPIRED' | 'JOINED' | 'NONE';
 export type ClinicType = 'CLINIC' | 'HOSPITAL';
+/** The three checks the operator confirms before verifying a pending clinic. */
+export type VerificationCheck = 'LICENCE' | 'PHONE' | 'ADDRESS';
+export const VERIFICATION_CHECKS: VerificationCheck[] = ['LICENCE', 'PHONE', 'ADDRESS'];
 
 export interface InviteLink {
   inviteUrl: string;
@@ -130,8 +133,10 @@ export const platformApi = {
     return { clinicId: r.facility_id as number, invite: toLink(r) };
   },
 
-  async verify(id: number): Promise<ClinicSummary> {
-    return toSummary(await request<Raw>('POST', `/platform/facilities/${id}/verify`, auth));
+  /** Verifies a pending clinic with its checks; with none, reinstates a suspended one. */
+  async verify(id: number, checks?: VerificationCheck[]): Promise<ClinicSummary> {
+    const options = checks ? { ...auth, body: { checks } } : auth;
+    return toSummary(await request<Raw>('POST', `/platform/facilities/${id}/verify`, options));
   },
 
   async reject(id: number, reason: string): Promise<ClinicSummary> {
@@ -147,3 +152,12 @@ export const platformApi = {
     return toLink(await request<Raw>('POST', `/platform/facilities/${id}/first-admin/invite`, auth));
   },
 };
+
+/** The live clinic that already holds a licence an onboarding used, or null for any other error. */
+export function licenceTakenBy(error: unknown): { id: number; name: string; status: ClinicStatus } | null {
+  if (!(error instanceof ApiError) || error.status !== 409 || error.code !== 'FACILITY_LICENSE_EXISTS') return null;
+  const body = (error.body && typeof error.body === 'object' ? error.body : {}) as Raw;
+  const existing = body.existing as Raw | undefined;
+  if (!existing || typeof existing.id !== 'number') return null;
+  return { id: existing.id, name: String(existing.name ?? ''), status: existing.status as ClinicStatus };
+}

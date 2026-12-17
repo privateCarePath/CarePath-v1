@@ -11,10 +11,12 @@ import com.carepath.security.RateLimitUnavailableException;
 import com.carepath.service.AccountLockedException;
 import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
+import com.carepath.service.LicenceTakenException;
 import com.carepath.service.ListCapExceededException;
 import com.carepath.tenant.TenantIsolationException;
 import com.carepath.web.dto.DuplicatePatientResponse;
 import com.carepath.web.dto.ErrorResponse;
+import com.carepath.web.dto.LicenceTakenResponse;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 
 import jakarta.validation.ConstraintViolationException;
@@ -260,6 +262,15 @@ public class GlobalExceptionHandler {
                 .body(new DuplicatePatientResponse(OffsetDateTime.now(), error.status().value(),
                         error.status().getReasonPhrase(), error.message(), error.name(), ex.match(),
                         ex.candidates()));
+    }
+
+    /** An onboarding whose licence a live clinic holds: the error fields plus {@code existing}. */
+    @ExceptionHandler(LicenceTakenException.class)
+    public ResponseEntity<LicenceTakenResponse> handleLicenceTaken(LicenceTakenException ex) {
+        DomainError error = ex.error();
+        return ResponseEntity.status(error.status()).contentType(MediaType.APPLICATION_JSON)
+                .body(new LicenceTakenResponse(OffsetDateTime.now(), error.status().value(),
+                        error.status().getReasonPhrase(), error.message(), error.name(), ex.holder()));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

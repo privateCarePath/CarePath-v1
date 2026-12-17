@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { platformApi } from './platform';
+import { licenceTakenBy, platformApi } from './platform';
 
 function respond(status: number, body?: unknown) {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -108,6 +108,30 @@ describe('platformApi', () => {
     const link = await platformApi.reinviteFirstAdmin(4);
     expect(call().url).toBe('/api/v1/platform/facilities/4/first-admin/invite');
     expect(link.inviteUrl).toBe('https://x/invite#token=u');
+  });
+
+  it('verify sends the checks', async () => {
+    fetchMock.mockImplementation(async () => respond(200, SUMMARY));
+    await platformApi.verify(4, ['LICENCE', 'PHONE', 'ADDRESS']);
+    expect(call().url).toBe('/api/v1/platform/facilities/4/verify');
+    expect(call().body).toEqual({ checks: ['LICENCE', 'PHONE', 'ADDRESS'] });
+  });
+
+  it('reinstate sends no body', async () => {
+    fetchMock.mockImplementation(async () => respond(200, SUMMARY));
+    await platformApi.verify(4);
+    expect(call().body).toBeUndefined();
+  });
+
+  it('licenceTakenBy reads existing', async () => {
+    fetchMock.mockResolvedValue(
+      respond(409, { status: 409, code: 'FACILITY_LICENSE_EXISTS', existing: { id: 9, name: 'Nour', status: 'VERIFIED' } }),
+    );
+    const err = await platformApi
+      .onboard({ type: 'CLINIC', name: 'X', firstAdmin: { fullName: 'A', email: 'a@b.test', alsoDoctor: false } })
+      .catch((e: unknown) => e);
+    expect(licenceTakenBy(err)).toEqual({ id: 9, name: 'Nour', status: 'VERIFIED' });
+    expect(licenceTakenBy(new Error('x'))).toBeNull();
   });
 
   it('platform token never touches localStorage or sessionStorage', async () => {
