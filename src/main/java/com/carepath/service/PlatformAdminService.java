@@ -185,7 +185,9 @@ public class PlatformAdminService {
      * Verifies a PENDING clinic, or reinstates a SUSPENDED one (#3). From PENDING the
      * clinic must carry a licence and a phone ({@code FACILITY_DETAILS_INCOMPLETE}) and
      * the operator must confirm all three checks ({@code VERIFICATION_CHECKS_REQUIRED}),
-     * which the VERIFY row records. A reinstatement needs neither: the clinic was
+     * which the VERIFY row records, and every open invite of the clinic is given a full
+     * invite lifetime from now, since its staff could not accept while it waited. A
+     * reinstatement needs neither, and leaves invites as they are: the clinic was
      * verified once, and its suspension says why it stopped. The state read here only
      * picks the rule; the conditional update still decides, so a concurrent change is 409.
      */
@@ -200,8 +202,11 @@ public class PlatformAdminService {
             if (!checks.containsAll(Set.of(VerificationCheck.values()))) {
                 throw new DomainException(DomainError.VERIFICATION_CHECKS_REQUIRED);
             }
-            return decide(facilityId, Set.of(FacilityVerificationStatus.PENDING), FacilityVerificationStatus.VERIFIED,
-                    null, PlatformAdminAuditAction.VERIFY, CHECKS_REASON, platformAdminId);
+            Facility verified = decide(facilityId, Set.of(FacilityVerificationStatus.PENDING),
+                    FacilityVerificationStatus.VERIFIED, null, PlatformAdminAuditAction.VERIFY, CHECKS_REASON,
+                    platformAdminId);
+            invites.extendOpen(facilityId);
+            return verified;
         }
         return decide(facilityId, Set.of(FacilityVerificationStatus.SUSPENDED), FacilityVerificationStatus.VERIFIED,
                 null, PlatformAdminAuditAction.VERIFY, null, platformAdminId);

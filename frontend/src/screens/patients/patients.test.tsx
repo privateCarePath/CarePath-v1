@@ -51,6 +51,7 @@ async function signInAs(staffTypes: string[], handlers: Record<string, Handler> 
   const fetchMock = backend({
     '/api/v1/facilities/search': () => json(200, [NILE]),
     '/api/v1/auth/login': () => json(200, { token: jwt(staffTypes), expires_in: 900, user: USER }),
+    '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
     '/api/v1/clinic/staff': () => json(200, []),
     '/api/v1/clinic/staff/pending': () => json(200, []),
     ...handlers,
@@ -70,6 +71,7 @@ function openAt(path: string, handlers: Record<string, Handler> = {}) {
   localStorage.setItem(STAFF_FACILITY_KEY, JSON.stringify(NILE));
   const fetchMock = backend({
     '/api/v1/auth/refresh': () => json(200, { access_token: jwt(['DOCTOR']), expires_in: 900 }),
+    '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
     '/api/v1/users/7': () => json(200, USER),
     ...handlers,
   });
@@ -128,6 +130,7 @@ describe('where staff land', () => {
     localStorage.setItem(STAFF_FACILITY_KEY, JSON.stringify(NILE));
     backend({
       '/api/v1/auth/refresh': () => json(200, { access_token: jwt(['ADMIN']), expires_in: 900 }),
+      '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
       '/api/v1/users/7': () => json(200, USER),
       '/api/v1/clinic/staff': () => json(200, []),
       '/api/v1/clinic/staff/pending': () => json(200, []),

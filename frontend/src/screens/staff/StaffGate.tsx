@@ -13,13 +13,22 @@ export function isClinical(staffTypes: StaffType[]): boolean {
 }
 
 /**
+ * The roles the clinic lets this person use right now. While it waits for review only ADMIN
+ * counts: the Team page is open, clinical pages are not (the backend refuses them too).
+ */
+export function usableTypes(staffTypes: StaffType[], clinicPending: boolean): StaffType[] {
+  return clinicPending ? staffTypes.filter((t) => t === 'ADMIN') : staffTypes;
+}
+
+/**
  * A page in the clinic shell for staff who hold one of `allow`. Waits for a reload's session
- * restore; sends the signed-out to sign-in and anyone else to the staff landing. The backend
+ * restore; sends the signed-out to sign-in and anyone else (a clinic still in review counts as
+ * non-clinical) to the staff landing. The backend
  * checks every request on its own: this only decides which screen to show.
  */
 export function StaffGate({ allow, children }: { allow: StaffType[]; children: ReactNode }) {
   const { t } = useI18n();
-  const { session, restoring, staffTypes } = useStaffSession();
+  const { session, restoring, staffTypes, clinicPending } = useStaffSession();
   if (restoring) {
     return (
       <AuthFrame variant="center" busy>
@@ -28,6 +37,6 @@ export function StaffGate({ allow, children }: { allow: StaffType[]; children: R
     );
   }
   if (!session) return <Navigate to="/staff/login" replace />;
-  if (!staffTypes.some((s) => allow.includes(s))) return <Navigate to="/staff" replace />;
+  if (!usableTypes(staffTypes, clinicPending).some((s) => allow.includes(s))) return <Navigate to="/staff" replace />;
   return <StaffLayout>{children}</StaffLayout>;
 }

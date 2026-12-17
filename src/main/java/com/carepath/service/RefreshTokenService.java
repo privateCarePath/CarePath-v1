@@ -7,7 +7,6 @@ import com.carepath.domain.AppUser;
 import com.carepath.domain.RefreshToken;
 import com.carepath.domain.StaffType;
 import com.carepath.repository.AppUserRepository;
-import com.carepath.repository.FacilityRepository;
 import com.carepath.repository.RefreshTokenRepository;
 import com.carepath.security.CarePathSecurityProperties;
 import com.carepath.security.JwtService;
@@ -38,17 +37,17 @@ public class RefreshTokenService {
 
     private final RefreshTokenRepository tokens;
     private final AppUserRepository users;
-    private final FacilityRepository facilities;
+    private final FacilityAdmission admission;
     private final StaffAuthorityService staffAuthority;
     private final JwtService jwtService;
     private final CarePathSecurityProperties properties;
 
-    public RefreshTokenService(RefreshTokenRepository tokens, AppUserRepository users, FacilityRepository facilities,
+    public RefreshTokenService(RefreshTokenRepository tokens, AppUserRepository users, FacilityAdmission admission,
                                StaffAuthorityService staffAuthority, JwtService jwtService,
                                CarePathSecurityProperties properties) {
         this.tokens = tokens;
         this.users = users;
-        this.facilities = facilities;
+        this.admission = admission;
         this.staffAuthority = staffAuthority;
         this.jwtService = jwtService;
         this.properties = properties;
@@ -101,9 +100,7 @@ public class RefreshTokenService {
         if (types.isEmpty()) {
             throw new InvalidRefreshTokenException();
         }
-        if (!facilities.findById(facilityId).map(f -> f.isVerified()).orElse(false)) {
-            throw new DomainException(DomainError.FACILITY_NOT_VERIFIED);
-        }
+        admission.require(facilityId, types);
         String access = jwtService.issueStaff(userId, facilityId, user.getPersonId(), types);
         return new IssuedSession<>(new TokenPairResponse(access, jwtService.ttl().toSeconds()),
                 issueForStaff(userId, facilityId));

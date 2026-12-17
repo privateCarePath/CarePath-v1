@@ -57,6 +57,7 @@ describe('the staff sign-in', () => {
     const fetchMock = backend({
       '/api/v1/facilities/search': () => json(200, [NILE]),
       '/api/v1/auth/login': () => json(200, SESSION),
+      '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
     });
     const view = renderAt('/staff/login', { live: true, locale: 'en' });
 
@@ -174,6 +175,7 @@ describe('the staff sign-in', () => {
     const fetchMock = backend({
       '/api/v1/facilities/search': () => json(200, [NILE]),
       '/api/v1/auth/login': () => json(200, SESSION),
+      '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
     });
     renderAt('/staff/login', { live: true, locale: 'en' });
     await chooseNileClinic();
@@ -201,6 +203,7 @@ describe('the signed-in page', () => {
     const fetchMock = backend({
       '/api/v1/facilities/search': () => json(200, [NILE]),
       '/api/v1/auth/login': () => json(200, SESSION),
+      '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
       '/api/v1/auth/logout': () => json(200, { status: 'logged_out' }),
     });
     const view = renderAt('/staff/login', { live: true, locale: 'en' });
@@ -219,7 +222,10 @@ describe('the signed-in page', () => {
 
   it('survives a reload: the refresh cookie restores the session for the remembered clinic', async () => {
     localStorage.setItem(STAFF_FACILITY_KEY, JSON.stringify(NILE));
-    backend({ '/api/v1/auth/refresh': () => json(200, { access_token: 'access-2', expires_in: 900 }) });
+    backend({
+      '/api/v1/auth/refresh': () => json(200, { access_token: 'access-2', expires_in: 900 }),
+      '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
+    });
 
     const view = renderAt('/staff', { live: true, locale: 'en' });
 
@@ -237,4 +243,21 @@ describe('the signed-in page', () => {
     await waitFor(() => expect(view.path()).toBe('/staff/login'));
     expect(localStorage.getItem(STAFF_FACILITY_KEY)).toBeNull();
   });
+
+  it('sign-in search tags a pending clinic "Waiting for review"', async () => {
+    backend({
+      '/api/v1/facilities/search': () =>
+        json(200, [
+          { ...NILE, verification_status: 'VERIFIED' },
+          { id: 4, name: 'Delta Clinic', type: 'CLINIC', address: 'Tanta', verification_status: 'PENDING' },
+        ]),
+    });
+    renderAt('/staff/login', { live: true, locale: 'en' });
+    await userEvent.type(screen.getByLabelText('Clinic'), 'clinic');
+
+    const delta = await screen.findByRole('button', { name: /Delta Clinic/ });
+    expect(delta).toHaveTextContent('Waiting for review');
+    expect(screen.getByRole('button', { name: /Nile Clinic/ })).not.toHaveTextContent('Waiting for review');
+  });
 });
+

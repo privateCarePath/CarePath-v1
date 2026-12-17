@@ -11,12 +11,16 @@
 
 import { ApiError, request } from './http';
 
-/** A public facility search hit: the four fields the backend exposes and nothing else. */
+/**
+ * A public facility search hit: the five fields the backend exposes and nothing else. A PENDING
+ * clinic is listed so its admins can sign in and set up their team before the review ends.
+ */
 export interface FacilitySearchResult {
   id: number;
   name: string;
   type: string;
   address: string | null;
+  verification_status?: 'PENDING' | 'VERIFIED';
 }
 
 /** The staff credential in a sign-in response. It carries no role (roadmap D12). */

@@ -8,6 +8,7 @@ import type { MessageKey } from '../../i18n/messages';
 import { codeOf, genericErrorKey } from '../../lib/apiErrors';
 import type { StaffType } from '../../lib/jwt';
 import { normalizeEmail } from '../../lib/normalize';
+import { useStaffSession } from '../../state/staffSession';
 import { ROLE_ORDER } from './StaffLayout';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -27,6 +28,7 @@ export function InviteStaffPanel({
   onAuthLost: (err: unknown) => boolean;
 }) {
   const { t } = useI18n();
+  const { clinicPending } = useStaffSession();
   const ids = { name: useId(), email: useId(), specialty: useId() };
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -101,7 +103,14 @@ export function InviteStaffPanel({
       title={link ? t('staffAdmin.form.doneTitle') : t('staffAdmin.form.title')}
     >
       {link ? (
-        <InviteLinkPanel link={link} clinicName={clinicName} onClose={close} showTitle={false} />
+        <>
+          {clinicPending && (
+            <div className="notice notice-warn invite-pending-note">
+              <p>{t('staffAdmin.form.pendingNote')}</p>
+            </div>
+          )}
+          <InviteLinkPanel link={link} clinicName={clinicName} onClose={close} showTitle={false} />
+        </>
       ) : (
         <form onSubmit={submit} noValidate className="form-grid" aria-busy={busy || undefined}>
           <p className="dialog-body span-2">{t('staffAdmin.form.intro')}</p>

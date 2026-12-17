@@ -75,6 +75,10 @@ public class Facility {
         return FacilityVerificationStatus.VERIFIED.name().equals(verificationStatus);
     }
 
+    public boolean isPending() {
+        return FacilityVerificationStatus.PENDING.name().equals(verificationStatus);
+    }
+
     public Long getId() {
         return id;
     }

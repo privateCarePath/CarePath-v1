@@ -37,9 +37,25 @@ class FacilitySearchIT extends IntegrationTest {
     }
 
     @Test
-    void onlyVerifiedFacilities() throws Exception {
+    void search_listsPendingClinics_withTheirStatus() throws Exception {
+        String stem = "Waiting-" + UUID.randomUUID();
+        long pending = facility(stem + "-a-pending", "PENDING");
+        long verified = facility(stem + "-b-verified", "VERIFIED");
+
+        mockMvc.perform(post("/api/v1/facilities/search").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + stem + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(pending))
+                .andExpect(jsonPath("$[0].verification_status").value("PENDING"))
+                .andExpect(jsonPath("$[1].id").value(verified))
+                .andExpect(jsonPath("$[1].verification_status").value("VERIFIED"));
+    }
+
+    @Test
+    void search_neverListsRejectedOrSuspended() throws Exception {
         String stem = "Hidden-" + UUID.randomUUID();
-        facility(stem + "-pending", "PENDING");
+        facility(stem + "-rejected", "REJECTED");
         facility(stem + "-suspended", "SUSPENDED");
         long verified = facility(stem + "-verified", "VERIFIED");
 
@@ -58,9 +74,9 @@ class FacilitySearchIT extends IntegrationTest {
         mockMvc.perform(post("/api/v1/facilities/search").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"" + name + "\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].*", Matchers.hasSize(4)))
+                .andExpect(jsonPath("$[0].*", Matchers.hasSize(5)))
+                .andExpect(jsonPath("$[0].verification_status").value("VERIFIED"))
                 .andExpect(jsonPath("$[0].license_number").doesNotExist())
-                .andExpect(jsonPath("$[0].verification_status").doesNotExist())
                 .andExpect(jsonPath("$[0].phone").doesNotExist());
     }
 

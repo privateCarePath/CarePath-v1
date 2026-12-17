@@ -64,6 +64,16 @@ public class InviteService {
     }
 
     /**
+     * Gives every open invite of the facility at least a full invite lifetime from
+     * now (the clinic was just verified). Their staff could not accept while the
+     * clinic was PENDING, so the review's wait must not use up their links.
+     */
+    @Transactional
+    public int extendOpen(long facilityId) {
+        return invites.extendOpen(facilityId, OffsetDateTime.now().plus(security.getInviteTtl()));
+    }
+
+    /**
      * When each user's open invite in this facility runs out. A user with no open
      * invite (accepted, superseded or cancelled) is missing from the map; an
      * expired one is present with a past time.

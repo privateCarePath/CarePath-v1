@@ -15,6 +15,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -32,6 +34,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Registered in {@code TenantConfig} at -98, right after
  * {@link com.carepath.tenant.TenantFilter} (-99), which is right after the
  * security chain. It reads the facility the tenant filter just bound.
+ *
+ * <h2>A PENDING clinic</h2>
+ * Its admins may make the setup calls in {@link PendingClinicSetup} (disadvantage #4),
+ * so the owner can invite the team while the platform reviews the clinic. Every other
+ * request, and every request by anyone else, gets the same refusal as before.
  *
  * <h2>No tenant, no check</h2>
  * With no facility bound (public endpoints, the patient portal, the platform
@@ -62,12 +69,21 @@ public class FacilityVerificationFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
-        boolean verified = facilities.findById(facilityId).map(Facility::isVerified).orElse(false);
-        if (!verified) {
+        Facility facility = facilities.findById(facilityId).orElse(null);
+        boolean admitted = facility != null && (facility.isVerified()
+                || facility.isPending() && PendingClinicSetup.allows(request) && callerIsAdmin());
+        if (!admitted) {
             reject(response);
             return;
         }
         filterChain.doFilter(request, response);
+    }
+
+    /** A PENDING clinic opens its setup calls to its admins only (disadvantage #4). */
+    private static boolean callerIsAdmin() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 
     private void reject(HttpServletResponse response) throws IOException {

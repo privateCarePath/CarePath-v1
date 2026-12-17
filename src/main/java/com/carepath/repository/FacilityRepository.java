@@ -28,15 +28,16 @@ public interface FacilityRepository extends JpaRepository<Facility, Long> {
 
     List<Facility> findByVerificationStatusOrderByIdAsc(String verificationStatus, Pageable limit);
 
-    // Public facility search (A2): VERIFIED facilities only, at most 20.
-    List<Facility> findTop20ByVerificationStatusAndNameContainingIgnoreCaseOrderByNameAsc(String verificationStatus,
-                                                                                          String name);
+    // Public facility search (A2): the listed statuses only, at most 20.
+    List<Facility> findTop20ByVerificationStatusInAndNameContainingIgnoreCaseOrderByNameAsc(
+            Collection<String> verificationStatuses, String name);
 
-    List<Facility> findTop20ByVerificationStatusAndAddressContainingIgnoreCaseOrderByNameAsc(String verificationStatus,
-                                                                                             String address);
+    List<Facility> findTop20ByVerificationStatusInAndAddressContainingIgnoreCaseOrderByNameAsc(
+            Collection<String> verificationStatuses, String address);
 
-    List<Facility> findByVerificationStatusAndLatBetweenAndLngBetween(String verificationStatus, double minLat,
-                                                                      double maxLat, double minLng, double maxLng);
+    List<Facility> findByVerificationStatusInAndLatBetweenAndLngBetween(Collection<String> verificationStatuses,
+                                                                        double minLat, double maxLat,
+                                                                        double minLng, double maxLng);
 
     /**
      * Moves a facility to {@code to} only if it is currently in one of {@code from}

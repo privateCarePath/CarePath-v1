@@ -42,6 +42,12 @@ check, patients and the access log (A3, A4), and the screens a live build serves
 - `/staff` (or `/staff/team` for an admin who is also clinical staff): for a
   clinic admin, the staff list (active people and open invites, invite by link,
   WhatsApp or QR code, resend, cancel, remove with a reason).
+- A clinic still waiting for review is not a dead end for its owner: its admins
+  can accept their invite, sign in and use the Staff page (a banner says since
+  when the clinic has waited, and the sign-in search tags it "Waiting for
+  review"). Everyone else, and every other page, waits for verification: other
+  staff get `403 FACILITY_NOT_VERIFIED` and their link keeps working, and
+  verifying gives each open invite a full 72 hours from then.
 - Every patient read and write leaves an append-only access-log row; a clinic
   admin reads a patient's log at `GET /api/v1/patients/{id}/access-log` (no
   screen yet).

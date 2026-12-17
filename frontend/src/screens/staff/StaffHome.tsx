@@ -3,18 +3,18 @@ import { AuthFrame, SecondaryButton, Title } from '../../components/auth';
 import { T, useI18n } from '../../i18n/I18n';
 import { useStaffSession } from '../../state/staffSession';
 import { StaffAdmin } from './StaffAdmin';
-import { isClinical } from './StaffGate';
+import { isClinical, usableTypes } from './StaffGate';
 import { StaffLayout } from './StaffLayout';
 
 /**
  * Where a staff sign-in lands. Clinical staff (doctor, nurse, reception) go to Patients, also when
- * they are admins too; an admin with no clinical role gets the Staff page here; a member with
- * neither keeps this placeholder.
+ * they are admins too; an admin with no clinical role, or any admin of a clinic still in review,
+ * gets the Staff page here; a member with neither keeps this placeholder.
  */
 export function StaffHome() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { session, restoring, signOut, isAdmin, staffTypes } = useStaffSession();
+  const { session, restoring, signOut, isAdmin, staffTypes, clinicPending } = useStaffSession();
 
   if (restoring) {
     return (
@@ -24,7 +24,7 @@ export function StaffHome() {
     );
   }
   if (!session) return <Navigate to="/staff/login" replace />;
-  if (isClinical(staffTypes)) return <Navigate to="/staff/patients" replace />;
+  if (isClinical(usableTypes(staffTypes, clinicPending))) return <Navigate to="/staff/patients" replace />;
   if (isAdmin) {
     return (
       <StaffLayout>

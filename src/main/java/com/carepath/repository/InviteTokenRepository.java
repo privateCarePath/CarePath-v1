@@ -33,4 +33,15 @@ public interface InviteTokenRepository extends JpaRepository<InviteToken, Long> 
     @Query("UPDATE InviteToken t SET t.supersededAt = :now WHERE t.userId = :userId AND t.usedAt IS NULL "
             + "AND t.supersededAt IS NULL")
     int supersedeOpen(@Param("userId") Long userId, @Param("now") OffsetDateTime now);
+
+    /**
+     * Moves the expiry of every open invite of one facility out to {@code until},
+     * never earlier: an invite that already runs past it keeps its own time. Expired
+     * but unused invites count as open, so a link that lapsed during a slow review
+     * works again once the clinic is verified.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE InviteToken t SET t.expiresAt = :until WHERE t.facilityId = :facilityId AND t.usedAt IS NULL "
+            + "AND t.supersededAt IS NULL AND t.expiresAt < :until")
+    int extendOpen(@Param("facilityId") Long facilityId, @Param("until") OffsetDateTime until);
 }

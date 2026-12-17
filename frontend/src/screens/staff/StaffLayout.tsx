@@ -1,24 +1,37 @@
-import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AppHeader } from '../../components/admin/AppHeader';
 import type { NavItem } from '../../components/admin/AppHeader';
-import { IconBadge, IconPatients } from '../../components/admin/Icons';
+import { IconBadge, IconPatients, IconShieldCheck } from '../../components/admin/Icons';
 import { useI18n } from '../../i18n/I18n';
+import { formatDate } from '../../lib/dates';
 import type { StaffType } from '../../lib/jwt';
 import { useStaffSession } from '../../state/staffSession';
+import { usableTypes } from './StaffGate';
 
 const ROLE_ORDER: StaffType[] = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
 
 /**
  * The clinic shell: CarePath, the Patients tab (clinical staff) and the Staff tab (admins), the
  * person, their role and clinic. An admin who is also clinical lands on Patients, so their Staff
- * tab lives at /staff/team; an admin-only member keeps it at /staff.
+ * tab lives at /staff/team; an admin-only member keeps it at /staff. While the clinic waits for
+ * review, a banner says so and only the Staff tab shows; each page change re-reads the status.
  */
 export function StaffLayout({ children }: { children: ReactNode }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const { session, staffTypes, isAdmin, displayName, signOut } = useStaffSession();
-  const clinical = staffTypes.some((r) => r !== 'ADMIN');
+  const { session, staffTypes, isAdmin, displayName, signOut, clinicStatus, clinicPending, refreshClinicStatus } =
+    useStaffSession();
+  const { key } = useLocation();
+  const firstKey = useRef(key);
+
+  // While the clinic waits for review, each page change asks again (the status was just read at
+  // sign-in, so the first page does not), so verification shows on the owner's next click.
+  useEffect(() => {
+    if (!clinicPending || key === firstKey.current) return;
+    void refreshClinicStatus();
+  }, [key, clinicPending, refreshClinicStatus]);
+  const clinical = usableTypes(staffTypes, clinicPending).some((r) => r !== 'ADMIN');
   const nav: NavItem[] = [
     ...(clinical ? [{ to: '/staff/patients', label: t('patients.nav'), icon: <IconPatients /> }] : []),
     ...(isAdmin ? [{ to: clinical ? '/staff/team' : '/staff', label: t('staffAdmin.nav'), icon: <IconBadge />, end: true }] : []),
@@ -38,7 +51,15 @@ export function StaffLayout({ children }: { children: ReactNode }) {
           void signOut().then(() => navigate('/staff/login', { replace: true }));
         }}
       />
-      <main className="admin-main">{children}</main>
+      <main className="admin-main">
+        {clinicPending && clinicStatus && (
+          <div className="notice notice-accent pending-banner" role="status">
+            <IconShieldCheck />
+            <p>{t('staff.pending.banner', { date: formatDate(clinicStatus.since, locale) })}</p>
+          </div>
+        )}
+        {children}
+      </main>
     </div>
   );
 }
