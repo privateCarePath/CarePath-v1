@@ -14,6 +14,11 @@ import java.time.LocalDate;
 public record ParsedNationalId(String digits, LocalDate dateOfBirth, String gender) {
 
     /** Never the digits: a parsed ID reaches logs only by accident. */
+    /** The two-digit birth-governorate code (digits 8–9); not secret on its own. */
+    public String governorateCode() {
+        return digits.substring(7, 9);
+    }
+
     @Override
     public String toString() {
         return "ParsedNationalId[redacted]";

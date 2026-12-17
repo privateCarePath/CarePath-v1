@@ -1,15 +1,19 @@
 package com.carepath.web;
 
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
+import com.carepath.patient.DuplicatePatientException;
 import com.carepath.security.RateLimitUnavailableException;
 import com.carepath.service.AccountLockedException;
 import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
 import com.carepath.service.ListCapExceededException;
 import com.carepath.tenant.TenantIsolationException;
+import com.carepath.web.dto.DuplicatePatientResponse;
 import com.carepath.web.dto.ErrorResponse;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 
@@ -80,6 +84,8 @@ public class GlobalExceptionHandler {
     private static final Pattern LONG_DIGIT_RUN = Pattern.compile("\\d{7,}");
 
     private static final int LOGGED_FRAMES = 12;
+    private static final Set<String> PATIENT_IDENTITY_CONSTRAINTS =
+            Set.of("ux_patient_facility_person", "ux_patient_facility_passport");
 
     // ---- Validation and malformed requests (400) ---------------------------
 
@@ -246,9 +252,25 @@ public class GlobalExceptionHandler {
                 "This list has grown too large to return in one response");
     }
 
+    /** A registration matching an existing patient: the error fields plus the match or the candidates. */
+    @ExceptionHandler(DuplicatePatientException.class)
+    public ResponseEntity<DuplicatePatientResponse> handleDuplicatePatient(DuplicatePatientException ex) {
+        DomainError error = ex.error();
+        return ResponseEntity.status(error.status()).contentType(MediaType.APPLICATION_JSON)
+                .body(new DuplicatePatientResponse(OffsetDateTime.now(), error.status().value(),
+                        error.status().getReasonPhrase(), error.message(), error.name(), ex.match(),
+                        ex.candidates()));
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex) {
-        log.warn("Data integrity violation [constraint={}]: {}", constraintName(ex), describe(ex));
+        String constraint = constraintName(ex);
+        if (PATIENT_IDENTITY_CONSTRAINTS.contains(constraint)) {
+            // Registration serialises per clinic, so this is a backstop: report it as what it is.
+            DomainError error = DomainError.PATIENT_EXISTS;
+            return build(error.status(), error.name(), error.message());
+        }
+        log.warn("Data integrity violation [constraint={}]: {}", constraint, describe(ex));
         return build(HttpStatus.CONFLICT, "CONFLICT", "The request conflicts with existing data");
     }
 

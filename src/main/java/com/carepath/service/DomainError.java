@@ -45,7 +45,19 @@ public enum DomainError {
     NATIONAL_ID_IN_USE(HttpStatus.CONFLICT, "This ID is already registered to another person"),
     IDENTITY_NOT_VERIFIED(HttpStatus.CONFLICT, "This person's identity is not verified"),
     /** Per staff member, 30 an hour by default; counts every attempt, refused ones too. */
-    IDENTITY_CHECK_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many identity checks; please wait and try again");
+    IDENTITY_CHECK_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many identity checks; please wait and try again"),
+    PATIENT_NOT_FOUND(HttpStatus.NOT_FOUND, "No such patient"),
+    PATIENT_EXISTS(HttpStatus.CONFLICT, "This patient is already registered at this clinic"),
+    POSSIBLE_DUPLICATE(HttpStatus.CONFLICT,
+            "A patient with the same name and mobile or birth date is already registered; confirm to register anyway"),
+    MINOR_NOT_SUPPORTED_IN_BETA(HttpStatus.UNPROCESSABLE_ENTITY,
+            "Patients under 21 cannot be registered yet"),
+    ADULT_ATTESTATION_REQUIRED(HttpStatus.BAD_REQUEST,
+            "Confirm that the patient is 21 or older to register them by passport"),
+    IMMUTABLE_FIELD(HttpStatus.BAD_REQUEST, "This detail comes from the patient's ID and cannot be changed"),
+    INVALID_PATIENT_SEARCH(HttpStatus.BAD_REQUEST,
+            "Search by national ID, file number, or a name with a mobile number, birth date or sex"),
+    PATIENT_LOOKUP_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many ID lookups; please wait and try again");
 
     private final HttpStatus status;
     private final String message;
