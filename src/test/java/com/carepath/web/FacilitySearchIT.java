@@ -73,7 +73,7 @@ class FacilitySearchIT extends IntegrationTest {
 
     private long facility(String name, String status) {
         return jdbc.queryForObject("INSERT INTO facility (type, name, address, phone, license_number, verification_status, "
-                + "rejection_reason) VALUES ('CLINIC', ?, '1 Corniche', '0100', 'LIC-1', ?, ?) RETURNING id", Long.class,
-                name, status, "REJECTED".equals(status) ? "x" : null);
+                + "rejection_reason) VALUES ('CLINIC', ?, '1 Corniche', '0100', ?, ?, ?) RETURNING id", Long.class,
+                name, "LIC-" + UUID.randomUUID(), status, "REJECTED".equals(status) ? "x" : null);
     }
 }

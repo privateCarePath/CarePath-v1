@@ -48,14 +48,15 @@ class PlatformFacilityDetailIT extends IntegrationTest {
     @Test
     void detail_returnsFacilityFirstAdminAndHistory() throws Exception {
         String email = "owner-" + UUID.randomUUID() + "@example.test";
-        long facilityId = json(onboard(email)).get("facility_id").asLong();
+        String licence = "MOH-MN-2024-" + UUID.randomUUID().toString().substring(0, 8);
+        long facilityId = json(onboard(email, licence)).get("facility_id").asLong();
         verify(facilityId);
 
         JsonNode detail = json(mockMvc.perform(get("/api/v1/platform/facilities/{id}", facilityId)
                 .with(platformAdmin(adminId))).andExpect(status().isOk()));
 
         assertThat(detail.at("/facility/verification_status").asText()).isEqualTo("VERIFIED");
-        assertThat(detail.at("/facility/license_number").asText()).isEqualTo("MOH-MN-2024-04417");
+        assertThat(detail.at("/facility/license_number").asText()).isEqualTo(licence);
         assertThat(detail.at("/first_admin/email").asText()).isEqualTo(email);
         assertThat(detail.at("/first_admin/full_name").asText()).isEqualTo("Dr. Hossam");
         assertThat(detail.at("/first_admin/status").asText()).isEqualTo("INVITED");
@@ -117,8 +118,13 @@ class PlatformFacilityDetailIT extends IntegrationTest {
     }
 
     private ResultActions onboard(String email) throws Exception {
+        return onboard(email, "MOH-T-" + UUID.randomUUID());
+    }
+
+    /** Each clinic needs its own licence: two live clinics cannot share one (V8). */
+    private ResultActions onboard(String email, String licence) throws Exception {
         Map<String, Object> request = Map.of("type", "CLINIC", "name", "Nour El Hayah Family Clinic",
-                "license_number", "MOH-MN-2024-04417", "phone", "0862345561",
+                "license_number", licence, "phone", "0862345561",
                 "first_admin", Map.of("full_name", "Dr. Hossam", "email", email));
         return mockMvc.perform(post("/api/v1/platform/facilities").with(platformAdmin(adminId))
                 .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
