@@ -8,14 +8,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import com.carepath.domain.StaffType;
+import com.carepath.security.Tokens;
 import com.carepath.support.IntegrationTest;
 import com.carepath.support.PlatformFixtures;
+import com.carepath.support.StaffFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -216,6 +220,63 @@ class PlatformFacilityDecisionIT extends IntegrationTest {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM platform_admin_audit_log WHERE facility_id = ?",
                     Integer.class, facility)).as("round " + round).isEqualTo(1);
         }
+    }
+
+    @Test
+    void verify_extendsOpenInvites_evenExpiredOnes() throws Exception {
+        long facility = PlatformFixtures.completeFacility(jdbc, "PENDING");
+        String raw = openInvite(facility, "now() - interval '1 day'");
+
+        decide(facility, "verify", PlatformFixtures.ALL_CHECKS).andExpect(status().isOk());
+
+        assertThat(hoursLeft(raw)).isBetween(71.0, 72.1);
+        mockMvc.perform(post("/api/v1/auth/accept-invite").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + raw + "\",\"password\":\"Pending-Clinic-Pass-1\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void verify_keepsALaterExpiry() throws Exception {
+        long facility = PlatformFixtures.completeFacility(jdbc, "PENDING");
+        String raw = openInvite(facility, "now() + interval '100 hours'");
+        decide(facility, "verify", PlatformFixtures.ALL_CHECKS).andExpect(status().isOk());
+        assertThat(hoursLeft(raw)).isGreaterThan(99.0);
+    }
+
+    @Test
+    void reinstate_doesNotExtendInvites() throws Exception {
+        long facility = PlatformFixtures.completeFacility(jdbc, "SUSPENDED");
+        String raw = openInvite(facility, "now() + interval '1 hour'");
+        decide(facility, "verify", null).andExpect(status().isOk());
+        assertThat(hoursLeft(raw)).isLessThan(1.1);
+    }
+
+    @Test
+    void usedAndSupersededInvites_areNotExtended() throws Exception {
+        long facility = PlatformFixtures.completeFacility(jdbc, "PENDING");
+        String used = openInvite(facility, "now() - interval '1 day'");
+        String superseded = openInvite(facility, "now() - interval '1 day'");
+        jdbc.update("UPDATE invite_token SET used_at = now() WHERE token_hash = ?", Tokens.sha256Hex(used));
+        jdbc.update("UPDATE invite_token SET superseded_at = now() WHERE token_hash = ?", Tokens.sha256Hex(superseded));
+
+        decide(facility, "verify", PlatformFixtures.ALL_CHECKS).andExpect(status().isOk());
+
+        assertThat(hoursLeft(used)).isNegative();
+        assertThat(hoursLeft(superseded)).isNegative();
+    }
+
+    /** A pending NURSE's open invite in {@code facility}, expiring at {@code expiresAt} (SQL); returns the raw token. */
+    private String openInvite(long facility, String expiresAt) {
+        StaffFixtures.Member nurse = new StaffFixtures(jdbc).pending(facility, StaffType.NURSE);
+        String raw = "raw-" + UUID.randomUUID();
+        jdbc.update("INSERT INTO invite_token (facility_id, user_id, token_hash, expires_at) VALUES (?, ?, ?, "
+                + expiresAt + ")", facility, nurse.userId(), Tokens.sha256Hex(raw));
+        return raw;
+    }
+
+    private double hoursLeft(String raw) {
+        return jdbc.queryForObject("SELECT extract(epoch FROM expires_at - now()) / 3600 FROM invite_token "
+                + "WHERE token_hash = ?", Double.class, Tokens.sha256Hex(raw));
     }
 
     private ResultActions decide(long facility, String decision, String body) throws Exception {

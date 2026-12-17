@@ -17,17 +17,20 @@ import org.springframework.transaction.annotation.Transactional;
  * (§1.1), ported from legacy. Name first, then a radius around coordinates, then
  * address; returns {@code id, name, type, address} only.
  *
- * <p><strong>Changes from legacy:</strong> only VERIFIED facilities appear (a
- * pending, rejected or suspended clinic cannot be signed in to, so listing it only
- * leaks that it exists), and at most 20 results come back. The repository is
- * unscoped: this is a public request with no tenant.
+ * <p><strong>Changes from legacy:</strong> only VERIFIED and PENDING facilities
+ * appear, each tagged with its status. A pending clinic's admins sign in to set up
+ * their team before the review ends, so it must be findable; a rejected or
+ * suspended clinic cannot be signed in to, so listing it would only leak that it
+ * exists. At most 20 results come back. The repository is unscoped: this is a
+ * public request with no tenant.
  */
 @Service
 public class FacilitySearchService {
 
     static final int MAX_RESULTS = 20;
 
-    private static final String VERIFIED = FacilityVerificationStatus.VERIFIED.name();
+    private static final List<String> LISTED = List.of(FacilityVerificationStatus.PENDING.name(),
+            FacilityVerificationStatus.VERIFIED.name());
     private static final double EARTH_RADIUS_KM = 6371.0;
     private static final double DEFAULT_RADIUS_KM = 25.0;
 
@@ -40,16 +43,16 @@ public class FacilitySearchService {
     @Transactional(readOnly = true)
     public List<FacilitySearchResult> search(FacilitySearchRequest request) {
         if (hasText(request.name())) {
-            return toResults(facilities.findTop20ByVerificationStatusAndNameContainingIgnoreCaseOrderByNameAsc(
-                    VERIFIED, request.name().trim()));
+            return toResults(facilities.findTop20ByVerificationStatusInAndNameContainingIgnoreCaseOrderByNameAsc(
+                    LISTED, request.name().trim()));
         }
         if (request.lat() != null && request.lng() != null) {
             return searchByRadius(request.lat(), request.lng(),
                     request.radiusKm() != null ? request.radiusKm() : DEFAULT_RADIUS_KM);
         }
         if (hasText(request.address())) {
-            return toResults(facilities.findTop20ByVerificationStatusAndAddressContainingIgnoreCaseOrderByNameAsc(
-                    VERIFIED, request.address().trim()));
+            return toResults(facilities.findTop20ByVerificationStatusInAndAddressContainingIgnoreCaseOrderByNameAsc(
+                    LISTED, request.address().trim()));
         }
         return List.of();
     }
@@ -58,7 +61,7 @@ public class FacilitySearchService {
         double latDelta = Math.toDegrees(radiusKm / EARTH_RADIUS_KM);
         double cosLat = Math.cos(Math.toRadians(lat));
         double lngDelta = cosLat > 1e-9 ? Math.toDegrees(radiusKm / (EARTH_RADIUS_KM * cosLat)) : 180.0;
-        return facilities.findByVerificationStatusAndLatBetweenAndLngBetween(VERIFIED,
+        return facilities.findByVerificationStatusInAndLatBetweenAndLngBetween(LISTED,
                         lat - latDelta, lat + latDelta, lng - lngDelta, lng + lngDelta).stream()
                 .filter(f -> f.getLat() != null && f.getLng() != null)
                 .map(f -> new ScoredFacility(f, haversineKm(lat, lng, f.getLat(), f.getLng())))
