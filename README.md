@@ -46,7 +46,12 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   admin reads a patient's log at `GET /api/v1/patients/{id}/access-log` (no
   screen yet).
 - `/platform`: the platform console (add a clinic and its first admin, check the
-  licence, verify, reject, suspend, resend the first admin's invite). In
+  licence, verify, reject, suspend, resend the first admin's invite). A clinic
+  needs a licence number and a phone; a licence already held by a pending,
+  verified or suspended clinic is refused (`409 FACILITY_LICENSE_EXISTS`, naming
+  that clinic), whatever its spaces, dashes, case or Arabic-Indic digits.
+  Verifying needs the three checks (licence, phone, address), which are recorded
+  with the decision; reinstating a suspended clinic needs none. In
   production it sits behind Cloudflare Access; see
   [`deploy/cloudflare/README.md`](deploy/cloudflare/README.md).
 
