@@ -1,0 +1,84 @@
+import type { ReactNode } from 'react';
+import { NavLink } from 'react-router-dom';
+import { useI18n } from '../../i18n/I18n';
+import { IconHeart, IconSignOut } from './Icons';
+
+export interface NavItem {
+  to: string;
+  label: string;
+  icon: ReactNode;
+}
+
+function initials(name: string): string {
+  const words = name.replace(/^(dr|د)\.?\s+/i, '').trim().split(/\s+/).filter(Boolean);
+  return words
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
+}
+
+/**
+ * The bar across the top of every admin screen: brand and nav on the start side; language,
+ * the signed-in person and sign-out on the end side. On phones the nav scrolls sideways under it.
+ */
+export function AppHeader({
+  brandSub,
+  nav,
+  person,
+  onSignOut,
+}: {
+  brandSub?: string;
+  nav: NavItem[];
+  person: { name: string; detail: string } | null;
+  onSignOut: () => void;
+}) {
+  const { t, locale, setLocale } = useI18n();
+  return (
+    <header className="app-header">
+      <div className="app-brand">
+        <IconHeart />
+        <span className="app-brand-text">
+          <span className="app-brand-name">CarePath</span>
+          {brandSub && <span className="app-brand-sub">{brandSub}</span>}
+        </span>
+      </div>
+
+      <nav className="app-nav" aria-label={t('admin.nav.label')}>
+        {nav.map((item) => (
+          <NavLink key={item.to} to={item.to} className="app-nav-item">
+            {item.icon}
+            <span>{item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="app-person">
+        <div className="lang-switch">
+          <button type="button" className="lang-opt" aria-pressed={locale === 'ar'} lang="ar" onClick={() => setLocale('ar')}>
+            {t('admin.lang.ar')}
+          </button>
+          <span aria-hidden="true">/</span>
+          <button type="button" className="lang-opt" aria-pressed={locale === 'en'} lang="en" onClick={() => setLocale('en')}>
+            {t('admin.lang.en')}
+          </button>
+        </div>
+        {person && (
+          <>
+            <span className="avatar" aria-hidden="true">
+              {initials(person.name)}
+            </span>
+            <span className="app-person-text">
+              <span className="app-person-name">{person.name}</span>
+              <span className="app-person-detail">{person.detail}</span>
+            </span>
+          </>
+        )}
+        <button type="button" className="btn btn-ghost app-signout" onClick={onSignOut}>
+          <IconSignOut />
+          <span>{t('admin.signOut')}</span>
+        </button>
+      </div>
+    </header>
+  );
+}

@@ -8,6 +8,7 @@ import { StaffSessionProvider } from './state/staffSession';
 import './styles/fonts';
 import './styles/broadsheet.css';
 import './styles/auth.css';
+import './styles/admin.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
