@@ -10,7 +10,9 @@ import com.carepath.domain.FacilityVerificationStatus;
 import com.carepath.security.PlatformAdminPrincipal;
 import com.carepath.service.FirstAdminStatus;
 import com.carepath.service.PlatformAdminService;
+import com.carepath.web.dto.FacilityDetail;
 import com.carepath.web.dto.FacilityReviewSummary;
+import com.carepath.web.dto.InviteLinkResponse;
 import com.carepath.web.dto.OnboardFacilityRequest;
 import com.carepath.web.dto.OnboardFacilityResponse;
 import com.carepath.web.dto.RejectFacilityRequest;
@@ -64,6 +66,22 @@ public class PlatformFacilityController {
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
                 .body(new OnboardFacilityResponse(facility.getId(), facility.getVerificationStatus(),
                         onboarded.invite().inviteUrl(), onboarded.invite().expiresAt()));
+    }
+
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @GetMapping("/{id}")
+    public FacilityDetail detail(@PathVariable("id") long facilityId) {
+        return platformAdminService.detail(facilityId);
+    }
+
+    /** A new link for the first admin; shown once, like the onboarding one (D14). */
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PostMapping("/{id}/first-admin/invite")
+    public ResponseEntity<InviteLinkResponse> reinviteFirstAdmin(@PathVariable("id") long facilityId,
+                                                                 @AuthenticationPrincipal PlatformAdminPrincipal admin) {
+        var invite = platformAdminService.reinviteFirstAdmin(facilityId, admin.platformAdminId());
+        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
+                .body(new InviteLinkResponse(invite.inviteUrl(), invite.expiresAt()));
     }
 
     @PreAuthorize("hasRole('PLATFORM_ADMIN')")

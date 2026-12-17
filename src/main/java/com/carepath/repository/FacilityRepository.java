@@ -87,4 +87,22 @@ public interface FacilityRepository extends JpaRepository<Facility, Long> {
              WHERE f.id IN (:ids)
             """, nativeQuery = true)
     List<Object[]> firstAdminStatuses(@Param("ids") Collection<Long> ids);
+
+    /**
+     * The facility's first admin (its oldest ADMIN grant's credential) as one row
+     * {@code [app_user_id, full_name, email, active, invite_expires_at]}; the invite
+     * column is the newest unused, unsuperseded invite's expiry, or null.
+     */
+    @Query(value = """
+            SELECT u.id, u.full_name, u.email, u.active,
+                   (SELECT t.expires_at FROM invite_token t
+                     WHERE t.user_id = u.id AND t.used_at IS NULL AND t.superseded_at IS NULL
+                     ORDER BY t.id DESC LIMIT 1)
+              FROM staff_role r
+              JOIN app_user u ON u.id = r.app_user_id
+             WHERE r.clinic_id = :facilityId AND r.staff_type = 'ADMIN'
+             ORDER BY r.id
+             LIMIT 1
+            """, nativeQuery = true)
+    List<Object[]> firstAdmin(@Param("facilityId") long facilityId);
 }
