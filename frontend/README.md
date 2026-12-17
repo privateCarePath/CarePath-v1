@@ -1,7 +1,7 @@
 # CarePath frontend
 
-React + TypeScript + Vite (roadmap D2). The first screens are the **CarePath Auth** design: sign-in,
-recovery and patient signup. They're built on the Broadsheet design system from the design canvas.
+React + TypeScript + Vite (roadmap D2). The screens follow the **CarePath Auth** design: staff sign-in and
+invite acceptance (served by today's backend), plus the planned sign-in, recovery and patient signup. They're built on the Broadsheet design system from the design canvas.
 
 ```bash
 npm install
@@ -31,12 +31,20 @@ identifier for 15 minutes. Recovery and signup SMS codes are `123456`.
 | `src/styles/auth.css` | Auth screen layout (360px reference, 17px text, 52px touch targets) |
 | `src/i18n/messages.ts` | `auth.*` / `signup.*` / `consent.*` / `recovery.*` keys, Arabic (design copy) + English |
 | `src/lib/normalize.ts` | Identifier normalization (٠–٩ → 0–9, `+20` → `0`, `cp-` → `CP-`) and S1 format checks |
-| `src/api/` | Contract types, live client, mock |
-| `src/screens/` | Login (L1, L2, L4), Recovery (R1–R3), Signup (S1, S1e, S2, S4, S6) |
+| `src/api/` | `staff.ts` (today's staff API), Track B contract types, live client, mock |
+| `src/screens/staff/` | Staff sign-in, invite acceptance, signed-in placeholder (live build) |
+| `src/screens/` | Login (L1, L2, L4), Recovery (R1–R3), Signup (S1, S1e, S2, S4, S6) (mock build) |
 
 ## Contract status
 
-The endpoints come from the design's `AUTH-CONTRACT.md`. They're **proposed**: the backend serves
+**Live build: staff screens only.** `src/screens/staff/` and `src/api/staff.ts` talk to the
+backend as it is today (A2): `/invite` accepts an invite link, `/staff/login` signs in to one
+clinic (`POST /auth/login` with `facility_id`), and `/staff` is a signed-in placeholder that a
+reload restores through the refresh cookie. A live build mounts only these and sends every other
+path to `/staff/login`.
+
+**Mock build: the Track B design preview.** The screens in `login/`, `recovery/` and `signup/`
+follow the design's `AUTH-CONTRACT.md`. They're **proposed**: the backend serves
 them only from Track B (B1 unified login, B3 signup + consent). Paths are under `/api/v1`, per the
 roadmap's cross-cutting rule. The contract itself says `/api/`.
 
