@@ -11,7 +11,11 @@ import { ClinicReview } from './screens/platform/ClinicReview';
 import { PlatformClinics } from './screens/platform/PlatformClinics';
 import { PlatformLayout } from './screens/platform/PlatformLayout';
 import { PlatformLogin } from './screens/platform/PlatformLogin';
+import { PatientFile } from './screens/patients/PatientFile';
+import { PatientsPage } from './screens/patients/PatientsPage';
 import { AcceptInvite } from './screens/staff/AcceptInvite';
+import { StaffAdmin } from './screens/staff/StaffAdmin';
+import { CLINICAL, StaffGate } from './screens/staff/StaffGate';
 import { StaffHome } from './screens/staff/StaffHome';
 import { StaffLogin } from './screens/staff/StaffLogin';
 
@@ -26,6 +30,9 @@ export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
     <Routes>
       <Route path="/staff/login" element={<StaffLogin />} />
       <Route path="/staff" element={<StaffHome />} />
+      <Route path="/staff/team" element={<StaffGate allow={['ADMIN']}><StaffAdmin /></StaffGate>} />
+      <Route path="/staff/patients" element={<StaffGate allow={CLINICAL}><PatientsPage /></StaffGate>} />
+      <Route path="/staff/patients/:id" element={<StaffGate allow={CLINICAL}><PatientFile /></StaffGate>} />
       <Route path="/invite" element={<AcceptInvite />} />
 
       <Route path="/platform/login" element={<PlatformLogin />} />

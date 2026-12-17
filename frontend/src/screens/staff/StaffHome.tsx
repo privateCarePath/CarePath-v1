@@ -3,16 +3,18 @@ import { AuthFrame, SecondaryButton, Title } from '../../components/auth';
 import { T, useI18n } from '../../i18n/I18n';
 import { useStaffSession } from '../../state/staffSession';
 import { StaffAdmin } from './StaffAdmin';
+import { isClinical } from './StaffGate';
 import { StaffLayout } from './StaffLayout';
 
 /**
- * Where a staff sign-in lands. A clinic admin gets the Staff page; everyone else keeps this
- * placeholder until the workspace after sign-in (the legacy dashboard) is ported in a later A9 step.
+ * Where a staff sign-in lands. Clinical staff (doctor, nurse, reception) go to Patients, also when
+ * they are admins too; an admin with no clinical role gets the Staff page here; a member with
+ * neither keeps this placeholder.
  */
 export function StaffHome() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { session, restoring, signOut, isAdmin } = useStaffSession();
+  const { session, restoring, signOut, isAdmin, staffTypes } = useStaffSession();
 
   if (restoring) {
     return (
@@ -22,6 +24,7 @@ export function StaffHome() {
     );
   }
   if (!session) return <Navigate to="/staff/login" replace />;
+  if (isClinical(staffTypes)) return <Navigate to="/staff/patients" replace />;
   if (isAdmin) {
     return (
       <StaffLayout>

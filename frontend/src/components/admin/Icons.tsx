@@ -122,3 +122,17 @@ export const IconSignOut = () => (
     <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" />
   </Svg>
 );
+
+export const IconPatients = () => (
+  <Svg>
+    <path d="M6 3h9l4 4v14H6z" />
+    <path d="M15 3v4h4M12.5 10.5v6M9.5 13.5h6" />
+  </Svg>
+);
+
+export const IconSearch = () => (
+  <Svg>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m16 16 4.5 4.5" />
+  </Svg>
+);

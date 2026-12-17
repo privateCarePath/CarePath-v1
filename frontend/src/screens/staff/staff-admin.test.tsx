@@ -50,12 +50,15 @@ async function signInAs(staffTypes: string[], handlers: Record<string, Handler> 
   await userEvent.type(screen.getByLabelText('Email'), 'mona@nile.test');
   await userEvent.type(screen.getByLabelText('Password'), 'pw-123456');
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-  await waitFor(() => expect(view.path()).toBe('/staff'));
+  await waitFor(() => expect(view.path()).not.toBe('/staff/login'));
   return { fetchMock, view };
 }
 
+/** An owner-doctor (admin and doctor) lands on Patients, then opens the Staff tab. */
 async function adminReady(handlers: Record<string, Handler> = {}) {
   const out = await signInAs(['ADMIN', 'DOCTOR'], handlers);
+  await waitFor(() => expect(out.view.path()).toBe('/staff/patients'));
+  await userEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Staff' }));
   await within(await screen.findByRole('table')).findByText('Hoda Nabil');
   return out;
 }
@@ -71,8 +74,8 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('clinic admin', () => {
-  it('non-admins keep the placeholder', async () => {
-    await signInAs(['NURSE']);
+  it('a member with no role in the token keeps the placeholder', async () => {
+    await signInAs([]);
 
     expect(await screen.findByRole('heading', { name: 'Signed in' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Active/ })).not.toBeInTheDocument();

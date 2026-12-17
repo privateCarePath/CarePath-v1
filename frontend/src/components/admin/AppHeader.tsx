@@ -7,6 +7,8 @@ export interface NavItem {
   to: string;
   label: string;
   icon: ReactNode;
+  /** Active only on this exact path, not the paths under it. */
+  end?: boolean;
 }
 
 function initials(name: string): string {
@@ -46,7 +48,7 @@ export function AppHeader({
 
       <nav className="app-nav" aria-label={t('admin.nav.label')}>
         {nav.map((item) => (
-          <NavLink key={item.to} to={item.to} className="app-nav-item">
+          <NavLink key={item.to} to={item.to} end={item.end} className="app-nav-item">
             {item.icon}
             <span>{item.label}</span>
           </NavLink>
