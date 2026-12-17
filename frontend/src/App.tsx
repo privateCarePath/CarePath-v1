@@ -7,6 +7,10 @@ import { Login } from './screens/login/Login';
 import { RecoveryCode, RecoveryDone, RecoveryPassword, RecoveryRequest } from './screens/recovery/Recovery';
 import { SignupBasics } from './screens/signup/SignupBasics';
 import { PlatformConsent, SignupPending, SignupVerify, UserCode } from './screens/signup/SignupSteps';
+import { ClinicReview } from './screens/platform/ClinicReview';
+import { PlatformClinics } from './screens/platform/PlatformClinics';
+import { PlatformLayout } from './screens/platform/PlatformLayout';
+import { PlatformLogin } from './screens/platform/PlatformLogin';
 import { AcceptInvite } from './screens/staff/AcceptInvite';
 import { StaffHome } from './screens/staff/StaffHome';
 import { StaffLogin } from './screens/staff/StaffLogin';
@@ -23,6 +27,10 @@ export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
       <Route path="/staff/login" element={<StaffLogin />} />
       <Route path="/staff" element={<StaffHome />} />
       <Route path="/invite" element={<AcceptInvite />} />
+
+      <Route path="/platform/login" element={<PlatformLogin />} />
+      <Route path="/platform" element={<PlatformLayout><PlatformClinics /></PlatformLayout>} />
+      <Route path="/platform/clinics/:id" element={<PlatformLayout><ClinicReview /></PlatformLayout>} />
 
       {!live && (
         <>

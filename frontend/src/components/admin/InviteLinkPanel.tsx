@@ -16,10 +16,13 @@ export function InviteLinkPanel({
   link,
   clinicName,
   onClose,
+  showTitle = true,
 }: {
   link: InviteLink;
   clinicName: string;
   onClose: () => void;
+  /** False inside a dialog whose own title already says it. */
+  showTitle?: boolean;
 }) {
   const { t, locale } = useI18n();
   const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle');
@@ -54,10 +57,8 @@ export function InviteLinkPanel({
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(message)}`;
 
   return (
-    <section className="invite-panel" aria-labelledby="invite-panel-title">
-      <h2 id="invite-panel-title" className="invite-panel-title">
-        {t('admin.invite.title')}
-      </h2>
+    <section className="invite-panel" aria-label={t('admin.invite.title')}>
+      {showTitle && <h2 className="invite-panel-title">{t('admin.invite.title')}</h2>}
 
       <div className="notice notice-accent">
         <IconMessageOff />

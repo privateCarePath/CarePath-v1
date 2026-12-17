@@ -79,8 +79,8 @@ export const platformApi = {
     token = null;
   },
 
-  async login(email: string, password: string): Promise<void> {
-    const res = await request<{ token: string }>('POST', '/platform/auth/login', { body: { email, password } });
+  async login(email: string, password: string, turnstile?: string): Promise<void> {
+    const res = await request<{ token: string }>('POST', '/platform/auth/login', { body: { email, password }, turnstile });
     token = res.token;
   },
 
