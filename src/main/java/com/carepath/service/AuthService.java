@@ -12,7 +12,6 @@ import com.carepath.repository.StaffRoleRepository;
 import com.carepath.security.Tokens;
 import com.carepath.domain.StaffType;
 import com.carepath.repository.AppUserRepository;
-import com.carepath.repository.FacilityRepository;
 import com.carepath.security.JwtService;
 import com.carepath.tenant.TenantScope;
 import com.carepath.web.dto.AuthResponse;
@@ -41,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private final AppUserRepository users;
-    private final FacilityRepository facilities;
+    private final FacilityAdmission admission;
     private final PasswordEncoder passwordEncoder;
     private final LoginAttemptService loginAttempts;
     private final StaffAuthorityService staffAuthority;
@@ -52,12 +51,12 @@ public class AuthService {
     private final StaffRoleRepository staffRoles;
     private final String dummyHash;
 
-    public AuthService(AppUserRepository users, FacilityRepository facilities, PasswordEncoder passwordEncoder,
+    public AuthService(AppUserRepository users, FacilityAdmission admission, PasswordEncoder passwordEncoder,
                        LoginAttemptService loginAttempts, StaffAuthorityService staffAuthority, JwtService jwtService,
                        RefreshTokenService refreshTokens, SessionStates sessionStates,
                        InviteTokenRepository invites, StaffRoleRepository staffRoles) {
         this.users = users;
-        this.facilities = facilities;
+        this.admission = admission;
         this.passwordEncoder = passwordEncoder;
         this.loginAttempts = loginAttempts;
         this.staffAuthority = staffAuthority;
@@ -87,10 +86,6 @@ public class AuthService {
             throw new DomainException(DomainError.INVALID_CREDENTIALS);
         }
         loginAttempts.recordSuccess(lockoutKey);
-
-        if (!facilities.findById(facilityId).map(f -> f.isVerified()).orElse(false)) {
-            throw new DomainException(DomainError.FACILITY_NOT_VERIFIED);
-        }
         return session(user, DomainError.INVALID_CREDENTIALS);
     }
 
@@ -101,10 +96,11 @@ public class AuthService {
      *   <li>Find the invite by hash and use it with one conditional UPDATE (open,
      *       not superseded, not expired). Nothing changed: 400 INVITE_INVALID,
      *       the same answer for every reason.</li>
-     *   <li>The facility must be VERIFIED, else 403 and the whole transaction,
-     *       claim included, rolls back: the link still works once it is.</li>
      *   <li>Under the invite's facility: set the password, activate the credential,
      *       and move its PENDING grants to ACTIVE with one conditional UPDATE.</li>
+     *   <li>The facility must admit the activated grants ({@link FacilityAdmission}:
+     *       VERIFIED, or PENDING for an admin), else 403 and the whole transaction,
+     *       claim included, rolls back: the link still works once it does.</li>
      * </ol>
      * Returns the same body as login, and drops any cached session state after
      * commit (a re-invited user starts clean).
@@ -117,9 +113,6 @@ public class AuthService {
         }
         InviteToken invite = invites.findByTokenHash(hash).orElseThrow(() -> new DomainException(DomainError.INVITE_INVALID));
         long facilityId = invite.getFacilityId();
-        if (!facilities.findById(facilityId).map(f -> f.isVerified()).orElse(false)) {
-            throw new DomainException(DomainError.FACILITY_NOT_VERIFIED);
-        }
         AppUser user;
         try (var scope = TenantScope.bind(facilityId)) {
             user = users.findById(invite.getUserId()).orElseThrow(() -> new DomainException(DomainError.INVITE_INVALID));
@@ -138,6 +131,9 @@ public class AuthService {
         if (types.isEmpty()) {
             throw new DomainException(whenNoGrant);
         }
+        // After the grants are known: a PENDING clinic admits its admins only. On accept-invite
+        // the grants were just activated, and this refusal rolls the claim back with them.
+        admission.require(user.getFacilityId(), types);
         String access = jwtService.issueStaff(user.getId(), user.getFacilityId(), user.getPersonId(), types);
         String refresh = refreshTokens.issueForStaff(user.getId(), user.getFacilityId());
         return new IssuedSession<>(
