@@ -177,10 +177,34 @@ public class PlatformAdminService {
         return invites.issue(facility.getId(), user.getId());
     }
 
+    /** The VERIFY history reason of a clinic verified from PENDING: the checks, in a fixed order. */
+    static final String CHECKS_REASON = "checks:" + String.join(",",
+            java.util.Arrays.stream(VerificationCheck.values()).map(Enum::name).toList());
+
+    /**
+     * Verifies a PENDING clinic, or reinstates a SUSPENDED one (#3). From PENDING the
+     * clinic must carry a licence and a phone ({@code FACILITY_DETAILS_INCOMPLETE}) and
+     * the operator must confirm all three checks ({@code VERIFICATION_CHECKS_REQUIRED}),
+     * which the VERIFY row records. A reinstatement needs neither: the clinic was
+     * verified once, and its suspension says why it stopped. The state read here only
+     * picks the rule; the conditional update still decides, so a concurrent change is 409.
+     */
     @Transactional
-    public Facility verify(long facilityId, long platformAdminId) {
-        return decide(facilityId, Set.of(FacilityVerificationStatus.PENDING, FacilityVerificationStatus.SUSPENDED),
-                FacilityVerificationStatus.VERIFIED, null, PlatformAdminAuditAction.VERIFY, null, platformAdminId);
+    public Facility verify(long facilityId, Set<VerificationCheck> checks, long platformAdminId) {
+        Facility facility = facilities.findById(facilityId)
+                .orElseThrow(() -> new DomainException(DomainError.FACILITY_NOT_FOUND));
+        if (FacilityVerificationStatus.PENDING.name().equals(facility.getVerificationStatus())) {
+            if (facility.getLicenseNumber() == null || facility.getPhone() == null) {
+                throw new DomainException(DomainError.FACILITY_DETAILS_INCOMPLETE);
+            }
+            if (!checks.containsAll(Set.of(VerificationCheck.values()))) {
+                throw new DomainException(DomainError.VERIFICATION_CHECKS_REQUIRED);
+            }
+            return decide(facilityId, Set.of(FacilityVerificationStatus.PENDING), FacilityVerificationStatus.VERIFIED,
+                    null, PlatformAdminAuditAction.VERIFY, CHECKS_REASON, platformAdminId);
+        }
+        return decide(facilityId, Set.of(FacilityVerificationStatus.SUSPENDED), FacilityVerificationStatus.VERIFIED,
+                null, PlatformAdminAuditAction.VERIFY, null, platformAdminId);
     }
 
     @Transactional

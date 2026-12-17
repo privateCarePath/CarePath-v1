@@ -132,7 +132,8 @@ class PlatformFacilityDetailIT extends IntegrationTest {
     }
 
     private void verify(long facilityId) throws Exception {
-        mockMvc.perform(post("/api/v1/platform/facilities/{id}/verify", facilityId).with(platformAdmin(adminId)))
+        mockMvc.perform(post("/api/v1/platform/facilities/{id}/verify", facilityId).with(platformAdmin(adminId))
+                        .contentType(MediaType.APPLICATION_JSON).content(PlatformFixtures.ALL_CHECKS))
                 .andExpect(status().isOk());
     }
 
