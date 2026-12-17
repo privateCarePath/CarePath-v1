@@ -1,0 +1,75 @@
+package com.carepath.audit;
+
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import com.carepath.domain.AccessLog;
+import com.carepath.repository.AccessLogRepository;
+import com.carepath.security.AuthenticatedUser;
+
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The one writer of {@code access_log} rows.
+ *
+ * <h2>The caller's transaction</h2>
+ * Unlike the legacy writer (its own {@code REQUIRES_NEW} transaction), every row
+ * here is written in the audited action's transaction ({@link Propagation#MANDATORY}):
+ * an action that rolls back leaves no row claiming it happened, and an action whose
+ * row cannot be written does not happen. The audited methods are therefore
+ * transactional and never read-only.
+ *
+ * <h2>Who and whom</h2>
+ * The actor is the signed-in staff principal: its clinic becomes {@code facility_id},
+ * its user {@code user_id}, its grants {@code actor_staff_types} (display-only, never
+ * an authorization input). {@code staff_role_id} stays null: a principal holds one
+ * staff_role row per grant, and no single one of them performed the action. The
+ * person behind each patient is read from the patient row at the actor's clinic; a
+ * patient that is not there fails the action rather than log a cross-clinic read.
+ */
+@Component
+public class AccessLogWriter {
+
+    private final AccessLogRepository accessLogs;
+
+    public AccessLogWriter(AccessLogRepository accessLogs) {
+        this.accessLogs = accessLogs;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordStaffAccess(AuditAction action, Collection<Long> patientIds) {
+        AuthenticatedUser actor = currentStaff();
+        Set<Long> distinct = new LinkedHashSet<>(patientIds);
+        if (distinct.isEmpty()) {
+            return;
+        }
+        Map<Long, Long> personByPatient = accessLogs.personIdsOfPatients(actor.facilityId(), distinct).stream()
+                .collect(Collectors.toMap(row -> ((Number) row[0]).longValue(), row -> ((Number) row[1]).longValue()));
+        String actorStaffTypes = actor.staffTypes().stream().map(Enum::name).sorted().collect(Collectors.joining(","));
+        for (Long patientId : distinct) {
+            Long personId = personByPatient.get(patientId);
+            if (personId == null) {
+                throw new IllegalStateException("An audited patient is not registered at the actor's clinic");
+            }
+            accessLogs.save(AccessLog.staffAccess(actor.facilityId(), actor.userId(), actorStaffTypes,
+                    patientId, personId, action));
+        }
+    }
+
+    private static AuthenticatedUser currentStaff() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser user) {
+            return user;
+        }
+        // Every audited action runs behind staff authentication; reaching here means the
+        // security context was lost, which must not be recorded as an anonymous access.
+        throw new IllegalStateException("No authenticated staff member is bound to the current request");
+    }
+}
