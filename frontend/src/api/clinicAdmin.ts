@@ -35,6 +35,14 @@ export interface StaffProfile {
   email: string;
 }
 
+export type ClinicVerificationStatus = 'PENDING' | 'VERIFIED' | 'REJECTED' | 'SUSPENDED';
+
+/** Where the signed-in clinic is in the platform's review, and since when it exists. */
+export interface ClinicStatus {
+  status: ClinicVerificationStatus;
+  since: string;
+}
+
 export interface InviteInput {
   fullName: string;
   email: string;
@@ -51,6 +59,12 @@ function toLink(r: Raw): InviteLink {
 }
 
 export const clinicAdminApi = {
+  /** Any staff member's own clinic status: PENDING opens Team only, until the platform verifies it. */
+  async status(): Promise<ClinicStatus> {
+    const r = await request<Raw>('GET', '/clinic/status', auth);
+    return { status: r.verification_status as ClinicVerificationStatus, since: r.created_at as string };
+  },
+
   async roster(): Promise<RosterEntry[]> {
     const rows = await request<Raw[]>('GET', '/clinic/staff', auth);
     return rows.map((r) => ({

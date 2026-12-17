@@ -419,6 +419,10 @@ button.auth-facility:focus-visible {
   font-size: 15px;
   color: color-mix(in srgb, var(--color-text) 72%, transparent);
 }
+.auth-facility__tag {
+  align-self: flex-start;
+  margin-top: 4px;
+}
 
 .auth-skel {
   height: 6px;

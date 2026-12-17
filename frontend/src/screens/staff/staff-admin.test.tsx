@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { staffAuth } from '../../api/staff';
+import { formatDate } from '../../lib/dates';
 import { STAFF_FACILITY_KEY } from '../../state/staffSession';
 import { backend, json, requestsTo, type Handler } from '../../test-backend';
 import { renderAt } from '../../test-utils';
@@ -33,6 +34,9 @@ function pending(expiresInHours: number | null) {
   ];
 }
 
+const VERIFIED = { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' };
+const PENDING = { verification_status: 'PENDING', created_at: '2026-12-10T09:00:00Z' };
+
 const USER = { id: 7, facility_id: 3, full_name: 'Dr. Mona Adel', email: 'mona@nile.test', active: true };
 
 /** Lands on /staff signed in as a clinic member whose token carries these staff types. */
@@ -42,6 +46,7 @@ async function signInAs(staffTypes: string[], handlers: Record<string, Handler> 
     '/api/v1/auth/login': () => json(200, { token: jwt(staffTypes), expires_in: 900, user: USER }),
     '/api/v1/clinic/staff': () => json(200, ROSTER),
     '/api/v1/clinic/staff/pending': () => json(200, pending(5)),
+    '/api/v1/clinic/status': () => json(200, VERIFIED),
     ...handlers,
   });
   const view = renderAt('/staff/login', { live: true, locale: 'en' });
@@ -262,6 +267,7 @@ describe('clinic admin', () => {
       '/api/v1/users/7': () => json(200, USER),
       '/api/v1/clinic/staff': () => json(200, ROSTER),
       '/api/v1/clinic/staff/pending': () => json(200, pending(5)),
+      '/api/v1/clinic/status': () => json(200, VERIFIED),
     });
     renderAt('/staff', { live: true, locale: 'en' });
 
@@ -284,5 +290,62 @@ describe('clinic admin', () => {
     expect(await screen.findByRole('heading', { name: 'الموظفون' })).toBeInTheDocument();
     await within(await screen.findByRole('table')).findByText('Hoda Nabil');
     expect(within(rowOf('Dr. Mona Adel')).getByText('مسؤول · طبيب')).toBeInTheDocument();
+  });
+});
+
+describe('pending clinic', () => {
+  const pendingStatus = { '/api/v1/clinic/status': () => json(200, PENDING) };
+
+  it('pending clinic: the owner lands on Team with the waiting banner', async () => {
+    const { view } = await signInAs(['ADMIN', 'DOCTOR'], pendingStatus);
+
+    await waitFor(() => expect(view.path()).toBe('/staff'));
+    const banner = await screen.findByText(/waiting for review since/);
+    expect(banner).toHaveTextContent(formatDate(PENDING.created_at, 'en'));
+    const nav = within(screen.getByRole('navigation'));
+    expect(nav.queryByRole('link', { name: 'Patients' })).not.toBeInTheDocument();
+    expect(nav.getByRole('link', { name: 'Staff' })).toBeInTheDocument();
+    expect(await within(await screen.findByRole('table')).findByText('Hoda Nabil')).toBeInTheDocument();
+  });
+
+  it('pending clinic: patient pages send the owner to Team', async () => {
+    localStorage.setItem(STAFF_FACILITY_KEY, JSON.stringify(NILE));
+    const fetchMock = backend({
+      '/api/v1/auth/refresh': () => json(200, { access_token: jwt(['ADMIN', 'DOCTOR']), expires_in: 900 }),
+      '/api/v1/users/7': () => json(200, USER),
+      '/api/v1/clinic/staff': () => json(200, ROSTER),
+      '/api/v1/clinic/staff/pending': () => json(200, pending(5)),
+      ...pendingStatus,
+    });
+    const view = renderAt('/staff/patients', { live: true, locale: 'en' });
+
+    await waitFor(() => expect(view.path()).toBe('/staff'));
+    expect(await screen.findByText(/waiting for review since/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/patients'))).toBe(false);
+  });
+
+  it('pending clinic: the invite panel says the link works once the clinic is verified', async () => {
+    await signInAs(['ADMIN'], {
+      ...pendingStatus,
+      '/api/v1/users/invite': () =>
+        json(201, { user_id: 20, staff_role_id: 30, invite_url: 'https://app.test/invite#token=new20', expires_at: '2026-12-20T10:00:00Z' }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Invite staff' }));
+    const d = within(await screen.findByRole('dialog'));
+    fireEvent.change(d.getByLabelText('Full name'), { target: { value: 'Salma' } });
+    fireEvent.change(d.getByLabelText('Email'), { target: { value: 'salma@nile.test' } });
+    fireEvent.click(d.getByRole('checkbox', { name: 'Doctor' }));
+    fireEvent.change(d.getByLabelText('Specialty'), { target: { value: 'ENT' } });
+    fireEvent.click(d.getByRole('button', { name: 'Create invite' }));
+
+    expect(await screen.findByDisplayValue('https://app.test/invite#token=new20')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByText(/works once it is verified/)).toBeInTheDocument();
+  });
+
+  it('verified clinic: no banner', async () => {
+    await adminReady();
+
+    expect(screen.queryByText(/waiting for review/)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Patients' })).toBeInTheDocument();
   });
 });

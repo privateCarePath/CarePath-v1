@@ -159,6 +159,9 @@ export function StaffLogin() {
             <div className="card auth-facility auth-facility--picked">
               <span className="auth-facility__name">{facility.name}</span>
               {facility.address && <span className="auth-facility__meta">{facility.address}</span>}
+              {facility.verification_status === 'PENDING' && (
+                <span className="tag tag-accent auth-facility__tag">{t('staff.login.pendingTag')}</span>
+              )}
             </div>
           </div>
         ) : (
@@ -195,6 +198,9 @@ export function StaffLogin() {
                   <button key={f.id} type="button" className="card auth-facility" onClick={() => setFacility(f)}>
                     <span className="auth-facility__name">{f.name}</span>
                     {f.address && <span className="auth-facility__meta">{f.address}</span>}
+                    {f.verification_status === 'PENDING' && (
+                      <span className="tag tag-accent auth-facility__tag">{t('staff.login.pendingTag')}</span>
+                    )}
                   </button>
                 ))}
               </div>

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { clinicAdminApi } from '../api/clinicAdmin';
+import { clinicAdminApi, type ClinicStatus } from '../api/clinicAdmin';
 import { login, logout, staffAuth, type FacilitySearchResult, type StaffUser } from '../api/staff';
 import { readClaims, type StaffType } from '../lib/jwt';
 
@@ -31,6 +31,10 @@ interface StaffSessionValue {
   isAdmin: boolean;
   /** The signed-in person's name: from the sign-in response, or GET /users/{id} after a reload. */
   displayName: string | null;
+  /** The clinic's review status, read once after sign-in and after a reload; null if unknown. */
+  clinicStatus: ClinicStatus | null;
+  /** The clinic is still waiting for review: only the Team page is open, patients are not. */
+  clinicPending: boolean;
 }
 
 function currentClaims() {
@@ -68,6 +72,11 @@ function forgetFacility() {
   }
 }
 
+/** A failed read leaves the status unknown: the screens act as before, and the backend still decides. */
+function loadClinicStatus(): Promise<ClinicStatus | null> {
+  return clinicAdminApi.status().catch(() => null);
+}
+
 const Ctx = createContext<StaffSessionValue | null>(null);
 
 export function StaffSessionProvider({ children }: { children: ReactNode }) {
@@ -76,14 +85,19 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   const [restoring, setRestoring] = useState(remembered !== null);
   const [staffTypes, setStaffTypes] = useState<StaffType[]>([]);
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [clinicStatus, setClinicStatus] = useState<ClinicStatus | null>(null);
 
   // A reload drops the in-memory access token; the refresh cookie gets one chance to bring it back.
   useEffect(() => {
     if (!remembered) return;
     let cancelled = false;
-    void staffAuth.restore().then((ok) => {
+    void staffAuth.restore().then(async (ok) => {
+      if (cancelled) return;
+      // Known before the first screen shows, so a pending clinic never flashes the Patients page.
+      const status = ok ? await loadClinicStatus() : null;
       if (cancelled) return;
       if (ok) {
+        setClinicStatus(status);
         const claims = currentClaims();
         setStaffTypes(claims?.staffTypes ?? []);
         setSession({ facility: remembered, user: null });
@@ -106,7 +120,9 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback<StaffSessionValue['signIn']>(async (email, password, facility, turnstileToken) => {
     const res = await login(email, password, facility.id, turnstileToken);
+    const status = await loadClinicStatus();
     rememberFacility(facility);
+    setClinicStatus(status);
     setStaffTypes(currentClaims()?.staffTypes ?? []);
     setDisplayName(res.user.full_name);
     setSession({ facility, user: res.user });
@@ -118,12 +134,23 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     forgetFacility();
     setStaffTypes([]);
     setDisplayName(null);
+    setClinicStatus(null);
     setSession(null);
   }, []);
 
   const value = useMemo(
-    () => ({ session, restoring, signIn, signOut, staffTypes, isAdmin: staffTypes.includes('ADMIN'), displayName }),
-    [session, restoring, signIn, signOut, staffTypes, displayName],
+    () => ({
+      session,
+      restoring,
+      signIn,
+      signOut,
+      staffTypes,
+      isAdmin: staffTypes.includes('ADMIN'),
+      displayName,
+      clinicStatus,
+      clinicPending: clinicStatus?.status === 'PENDING',
+    }),
+    [session, restoring, signIn, signOut, staffTypes, displayName, clinicStatus],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
