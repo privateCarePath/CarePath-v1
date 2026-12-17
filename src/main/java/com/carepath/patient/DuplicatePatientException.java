@@ -41,4 +41,9 @@ public class DuplicatePatientException extends RuntimeException {
     public List<PatientSummary> candidates() {
         return candidates;
     }
+
+    /** The ids of the patients this refusal shows the desk: the match, or every candidate. */
+    public List<Long> shownIds() {
+        return match != null ? List.of(match.id()) : candidates.stream().map(PatientSummary::id).toList();
+    }
 }

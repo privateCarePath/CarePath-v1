@@ -343,6 +343,45 @@ public class PatientRegisterIT extends IntegrationTest {
                 .isZero();
     }
 
+    /** The 409 shows the existing patient: that is a read, so it is logged, though the registration is not. */
+    @Test
+    void refusedAsExisting_logsTheMatchAsShown() throws Exception {
+        String id = nationalId(LocalDate.of(1971, 6, 6), "02", true);
+        long first = idOf(register(desk.auth(), byNationalId(id, "Shown Match", "01101112233"))
+                .andExpect(status().isCreated()));
+
+        register(desk.auth(), byNationalId(id, "Shown Match", "01101112233"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PATIENT_EXISTS"));
+
+        assertThat(actionsOn(first)).containsExactly("REGISTER_PATIENT", "SEARCH_RESULT_SHOWN");
+        assertThat(rowsHere()).isEqualTo(2);
+    }
+
+    @Test
+    void refusedAsPossibleDuplicate_logsEachCandidateAsShown() throws Exception {
+        long first = idOf(register(desk.auth(),
+                byNationalId(nationalId(LocalDate.of(1972, 7, 7), "01", true), "Twin Name", "01001119999"))
+                .andExpect(status().isCreated()));
+
+        register(desk.auth(),
+                byNationalId(nationalId(LocalDate.of(1974, 4, 4), "01", true), "Twin Name", "01001119999"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("POSSIBLE_DUPLICATE"));
+
+        assertThat(actionsOn(first)).containsExactly("REGISTER_PATIENT", "SEARCH_RESULT_SHOWN");
+        assertThat(rowsHere()).isEqualTo(2);
+    }
+
+    private List<String> actionsOn(long patientId) {
+        return jdbc.queryForList("SELECT action FROM access_log WHERE patient_id = ? ORDER BY id", String.class,
+                patientId);
+    }
+
+    private int rowsHere() {
+        return jdbc.queryForObject("SELECT count(*) FROM access_log WHERE facility_id = ?", Integer.class, clinic);
+    }
+
     // ------------------------------------------------------------------ access and shape
 
     @Test

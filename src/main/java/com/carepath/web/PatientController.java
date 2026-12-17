@@ -4,6 +4,7 @@ import java.net.URI;
 
 import jakarta.validation.Valid;
 
+import com.carepath.patient.DuplicatePatientException;
 import com.carepath.patient.PatientService;
 import com.carepath.web.dto.LookupPatientRequest;
 import com.carepath.web.dto.PatientResponse;
@@ -37,7 +38,13 @@ public class PatientController {
     @PreAuthorize("hasAnyRole('DOCTOR','NURSE','RECEPTIONIST')")
     @PostMapping
     public ResponseEntity<PatientResponse> register(@Valid @RequestBody RegisterPatientRequest request) {
-        PatientResponse created = patientService.register(request);
+        PatientResponse created;
+        try {
+            created = patientService.register(request);
+        } catch (DuplicatePatientException refused) {
+            patientService.recordShown(refused);
+            throw refused;
+        }
         return ResponseEntity.created(URI.create("/api/v1/patients/" + created.id())).body(created);
     }
 

@@ -164,6 +164,19 @@ public class PatientService {
     }
 
     /**
+     * Logs the patients a refused registration showed ({@code match} or {@code candidates}).
+     * The refusal rolls back with everything it wrote, but the desk has seen those
+     * patients, and no patient is shown without a row. The caller runs this after
+     * {@link #register} has rolled back, so it is its own short transaction and holds
+     * no lock; if the row cannot be written, the 409 is not sent.
+     */
+    @Transactional
+    @AuditPatientAccess(action = AuditAction.SEARCH_RESULT_SHOWN, patient = "#refused.shownIds()")
+    public void recordShown(DuplicatePatientException refused) {
+        boundFacility();
+    }
+
+    /**
      * Finds the one patient a national ID names at the bound clinic.
      *
      * <p>"No person holds this number" and "that person is not a patient here" are the
