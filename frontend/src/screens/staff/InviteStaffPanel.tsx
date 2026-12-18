@@ -106,7 +106,7 @@ export function InviteStaffPanel({
         <>
           {clinicPending && (
             <div className="notice notice-warn invite-pending-note">
-              <p>{t('staffAdmin.form.pendingNote')}</p>
+              <p>{t(roles.includes('ADMIN') ? 'staffAdmin.form.pendingNoteAdmin' : 'staffAdmin.form.pendingNote')}</p>
             </div>
           )}
           <InviteLinkPanel link={link} clinicName={clinicName} onClose={close} showTitle={false} />

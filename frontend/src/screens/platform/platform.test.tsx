@@ -305,7 +305,7 @@ describe('add clinic', () => {
     expect(JSON.parse((post[1] as RequestInit).body as string).phone).toBe('01012345678');
   });
 
-  it('add clinic: shows the invite link once and says the admin can join after verification', async () => {
+  it('add clinic: shows the invite link once and says the admin can use it now, before verification', async () => {
     let posted: Record<string, unknown> | undefined;
     const { fetchMock } = await openAdd();
     fetchMock.mockImplementation(async (_input, init = {}) => {
@@ -323,7 +323,9 @@ describe('add clinic', () => {
     fireEvent.click(d.getByRole('button', { name: 'Add clinic and create invite' }));
 
     expect(await screen.findByDisplayValue('https://app.test/invite#token=t9')).toBeInTheDocument();
-    expect(screen.getByText(/only after you verify the clinic/)).toBeInTheDocument();
+    // Review #7 finding F2: since #44 the owner signs in to a pending clinic and sets up the team.
+    expect(screen.getByText(/can use the link now/)).toBeInTheDocument();
+    expect(screen.queryByText(/only after you verify/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open the review' })).toHaveAttribute('href', '/platform/clinics/9');
     expect(posted).toMatchObject({
       name: 'Nile Family Clinic',

@@ -342,6 +342,26 @@ describe('pending clinic', () => {
     expect(within(screen.getByRole('dialog')).getByText(/works once it is verified/)).toBeInTheDocument();
   });
 
+  // Review #7 finding F2: an admin joins a pending clinic at once; the note must not say otherwise.
+  it('pending clinic: an admin invite says the admin can join now', async () => {
+    await signInAs(['ADMIN'], {
+      ...pendingStatus,
+      '/api/v1/users/invite': () =>
+        json(201, { user_id: 21, staff_role_id: 31, invite_url: 'https://app.test/invite#token=new21', expires_at: '2026-12-20T10:00:00Z' }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Invite staff' }));
+    const d = within(await screen.findByRole('dialog'));
+    fireEvent.change(d.getByLabelText('Full name'), { target: { value: 'Hany' } });
+    fireEvent.change(d.getByLabelText('Email'), { target: { value: 'hany@nile.test' } });
+    fireEvent.click(d.getByRole('checkbox', { name: 'Admin' }));
+    fireEvent.click(d.getByRole('button', { name: 'Create invite' }));
+
+    expect(await screen.findByDisplayValue('https://app.test/invite#token=new21')).toBeInTheDocument();
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/can join now/)).toBeInTheDocument();
+    expect(dialog.queryByText(/works once it is verified/)).not.toBeInTheDocument();
+  });
+
   it('pending clinic: once verified, the next page change shows Patients', async () => {
     let verified = false;
     const { view, fetchMock } = await signInAs(['ADMIN', 'DOCTOR'], {
