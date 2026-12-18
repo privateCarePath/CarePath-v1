@@ -303,8 +303,9 @@ public class PatientService {
                 && !(byPassport && request.passportNumber().equals(patient.getPassportNumber()))) {
             throw new DomainException(DomainError.IMMUTABLE_FIELD);
         }
-        if (request.nationalId() != null
-                && (byPassport || !hasher.hash(request.nationalId()).equals(personHash(patient)))) {
+        // Refused without comparing, even when it is the number on file: an answer that differs
+        // for the right number would let staff test guesses at it (review #7, finding B2).
+        if (request.nationalId() != null) {
             throw new DomainException(DomainError.IMMUTABLE_FIELD);
         }
     }
@@ -318,10 +319,6 @@ public class PatientService {
 
     private Patient find(long patientId) {
         return patients.findById(patientId).orElseThrow(() -> new DomainException(DomainError.PATIENT_NOT_FOUND));
-    }
-
-    private String personHash(Patient patient) {
-        return personRows.findById(patient.getPersonId()).map(Person::getNationalIdHash).orElse(null);
     }
 
     private static LocalDate parseDate(String value) {
