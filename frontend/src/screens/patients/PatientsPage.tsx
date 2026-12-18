@@ -8,7 +8,7 @@ import { Empty } from '../../components/admin/StateViews';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf, genericErrorKey } from '../../lib/apiErrors';
-import { normalizeDigitsField, normalizePhone } from '../../lib/normalize';
+import { holdsLongNumber, normalizeDigitsField, normalizePhone } from '../../lib/normalize';
 import { NewPatientDialog } from './NewPatientDialog';
 import { MOBILE, sexKey, useAuthLost } from './shared';
 
@@ -62,6 +62,8 @@ export function PatientsPage() {
       if (digits.length > 9) return setProblem('patients.search.idInvalid');
       return run(() => patientsApi.search({ fileNo: Number(digits) }));
     }
+    // A national ID goes only in a request body (review #7, findings F3 and B6).
+    if (holdsLongNumber(q)) return setProblem('patients.search.numberInName');
     const mobile = normalizePhone(phone);
     if (!mobile && !birthDate && !gender) return setProblem('patients.search.needDetail');
     if (mobile && !MOBILE.test(mobile)) return setProblem('patients.search.phoneInvalid');

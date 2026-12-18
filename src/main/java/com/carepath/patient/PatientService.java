@@ -230,7 +230,7 @@ public class PatientService {
                     .map(p -> List.of(summary(p, today))).orElse(List.of());
             return new PatientSearchResponse(items, false);
         }
-        if (name == null || (mobile == null && sex == null && born == null)) {
+        if (name == null || (mobile == null && sex == null && born == null) || holdsLongNumber(name)) {
             throw new DomainException(DomainError.INVALID_PATIENT_SEARCH);
         }
         if ((mobile != null && !mobile.matches("01[0125][0-9]{8}")) || (sex != null && !sex.matches("[MF]"))) {
@@ -319,6 +319,14 @@ public class PatientService {
 
     private Patient find(long patientId) {
         return patients.findById(patientId).orElseThrow(() -> new DomainException(DomainError.PATIENT_NOT_FOUND));
+    }
+
+    /**
+     * Ten or more digits (any script) in a name: an ID or phone number, which belongs in a
+     * request body, not a search URL (review #7, finding B6). Refused so no client relies on it.
+     */
+    private static boolean holdsLongNumber(String name) {
+        return name.codePoints().filter(Character::isDigit).count() >= 10;
     }
 
     private static LocalDate parseDate(String value) {
