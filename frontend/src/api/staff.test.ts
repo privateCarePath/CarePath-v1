@@ -186,6 +186,61 @@ describe('restoring a session from the refresh cookie', () => {
   });
 });
 
+/** An unsigned token with the claims the UI reads; nothing here checks signatures. */
+function jwt(claims: Record<string, unknown>): string {
+  const part = (o: unknown) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  return `${part({ alg: 'HS256' })}.${part(claims)}.sig`;
+}
+
+// Review #7 finding F1: the refresh cookie is shared by every tab, and it belongs to the clinic
+// signed into last. A tab still showing another clinic must not take that clinic's token.
+describe('a refresh that answers for another clinic', () => {
+  const signedInto = (facilityId: number) =>
+    respond(200, { ...SESSION, token: jwt({ sub: 7, facility_id: facilityId }), user: { ...SESSION.user, facility_id: facilityId } });
+
+  it('is refused, and the tab keeps no token', async () => {
+    fetchMock
+      .mockResolvedValueOnce(signedInto(3))
+      .mockResolvedValueOnce(respond(200, { access_token: jwt({ sub: 7, facility_id: 5 }), expires_in: 900 }));
+    await login('mona@clinic.test', 'pw-123456', 3, undefined);
+
+    expect(await staffAuth.restore()).toBe(false);
+    expect(staffAuth.hasSession()).toBe(false);
+    expect(staffAuth.signedInElsewhere()).toBe(true);
+  });
+
+  it('leaves the other tab signed in: signing this tab out revokes nothing', async () => {
+    fetchMock
+      .mockResolvedValueOnce(signedInto(3))
+      .mockResolvedValueOnce(respond(200, { access_token: jwt({ sub: 7, facility_id: 5 }), expires_in: 900 }));
+    await login('mona@clinic.test', 'pw-123456', 3, undefined);
+    await staffAuth.restore();
+
+    await logout();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(staffAuth.signedInElsewhere()).toBe(false);
+  });
+
+  it('is taken when it answers for the same clinic', async () => {
+    const next = jwt({ sub: 7, facility_id: 3 });
+    fetchMock.mockResolvedValueOnce(signedInto(3)).mockResolvedValueOnce(respond(200, { access_token: next, expires_in: 900 }));
+    await login('mona@clinic.test', 'pw-123456', 3, undefined);
+
+    expect(await staffAuth.restore()).toBe(true);
+    expect(staffAuth.get()).toBe(next);
+  });
+
+  it('pins the clinic a reload restored, so a later refresh for another one is refused', async () => {
+    fetchMock
+      .mockResolvedValueOnce(respond(200, { access_token: jwt({ sub: 7, facility_id: 3 }), expires_in: 900 }))
+      .mockResolvedValueOnce(respond(200, { access_token: jwt({ sub: 7, facility_id: 5 }), expires_in: 900 }));
+
+    expect(await staffAuth.restore()).toBe(true);
+    expect(await staffAuth.restore()).toBe(false);
+  });
+});
+
 describe('logout', () => {
   it('asks the server to revoke the refresh cookie and forgets the access token', async () => {
     fetchMock.mockResolvedValueOnce(respond(200, SESSION)).mockResolvedValueOnce(respond(200, { status: 'logged_out' }));
