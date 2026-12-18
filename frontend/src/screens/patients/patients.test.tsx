@@ -259,6 +259,29 @@ describe('registering a patient', () => {
     expect(body).not.toHaveProperty('national_id');
   });
 
+  // Review #7 finding F6: the tick answered for the candidates of the details as they were.
+  it('editing the details after ticking "This is a different person" checks the new details again', async () => {
+    let calls = 0;
+    const { dialog, fetchMock } = await openNewPatient({
+      '/api/v1/patients': () =>
+        ++calls === 1
+          ? json(409, { status: 409, code: 'POSSIBLE_DUPLICATE', candidates: [SUMMARY] })
+          : json(409, { status: 409, code: 'POSSIBLE_DUPLICATE', candidates: [{ ...SUMMARY, id: 43, file_no: 14 }] }),
+    });
+    await fillNationalIdPatient(dialog);
+    await userEvent.click(dialog.getByRole('button', { name: 'Register' }));
+    await userEvent.click(await dialog.findByLabelText('This is a different person'));
+
+    await userEvent.clear(dialog.getByLabelText('Full name'));
+    await userEvent.type(dialog.getByLabelText('Full name'), 'Mona Aly');
+    expect(dialog.queryByLabelText('This is a different person')).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Register' }));
+
+    await waitFor(() => expect(requestsTo(fetchMock, '/api/v1/patients')).toHaveLength(2));
+    const bodies = requestsTo(fetchMock, '/api/v1/patients').map((r) => JSON.parse(r.body as string));
+    expect(bodies[1].acknowledge_duplicate_warning).toBe(false);
+  });
+
   it('PATIENT_EXISTS shows "Open their file"', async () => {
     const { dialog, view } = await openNewPatient({
       '/api/v1/patients': () => json(409, { status: 409, code: 'PATIENT_EXISTS', match: SUMMARY }),
