@@ -145,8 +145,10 @@ refresh is not audited (it would flood the log). Reuse detection is.
 
 ### 3. Staff remembered clinic (frontend)
 
-- **What is kept.** On a successful staff sign-in or invite acceptance, the clinic's `id`,
-  `name` and `address` go into localStorage under their own key. Everything here is already
+- **What is kept.** On a successful staff sign-in, the clinic's `id`, `name` and `address`
+  go into localStorage under their own key. Invite acceptance is left out: that page never
+  holds the clinic's details and signs out straight away, and the person signs in right
+  after. Everything here is already
   public in the clinic search. This key is not cleared on sign-out; the session's
   facility key still is.
 - **On open.** The sign-in page opens with that clinic picked, showing its name and address
