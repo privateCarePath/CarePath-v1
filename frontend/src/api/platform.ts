@@ -1,7 +1,8 @@
 // The platform operator's client: onboard clinics, review them, re-send the owner's link.
 //
-// The platform token is held in memory only. There is no refresh cookie in this realm, so a reload
-// signs the operator out; that is deliberate (the screens send them to /platform/login).
+// The platform access token is held in memory only. Since disadvantage #6 a rotating refresh token
+// lives in an HttpOnly cookie scoped to /api/v1/platform/auth, so a reload restores the session (at
+// most 30 minutes after the last use and 8 hours after sign-in; the server enforces both).
 
 import { ApiError, request } from './http';
 
@@ -49,7 +50,10 @@ export interface OnboardInput {
 type Raw = Record<string, unknown>;
 
 let token: string | null = null;
-const auth = { token: () => token };
+/** One refresh at a time: two callers in the same moment share it instead of replaying the cookie. */
+let inflight: Promise<{ email: string } | null> | null = null;
+// A refresh that fails for any reason counts as "no new token", so the caller sees the original 401.
+const auth = { token: () => token, refresh: () => platformApi.refresh().then((s) => s !== null, () => false) };
 
 function toSummary(r: Raw): ClinicSummary {
   return {
@@ -78,8 +82,42 @@ function blankToUndefined(value: string | undefined) {
 
 export const platformApi = {
   hasSession: (): boolean => token !== null,
+  /** Drops the in-memory token only; {@link logout} also ends the session on the server. */
   signOut(): void {
     token = null;
+  },
+
+  /**
+   * Exchanges the refresh cookie for a new access token: the operator's email on success, null when
+   * the server refuses (no cookie, expired, replayed). Other failures are rethrown.
+   */
+  refresh(): Promise<{ email: string } | null> {
+    inflight ??= (async () => {
+      try {
+        const res = await request<{ token: string; email: string }>('POST', '/platform/auth/refresh');
+        token = res.token;
+        return { email: res.email };
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          token = null;
+          return null;
+        }
+        throw err;
+      } finally {
+        inflight = null;
+      }
+    })();
+    return inflight;
+  },
+
+  /** Ends the session on the server too; the in-memory token is dropped whatever happens. */
+  async logout(): Promise<void> {
+    token = null;
+    try {
+      await request('POST', '/platform/auth/logout');
+    } catch {
+      /* the cookie expires on its own; locally the operator is signed out either way */
+    }
   },
 
   async login(email: string, password: string, turnstile?: string): Promise<void> {
