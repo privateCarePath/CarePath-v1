@@ -21,8 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <ul>
  *   <li>Only the SHA-256 of a token is stored.</li>
- *   <li>A token expires at {@code min(issued + idle, sessionStarted + cap)}: 30 minutes
- *       without use or 8 hours after sign-in, whichever comes first.</li>
+ *   <li>A token expires at {@code min(issued + access TTL + idle, sessionStarted + cap)}:
+ *       30 minutes after the operator's last possible use with the access token issued with
+ *       it, or 8 hours after sign-in, whichever comes first.</li>
  *   <li>A refresh first locks the operator's row, so two refreshes of one operator run
  *       one at a time. It then consumes its token with one conditional UPDATE. A token
  *       already used, or lost in a race, is a replay: every open token of the operator
@@ -62,7 +63,9 @@ public class PlatformSessionService {
     @Transactional
     public IssuedToken issue(long adminId, OffsetDateTime sessionStartedAt) {
         OffsetDateTime now = OffsetDateTime.now();
-        OffsetDateTime idle = now.plus(properties.getPlatform().getRefreshIdle());
+        // The idle window starts when this session's access token lapses: activity until then
+        // needs no refresh, so counting from now would end the session up to one access TTL early.
+        OffsetDateTime idle = now.plus(jwtService.ttl()).plus(properties.getPlatform().getRefreshIdle());
         OffsetDateTime cap = sessionStartedAt.plus(properties.getPlatform().getSessionMax());
         OffsetDateTime expiresAt = idle.isBefore(cap) ? idle : cap;
         String raw = Tokens.newOpaqueToken();

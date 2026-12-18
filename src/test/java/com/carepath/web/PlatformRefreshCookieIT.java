@@ -71,9 +71,22 @@ class PlatformRefreshCookieIT extends IntegrationTest {
         String header = setCookie(result);
         assertThat(header).startsWith(COOKIE + "=").contains("HttpOnly").contains("Secure")
                 .contains("SameSite=Strict").contains("Path=/api/v1/platform/auth");
-        assertThat(maxAge(header)).isPositive().isLessThanOrEqualTo(1800);
+        assertThat(maxAge(header)).isPositive().isLessThanOrEqualTo(2700);
         String value = cookie(result).getValue();
         assertThat(result.getResponse().getContentAsString()).doesNotContain(value).doesNotContain("refresh");
+    }
+
+    /**
+     * The idle window counts from when the access token lapses, not from when it was issued:
+     * an operator active until the access token's last minute still has 30 idle minutes.
+     */
+    @Test
+    void theIdleWindow_startsWhenTheAccessTokenLapses() throws Exception {
+        MvcResult result = login();
+        long expiresIn = objectMapper.readTree(result.getResponse().getContentAsString()).get("expires_in").asLong();
+        assertThat(maxAge(setCookie(result))).isBetween(expiresIn + 1800 - 5, expiresIn + 1800);
+        assertThat(jdbc.queryForObject("SELECT expires_at >= issued_at + make_interval(secs => ?) + interval '30 minutes' - interval '5 seconds' "
+                + "FROM platform_refresh_token WHERE platform_admin_id = ?", Boolean.class, expiresIn, adminId)).isTrue();
     }
 
     @Test

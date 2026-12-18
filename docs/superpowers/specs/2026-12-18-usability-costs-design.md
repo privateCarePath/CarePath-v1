@@ -91,7 +91,10 @@ whose `user_id` and `facility_id` columns are for staff:
 
 It has indexes on the admin and on `expires_at`.
 
-**Limits.** Each token expires at `min(issued_at + idle, session_started_at + absolute)`.
+**Limits.** Each token expires at `min(issued_at + access TTL + idle, session_started_at + absolute)`.
+- The idle window starts when the access token issued with the token lapses (final review):
+  activity until then needs no refresh, so counting from `issued_at` could end the session
+  after about 15 idle minutes. The operator is signed out 30 to 45 minutes after their last use.
 - Idle is `carepath.security.platform.refresh-idle`, default `PT30M`.
 - Absolute is `carepath.security.platform.session-max`, default `PT8H`.
 - A rotation carries `session_started_at` forward unchanged, so the 8-hour cap counts from
