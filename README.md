@@ -32,7 +32,9 @@ no open ports, encrypted nightly backups, roughly €5–10 a month.
 Built: facilities and staff (A1), staff and platform login (A2), the clinic ID
 check, patients and the access log (A3, A4), and the screens a live build serves:
 - `/invite`: set a password from an invite link.
-- `/staff/login`: choose the clinic, then email and password.
+- `/staff/login`: choose the clinic, then email and password. The device
+  remembers the last clinic used (its name and address, never the email), so the
+  next sign-in opens with it picked and a Change button to pick another.
 - `/staff/patients`: for doctors, nurses and receptionists, find a patient by
   national ID, file number, or name plus mobile, birth date or sex (always a
   list), and register a new one by national ID (birth date and sex read from the
@@ -60,7 +62,11 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   verified or suspended clinic is refused (`409 FACILITY_LICENSE_EXISTS`, naming
   that clinic), whatever its spaces, dashes, case or Arabic-Indic digits.
   Verifying needs the three checks (licence, phone, address), which are recorded
-  with the decision; reinstating a suspended clinic needs none. In
+  with the decision; reinstating a suspended clinic needs none. A reload keeps
+  the operator signed in: a rotating refresh cookie (HttpOnly, Secure,
+  SameSite=Strict, scoped to `/api/v1/platform/auth`) ends after 30 minutes
+  without activity or 8 hours after signing in, and a replayed token ends every
+  session of that operator. In
   production it sits behind Cloudflare Access; see
   [`deploy/cloudflare/README.md`](deploy/cloudflare/README.md).
 
