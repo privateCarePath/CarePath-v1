@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { staffAuth } from '../../api/staff';
 import { resetTurnstileLoaderForTests, TURNSTILE_HEADER, type TurnstileRenderOptions } from '../../lib/turnstile';
-import { STAFF_FACILITY_KEY } from '../../state/staffSession';
+import { LAST_CLINIC_KEY, STAFF_FACILITY_KEY } from '../../state/staffSession';
 import { backend, json, requestsTo } from '../../test-backend';
 import { renderAt } from '../../test-utils';
 
@@ -190,6 +190,77 @@ describe('the staff sign-in', () => {
     await waitFor(() => expect(requestsTo(fetchMock, '/api/v1/auth/login')).toHaveLength(1));
     const headers = requestsTo(fetchMock, '/api/v1/auth/login')[0].headers as Record<string, string>;
     expect(headers[TURNSTILE_HEADER]).toBe('ts-token');
+  });
+});
+
+describe('the last clinic used on this device', () => {
+  it('opens with the last clinic used on this device', async () => {
+    localStorage.setItem(LAST_CLINIC_KEY, JSON.stringify({ id: 3, name: 'Nile Clinic', address: 'Giza' }));
+    const fetchMock = backend({});
+    renderAt('/staff/login', { live: true, locale: 'ar' });
+
+    expect(await screen.findByText('Nile Clinic')).toBeInTheDocument();
+    expect(screen.getByText('Giza')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'تغيير' })).toBeInTheDocument();
+    expect(screen.queryByText('مستنية المراجعة')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sign-in stores only id, name and address', async () => {
+    backend({
+      '/api/v1/facilities/search': () => json(200, [{ ...NILE, verification_status: 'VERIFIED' }]),
+      '/api/v1/auth/login': () => json(200, SESSION),
+      '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
+    });
+    const view = renderAt('/staff/login', { live: true, locale: 'en' });
+    await chooseNileClinic();
+    await fillCredentials();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(view.path()).toBe('/staff'));
+
+    const stored = JSON.parse(localStorage.getItem(LAST_CLINIC_KEY) ?? 'null') as Record<string, unknown>;
+    expect(Object.keys(stored).sort()).toEqual(['address', 'id', 'name']);
+    expect(stored).toEqual({ id: 3, name: 'Nile Clinic', address: 'Giza' });
+  });
+
+  it('sign-out keeps the last clinic', async () => {
+    backend({
+      '/api/v1/facilities/search': () => json(200, [NILE]),
+      '/api/v1/auth/login': () => json(200, SESSION),
+      '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
+      '/api/v1/auth/logout': () => json(200, { status: 'logged_out' }),
+    });
+    const view = renderAt('/staff/login', { live: true, locale: 'en' });
+    await chooseNileClinic();
+    await fillCredentials();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(view.path()).toBe('/staff'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    await waitFor(() => expect(view.path()).toBe('/staff/login'));
+    expect(JSON.parse(localStorage.getItem(LAST_CLINIC_KEY) ?? 'null')).toEqual({ id: 3, name: 'Nile Clinic', address: 'Giza' });
+    expect(screen.getByRole('button', { name: 'Change' })).toBeInTheDocument();
+  });
+
+  it.each(['{', '{"id":"x","name":1}'])('opens empty when the stored clinic is unreadable (%s)', async (raw) => {
+    localStorage.setItem(LAST_CLINIC_KEY, raw);
+    renderAt('/staff/login', { live: true, locale: 'en' });
+
+    expect(screen.getByLabelText('Clinic')).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument();
+  });
+
+  it('Change opens the search', async () => {
+    const value = JSON.stringify({ id: 3, name: 'Nile Clinic', address: 'Giza' });
+    localStorage.setItem(LAST_CLINIC_KEY, value);
+    renderAt('/staff/login', { live: true, locale: 'en' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }));
+
+    expect(screen.getByLabelText('Clinic')).toHaveValue('');
+    expect(screen.getByLabelText('Clinic')).toHaveFocus();
+    expect(localStorage.getItem(LAST_CLINIC_KEY)).toBe(value);
   });
 });
 

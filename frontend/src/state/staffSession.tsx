@@ -44,6 +44,36 @@ function currentClaims() {
   return token ? readClaims(token) : null;
 }
 
+/**
+ * The last clinic signed in to on this device (disadvantage #6), so the sign-in page opens with it
+ * already picked. Only its id, name and address, which the public clinic search already shows to
+ * anyone; never a token, email or review status. Unlike {@link STAFF_FACILITY_KEY} it outlives
+ * sign-out: that is the point of it.
+ */
+export const LAST_CLINIC_KEY = 'carepath.staff.lastClinic';
+
+function rememberLastClinic(facility: FacilitySearchResult) {
+  try {
+    localStorage.setItem(LAST_CLINIC_KEY, JSON.stringify({ id: facility.id, name: facility.name, address: facility.address }));
+  } catch {
+    /* private mode: the next sign-in just starts with the search */
+  }
+}
+
+/** The last clinic used here, or null when nothing (readable) is stored. No review status: it may be stale. */
+export function recallLastClinic(): FacilitySearchResult | null {
+  try {
+    const raw = localStorage.getItem(LAST_CLINIC_KEY);
+    const value: unknown = raw ? JSON.parse(raw) : null;
+    if (!value || typeof value !== 'object') return null;
+    const { id, name, address } = value as Record<string, unknown>;
+    if (typeof id !== 'number' || typeof name !== 'string') return null;
+    return { id, name, type: '', address: typeof address === 'string' ? address : null };
+  } catch {
+    return null;
+  }
+}
+
 function rememberFacility(facility: FacilitySearchResult) {
   try {
     localStorage.setItem(STAFF_FACILITY_KEY, JSON.stringify(facility));
@@ -124,6 +154,7 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     const res = await login(email, password, facility.id, turnstileToken);
     const status = await loadClinicStatus();
     rememberFacility(facility);
+    rememberLastClinic(facility);
     setClinicStatus(status);
     setStaffTypes(currentClaims()?.staffTypes ?? []);
     setDisplayName(res.user.full_name);
