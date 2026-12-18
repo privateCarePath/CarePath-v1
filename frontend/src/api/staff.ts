@@ -52,23 +52,25 @@ export { ApiError as StaffApiError };
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
 /**
- * The clinic this tab is signed into, from its first token. The refresh cookie is shared by
- * every tab and belongs to the clinic signed into last, so a refresh can answer for another
- * clinic than the one this tab shows (review #7, finding F1).
+ * Who this tab is signed in as, and at which clinic, from its first token. The refresh cookie is
+ * shared by every tab and belongs to the last sign-in, so a refresh can answer for another clinic
+ * (review #7, finding F1) or another person at the same clinic, as on a shared reception PC
+ * (fresh review, finding I1). Either would put someone else's name in the access log.
  */
-let pinnedFacility: number | null = null;
-/** Set when a refresh answered for another clinic: the cookie is another tab's session now. */
+let pinned: { sub: number | null; facility: number | null } | null = null;
+/** Set when a refresh answered for another session: the cookie is another tab's now. */
 let elsewhere = false;
 
 function adopt(token: string): boolean {
-  const facility = readClaims(token)?.facilityId ?? null;
-  if (pinnedFacility !== null && facility !== pinnedFacility) {
+  const claims = readClaims(token);
+  const next = { sub: claims?.sub ?? null, facility: claims?.facilityId ?? null };
+  if (pinned !== null && (next.sub !== pinned.sub || next.facility !== pinned.facility)) {
     accessToken = null;
     elsewhere = true;
     return false;
   }
   accessToken = token;
-  pinnedFacility = facility;
+  pinned = next;
   return true;
 }
 
@@ -83,7 +85,7 @@ export const staffAuth = {
   clear(): void {
     accessToken = null;
     refreshing = null;
-    pinnedFacility = null;
+    pinned = null;
     elsewhere = false;
   },
 

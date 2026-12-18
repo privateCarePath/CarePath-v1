@@ -241,6 +241,18 @@ describe('a refresh that answers for another clinic', () => {
     expect(staffAuth.signedInElsewhere()).toBe(false);
   });
 
+  // Fresh review of #7, finding I1: one clinic, another person (a shared reception PC).
+  it('is refused when it answers for another person at the same clinic', async () => {
+    fetchMock
+      .mockResolvedValueOnce(signedInto(3))
+      .mockResolvedValueOnce(respond(200, { access_token: jwt({ sub: 8, facility_id: 3 }), expires_in: 900 }));
+    await login('mona@clinic.test', 'pw-123456', 3, undefined);
+
+    expect(await staffAuth.restore()).toBe(false);
+    expect(staffAuth.hasSession()).toBe(false);
+    expect(staffAuth.signedInElsewhere()).toBe(true);
+  });
+
   it('is taken when it answers for the same clinic', async () => {
     const next = jwt({ sub: 7, facility_id: 3 });
     fetchMock.mockResolvedValueOnce(signedInto(3)).mockResolvedValueOnce(respond(200, { access_token: next, expires_in: 900 }));
