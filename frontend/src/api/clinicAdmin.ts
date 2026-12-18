@@ -119,6 +119,11 @@ export const clinicAdminApi = {
     return { id: r.id as number, fullName: r.full_name as string, email: r.email as string };
   },
 
+  /** Removes a person from the clinic in one step: every role and their open invite, or nothing. */
+  async removePerson(personId: number, reason: string): Promise<void> {
+    await request<void>('POST', `/clinic/staff/people/${personId}/remove`, { ...auth, body: { reason: reason.trim() } });
+  },
+
   async revoke(staffRoleId: number, reason: string): Promise<void> {
     await request<void>('POST', `/clinic/staff/${staffRoleId}/revoke`, { ...auth, body: { reason: reason.trim() } });
   },

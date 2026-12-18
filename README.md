@@ -41,7 +41,10 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   later. Patients under 21 are refused in this version.
 - `/staff` (or `/staff/team` for an admin who is also clinical staff): for a
   clinic admin, the staff list (active people and open invites, invite by link,
-  WhatsApp or QR code, resend, cancel, remove with a reason).
+  WhatsApp or QR code, resend, cancel, remove with a reason). Removing a person
+  is one step on the server: all their roles and any open invite go together or
+  not at all, and it is refused (`409 LAST_ADMIN`) if no other active admin
+  would remain, even when two admins remove each other at the same moment.
 - A clinic still waiting for review is not a dead end for its owner: its admins
   can accept their invite, sign in and use the Staff page (a banner says since
   when the clinic has waited, and the sign-in search tags it "Waiting for

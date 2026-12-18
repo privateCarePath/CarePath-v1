@@ -3,6 +3,8 @@ package com.carepath.service;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -156,6 +158,68 @@ public class ClinicStaffService {
         long grantId = grant.getId();
         persons.findById(grant.getPersonId()).ifPresent(person ->
                 notifications.afterCommit("staff-role revocation for grant #" + grantId,
+                        () -> emailNotifier.notifyStaffRoleRejected(person, clinicId, trimmed)));
+    }
+
+    /**
+     * Removes a person from the caller's clinic in one step (disadvantage #5): every
+     * ACTIVE grant becomes REJECTED with the reason, every PENDING grant is cancelled
+     * and their open invite link closed, all in one transaction or none of it.
+     *
+     * <p>Like {@link #revoke}, the clinic row is locked first, so removals in one
+     * clinic run one at a time and the last-admin check sees every earlier commit.
+     * The check is for the whole person: if they hold ADMIN and no other active
+     * admin would remain, nothing changes ({@code LAST_ADMIN}). A grant that changed
+     * between the read and its conditional update rolls everything back
+     * ({@code STAFF_ROLE_NOT_ACTIVE}), so nobody is left half removed.
+     *
+     * <p>A person with no grant here is {@code STAFF_ROLE_NOT_FOUND}, also another
+     * clinic's person; one with only PENDING grants is an invite, not staff, and is
+     * {@code STAFF_ROLE_NOT_ACTIVE} (the Invites tab cancels it).
+     */
+    @Transactional
+    public void removePerson(long personId, String reason) {
+        long clinicId = CurrentStaff.clinicId();
+        facilities.lockById(clinicId).orElseThrow(() -> new DomainException(DomainError.STAFF_ROLE_NOT_FOUND));
+
+        List<StaffRole> active = staffRoles.findByPersonAndClinicAndStatus(personId, clinicId,
+                StaffRoleStatus.ACTIVE.name());
+        List<StaffRole> pending = staffRoles.findByPersonAndClinicAndStatus(personId, clinicId,
+                StaffRoleStatus.PENDING.name());
+        if (active.isEmpty()) {
+            boolean known = !pending.isEmpty() || staffRoles.findByPersonId(personId).stream()
+                    .anyMatch(g -> g.getClinicId().equals(clinicId));
+            throw new DomainException(known ? DomainError.STAFF_ROLE_NOT_ACTIVE : DomainError.STAFF_ROLE_NOT_FOUND);
+        }
+        for (StaffRole grant : active) {
+            if (grant.type() == StaffType.ADMIN && staffRoles.countOtherActiveAdmins(clinicId, grant.getId()) == 0) {
+                throw new DomainException(DomainError.LAST_ADMIN);
+            }
+        }
+
+        String trimmed = reason.trim();
+        for (StaffRole grant : active) {
+            if (staffRoles.revokeActive(grant.getId(), clinicId, trimmed) == 0) {
+                throw new DomainException(DomainError.STAFF_ROLE_NOT_ACTIVE);
+            }
+        }
+        for (StaffRole grant : pending) {
+            if (staffRoles.cancelPending(grant.getId(), clinicId) == 0) {
+                throw new DomainException(DomainError.STAFF_ROLE_NOT_ACTIVE);
+            }
+        }
+
+        Set<Long> logins = new TreeSet<>();
+        active.forEach(g -> { if (g.getAppUserId() != null) logins.add(g.getAppUserId()); });
+        pending.forEach(g -> { if (g.getAppUserId() != null) logins.add(g.getAppUserId()); });
+        for (long userId : logins) {
+            invites.supersede(userId);
+            // Their roles must stop working on the next request, not at token expiry (A2).
+            sessionStates.evictStaffAfterCommit(userId);
+        }
+
+        persons.findById(personId).ifPresent(person ->
+                notifications.afterCommit("staff removal of person #" + personId,
                         () -> emailNotifier.notifyStaffRoleRejected(person, clinicId, trimmed)));
     }
 

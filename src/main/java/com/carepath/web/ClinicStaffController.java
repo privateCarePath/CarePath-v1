@@ -49,6 +49,15 @@ public class ClinicStaffController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Removes a person from the clinic in one step: every role and their open invite, or nothing. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/people/{personId}/remove")
+    public ResponseEntity<Void> removePerson(@PathVariable("personId") long personId,
+                                             @Valid @RequestBody RevokeStaffRequest request) {
+        clinicStaffService.removePerson(personId, request.reason());
+        return ResponseEntity.noContent().build();
+    }
+
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/{roleId}/cancel")
     public ResponseEntity<Void> cancel(@PathVariable("roleId") long roleId) {

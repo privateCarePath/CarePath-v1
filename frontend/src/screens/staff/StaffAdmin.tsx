@@ -251,7 +251,6 @@ export function StaffAdmin() {
       />
       <RemoveStaffDialog
         person={removing}
-        otherAdmins={people.filter((p) => p.key !== removing?.key && p.roles.includes('ADMIN')).length}
         onAuthLost={onAuthLost}
         onClose={(changed) => {
           setRemoving(null);

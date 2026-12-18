@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -256,6 +257,145 @@ class ClinicStaffIT extends IntegrationTest {
                 .andExpect(jsonPath("$.staff_type").value("DOCTOR"))
                 .andExpect(jsonPath("$.specialty").value("General Practice"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    // --- Removing a person in one step (disadvantage #5) ---
+
+    @Test
+    void removePerson_revokesEveryRole_withTheReason() throws Exception {
+        long clinic = staff.verifiedClinic();
+        Member admin = staff.active(clinic, StaffType.ADMIN);
+        Member owner = staff.active(clinic, StaffType.ADMIN);
+        long ownerDoctor = staff.grant(owner, StaffType.DOCTOR, "ACTIVE");
+
+        removePerson(admin.auth(), owner.personId(), "Left the clinic").andExpect(status().isNoContent());
+
+        assertThat(staff.status(owner.grantId())).isEqualTo("REJECTED");
+        assertThat(staff.status(ownerDoctor)).isEqualTo("REJECTED");
+        assertThat(jdbc.queryForList("SELECT rejected_reason FROM staff_role WHERE person_id = ?", String.class,
+                owner.personId())).containsOnly("Left the clinic");
+        verify(emailNotifier, times(1)).notifyStaffRoleRejected(any(Person.class), eq(clinic), eq("Left the clinic"));
+    }
+
+    @Test
+    void removePerson_cancelsTheirOpenInvite() throws Exception {
+        long clinic = staff.verifiedClinic();
+        Member admin = staff.active(clinic, StaffType.ADMIN);
+        Member doctor = staff.active(clinic, StaffType.DOCTOR);
+        long nurseInvite = staff.grant(doctor, StaffType.NURSE, "PENDING");
+        long invite = staff.openInvite(doctor);
+
+        removePerson(admin.auth(), doctor.personId(), "Left the clinic").andExpect(status().isNoContent());
+
+        assertThat(staff.status(doctor.grantId())).isEqualTo("REJECTED");
+        assertThat(staff.status(nurseInvite)).isEqualTo("REJECTED");
+        assertThat(jdbc.queryForObject("SELECT superseded_at IS NOT NULL FROM invite_token WHERE id = ?",
+                Boolean.class, invite)).isTrue();
+    }
+
+    @Test
+    void removePerson_lastAdmin_is409_andChangesNothing() throws Exception {
+        long clinic = staff.verifiedClinic();
+        Member owner = staff.active(clinic, StaffType.ADMIN);
+        long ownerDoctor = staff.grant(owner, StaffType.DOCTOR, "ACTIVE");
+
+        removePerson(owner.auth(), owner.personId(), "stepping down")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("LAST_ADMIN"));
+        assertThat(staff.status(owner.grantId())).isEqualTo("ACTIVE");
+        assertThat(staff.status(ownerDoctor)).isEqualTo("ACTIVE");
+        verify(emailNotifier, never()).notifyStaffRoleRejected(any(), anyLong(), any());
+    }
+
+    @Test
+    void removePerson_lastActiveAdmin_ignoresAnInactiveAdminLogin() throws Exception {
+        long clinic = staff.verifiedClinic();
+        Member admin = staff.active(clinic, StaffType.ADMIN);
+        staff.member(clinic, StaffType.ADMIN, "ACTIVE", false);
+
+        removePerson(admin.auth(), admin.personId(), "stepping down")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("LAST_ADMIN"));
+        assertThat(staff.status(admin.grantId())).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void removePerson_self_whenAnotherAdminRemains() throws Exception {
+        long clinic = staff.verifiedClinic();
+        Member leaving = staff.active(clinic, StaffType.ADMIN);
+        Member staying = staff.active(clinic, StaffType.ADMIN);
+
+        removePerson(leaving.auth(), leaving.personId(), "stepping down").andExpect(status().isNoContent());
+
+        assertThat(staff.status(leaving.grantId())).isEqualTo("REJECTED");
+        assertThat(staff.status(staying.grantId())).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void removePerson_inviteOnly_is409_andChangesNothing() throws Exception {
+        long clinic = staff.verifiedClinic();
+        Member admin = staff.active(clinic, StaffType.ADMIN);
+        Member invited = staff.pending(clinic, StaffType.NURSE);
+        long invite = staff.openInvite(invited);
+
+        removePerson(admin.auth(), invited.personId(), "never joined")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STAFF_ROLE_NOT_ACTIVE"));
+        assertThat(staff.status(invited.grantId())).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT superseded_at IS NULL FROM invite_token WHERE id = ?",
+                Boolean.class, invite)).isTrue();
+    }
+
+    @Test
+    void removePerson_alreadyRemoved_is409() throws Exception {
+        long clinic = staff.verifiedClinic();
+        Member admin = staff.active(clinic, StaffType.ADMIN);
+        Member nurse = staff.active(clinic, StaffType.NURSE);
+        removePerson(admin.auth(), nurse.personId(), "left").andExpect(status().isNoContent());
+
+        removePerson(admin.auth(), nurse.personId(), "left")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STAFF_ROLE_NOT_ACTIVE"));
+    }
+
+    @Test
+    void removePerson_anotherClinicsPerson_is404() throws Exception {
+        long clinic = staff.verifiedClinic();
+        long other = staff.verifiedClinic();
+        Member admin = staff.active(clinic, StaffType.ADMIN);
+        Member elsewhere = staff.active(other, StaffType.NURSE);
+
+        removePerson(admin.auth(), elsewhere.personId(), "not ours")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("STAFF_ROLE_NOT_FOUND"));
+        assertThat(staff.status(elsewhere.grantId())).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void removePerson_requiresAReason() throws Exception {
+        long clinic = staff.verifiedClinic();
+        Member admin = staff.active(clinic, StaffType.ADMIN);
+        Member nurse = staff.active(clinic, StaffType.NURSE);
+
+        removePerson(admin.auth(), nurse.personId(), " ")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        assertThat(staff.status(nurse.grantId())).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void removePerson_byADoctor_is403() throws Exception {
+        long clinic = staff.verifiedClinic();
+        Member doctor = staff.active(clinic, StaffType.DOCTOR);
+        Member nurse = staff.active(clinic, StaffType.NURSE);
+
+        removePerson(doctor.auth(), nurse.personId(), "not allowed").andExpect(status().isForbidden());
+        assertThat(staff.status(nurse.grantId())).isEqualTo("ACTIVE");
+    }
+
+    private ResultActions removePerson(RequestPostProcessor caller, long personId, String reason) throws Exception {
+        return mockMvc.perform(post("/api/v1/clinic/staff/people/{id}/remove", personId).with(caller)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"" + reason + "\"}"));
     }
 
     private ResultActions revoke(RequestPostProcessor caller, long grantId, String reason) throws Exception {
