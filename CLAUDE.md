@@ -35,6 +35,8 @@
 - Every endpoint is named in `AuthorizationCoverageTest`. Anything not named is denied.
 - Request bodies are DTOs with `@Valid` and size limits. No entity is ever bound from JSON.
 - Flyway migrations are never edited once merged. Add a new one.
+- Every new table and sequence gets the conditional `carepath_app` grants (no DELETE).
+  `AppRoleGrantsIT` fails without them.
 - Screen copy is added in both `ar` and `en`, and checked right to left and left to right.
 - CSP is `'self'` only: no inline script or style.
 

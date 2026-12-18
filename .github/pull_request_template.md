@@ -12,7 +12,7 @@
 
 ## Database migration?
 
-<!-- If there is a new migration: is it safe on a live database (locks, backfills, existing rows)? Otherwise: No. -->
+<!-- If there is a new migration: is it safe on a live database (locks, backfills, existing rows)? Does every new table and sequence have the carepath_app grants? Otherwise: No. -->
 
 ## Security
 
