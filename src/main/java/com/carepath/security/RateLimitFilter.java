@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.carepath.web.dto.ErrorResponse;
+import com.carepath.service.GenericError;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.http.HttpHeaders;
@@ -64,12 +65,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
         HttpServletRequest forward = request;
         if (route.needsBody() || request.getContentLengthLong() > 0) {
             if (request.getContentLengthLong() > MAX_BODY_BYTES) {
-                write(response, HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE", "The request body is too large", null);
+                write(response, HttpStatus.PAYLOAD_TOO_LARGE, GenericError.PAYLOAD_TOO_LARGE.code(), "The request body is too large", null);
                 return;
             }
             body = request.getInputStream().readNBytes(MAX_BODY_BYTES + 1);
             if (body.length > MAX_BODY_BYTES) {
-                write(response, HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE", "The request body is too large", null);
+                write(response, HttpStatus.PAYLOAD_TOO_LARGE, GenericError.PAYLOAD_TOO_LARGE.code(), "The request body is too large", null);
                 return;
             }
             forward = new CachedBodyRequest(request, body);
@@ -78,12 +79,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
         try {
             refused = policy.consume(route, request, body);
         } catch (RateLimitUnavailableException unavailable) {
-            write(response, HttpStatus.SERVICE_UNAVAILABLE, "RATE_LIMIT_UNAVAILABLE",
+            write(response, HttpStatus.SERVICE_UNAVAILABLE, GenericError.RATE_LIMIT_UNAVAILABLE.code(),
                     "The service is temporarily unavailable; please try again shortly", null);
             return;
         }
         if (refused != null) {
-            write(response, HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED",
+            write(response, HttpStatus.TOO_MANY_REQUESTS, GenericError.RATE_LIMITED.code(),
                     "Too many requests; please slow down and try again shortly",
                     Long.toString(Math.max(1, refused.window().toSeconds())));
             return;

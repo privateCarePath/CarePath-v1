@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.carepath.web.dto.ErrorResponse;
+import com.carepath.service.GenericError;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.slf4j.Logger;
@@ -104,14 +105,14 @@ public class TurnstileFilter extends OncePerRequestFilter {
             case FAILED -> {
                 // A routine event (bots, expired widgets): info, not warn.
                 log.info("Turnstile challenge failed action={} reasons={}", action, verdict.reasons());
-                reject(response, HttpStatus.FORBIDDEN, "CHALLENGE_FAILED",
+                reject(response, HttpStatus.FORBIDDEN, GenericError.CHALLENGE_FAILED.code(),
                         "The security check did not pass. Please try again.");
             }
             case UNAVAILABLE -> {
                 // Our side: Siteverify down or slow, or our secret refused. Every
                 // challenged form is refused until it is fixed, so this must page.
                 log.error("Turnstile verification unavailable action={} reasons={}", action, verdict.reasons());
-                reject(response, HttpStatus.SERVICE_UNAVAILABLE, "CHALLENGE_UNAVAILABLE",
+                reject(response, HttpStatus.SERVICE_UNAVAILABLE, GenericError.CHALLENGE_UNAVAILABLE.code(),
                         "The security check is temporarily unavailable. Please try again shortly.");
             }
         }

@@ -1,5 +1,6 @@
 package com.carepath.web;
 
+import com.carepath.service.GenericError;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -11,40 +12,43 @@ import org.springframework.http.HttpStatus;
 final class ErrorCodes {
 
     /** Fail-closed rate limiting (store unreachable): shared by the advice and the container fallback. */
-    static final String RATE_LIMIT_UNAVAILABLE_CODE = "RATE_LIMIT_UNAVAILABLE";
     static final String RATE_LIMIT_UNAVAILABLE_MESSAGE = "The service is temporarily unavailable; please try again shortly";
 
     private ErrorCodes() {
     }
 
     static String codeFor(int status) {
+        return errorFor(status).code();
+    }
+
+    private static GenericError errorFor(int status) {
         return switch (status) {
-            case 400 -> "MALFORMED_REQUEST";
-            case 401 -> "UNAUTHORIZED";
-            case 403 -> "FORBIDDEN";
-            case 404 -> "NOT_FOUND";
-            case 405 -> "METHOD_NOT_ALLOWED";
-            case 406 -> "NOT_ACCEPTABLE";
-            case 409 -> "CONFLICT";
-            case 415 -> "UNSUPPORTED_MEDIA_TYPE";
-            case 429 -> "RATE_LIMITED";
-            case 503 -> "SERVICE_UNAVAILABLE";
-            default -> status >= 400 && status < 500 ? "MALFORMED_REQUEST" : "INTERNAL_ERROR";
+            case 400 -> GenericError.MALFORMED_REQUEST;
+            case 401 -> GenericError.UNAUTHORIZED;
+            case 403 -> GenericError.FORBIDDEN;
+            case 404 -> GenericError.NOT_FOUND;
+            case 405 -> GenericError.METHOD_NOT_ALLOWED;
+            case 406 -> GenericError.NOT_ACCEPTABLE;
+            case 409 -> GenericError.CONFLICT;
+            case 415 -> GenericError.UNSUPPORTED_MEDIA_TYPE;
+            case 429 -> GenericError.RATE_LIMITED;
+            case 503 -> GenericError.SERVICE_UNAVAILABLE;
+            default -> status >= 400 && status < 500 ? GenericError.MALFORMED_REQUEST : GenericError.INTERNAL_ERROR;
         };
     }
 
     static String messageFor(int status) {
-        return switch (codeFor(status)) {
-            case "MALFORMED_REQUEST" -> "The request could not be processed";
-            case "UNAUTHORIZED" -> "Authentication is required";
-            case "FORBIDDEN" -> "You do not have permission to perform this action";
-            case "NOT_FOUND" -> "No such endpoint";
-            case "METHOD_NOT_ALLOWED" -> "This resource does not support that HTTP method";
-            case "NOT_ACCEPTABLE" -> "The requested response format is not supported";
-            case "CONFLICT" -> "The request conflicts with existing data";
-            case "UNSUPPORTED_MEDIA_TYPE" -> "Unsupported content type for this endpoint";
-            case "RATE_LIMITED" -> "Too many requests; please slow down and try again shortly";
-            case "SERVICE_UNAVAILABLE" -> "The service is temporarily unavailable; please try again shortly";
+        return switch (errorFor(status)) {
+            case MALFORMED_REQUEST -> "The request could not be processed";
+            case UNAUTHORIZED -> "Authentication is required";
+            case FORBIDDEN -> "You do not have permission to perform this action";
+            case NOT_FOUND -> "No such endpoint";
+            case METHOD_NOT_ALLOWED -> "This resource does not support that HTTP method";
+            case NOT_ACCEPTABLE -> "The requested response format is not supported";
+            case CONFLICT -> "The request conflicts with existing data";
+            case UNSUPPORTED_MEDIA_TYPE -> "Unsupported content type for this endpoint";
+            case RATE_LIMITED -> "Too many requests; please slow down and try again shortly";
+            case SERVICE_UNAVAILABLE -> "The service is temporarily unavailable; please try again shortly";
             default -> "An unexpected error occurred";
         };
     }

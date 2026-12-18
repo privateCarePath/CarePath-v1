@@ -8,7 +8,7 @@ public class AccountLockedException extends RuntimeException {
     private final Duration retryAfter;
 
     public AccountLockedException(Duration retryAfter) {
-        super("ACCOUNT_LOCKED");
+        super(GenericError.ACCOUNT_LOCKED.code());
         this.retryAfter = retryAfter;
     }
 
