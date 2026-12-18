@@ -72,6 +72,17 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void platformRefreshAndLogout_areLimitedPerIp() throws Exception {
+        for (String path : new String[] {"/api/v1/platform/auth/refresh", "/api/v1/platform/auth/logout"}) {
+            for (int i = 0; i < 60; i++) {
+                assertThat(post(path, "", "203.0.113.40").getStatus()).isEqualTo(200);
+            }
+            assertThat(post(path, "", "203.0.113.40").getStatus()).isEqualTo(429);
+        }
+        assertThat(capacities).containsKeys("platform-refresh-ip", "platform-logout-ip");
+    }
+
+    @Test
     void acceptInvite_isLimited() throws Exception {
         for (int i = 0; i < 10; i++) {
             assertThat(post("/api/v1/auth/accept-invite", "{\"token\":\"t" + i + "\"}", "203.0.113.30").getStatus())

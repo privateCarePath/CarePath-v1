@@ -58,22 +58,108 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe('platform sign-in', () => {
-  it('a reload without a platform token opens the sign-in', async () => {
+const REFRESH = '/api/v1/platform/auth/refresh';
+const LOGOUT = '/api/v1/platform/auth/logout';
+
+describe('platform session across a reload', () => {
+  it('platform: a reload with a live cookie opens the clinics list, not the sign-in', async () => {
+    const fetchMock = backend({
+      [REFRESH]: () => json(200, { token: 'p-token-2', expires_in: 900, email: 'ops@carepath.test' }),
+      [LIST]: () => json(200, CLINICS),
+    });
+    const view = renderAt('/platform', { locale: 'en' });
+
+    expect(await screen.findByRole('heading', { name: 'Clinic applications' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Platform sign-in' })).not.toBeInTheDocument();
+    expect(view.path()).toBe('/platform');
+    expect(screen.getByText('ops@carepath.test')).toBeInTheDocument();
+    expect(requestsTo(fetchMock, REFRESH)).toHaveLength(1);
+  });
+
+  it('platform: a reload with no cookie opens the sign-in', async () => {
+    backend({ [REFRESH]: () => json(401, { code: 'INVALID_REFRESH_TOKEN' }) });
     const view = renderAt('/platform', { locale: 'en' });
 
     expect(await screen.findByRole('heading', { name: 'Platform sign-in' })).toBeInTheDocument();
     expect(view.path()).toBe('/platform/login');
   });
 
+  it('platform: a 401 mid-session refreshes once and retries the call', async () => {
+    await signedIn();
+    let listCalls = 0;
+    const fetchMock = backend({
+      [LIST]: () => (++listCalls === 1 ? json(401, { code: 'UNAUTHORIZED' }) : json(200, CLINICS)),
+      [REFRESH]: () => json(200, { token: 'p-token-2', expires_in: 900, email: 'ops@carepath.test' }),
+    });
+    renderAt('/platform', { locale: 'en' });
+
+    expect(await screen.findByText('Nile Family Clinic')).toBeInTheDocument();
+    expect(requestsTo(fetchMock, REFRESH)).toHaveLength(1);
+    expect(requestsTo(fetchMock, LIST)).toHaveLength(2);
+  });
+
+  it('platform: a 401 that refresh cannot fix signs out', async () => {
+    await signedIn();
+    backend({
+      [LIST]: () => json(401, { code: 'UNAUTHORIZED' }),
+      [REFRESH]: () => json(401, { code: 'INVALID_REFRESH_TOKEN' }),
+    });
+    const view = renderAt('/platform', { locale: 'en' });
+
+    expect(await screen.findByRole('heading', { name: 'Platform sign-in' })).toBeInTheDocument();
+    expect(view.path()).toBe('/platform/login');
+  });
+
+  it('platform: concurrent restores share one refresh', async () => {
+    const fetchMock = backend({
+      [REFRESH]: () => json(200, { token: 'p-token-2', expires_in: 900, email: 'ops@carepath.test' }),
+    });
+    const [a, b] = await Promise.all([platformApi.refresh(), platformApi.refresh()]);
+
+    expect(a).toEqual({ email: 'ops@carepath.test' });
+    expect(b).toEqual({ email: 'ops@carepath.test' });
+    expect(requestsTo(fetchMock, REFRESH)).toHaveLength(1);
+  });
+
+  it('platform: sign out calls logout and opens the sign-in', async () => {
+    await signedIn();
+    const fetchMock = backend({
+      [LIST]: () => json(200, CLINICS),
+      [LOGOUT]: () => json(200, { status: 'ok' }),
+    });
+    const view = renderAt('/platform', { locale: 'en' });
+    await screen.findByText('Nile Family Clinic');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(await screen.findByRole('heading', { name: 'Platform sign-in' })).toBeInTheDocument();
+    expect(view.path()).toBe('/platform/login');
+    expect(requestsTo(fetchMock, LOGOUT)).toHaveLength(1);
+    expect(platformApi.hasSession()).toBe(false);
+  });
+
+  it.each([
+    ['en', "For your security, you're signed out after 30 minutes without activity, or 8 hours after signing in."],
+    ['ar', 'لحمايتك، هنطلّعك من الحساب بعد ٣٠ دقيقة من غير استخدام، أو بعد ٨ ساعات من الدخول.'],
+  ] as const)('platform: the sign-in note states the session limits (%s)', async (locale, note) => {
+    backend({ [REFRESH]: () => json(401, { code: 'INVALID_REFRESH_TOKEN' }) });
+    renderAt('/platform/login', { locale });
+
+    expect(await screen.findByText(note)).toBeInTheDocument();
+  });
+});
+
+describe('platform sign-in', () => {
+
   it('signs in and lists pending clinics with counts per tab', async () => {
     const fetchMock = backend({
       '/api/v1/platform/auth/login': () => json(200, { token: 'p-token', expires_in: 900 }),
+      [REFRESH]: () => json(401, { code: 'INVALID_REFRESH_TOKEN' }),
       [LIST]: () => json(200, CLINICS),
     });
     const view = renderAt('/platform/login', { locale: 'en' });
 
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ops@carepath.test' } });
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'ops@carepath.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret-pw' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
@@ -94,10 +180,13 @@ describe('platform sign-in', () => {
   });
 
   it('says so when the password is wrong', async () => {
-    backend({ '/api/v1/platform/auth/login': () => json(401, { code: 'INVALID_CREDENTIALS' }) });
+    backend({
+      '/api/v1/platform/auth/login': () => json(401, { code: 'INVALID_CREDENTIALS' }),
+      [REFRESH]: () => json(401, { code: 'INVALID_REFRESH_TOKEN' }),
+    });
     renderAt('/platform/login', { locale: 'en' });
 
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ops@carepath.test' } });
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'ops@carepath.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'nope' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 

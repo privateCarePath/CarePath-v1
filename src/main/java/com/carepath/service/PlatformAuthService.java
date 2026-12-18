@@ -1,5 +1,6 @@
 package com.carepath.service;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import com.carepath.domain.PlatformAdmin;
@@ -18,8 +19,9 @@ import org.springframework.stereotype.Service;
  * submitted email, so an unknown address locks like a real one), dummy BCrypt for
  * an unknown account, password before {@code active}, one uniform 401, and an
  * audit row for every outcome with a reason. The audit row is written in its own
- * transaction ({@code REQUIRES_NEW}), so a refused sign-in still leaves it. No
- * refresh token: the operator signs in again after 15 minutes (legacy).
+ * transaction ({@code REQUIRES_NEW}), so a refused sign-in still leaves it. A
+ * successful sign-in also starts a refresh-token session ({@link PlatformSessionService}),
+ * so a reload does not sign the operator out (disadvantage #6).
  */
 @Service
 public class PlatformAuthService {
@@ -29,25 +31,28 @@ public class PlatformAuthService {
     private final LoginAttemptService loginAttempts;
     private final PlatformAdminAuditWriter audit;
     private final JwtService jwtService;
+    private final PlatformSessionService sessions;
     private final String dummyHash;
 
     public PlatformAuthService(PlatformAdminRepository admins, PasswordEncoder passwordEncoder,
-                               LoginAttemptService loginAttempts, PlatformAdminAuditWriter audit, JwtService jwtService) {
+                               LoginAttemptService loginAttempts, PlatformAdminAuditWriter audit, JwtService jwtService,
+                               PlatformSessionService sessions) {
         this.admins = admins;
         this.passwordEncoder = passwordEncoder;
         this.loginAttempts = loginAttempts;
         this.audit = audit;
         this.jwtService = jwtService;
+        this.sessions = sessions;
         this.dummyHash = passwordEncoder.encode("no-such-operator-" + UUID.randomUUID());
     }
 
-    public PlatformAdminAuthResponse login(String rawEmail, String password) {
+    public IssuedPlatformSession<PlatformAdminAuthResponse> login(String rawEmail, String password) {
         String email = PersonIdentityService.normalizeEmail(rawEmail);
         String lockoutKey = loginAttempts.platformKey(email);
         try {
             loginAttempts.assertNotLocked(lockoutKey);
         } catch (AccountLockedException locked) {
-            audit.recordLogin(PlatformAdminAuditAction.LOGIN_FAILED, null, "locked out");
+            audit.recordSession(PlatformAdminAuditAction.LOGIN_FAILED, null, "locked out");
             throw locked;
         }
         PlatformAdmin admin = admins.findByEmail(email).orElse(null);
@@ -60,13 +65,16 @@ public class PlatformAuthService {
             refuse(lockoutKey, admin.getId(), passwordMatches ? "inactive account" : "wrong password");
         }
         loginAttempts.recordSuccess(lockoutKey);
-        audit.recordLogin(PlatformAdminAuditAction.LOGIN_SUCCEEDED, admin.getId(), null);
-        return new PlatformAdminAuthResponse(jwtService.issuePlatformAdmin(admin.getId()), jwtService.ttl().toSeconds());
+        audit.recordSession(PlatformAdminAuditAction.LOGIN_SUCCEEDED, admin.getId(), null);
+        PlatformAdminAuthResponse body = new PlatformAdminAuthResponse(jwtService.issuePlatformAdmin(admin.getId()),
+                jwtService.ttl().toSeconds());
+        PlatformSessionService.IssuedToken refresh = sessions.issue(admin.getId(), OffsetDateTime.now());
+        return new IssuedPlatformSession<>(body, refresh.raw(), refresh.expiresAt());
     }
 
     private void refuse(String lockoutKey, Long platformAdminId, String reason) {
         loginAttempts.recordFailure(lockoutKey);
-        audit.recordLogin(PlatformAdminAuditAction.LOGIN_FAILED, platformAdminId, reason);
+        audit.recordSession(PlatformAdminAuditAction.LOGIN_FAILED, platformAdminId, reason);
         throw new DomainException(DomainError.INVALID_CREDENTIALS);
     }
 }

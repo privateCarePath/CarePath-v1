@@ -98,7 +98,7 @@
 | ~~[ ]~~ | POST | ~~`/api/v1/portal/auth/reset-password`~~ | نفسه | public (token، +rate limit IP) | token hash، single-use | `onboarding/PasswordReset.tsx`  **moved to A7 (D16)** |
 | ~~[ ]~~ | POST | ~~`/api/v1/portal/auth/refresh`~~ | نفسه | public (cookie) | من الـ row | `api/http.ts`  **moved to A7 (D16)** |
 | ~~[ ]~~ | POST | ~~`/api/v1/portal/auth/logout`~~ | نفسه | public (cookie) | | `state/portalSession.tsx`  **moved to A7 (D16)** |
-| [x] | POST | `/api/v1/platform/auth/login` | نفسه | public (+Turnstile، +rate limit) | realm منفصل، مفيش refresh token | `platform/PlatformLogin.tsx` |
+| [x] | POST | `/api/v1/platform/auth/login` | نفسه | public (+Turnstile، +rate limit) | realm منفصل؛ ~~مفيش refresh token~~ ✔ #6: refresh cookie بيدوّر (30 دقيقة من غير نشاط، 8 ساعات حد أقصى)، `POST /api/v1/platform/auth/refresh` و`/logout` — `PlatformRefreshCookieIT`، `RateLimitFilterTest` | `platform/PlatformLogin.tsx`، `state/platformSession.tsx` |
 
 مفيش staff forgot/reset endpoint في الـ backend، بس `PasswordReset.tsx` بينادي `/api/v1/auth/forgot-password` لما `from="staff"` (هيرجع 404). الـ endpoint `POST /api/v1/auth/register-facility` **برّه الـ scope** (public admin self-signup).
 

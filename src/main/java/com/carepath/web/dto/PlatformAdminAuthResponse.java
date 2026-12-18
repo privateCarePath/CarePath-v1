@@ -1,6 +1,6 @@
 package com.carepath.web.dto;
 
-/** The platform access token and its lifetime in seconds. No refresh token in this realm (legacy). */
+/** The platform access token and its lifetime in seconds. The refresh token travels only in its cookie. */
 public record PlatformAdminAuthResponse(String token, long expiresIn) {
 
     @Override

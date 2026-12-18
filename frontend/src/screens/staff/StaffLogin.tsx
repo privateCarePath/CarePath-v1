@@ -6,7 +6,7 @@ import { useTurnstile } from '../../components/Turnstile';
 import { T, useI18n } from '../../i18n/I18n';
 import { formatCountdown } from '../../lib/normalize';
 import { useCountdown } from '../../lib/useCountdown';
-import { useStaffSession } from '../../state/staffSession';
+import { recallLastClinic, useStaffSession } from '../../state/staffSession';
 
 /*
  * Staff sign-in against the A2 backend (roadmap A9; legacy auth/Login.tsx and
@@ -32,7 +32,9 @@ export function StaffLogin() {
   const [results, setResults] = useState<FacilitySearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
-  const [facility, setFacility] = useState<FacilitySearchResult | null>(null);
+  // Opens with the last clinic used on this device, if any (disadvantage #6).
+  const [facility, setFacility] = useState<FacilitySearchResult | null>(recallLastClinic);
+  const [focusSearch, setFocusSearch] = useState(false);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -115,6 +117,7 @@ export function StaffLogin() {
 
   function changeFacility() {
     setFacility(null);
+    setFocusSearch(true);
     setQuery('');
     setFailure(null);
   }
@@ -190,6 +193,8 @@ export function StaffLogin() {
                 placeholder: t('staff.login.facilityPlaceholder'),
                 autoComplete: 'off',
                 dir: 'auto',
+                // Only after "Change", so a fresh page does not jump the focus.
+                autoFocus: focusSearch,
               }}
             />
             {!searching && results.length > 0 && (

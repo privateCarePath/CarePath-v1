@@ -281,7 +281,9 @@ class DenyByDefaultSecurityTest {
             "/api/v1/auth/logout",
             "/api/v1/auth/accept-invite",
             "/api/v1/facilities/search",
-            "/api/v1/platform/auth/login"})
+            "/api/v1/platform/auth/login",
+            "/api/v1/platform/auth/refresh",
+            "/api/v1/platform/auth/logout"})
     @DisplayName("the A2 public routes are permitted (no controller in this slice: 404, never 401/403)")
     void a2PublicRoutesArePermitted(String path) throws Exception {
         assertThat(statusOf(post(path))).isEqualTo(404);

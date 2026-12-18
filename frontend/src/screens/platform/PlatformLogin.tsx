@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { Skeleton } from '../../components/admin/StateViews';
 import { Alert, AuthFrame, BrandBar, Field, PasswordField, PrimaryButton, Title } from '../../components/auth';
 import { useTurnstile } from '../../components/Turnstile';
 import { useI18n } from '../../i18n/I18n';
@@ -10,14 +11,23 @@ import { usePlatformSession } from '../../state/platformSession';
 export function PlatformLogin() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { signedIn, signIn } = usePlatformSession();
+  const { signedIn, signIn, restoring, restore } = usePlatformSession();
   const turnstile = useTurnstile('platform-login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
+  useEffect(restore, [restore]);
+
   if (signedIn && !busy) return <Navigate to="/platform" replace />;
+  if (restoring) {
+    return (
+      <main className="admin-main">
+        <Skeleton rows={2} />
+      </main>
+    );
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();

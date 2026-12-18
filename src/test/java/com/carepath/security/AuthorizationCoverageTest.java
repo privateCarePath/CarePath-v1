@@ -85,6 +85,10 @@ class AuthorizationCoverageTest {
             "POST /api/v1/auth/accept-invite",
             // A2: platform sign-in.
             "POST /api/v1/platform/auth/login",
+            // #6: platform refresh and sign-out read the operator's refresh cookie; neither
+            // returns data without it.
+            "POST /api/v1/platform/auth/refresh",
+            "POST /api/v1/platform/auth/logout",
             // A2: the login form's facility lookup; id, name, type and address of
             // VERIFIED facilities only.
             "POST /api/v1/facilities/search");
