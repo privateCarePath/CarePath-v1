@@ -81,7 +81,7 @@ public class PlatformSessionService {
         PlatformRefreshToken existing = tokens.findByTokenHash(Tokens.sha256Hex(rawToken))
                 .orElseThrow(InvalidRefreshTokenException::new);
         long adminId = existing.getPlatformAdminId();
-        admins.lockById(adminId);
+        admins.lockRefreshes(adminId);
         OffsetDateTime now = OffsetDateTime.now();
         if (existing.isUsed()) {
             replay(adminId, now);
