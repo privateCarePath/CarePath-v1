@@ -51,6 +51,21 @@ public final class StaffFixtures {
         return new Member(facilityId, person, user, grant, type);
     }
 
+    /** Another grant for the same person and login, in the member's clinic. */
+    public long grant(Member member, StaffType type, String grantStatus) {
+        return jdbc.queryForObject("INSERT INTO staff_role (person_id, clinic_id, app_user_id, staff_type, status, "
+                        + "specialty) VALUES (?, ?, ?, ?, ?, ?) RETURNING id", Long.class,
+                member.personId(), member.facilityId(), member.userId(), type.name(), grantStatus,
+                type == StaffType.DOCTOR ? "General Practice" : null);
+    }
+
+    /** An open (unused, not superseded) invite link for the member's login, valid for a day. */
+    public long openInvite(Member member) {
+        return jdbc.queryForObject("INSERT INTO invite_token (facility_id, user_id, token_hash, expires_at) "
+                        + "VALUES (?, ?, ?, now() + interval '1 day') RETURNING id", Long.class,
+                member.facilityId(), member.userId(), "fixture-" + UUID.randomUUID());
+    }
+
     /** Gives the member's credential this real password (BCrypt). */
     public void password(Member member, String rawPassword, org.springframework.security.crypto.password.PasswordEncoder encoder) {
         jdbc.update("UPDATE app_user SET password_hash = ? WHERE id = ?", encoder.encode(rawPassword), member.userId());

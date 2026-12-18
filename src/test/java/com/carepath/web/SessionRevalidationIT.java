@@ -106,6 +106,26 @@ class SessionRevalidationIT extends IntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    /** Disadvantage #5: an admin who removes themselves loses the session on the next request. */
+    @Test
+    void removedPerson_isRefusedOnTheNextRequest() throws Exception {
+        StaffFixtures staff = new StaffFixtures(jdbc);
+        long clinic = staff.verifiedClinic();
+        Member leaving = staff.active(clinic, StaffType.ADMIN);
+        staff.active(clinic, StaffType.ADMIN);
+        String token = token(leaving, Set.of(StaffType.ADMIN));
+        call(token, leaving.userId()).andExpect(status().isOk()); // cached as valid
+
+        mockMvc.perform(post("/api/v1/clinic/staff/people/{id}/remove", leaving.personId())
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"stepping down\"}"))
+                .andExpect(status().isNoContent());
+
+        call(token, leaving.userId())
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
+    }
+
     private ResultActions call(String token, long userId) throws Exception {
         return mockMvc.perform(get("/api/v1/users/{id}", userId).header("Authorization", "Bearer " + token));
     }
