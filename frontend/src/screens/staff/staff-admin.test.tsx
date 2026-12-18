@@ -196,15 +196,14 @@ describe('clinic admin', () => {
     expect(requestsTo(fetchMock, '/api/v1/clinic/staff/11/cancel')).toHaveLength(1);
   });
 
-  it('remove: needs a reason, revokes the ADMIN grant last', async () => {
-    const order: number[] = [];
+  it('remove: one request removes the person with the reason', async () => {
     const reasons: unknown[] = [];
-    const revoke = (id: number): Handler => (body) => {
-      order.push(id);
-      reasons.push(body?.reason);
-      return new Response(null, { status: 204 });
-    };
-    await adminReady({ '/api/v1/clinic/staff/1/revoke': revoke(1), '/api/v1/clinic/staff/2/revoke': revoke(2) });
+    const { fetchMock } = await adminReady({
+      '/api/v1/clinic/staff/people/2/remove': (body) => {
+        reasons.push(body?.reason);
+        return new Response(null, { status: 204 });
+      },
+    });
 
     fireEvent.click(within(rowOf('Dr. Mona Adel')).getByRole('button', { name: 'Remove' }));
     const d = within(await screen.findByRole('dialog', { name: 'Remove Dr. Mona Adel?' }));
@@ -213,27 +212,15 @@ describe('clinic admin', () => {
     fireEvent.click(d.getByLabelText('Left the clinic'));
     fireEvent.click(confirm);
 
-    await waitFor(() => expect(order).toEqual([2, 1]));
-    expect(reasons).toEqual(['Left the clinic', 'Left the clinic']);
+    await waitFor(() => expect(reasons).toEqual(['Left the clinic']));
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/revoke'))).toBe(false);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('explains LAST_ADMIN and keeps the row', async () => {
-    await adminReady({ '/api/v1/clinic/staff/4/revoke': () => json(409, { code: 'LAST_ADMIN' }) });
-
-    fireEvent.click(within(rowOf('Samir Fawzy')).getByRole('button', { name: 'Remove' }));
-    const d = within(await screen.findByRole('dialog'));
-    fireEvent.click(d.getByLabelText('Role changed'));
-    fireEvent.click(d.getByRole('button', { name: 'Remove' }));
-
-    expect(await d.findByText('The clinic must keep at least one admin.')).toBeInTheDocument();
-    expect(within(screen.getByRole('table')).getByText('Samir Fawzy')).toBeInTheDocument();
-  });
-
-  it('refuses to remove the only admin before revoking any role', async () => {
+  it('remove: explains LAST_ADMIN and keeps the row', async () => {
     const { fetchMock } = await adminReady({
       '/api/v1/clinic/staff': () => json(200, ROSTER.filter((r) => r.user_id !== 9)),
-      '/api/v1/clinic/staff/1/revoke': () => json(409, { code: 'LAST_ADMIN' }),
-      '/api/v1/clinic/staff/2/revoke': () => new Response(null, { status: 204 }),
+      '/api/v1/clinic/staff/people/2/remove': () => json(409, { code: 'LAST_ADMIN' }),
     });
 
     fireEvent.click(within(rowOf('Dr. Mona Adel')).getByRole('button', { name: 'Remove' }));
@@ -242,12 +229,25 @@ describe('clinic admin', () => {
     fireEvent.click(d.getByRole('button', { name: 'Remove' }));
 
     expect(await d.findByText('The clinic must keep at least one admin.')).toBeInTheDocument();
-    expect(requestsTo(fetchMock, '/api/v1/clinic/staff/2/revoke')).toHaveLength(0);
-    expect(requestsTo(fetchMock, '/api/v1/clinic/staff/1/revoke')).toHaveLength(0);
+    expect(requestsTo(fetchMock, '/api/v1/clinic/staff/people/2/remove')).toHaveLength(1);
+    expect(within(screen.getByRole('table')).getByText('Dr. Mona Adel')).toBeInTheDocument();
+  });
+
+  it('remove: a person changed meanwhile says the list changed', async () => {
+    await adminReady({ '/api/v1/clinic/staff/people/3/remove': () => json(409, { code: 'STAFF_ROLE_NOT_ACTIVE' }) });
+
+    fireEvent.click(within(rowOf('Hoda Nabil')).getByRole('button', { name: 'Remove' }));
+    const d = within(await screen.findByRole('dialog'));
+    fireEvent.click(d.getByLabelText('Left the clinic'));
+    fireEvent.click(d.getByRole('button', { name: 'Remove' }));
+
+    expect(await d.findByText('The list changed. This is how it stands now.')).toBeInTheDocument();
   });
 
   it('disables the action while the request is in flight', async () => {
-    const { fetchMock } = await adminReady({ '/api/v1/clinic/staff/3/revoke': () => new Promise<Response>(() => undefined) });
+    const { fetchMock } = await adminReady({
+      '/api/v1/clinic/staff/people/3/remove': () => new Promise<Response>(() => undefined),
+    });
 
     fireEvent.click(within(rowOf('Hoda Nabil')).getByRole('button', { name: 'Remove' }));
     const d = within(await screen.findByRole('dialog'));
@@ -257,7 +257,7 @@ describe('clinic admin', () => {
     fireEvent.click(confirm);
 
     await waitFor(() => expect(confirm).toBeDisabled());
-    expect(requestsTo(fetchMock, '/api/v1/clinic/staff/3/revoke')).toHaveLength(1);
+    expect(requestsTo(fetchMock, '/api/v1/clinic/staff/people/3/remove')).toHaveLength(1);
   });
 
   it("after a reload, shows the person's name from /users/{id}", async () => {

@@ -9,20 +9,16 @@ import type { StaffPerson } from './people';
 const REASONS: MessageKey[] = ['staffAdmin.remove.left', 'staffAdmin.remove.roleChanged', 'staffAdmin.remove.notTheirs'];
 
 /**
- * Removes a person from the clinic: revokes each of their roles with one reason. The ADMIN grant
- * goes last, so an admin removing themselves keeps the rights to finish the job. The server's
- * LAST_ADMIN refusal is explained here and the person stays listed.
+ * Removes a person from the clinic with one reason, in one request: the server takes every role
+ * and their open invite, or nothing. Its LAST_ADMIN refusal is explained here and the person stays
+ * listed; the server is the only judge of whether another admin remains.
  */
 export function RemoveStaffDialog({
   person,
-  otherAdmins,
   onClose,
   onAuthLost,
 }: {
   person: StaffPerson | null;
-  /** How many other people hold ADMIN. With none, removing an admin is refused before any call:
-   *  revoking their other roles first and then hitting LAST_ADMIN would leave them half removed. */
-  otherAdmins: number;
   onClose: (changed: boolean) => void;
   onAuthLost: (err: unknown) => boolean;
 }) {
@@ -31,53 +27,41 @@ export function RemoveStaffDialog({
   const [other, setOther] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<MessageKey | null>(null);
-  const [changed, setChanged] = useState(false);
+  /** Someone else changed this person meanwhile: the list reloads when the dialog closes. */
+  const [stale, setStale] = useState(false);
 
   const reason = preset === 'other' ? other.trim() : preset ? t(preset) : '';
 
   function close() {
     if (busy) return;
-    const didChange = changed;
     setPreset(null);
     setOther('');
     setFailure(null);
-    setChanged(false);
-    onClose(didChange);
+    setStale(false);
+    onClose(stale);
   }
 
   async function remove() {
     if (busy || !person || !reason) return;
-    if (person.roles.includes('ADMIN') && otherAdmins === 0) {
-      setFailure('staffAdmin.remove.lastAdmin');
-      return;
-    }
     setBusy(true);
     setFailure(null);
-    const grants = [...person.grants].sort((a, b) => Number(a.staffType === 'ADMIN') - Number(b.staffType === 'ADMIN'));
-    let done = 0;
     try {
-      for (const grant of grants) {
-        await clinicAdminApi.revoke(grant.staffRoleId, reason);
-        done += 1;
-      }
+      await clinicAdminApi.removePerson(person.grants[0].personId, reason);
       setBusy(false);
       setPreset(null);
       setOther('');
-      setChanged(false);
       onClose(true);
       return;
     } catch (err) {
       if (onAuthLost(err)) return;
       const code = codeOf(err);
-      if (done > 0) setChanged(true);
+      if (code === 'STAFF_ROLE_NOT_ACTIVE' || code === 'STAFF_ROLE_NOT_FOUND') setStale(true);
       setFailure(
         code === 'LAST_ADMIN'
           ? 'staffAdmin.remove.lastAdmin'
-          : done > 0
-            ? 'staffAdmin.remove.partial'
-            : code === 'STAFF_ROLE_NOT_ACTIVE' || code === 'STAFF_ROLE_NOT_FOUND'
-              ? 'staffAdmin.changed'
-              : genericErrorKey(err),
+          : code === 'STAFF_ROLE_NOT_ACTIVE' || code === 'STAFF_ROLE_NOT_FOUND'
+            ? 'staffAdmin.changed'
+            : genericErrorKey(err),
       );
     }
     setBusy(false);
