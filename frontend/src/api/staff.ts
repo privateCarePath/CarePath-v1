@@ -10,6 +10,7 @@
 // so the browser attaches it to /auth/refresh and /auth/logout by itself.
 
 import { readClaims } from '../lib/jwt';
+import { withTabLock } from '../lib/tabLock';
 import { ApiError, request } from './http';
 
 /**
@@ -96,7 +97,9 @@ export const staffAuth = {
     if (refreshing) return refreshing;
     refreshing = (async () => {
       try {
-        const pair = await post<{ access_token?: string; expires_in?: number }>('/auth/refresh');
+        const pair = await withTabLock('carepath-staff-refresh', () =>
+          post<{ access_token?: string; expires_in?: number }>('/auth/refresh'),
+        );
         if (!pair?.access_token) return false;
         return adopt(pair.access_token);
       } catch {

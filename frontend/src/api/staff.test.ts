@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { holdTabLocks } from '../lib/tabLock.test-helper';
 import { TURNSTILE_HEADER } from '../lib/turnstile';
 import { acceptInvite, login, logout, searchFacilities, staffAuth, StaffApiError } from './staff';
 
@@ -174,6 +175,24 @@ describe('restoring a session from the refresh cookie', () => {
 
     expect(await staffAuth.restore()).toBe(false);
     expect(staffAuth.hasSession()).toBe(false);
+  });
+
+  // Review #7 findings F7 and B3: two tabs presenting one cookie at once looks like theft and ends both.
+  it('waits for the refresh lock every tab shares before sending the cookie', async () => {
+    const locks = holdTabLocks();
+    try {
+      fetchMock.mockResolvedValue(respond(200, { access_token: 'access-9', expires_in: 900 }));
+      const pending = staffAuth.restore();
+      await new Promise((r) => setTimeout(r, 0));
+
+      expect(locks.requested).toEqual(['carepath-staff-refresh']);
+      expect(fetchMock).not.toHaveBeenCalled();
+      locks.grant();
+      expect(await pending).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      locks.restore();
+    }
   });
 
   it('sends one refresh for several callers at once', async () => {
