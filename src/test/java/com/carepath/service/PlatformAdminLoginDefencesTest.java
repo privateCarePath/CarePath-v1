@@ -27,6 +27,7 @@ class PlatformAdminLoginDefencesTest {
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final LoginAttemptService attempts = mock(LoginAttemptService.class);
     private final PlatformAdminAuditWriter audit = mock(PlatformAdminAuditWriter.class);
+    private final PlatformSessionService sessions = mock(PlatformSessionService.class);
     private final JwtService jwt = new JwtService("unit-test-secret-that-is-at-least-32-bytes-long!!", Duration.ofMinutes(15));
     private PlatformAuthService service;
 
@@ -34,7 +35,7 @@ class PlatformAdminLoginDefencesTest {
     void setUp() {
         when(encoder.encode(anyString())).thenReturn("$2a$10$dummy");
         when(attempts.platformKey("ops@p.test")).thenReturn("k");
-        service = new PlatformAuthService(admins, encoder, attempts, audit, jwt);
+        service = new PlatformAuthService(admins, encoder, attempts, audit, jwt, sessions);
     }
 
     @Test
@@ -43,7 +44,7 @@ class PlatformAdminLoginDefencesTest {
 
         assertThatThrownBy(() -> service.login("ops@p.test", "pw")).isInstanceOf(AccountLockedException.class);
         verify(encoder, never()).matches(anyString(), anyString());
-        verify(audit).recordLogin(PlatformAdminAuditAction.LOGIN_FAILED, null, "locked out");
+        verify(audit).recordSession(PlatformAdminAuditAction.LOGIN_FAILED, null, "locked out");
     }
 
     @Test
@@ -54,7 +55,7 @@ class PlatformAdminLoginDefencesTest {
 
         assertThatThrownBy(() -> service.login("ops@p.test", "pw")).isInstanceOf(DomainException.class);
         verify(attempts).recordFailure("k");
-        verify(audit).recordLogin(PlatformAdminAuditAction.LOGIN_FAILED, 7L, "wrong password");
+        verify(audit).recordSession(PlatformAdminAuditAction.LOGIN_FAILED, 7L, "wrong password");
     }
 
     @Test
@@ -64,7 +65,7 @@ class PlatformAdminLoginDefencesTest {
         assertThatThrownBy(() -> service.login(" OPS@p.test ", "pw")).isInstanceOf(DomainException.class);
         verify(attempts).recordFailure("k");
         verify(encoder).matches("pw", "$2a$10$dummy");
-        verify(audit).recordLogin(PlatformAdminAuditAction.LOGIN_FAILED, null, "unknown account");
+        verify(audit).recordSession(PlatformAdminAuditAction.LOGIN_FAILED, null, "unknown account");
     }
 
     @Test
@@ -74,7 +75,7 @@ class PlatformAdminLoginDefencesTest {
         when(encoder.matches("pw", "$2a$10$real")).thenReturn(true);
 
         assertThatThrownBy(() -> service.login("ops@p.test", "pw")).isInstanceOf(DomainException.class);
-        verify(audit).recordLogin(PlatformAdminAuditAction.LOGIN_FAILED, 7L, "inactive account");
+        verify(audit).recordSession(PlatformAdminAuditAction.LOGIN_FAILED, 7L, "inactive account");
     }
 
     @Test
@@ -83,10 +84,13 @@ class PlatformAdminLoginDefencesTest {
         when(admins.findByEmail("ops@p.test")).thenReturn(Optional.of(found));
         when(encoder.matches("pw", "$2a$10$real")).thenReturn(true);
 
-        String token = service.login("ops@p.test", "pw").token();
+        when(sessions.issue(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new PlatformSessionService.IssuedToken("raw", java.time.OffsetDateTime.now().plusMinutes(30)));
+
+        String token = service.login("ops@p.test", "pw").body().token();
 
         verify(attempts).recordSuccess("k");
-        verify(audit).recordLogin(PlatformAdminAuditAction.LOGIN_SUCCEEDED, 7L, null);
+        verify(audit).recordSession(PlatformAdminAuditAction.LOGIN_SUCCEEDED, 7L, null);
         assertThat(jwt.parse(token)).isEqualTo(new com.carepath.security.ParsedToken.Platform(
                 new com.carepath.security.PlatformAdminPrincipal(7L)));
     }

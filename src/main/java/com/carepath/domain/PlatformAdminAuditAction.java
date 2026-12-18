@@ -11,5 +11,9 @@ public enum PlatformAdminAuditAction {
     SUSPEND,
     REINVITE,
     LOGIN_SUCCEEDED,
-    LOGIN_FAILED
+    LOGIN_FAILED,
+    /** The operator signed out (disadvantage #6). */
+    LOGOUT,
+    /** A used refresh token came back: every open token of the operator was revoked. */
+    REFRESH_REUSE
 }

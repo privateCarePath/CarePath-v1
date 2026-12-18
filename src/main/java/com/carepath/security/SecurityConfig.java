@@ -443,22 +443,25 @@ public class SecurityConfig {
         http
                 .securityMatcher("/api/v1/platform/**")
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
-                // CSRF disabled because this chain is bearer-only, with no ambient
-                // credential anywhere on it. /api/v1/platform/auth/login returns its token
-                // in the response body and sets no cookie; every other route here
-                // authenticates from the `Authorization: Bearer` header, which a browser
-                // never attaches on its own. A forged cross-site request therefore
-                // arrives unauthenticated and is rejected by the rules below — it
-                // carries no authority to abuse in the first place.
+                // CSRF disabled. Every protected route here authenticates from the
+                // `Authorization: Bearer` header, which a browser never attaches on its
+                // own, so a forged cross-site request arrives unauthenticated.
                 //
-                // Unlike the portal and staff chains, no route here reads a credential
-                // from a cookie, so this chain depends on no SameSite guarantee.
+                // The one ambient credential (disadvantage #6) is the operator's refresh
+                // cookie. It is Path=/api/v1/platform/auth, so it reaches only
+                // /refresh and /logout, and it is SameSite=Strict, which is load-bearing
+                // exactly as on the staff chain: a cross-site POST does not carry it. Even
+                // if one did, /refresh returns its token in the body, which strict CORS
+                // keeps a foreign origin from reading, and /logout only ends the session.
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
                         // A2 (§1.1): platform sign-in, the realm's one public route.
                         .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/login").permitAll()
+                        // #6: refresh and sign-out read the operator's refresh cookie.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/platform/auth/logout").permitAll()
                         // Every other platform-admin endpoint requires the role. A staff
                         // or patient token is authenticated but lacks ROLE_PLATFORM_ADMIN,
                         // so it is rejected.

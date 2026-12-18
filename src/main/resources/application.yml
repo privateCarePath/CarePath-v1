@@ -104,6 +104,11 @@ carepath:
       refresh-ttl: ${JWT_REFRESH_TTL:P30D}
     # How long an invite link stays valid (D14).
     invite-ttl: ${INVITE_TTL:PT72H}
+    platform:
+      # The operator's refresh cookie: at most this long without use...
+      refresh-idle: ${PLATFORM_REFRESH_IDLE:PT30M}
+      # ...and never past this long after sign-in (disadvantage #6).
+      session-max: ${PLATFORM_SESSION_MAX:PT8H}
     national-id-pepper: ${NATIONAL_ID_PEPPER:}
     rate-limit:
       # Keys the rate-limit buckets (HMAC). Secret: no working default.

@@ -9,7 +9,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.net.URI;
 
+import com.carepath.service.IssuedPlatformSession;
 import com.carepath.service.PlatformAuthService;
+import com.carepath.service.PlatformSessionService;
+import com.carepath.web.dto.PlatformAdminAuthResponse;
 import com.carepath.web.HealthController;
 import com.carepath.web.PlatformAuthController;
 import org.junit.jupiter.api.Test;
@@ -29,8 +32,8 @@ import org.springframework.test.web.servlet.MockMvc;
  * affected. {@code URI}s are passed so MockMvc sends each path as written.
  */
 @WebMvcTest(controllers = {HealthController.class, PlatformAuthController.class})
-@Import(SecurityConfig.class)
-@MockitoBean(types = {SessionRevalidator.class, RateLimitPolicy.class})
+@Import({SecurityConfig.class, PlatformRefreshCookie.class})
+@MockitoBean(types = {SessionRevalidator.class, RateLimitPolicy.class, PlatformSessionService.class})
 class EncodedPathFirewallTest {
 
     private static final String PLATFORM_LOGIN = "{\"email\":\"ops@b.test\",\"password\":\"pw\"}";
@@ -57,6 +60,8 @@ class EncodedPathFirewallTest {
 
     @Test
     void thePlainPath_andAnEncodedQueryString_stillPass() throws Exception {
+        org.mockito.Mockito.when(platformAuthService.login("ops@b.test", "pw")).thenReturn(new IssuedPlatformSession<>(
+                new PlatformAdminAuthResponse("t", 900), "raw", java.time.OffsetDateTime.now().plusMinutes(30)));
         mockMvc.perform(get(URI.create("/api/v1/health?probe=%41"))).andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/platform/auth/login")

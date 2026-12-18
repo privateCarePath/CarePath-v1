@@ -29,6 +29,8 @@ public class CarePathSecurityProperties {
 
     private final Lockout lockout = new Lockout();
 
+    private final Platform platform = new Platform();
+
     /** How long an invite link stays valid ({@code INVITE_TTL}, D14: 72 hours). */
     private Duration inviteTtl = Duration.ofHours(72);
 
@@ -75,6 +77,37 @@ public class CarePathSecurityProperties {
 
         public void setMaxLockout(Duration maxLockout) {
             this.maxLockout = maxLockout;
+        }
+    }
+
+    public Platform getPlatform() {
+        return platform;
+    }
+
+    /**
+     * The platform operator's session (disadvantage #6): a refresh token lives at most
+     * {@code refreshIdle} past its issue and never past {@code sessionMax} from sign-in.
+     */
+    public static class Platform {
+
+        private Duration refreshIdle = Duration.ofMinutes(30);
+
+        private Duration sessionMax = Duration.ofHours(8);
+
+        public Duration getRefreshIdle() {
+            return refreshIdle;
+        }
+
+        public void setRefreshIdle(Duration refreshIdle) {
+            this.refreshIdle = refreshIdle;
+        }
+
+        public Duration getSessionMax() {
+            return sessionMax;
+        }
+
+        public void setSessionMax(Duration sessionMax) {
+            this.sessionMax = sessionMax;
         }
     }
 

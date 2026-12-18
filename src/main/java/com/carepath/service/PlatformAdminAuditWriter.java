@@ -17,10 +17,15 @@ import org.springframework.transaction.annotation.Transactional;
  * row, and vice versa. Here the row joins the caller's transaction
  * ({@code MANDATORY}): the decision and its audit row land together or not at all,
  * which is what "exactly one audit row per decision" needs. A2's login audit,
- * which must survive a refused login, uses {@code REQUIRES_NEW} ({@link #recordLogin}).
+ * which must survive a refused login, uses {@code REQUIRES_NEW} ({@link #recordSession}); so do
+ * sign-out and a detected refresh replay, which name no facility either.
  */
 @Component
 public class PlatformAdminAuditWriter {
+
+    private static final java.util.Set<PlatformAdminAuditAction> SESSION_ACTIONS = java.util.EnumSet.of(
+            PlatformAdminAuditAction.LOGIN_SUCCEEDED, PlatformAdminAuditAction.LOGIN_FAILED,
+            PlatformAdminAuditAction.LOGOUT, PlatformAdminAuditAction.REFRESH_REUSE);
 
     private final PlatformAdminAuditLogRepository auditLogs;
 
@@ -30,17 +35,20 @@ public class PlatformAdminAuditWriter {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordDecision(PlatformAdminAuditAction action, long platformAdminId, long facilityId, String reason) {
-        if (action == PlatformAdminAuditAction.LOGIN_SUCCEEDED || action == PlatformAdminAuditAction.LOGIN_FAILED) {
+        if (SESSION_ACTIONS.contains(action)) {
             throw new IllegalArgumentException("Not a facility decision: " + action);
         }
         auditLogs.save(new PlatformAdminAuditLog(platformAdminId, facilityId, action, reason));
     }
 
-    /** A sign-in outcome (STF-R12). Its own transaction, so a refused sign-in still leaves the row. */
+    /**
+     * A session event: a sign-in outcome (STF-R12), a sign-out or a refresh replay. Its own
+     * transaction, so a refused sign-in or refresh still leaves the row.
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recordLogin(PlatformAdminAuditAction action, Long platformAdminId, String reason) {
-        if (action != PlatformAdminAuditAction.LOGIN_SUCCEEDED && action != PlatformAdminAuditAction.LOGIN_FAILED) {
-            throw new IllegalArgumentException("Not a sign-in action: " + action);
+    public void recordSession(PlatformAdminAuditAction action, Long platformAdminId, String reason) {
+        if (!SESSION_ACTIONS.contains(action)) {
+            throw new IllegalArgumentException("Not a session action: " + action);
         }
         auditLogs.save(new PlatformAdminAuditLog(platformAdminId, null, action, reason));
     }
