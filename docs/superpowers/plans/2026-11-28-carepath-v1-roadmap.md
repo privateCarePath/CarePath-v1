@@ -26,6 +26,7 @@
 | D15 | **Password reset is deferred** (2026-11-30). No email provider yet; a staff member who forgets a password is re-invited. | Closes Unknown #9. AUTH-R16…R18 wait for an email provider. |
 | D16 | **Portal auth moves to A7** (2026-11-30). A2 ships the staff and platform realms; portal register, login and refresh ship with `patient_account`. | A2 scope. |
 | D17 | **National IDs are kept only as the HMAC fingerprint** (2026-12-08). `person.national_id_enc`, `national_id_masked` and `birth_governorate` are dropped (V4); `NATIONAL_ID_ENCRYPTION_KEY` is gone. A physical card is verified in person at the clinic desk first, by photo later; each check is a row in `identity_verification` (V5). Spec: [`2026-12-08-national-id-verification-design.md`](../specs/2026-12-08-national-id-verification-design.md). | ID-R5 and ID-R18 aren't ported; masked display becomes a "verified" badge. |
+| D18 | **Visits ship without the idempotency layer** (2026-12-19). The screen prevents double submit (Save is disabled while saving). Amending a voided visit is refused (`VISIT_VOIDED`). Voiding a visit keeps its corrections visible (VIS-R8); the void response lists their ids (`live_correction_ids`) so the admin can void them too (owner's choice, 2026-12-19). Spec: [`2026-12-19-visits-design.md`](../specs/2026-12-19-visits-design.md). | Closes Unknown #17. VIS-R12 (review email) and the idempotency filter aren't ported. |
 
 ## Track A — Port (closed Beta)
 
@@ -38,7 +39,7 @@ Each phase is its own plan file. A phase is done when every `[ ]` row for its ar
 | A2 Auth | §1, staff and platform realms (D16). Wire the JWT, session-revalidation, `RateLimitFilter` and Turnstile filters, plus the conditional `TURNSTILE_SECRET_KEY`. **Plan: `2026-11-30-phase-a2-auth.md`** | A1 | none (Unknowns #8, #9 closed by D14, D15) |
 | A3 Audit / access_log | §6 | A1 | Unknown #19: audit commit ordering. Write the test first. |
 | A4 Identity | §4 (minus the `person` table and national-ID crypto, which moved to A1 by D9) + SEC-R11 PHI log masking | A2, A3 | Unknown #16: `EMERGENCY_UNIDENTIFIED`. Unknown #2: clinical facts (allergies). |
-| A5 Visits | §7 | A4 | Unknown #17: whether the idempotency layer ships. |
+| A5 Visits | §7. **Plan: `2026-12-19-visits.md`** (done 2026-12-19) | A4 | none (Unknown #17 closed by D18) |
 | A6 Review / dispute | §8 | A5 | Unknown #11: dispute/void UI. Fix the superseded-visit rule (STOP ب). |
 | A7 Portal | §9 | A6 | Unknown #12: whether visits from suspended facilities stay visible. |
 | A8 Patient PDF | §10 | A7 | Unknown #10: PDFBox with an Arabic font (new dependency). |

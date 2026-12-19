@@ -63,7 +63,17 @@ public enum DomainError {
     INVALID_PATIENT_SEARCH(HttpStatus.BAD_REQUEST,
             "Search by national ID, file number, or a name with a mobile number, birth date or sex"),
     PATIENT_LOOKUP_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many ID lookups; please wait and try again"),
-    INVALID_PAGINATION(HttpStatus.BAD_REQUEST, "This page request is not valid");
+    INVALID_PAGINATION(HttpStatus.BAD_REQUEST, "This page request is not valid"),
+    VISIT_NOT_FOUND(HttpStatus.NOT_FOUND, "No such visit"),
+    /** VIS-R5: about the doctor's own person, for a visit and a correction alike. */
+    SELF_VISIT(HttpStatus.CONFLICT, "A doctor cannot record or correct a visit about themselves"),
+    VISIT_EMPTY(HttpStatus.BAD_REQUEST, "A visit needs a diagnosis or notes"),
+    /** More than five minutes ahead of the server's clock. */
+    VISIT_IN_FUTURE(HttpStatus.BAD_REQUEST, "A visit cannot be dated in the future"),
+    /** The token says DOCTOR but the grant is no longer ACTIVE at this clinic. */
+    DOCTOR_GRANT_REQUIRED(HttpStatus.FORBIDDEN, "Only an active doctor at this clinic can do this"),
+    VISIT_ALREADY_VOIDED(HttpStatus.CONFLICT, "This visit is already voided"),
+    VISIT_VOIDED(HttpStatus.CONFLICT, "A voided visit cannot be corrected");
 
     private final HttpStatus status;
     private final String message;

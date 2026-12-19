@@ -3,19 +3,20 @@ import { Link, useParams } from 'react-router-dom';
 import { patientsApi, type Patient } from '../../api/patients';
 import { IconArrowBack } from '../../components/admin/Icons';
 import { PageHead } from '../../components/admin/PageHead';
-import { Empty, ErrorRetry, Skeleton } from '../../components/admin/StateViews';
+import { ErrorRetry, Skeleton } from '../../components/admin/StateViews';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf } from '../../lib/apiErrors';
 import { EditDetailsDialog } from './EditDetailsDialog';
 import { sexKey, useAuthLost } from './shared';
+import { VisitsPanel } from './VisitsPanel';
 
 type Load = { state: 'loading' } | { state: 'notFound' } | { state: 'failed' } | { state: 'ready'; patient: Patient };
 
 /**
  * One patient's file at this clinic: who they are, the two notes the design asks for (only this
- * clinic's records show; opening the file is logged under your name), Details with Edit, and an
- * empty Visits area. A national-ID patient shows the tag, never the number.
+ * clinic's records show; opening the file is logged under your name), Details with Edit, and the
+ * Visits area. A national-ID patient shows the tag, never the number.
  */
 export function PatientFile() {
   const { t } = useI18n();
@@ -153,12 +154,7 @@ export function PatientFile() {
           </dl>
         </section>
 
-        <section className="panel" aria-labelledby="patient-visits-title">
-          <h2 id="patient-visits-title" className="panel-title">
-            {t('patients.file.visits')}
-          </h2>
-          <Empty title={t('patients.file.visitsEmpty')} body={t('patients.file.visitsBody')} />
-        </section>
+        <VisitsPanel patientId={p.id} />
       </div>
 
       {editing && (

@@ -1,0 +1,43 @@
+package com.carepath.visit;
+
+import java.util.List;
+import java.util.Map;
+
+import com.carepath.domain.AppUser;
+import com.carepath.domain.Department;
+import com.carepath.web.dto.Amendment;
+import com.carepath.web.dto.VisitResponse;
+
+/** Turns visit rows into API views, with the doctor and department names joined in. */
+final class VisitViews {
+
+    private VisitViews() {
+    }
+
+    /** The doctors and departments the rows name, by id. */
+    record Names(Map<Long, AppUser> doctors, Map<Long, Department> departments) {
+
+        String doctor(Long id) {
+            AppUser user = doctors.get(id);
+            return user == null ? null : user.getFullName();
+        }
+
+        String department(Long id) {
+            Department department = id == null ? null : departments.get(id);
+            return department == null ? null : department.getName();
+        }
+    }
+
+    static VisitResponse response(Visit v, List<Amendment> amendments, Names names) {
+        return new VisitResponse(v.getId(), v.getPatientId(), v.getDoctorId(), names.doctor(v.getDoctorId()),
+                v.getDoctorSpecialtySnapshot(), v.getDepartmentId(), names.department(v.getDepartmentId()),
+                v.getVisitDatetime(), v.getDiagnosis(), v.getNotes(), v.getAmendsVisitId(), v.getAmendmentReason(),
+                v.isPatientVisible(), v.getCreatedAt(), amendments);
+    }
+
+    static Amendment amendment(Visit v, Names names) {
+        return new Amendment(v.getId(), v.getDoctorId(), names.doctor(v.getDoctorId()), v.getDoctorSpecialtySnapshot(),
+                v.getDepartmentId(), names.department(v.getDepartmentId()), v.getVisitDatetime(), v.getDiagnosis(),
+                v.getNotes(), v.getAmendmentReason(), v.getCreatedAt());
+    }
+}

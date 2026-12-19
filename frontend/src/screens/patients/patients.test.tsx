@@ -73,6 +73,7 @@ function openAt(path: string, handlers: Record<string, Handler> = {}) {
     '/api/v1/auth/refresh': () => json(200, { access_token: jwt(['DOCTOR']), expires_in: 900 }),
     '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
     '/api/v1/users/7': () => json(200, USER),
+    '/api/v1/patients/41/visits': () => json(200, []),
     ...handlers,
   });
   const view = renderAt(path, { live: true, locale: 'en' });

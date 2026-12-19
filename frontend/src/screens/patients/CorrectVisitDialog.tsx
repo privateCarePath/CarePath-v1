@@ -1,0 +1,103 @@
+import { useId, useState, type FormEvent } from 'react';
+import { visitsApi, type Visit } from '../../api/visits';
+import { Dialog } from '../../components/admin/Dialog';
+import { useI18n } from '../../i18n/I18n';
+import type { MessageKey } from '../../i18n/messages';
+import { useAuthLost } from './shared';
+import { DIAGNOSIS_MAX, NOTES_MAX, REASON_MAX, visitErrorKey } from './visitShared';
+
+/**
+ * Corrects a visit: a new entry under the original, which stays as it was. Starts from the latest
+ * wording (the last correction, else the visit) and needs a reason before it can be saved.
+ */
+export function CorrectVisitDialog({ visit, onClose, onSaved }: { visit: Visit; onClose: () => void; onSaved: () => void }) {
+  const { t } = useI18n();
+  const onAuthLost = useAuthLost();
+  const base = useId();
+  const latest = visit.amendments.at(-1) ?? visit;
+  const [diagnosis, setDiagnosis] = useState(latest.diagnosis ?? '');
+  const [notes, setNotes] = useState(latest.notes ?? '');
+  const [reason, setReason] = useState('');
+  const [failure, setFailure] = useState<MessageKey | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const ready = reason.trim() !== '' && (diagnosis.trim() !== '' || notes.trim() !== '');
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy || !ready) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await visitsApi.amend(visit.id, {
+        diagnosis: diagnosis.trim() || undefined,
+        notes: notes.trim() || undefined,
+        amendmentReason: reason.trim(),
+      });
+      onSaved();
+    } catch (err) {
+      if (onAuthLost(err)) return;
+      setFailure(visitErrorKey(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open onClose={() => !busy && onClose()} busy={busy} title={t('patients.visits.correct')}>
+      <form onSubmit={submit} noValidate className="form-grid" aria-busy={busy || undefined}>
+        {failure && (
+          <p className="form-error span-2" role="alert">
+            {t(failure)}
+          </p>
+        )}
+        <div className="field span-2">
+          <label className="field-label" htmlFor={`${base}-diagnosis`}>
+            {t('patients.visits.diagnosis')}
+          </label>
+          <textarea
+            id={`${base}-diagnosis`}
+            className="input"
+            rows={2}
+            maxLength={DIAGNOSIS_MAX}
+            value={diagnosis}
+            onChange={(e) => setDiagnosis(e.target.value)}
+          />
+        </div>
+        <div className="field span-2">
+          <label className="field-label" htmlFor={`${base}-notes`}>
+            {t('patients.visits.notes')}
+          </label>
+          <textarea
+            id={`${base}-notes`}
+            className="input"
+            rows={5}
+            maxLength={NOTES_MAX}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </div>
+        <div className="field span-2">
+          <label className="field-label" htmlFor={`${base}-reason`}>
+            {t('patients.visits.reason')}
+          </label>
+          <textarea
+            id={`${base}-reason`}
+            className="input"
+            rows={2}
+            maxLength={REASON_MAX}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
+        <div className="dialog-actions span-2">
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>
+            {t('patients.visits.cancel')}
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !ready} aria-busy={busy || undefined}>
+            {busy ? t('patients.edit.saving') : t('patients.visits.save')}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
