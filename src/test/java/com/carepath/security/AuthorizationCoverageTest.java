@@ -218,7 +218,7 @@ class AuthorizationCoverageTest {
                 .contains("POST /api/v1/users/invite", "POST /api/v1/users/{id}/invite",
                         "POST /api/v1/clinic/staff/{roleId}/cancel")
                 // A5: visits.
-                .contains("POST /api/v1/patients/{patientId}/visits")
+                .contains("POST /api/v1/patients/{patientId}/visits", "GET /api/v1/patients/{patientId}/visits")
                 .doesNotContain("POST /api/v1/clinic/staff/{roleId}/approve",
                         "POST /api/v1/clinic/staff/{roleId}/reject");
     }

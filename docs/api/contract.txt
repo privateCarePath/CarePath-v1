@@ -59,6 +59,9 @@ GET /api/v1/patients/{id}/access-log
   query cursor string
   query size integer
   response AccessLogPage
+GET /api/v1/patients/{patientId}/visits
+  path patientId integer
+  response list<VisitResponse>
 POST /api/v1/patients/{patientId}/visits
   path patientId integer
   request RecordVisitRequest

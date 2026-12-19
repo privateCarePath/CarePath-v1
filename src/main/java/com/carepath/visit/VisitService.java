@@ -110,6 +110,20 @@ public class VisitService {
         return VisitViews.response(saved, List.of(), names(List.of(saved)));
     }
 
+    /**
+     * A patient's visits, newest first, each with its corrections nested (oldest
+     * first); voided visits left out (VIS-R8, R10). Doctors only: an admin has no
+     * clinical read (SEC-R5). One access-log row per read, even when empty.
+     */
+    @PreAuthorize("hasRole('DOCTOR')")
+    @Transactional
+    @AuditPatientAccess(action = AuditAction.VIEW_VISIT_HISTORY, patient = "#patientId")
+    public List<VisitResponse> history(long patientId) {
+        requirePatient(patientId);
+        List<Visit> rows = visits.findVisitHistory(patientId);
+        return VisitNesting.nest(rows, names(rows));
+    }
+
     // ------------------------------------------------------------------
 
     private Patient requirePatient(long patientId) {

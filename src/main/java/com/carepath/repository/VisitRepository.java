@@ -1,10 +1,21 @@
 package com.carepath.repository;
 
+import java.util.List;
+
 import com.carepath.visit.Visit;
+
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /**
  * Visits of the bound clinic. Tenant-scoped: another clinic's visit is not found
  * (a 404, never a 403). There is no update or delete: the rows are append-only.
  */
 public interface VisitRepository extends TenantScopedRepository<Visit, Long> {
+
+    /** A patient's visits and corrections, newest first, leaving out voided ones (VIS-R10). */
+    @Query("select v from Visit v where v.patientId = :patientId "
+            + "and not exists (select 1 from VoidedVisit w where w.visitId = v.id) "
+            + "order by v.visitDatetime desc, v.id desc")
+    List<Visit> findVisitHistory(@Param("patientId") long patientId);
 }

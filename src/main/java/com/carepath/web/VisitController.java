@@ -1,5 +1,7 @@
 package com.carepath.web;
 
+import java.util.List;
+
 import jakarta.validation.Valid;
 
 import com.carepath.visit.VisitService;
@@ -9,6 +11,7 @@ import com.carepath.web.dto.VisitResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -39,5 +42,12 @@ public class VisitController {
     public ResponseEntity<VisitResponse> record(@PathVariable("patientId") long patientId,
                                                 @Valid @RequestBody RecordVisitRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(visitService.create(patientId, request));
+    }
+
+    /** A patient's visits, newest first, corrections nested, voided ones left out. Audited. */
+    @PreAuthorize("hasRole('DOCTOR')")
+    @GetMapping("/patients/{patientId}/visits")
+    public List<VisitResponse> history(@PathVariable("patientId") long patientId) {
+        return visitService.history(patientId);
     }
 }
