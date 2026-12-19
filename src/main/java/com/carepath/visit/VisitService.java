@@ -30,8 +30,11 @@ import com.carepath.service.DomainException;
 import com.carepath.web.dto.AmendVisitRequest;
 import com.carepath.web.dto.RecordVisitRequest;
 import com.carepath.web.dto.VisitResponse;
+import com.carepath.web.dto.VoidVisitRequest;
+import com.carepath.web.dto.VoidedVisitResponse;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -157,6 +160,35 @@ public class VisitService {
         correction.setAmendmentReason(request.amendmentReason().trim());
         Visit saved = visits.saveAndFlush(correction);
         return VisitViews.response(saved, List.of(), names(List.of(saved)));
+    }
+
+    /**
+     * Voids a visit: one {@code voided_visit} row, the visit row untouched
+     * (VIS-R9). A visit is voided at most once; a second void, including the
+     * loser of two at the same moment, is {@code VISIT_ALREADY_VOIDED}.
+     */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    @AuditPatientAccess(action = AuditAction.VOID_VISIT, patient = "#result.patientId()")
+    public VoidedVisitResponse voidVisit(long visitId, VoidVisitRequest request) {
+        CurrentStaff.clinicId();
+        Visit visit = visits.findById(visitId)
+                .orElseThrow(() -> new DomainException(DomainError.VISIT_NOT_FOUND));
+        if (voids.existsByVisitId(visit.getId())) {
+            throw new DomainException(DomainError.VISIT_ALREADY_VOIDED);
+        }
+        VoidedVisit saved;
+        try {
+            saved = voids.saveAndFlush(
+                    new VoidedVisit(visit.getId(), CurrentStaff.caller().userId(), request.reason().trim()));
+        } catch (DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains("ux_voided_visit_visit")) {
+                throw new DomainException(DomainError.VISIT_ALREADY_VOIDED);
+            }
+            throw e;
+        }
+        return new VoidedVisitResponse(visit.getId(), visit.getPatientId(), saved.getReason(), saved.getVoidedBy(),
+                saved.getCreatedAt());
     }
 
     // ------------------------------------------------------------------

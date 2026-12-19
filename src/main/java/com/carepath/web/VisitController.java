@@ -8,6 +8,8 @@ import com.carepath.visit.VisitService;
 import com.carepath.web.dto.AmendVisitRequest;
 import com.carepath.web.dto.RecordVisitRequest;
 import com.carepath.web.dto.VisitResponse;
+import com.carepath.web.dto.VoidVisitRequest;
+import com.carepath.web.dto.VoidedVisitResponse;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -61,5 +63,12 @@ public class VisitController {
     public ResponseEntity<VisitResponse> amend(@PathVariable("id") long id,
                                                @Valid @RequestBody AmendVisitRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(visitService.amend(id, request));
+    }
+
+    /** Voids a visit: retires it without deleting it. Needs a reason. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/visits/{id}/void")
+    public VoidedVisitResponse voidVisit(@PathVariable("id") long id, @Valid @RequestBody VoidVisitRequest request) {
+        return visitService.voidVisit(id, request);
     }
 }

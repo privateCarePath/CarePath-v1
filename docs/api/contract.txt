@@ -115,6 +115,10 @@ POST /api/v1/visits/{id}/amend
   path id integer
   request AmendVisitRequest
   response VisitResponse
+POST /api/v1/visits/{id}/void
+  path id integer
+  request VoidVisitRequest
+  response VoidedVisitResponse
 
 ## types
 AcceptInviteRequest
@@ -367,6 +371,14 @@ VisitResponse
   patient_visible boolean
   created_at datetime
   amendments list<Amendment>
+VoidVisitRequest
+  reason string required
+VoidedVisitResponse
+  visit_id integer
+  patient_id integer
+  reason string
+  voided_by integer
+  voided_at datetime
 
 ## enums
 FacilityType: CLINIC, HOSPITAL
