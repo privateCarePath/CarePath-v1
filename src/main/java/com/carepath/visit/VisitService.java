@@ -27,6 +27,7 @@ import com.carepath.security.AuthenticatedUser;
 import com.carepath.service.CurrentStaff;
 import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
+import com.carepath.web.dto.AmendVisitRequest;
 import com.carepath.web.dto.RecordVisitRequest;
 import com.carepath.web.dto.VisitResponse;
 
@@ -122,6 +123,40 @@ public class VisitService {
         requirePatient(patientId);
         List<Visit> rows = visits.findVisitHistory(patientId);
         return VisitNesting.nest(rows, names(rows));
+    }
+
+    /**
+     * Corrects a visit by appending a new row that names it (VIS-R7). The new row
+     * keeps the original's patient, date and visibility; the original is never
+     * touched. A voided visit cannot be corrected: its correction would show in
+     * the history as if the visit still stood.
+     */
+    @PreAuthorize("hasRole('DOCTOR')")
+    @Transactional
+    @AuditPatientAccess(action = AuditAction.AMEND_VISIT, patient = "#result.patientId()")
+    public VisitResponse amend(long visitId, AmendVisitRequest request) {
+        CurrentStaff.clinicId();
+        Visit original = visits.findById(visitId)
+                .orElseThrow(() -> new DomainException(DomainError.VISIT_NOT_FOUND));
+        Doctor doctor = currentDoctor();
+        rejectSelfVisit(requirePatient(original.getPatientId()), doctor);
+        if (voids.existsByVisitId(original.getId())) {
+            throw new DomainException(DomainError.VISIT_VOIDED);
+        }
+        String diagnosis = trimToNull(request.diagnosis());
+        String notes = trimToNull(request.notes());
+        requireContent(diagnosis, notes);
+
+        Visit correction = doctor.stamp(new Visit());
+        correction.setPatientId(original.getPatientId());
+        correction.setVisitDatetime(original.getVisitDatetime());
+        correction.setPatientVisible(original.isPatientVisible());
+        correction.setDiagnosis(diagnosis);
+        correction.setNotes(notes);
+        correction.setAmendsVisitId(original.getId());
+        correction.setAmendmentReason(request.amendmentReason().trim());
+        Visit saved = visits.saveAndFlush(correction);
+        return VisitViews.response(saved, List.of(), names(List.of(saved)));
     }
 
     // ------------------------------------------------------------------

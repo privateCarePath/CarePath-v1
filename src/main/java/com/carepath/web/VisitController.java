@@ -5,6 +5,7 @@ import java.util.List;
 import jakarta.validation.Valid;
 
 import com.carepath.visit.VisitService;
+import com.carepath.web.dto.AmendVisitRequest;
 import com.carepath.web.dto.RecordVisitRequest;
 import com.carepath.web.dto.VisitResponse;
 
@@ -49,5 +50,16 @@ public class VisitController {
     @GetMapping("/patients/{patientId}/visits")
     public List<VisitResponse> history(@PathVariable("patientId") long patientId) {
         return visitService.history(patientId);
+    }
+
+    /**
+     * Corrects a visit. This does not change the visit at {id}: it creates a new
+     * visit row carrying amends_visit_id = {id} and the reason, and returns 201.
+     */
+    @PreAuthorize("hasRole('DOCTOR')")
+    @PostMapping("/visits/{id}/amend")
+    public ResponseEntity<VisitResponse> amend(@PathVariable("id") long id,
+                                               @Valid @RequestBody AmendVisitRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(visitService.amend(id, request));
     }
 }
