@@ -166,6 +166,41 @@ class VisitVoidIT extends IntegrationTest {
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
+    @Test
+    void void_ofAVisitWithoutCorrections_listsNoLiveCorrections() throws Exception {
+        voidIt(admin, visit, "Wrong patient")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.live_correction_ids").isArray())
+                .andExpect(jsonPath("$.live_correction_ids").isEmpty());
+    }
+
+    /**
+     * Voiding an original leaves its corrections in the file (VIS-R8), so the response names every
+     * correction still live, at any depth, for the admin to retire too. Ids only: no clinical text.
+     */
+    @Test
+    void void_ofAnOriginal_listsItsCorrectionsStillLive_idsOnly() throws Exception {
+        long first = amend(visit, "Influenza");
+        long second = amend(first, "Influenza A");
+        long retired = amend(visit, "Typo");
+        voidIt(admin, retired, "Entered twice").andExpect(status().isOk());
+
+        voidIt(admin, visit, "Wrong patient")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.live_correction_ids.length()").value(2))
+                .andExpect(jsonPath("$.live_correction_ids[0]").value(first))
+                .andExpect(jsonPath("$.live_correction_ids[1]").value(second))
+                .andExpect(jsonPath("$.diagnosis").doesNotExist());
+    }
+
+    private long amend(long target, String diagnosis) throws Exception {
+        String json = visits.post(doctor.auth(), "/api/v1/visits/" + target + "/amend",
+                        Map.of("diagnosis", diagnosis, "amendment_reason", "Fix"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return mapper.readTree(json).path("id").asLong();
+    }
+
     private ResultActions voidIt(Member member, long visitId, String reason) throws Exception {
         return visits.post(member.auth(), "/api/v1/visits/" + visitId + "/void", Map.of("reason", reason));
     }

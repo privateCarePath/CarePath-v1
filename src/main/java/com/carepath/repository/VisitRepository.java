@@ -1,5 +1,6 @@
 package com.carepath.repository;
 
+import java.util.Collection;
 import java.util.List;
 
 import com.carepath.visit.Visit;
@@ -18,4 +19,7 @@ public interface VisitRepository extends TenantScopedRepository<Visit, Long> {
             + "and not exists (select 1 from VoidedVisit w where w.visitId = v.id) "
             + "order by v.visitDatetime desc, v.id desc")
     List<Visit> findVisitHistory(@Param("patientId") long patientId);
+
+    /** The corrections that target any of these visits (one level of a correction chain). */
+    List<Visit> findByAmendsVisitIdIn(Collection<Long> visitIds);
 }

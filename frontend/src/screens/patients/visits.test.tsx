@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Locale } from '../../i18n/I18n';
 import { STAFF_FACILITY_KEY } from '../../state/staffSession';
 import { backend, json, requestsTo, type Handler } from '../../test-backend';
@@ -88,6 +88,8 @@ function openFile(staffTypes: string[], handlers: Record<string, Handler> = {}, 
   const view = renderAt('/staff/patients/41', { live: true, locale });
   return { fetchMock, view };
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 function visitsPanel() {
   return within(screen.getByRole('region', { name: 'Visits' }));
@@ -177,11 +179,41 @@ describe('visits in the patient file', () => {
     const sent = JSON.parse(posts[0].body as string);
     expect(sent.diagnosis).toBe('Tonsillitis');
     expect(sent.patient_visible).toBe(true);
-    expect(sent.visit_datetime).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00[+-]\d{2}:\d{2}$/);
+    // Left as it was, the time is not sent: the server stamps its own now, so a fast PC clock cannot
+    // make the default refused as in the future.
+    expect(sent).not.toHaveProperty('visit_datetime');
 
     release();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findByText('Tonsillitis')).toBeInTheDocument();
+  });
+
+  it('a changed date and time is sent with its offset', async () => {
+    const { fetchMock } = openFile(['DOCTOR'], {
+      [VISITS]: (_body, init) => (init.method === 'POST' ? json(201, visit(14, 'Checkup')) : json(200, [])),
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Record visit' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const when = dialog.getByLabelText('Date and time');
+    fireEvent.change(when, { target: { value: '2026-12-18T23:30' } });
+    expect(when).toHaveValue('2026-12-18T23:30');
+    await userEvent.type(dialog.getByLabelText('Diagnosis'), 'Checkup');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const [post] = requestsTo(fetchMock, VISITS).filter((r) => r.method === 'POST');
+    expect(JSON.parse(post.body as string).visit_datetime).toMatch(/^2026-12-18T23:30:00[+-]\d{2}:\d{2}$/);
+  });
+
+  it('a correction whose visit was voided is still marked as a correction, with its reason', async () => {
+    openFile(['DOCTOR'], {
+      [VISITS]: () => json(200, [visit(13, 'Influenza A', { amends_visit_id: 12, amendment_reason: 'Lab result came back' })]),
+    });
+
+    const [item] = await screen.findAllByRole('article');
+    expect(within(item).getByText('Correction')).toBeInTheDocument();
+    expect(within(item).getByText('Lab result came back')).toBeInTheDocument();
   });
 
   it('correcting requires a reason before Save is enabled', async () => {

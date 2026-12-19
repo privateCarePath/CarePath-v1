@@ -14,7 +14,8 @@ export function RecordVisitDialog({ patientId, onClose, onSaved }: { patientId: 
   const { t } = useI18n();
   const onAuthLost = useAuthLost();
   const base = useId();
-  const [when, setWhen] = useState(localNow);
+  const [opened] = useState(localNow);
+  const [when, setWhen] = useState(opened);
   const [diagnosis, setDiagnosis] = useState('');
   const [notes, setNotes] = useState('');
   const [hidden, setHidden] = useState(false);
@@ -30,7 +31,8 @@ export function RecordVisitDialog({ patientId, onClose, onSaved }: { patientId: 
     setFailure(null);
     try {
       await visitsApi.record(patientId, {
-        visitDatetime: when ? withOffset(when) : undefined,
+        // Untouched, the time is left to the server's clock, so a fast PC clock cannot make it "future".
+        visitDatetime: when && when !== opened ? withOffset(when) : undefined,
         diagnosis: diagnosis.trim() || undefined,
         notes: notes.trim() || undefined,
         patientVisible: !hidden,

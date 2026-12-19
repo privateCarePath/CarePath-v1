@@ -19,6 +19,8 @@ export interface Amendment {
 
 export interface Visit {
   id: number;
+  /** Set on a correction listed on its own because the visit it corrects was voided. */
+  amendsVisitId: number | null;
   doctorName: string | null;
   doctorSpecialty: string | null;
   departmentName: string | null;
@@ -66,6 +68,7 @@ function toAmendment(r: Raw): Amendment {
 function toVisit(r: Raw): Visit {
   return {
     id: r.id as number,
+    amendsVisitId: nullable<number>(r.amends_visit_id),
     doctorName: nullable<string>(r.doctor_name),
     doctorSpecialty: nullable<string>(r.doctor_specialty),
     departmentName: nullable<string>(r.department_name),

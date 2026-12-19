@@ -49,6 +49,7 @@ const rawVisit = {
 
 const visit = {
   id: 11,
+  amendsVisitId: null,
   doctorName: 'د. سامي',
   doctorSpecialty: 'General Practice',
   departmentName: 'Internal Medicine',
@@ -125,6 +126,7 @@ describe('visitsApi', () => {
     expect(call().init.method).toBe('POST');
     expect(call().body).toEqual({ diagnosis: 'Flu', amendment_reason: 'Typo' });
     expect(out.id).toBe(12);
+    expect(out.amendsVisitId).toBe(11);
     expect(out.amendmentReason).toBe('Typo');
   });
 });

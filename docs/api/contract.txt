@@ -379,6 +379,7 @@ VoidedVisitResponse
   reason string
   voided_by integer
   voided_at datetime
+  live_correction_ids list<integer>
 
 ## enums
 FacilityType: CLINIC, HOSPITAL

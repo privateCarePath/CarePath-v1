@@ -4,9 +4,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -188,7 +191,34 @@ public class VisitService {
             throw e;
         }
         return new VoidedVisitResponse(visit.getId(), visit.getPatientId(), saved.getReason(), saved.getVoidedBy(),
-                saved.getCreatedAt());
+                saved.getCreatedAt(), liveCorrectionIds(visit.getId()));
+    }
+
+    /**
+     * Every correction of this visit, at any depth, that is not voided, in id order. The walk
+     * follows each level of the chain, voided links included, so a live correction of a voided
+     * correction is still found.
+     */
+    private List<Long> liveCorrectionIds(long visitId) {
+        Set<Long> all = new TreeSet<>();
+        Set<Long> level = Set.of(visitId);
+        while (!level.isEmpty()) {
+            Set<Long> next = new HashSet<>();
+            for (Visit correction : visits.findByAmendsVisitIdIn(level)) {
+                if (all.add(correction.getId())) {
+                    next.add(correction.getId());
+                }
+            }
+            level = next;
+        }
+        if (all.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> voided = new HashSet<>();
+        for (VoidedVisit v : voids.findByVisitIdIn(all)) {
+            voided.add(v.getVisitId());
+        }
+        return all.stream().filter(id -> !voided.contains(id)).toList();
     }
 
     // ------------------------------------------------------------------

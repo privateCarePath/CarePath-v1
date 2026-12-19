@@ -61,6 +61,13 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
       </p>
     ) : null;
 
+  const reason = (value: string) => (
+    <p className="visit-reason">
+      <span className="text-muted">{t('patients.visits.reason')}: </span>
+      <bdi>{value}</bdi>
+    </p>
+  );
+
   let body;
   if (!isDoctor) body = <p className="text-muted">{t('patients.visits.doctorsOnly')}</p>;
   else if (load.state === 'loading') body = <Skeleton rows={2} />;
@@ -78,6 +85,7 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
                     {when.format(new Date(v.visitDatetime))}
                   </time>
                   {byline(v)}
+                  {v.amendmentReason !== null && <span className="tag tag-accent">{t('patients.visits.correctionLabel')}</span>}
                   {!v.patientVisible && <span className="tag tag-neutral">{t('patients.visits.hiddenTag')}</span>}
                 </div>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCorrecting(v)}>
@@ -86,6 +94,7 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
               </div>
               {text(v.diagnosis, 'visit-diagnosis')}
               {text(v.notes, 'visit-notes')}
+              {v.amendmentReason !== null && reason(v.amendmentReason)}
               {v.amendments.map((a) => (
                 <div key={a.id} role="group" aria-label={t('patients.visits.correctionLabel')} className="visit-correction">
                   <div className="visit-meta">
@@ -97,10 +106,7 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
                   </div>
                   {text(a.diagnosis, 'visit-diagnosis')}
                   {text(a.notes, 'visit-notes')}
-                  <p className="visit-reason">
-                    <span className="text-muted">{t('patients.visits.reason')}: </span>
-                    <bdi>{a.amendmentReason}</bdi>
-                  </p>
+                  {reason(a.amendmentReason)}
                 </div>
               ))}
             </article>
