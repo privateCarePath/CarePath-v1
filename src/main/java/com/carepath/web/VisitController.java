@@ -1,0 +1,43 @@
+package com.carepath.web;
+
+import jakarta.validation.Valid;
+
+import com.carepath.visit.VisitService;
+import com.carepath.web.dto.RecordVisitRequest;
+import com.carepath.web.dto.VisitResponse;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Visit routes. Authorization is on the {@link VisitService} methods and restated
+ * here so the rule is visible where the route is declared; the two must agree.
+ *
+ * <p>There are deliberately no PUT, PATCH or DELETE routes: visits are
+ * append-only. A correction is {@code POST .../amend} (a new row); retiring a
+ * wrong entry is {@code POST .../void}.
+ */
+@RestController
+@RequestMapping("/api/v1")
+public class VisitController {
+
+    private final VisitService visitService;
+
+    public VisitController(VisitService visitService) {
+        this.visitService = visitService;
+    }
+
+    /** Records a visit for a patient of the caller's clinic. */
+    @PreAuthorize("hasRole('DOCTOR')")
+    @PostMapping("/patients/{patientId}/visits")
+    public ResponseEntity<VisitResponse> record(@PathVariable("patientId") long patientId,
+                                                @Valid @RequestBody RecordVisitRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(visitService.create(patientId, request));
+    }
+}

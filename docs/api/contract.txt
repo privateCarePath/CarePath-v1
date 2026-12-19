@@ -59,6 +59,10 @@ GET /api/v1/patients/{id}/access-log
   query cursor string
   query size integer
   response AccessLogPage
+POST /api/v1/patients/{patientId}/visits
+  path patientId integer
+  request RecordVisitRequest
+  response VisitResponse
 POST /api/v1/platform/auth/login
   request PlatformAdminLoginRequest
   response PlatformAdminAuthResponse
@@ -117,6 +121,18 @@ AccessLogEntry
 AccessLogPage
   items list<AccessLogEntry>
   next_cursor string
+Amendment
+  id integer
+  doctor_id integer
+  doctor_name string
+  doctor_specialty string
+  department_id integer
+  department_name string
+  visit_datetime datetime
+  diagnosis string
+  notes string
+  amendment_reason string
+  created_at datetime
 AuthResponse
   token string
   expires_in integer
@@ -257,6 +273,11 @@ PlatformSessionResponse
   token string
   expires_in integer
   email string
+RecordVisitRequest
+  visit_datetime datetime
+  diagnosis string
+  notes string
+  patient_visible boolean
 RegisterPatientRequest
   identifier_type string required
   national_id string
@@ -319,6 +340,22 @@ UserProfileResponse
   active boolean
 VerifyFacilityRequest
   checks list<VerificationCheck>
+VisitResponse
+  id integer
+  patient_id integer
+  doctor_id integer
+  doctor_name string
+  doctor_specialty string
+  department_id integer
+  department_name string
+  visit_datetime datetime
+  diagnosis string
+  notes string
+  amends_visit_id integer
+  amendment_reason string
+  patient_visible boolean
+  created_at datetime
+  amendments list<Amendment>
 
 ## enums
 FacilityType: CLINIC, HOSPITAL
@@ -333,6 +370,7 @@ ADULT_ATTESTATION_REQUIRED 400
 CHALLENGE_FAILED 403
 CHALLENGE_UNAVAILABLE 503
 CONFLICT 409
+DOCTOR_GRANT_REQUIRED 403
 DOCTOR_SPECIALTY_REQUIRED 400
 EMAIL_TAKEN 409
 FACILITY_DETAILS_INCOMPLETE 422
@@ -371,6 +409,7 @@ PERSON_NOT_FOUND 404
 POSSIBLE_DUPLICATE 409
 RATE_LIMITED 429
 RATE_LIMIT_UNAVAILABLE 503
+SELF_VISIT 409
 SERVICE_UNAVAILABLE 503
 STAFF_ROLE_NOT_ACTIVE 409
 STAFF_ROLE_NOT_FOUND 404
@@ -382,3 +421,8 @@ USER_ALREADY_ACTIVE 409
 USER_NOT_FOUND 404
 VALIDATION_ERROR 400
 VERIFICATION_CHECKS_REQUIRED 400
+VISIT_ALREADY_VOIDED 409
+VISIT_EMPTY 400
+VISIT_IN_FUTURE 400
+VISIT_NOT_FOUND 404
+VISIT_VOIDED 409

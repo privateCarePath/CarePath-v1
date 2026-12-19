@@ -17,5 +17,13 @@ public enum AuditAction {
     VIEW_PROFILE,
 
     /** A patient appeared in a search or lookup result (one row per patient shown). */
-    SEARCH_RESULT_SHOWN
+    SEARCH_RESULT_SHOWN,
+    /** A visit was recorded for the patient. */
+    CREATE_VISIT,
+    /** The patient's visit history was read. */
+    VIEW_VISIT_HISTORY,
+    /** A correction of one of the patient's visits was recorded. */
+    AMEND_VISIT,
+    /** One of the patient's visits was voided. */
+    VOID_VISIT
 }

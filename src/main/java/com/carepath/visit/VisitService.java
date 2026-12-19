@@ -1,0 +1,180 @@
+package com.carepath.visit;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import com.carepath.audit.AuditAction;
+import com.carepath.audit.AuditPatientAccess;
+import com.carepath.domain.AppUser;
+import com.carepath.domain.Department;
+import com.carepath.domain.StaffRole;
+import com.carepath.domain.StaffType;
+import com.carepath.patient.Patient;
+import com.carepath.repository.AppUserRepository;
+import com.carepath.repository.DepartmentRepository;
+import com.carepath.repository.PatientRepository;
+import com.carepath.repository.StaffRoleRepository;
+import com.carepath.repository.VisitRepository;
+import com.carepath.repository.VoidedVisitRepository;
+import com.carepath.security.AuthenticatedUser;
+import com.carepath.service.CurrentStaff;
+import com.carepath.service.DomainError;
+import com.carepath.service.DomainException;
+import com.carepath.web.dto.RecordVisitRequest;
+import com.carepath.web.dto.VisitResponse;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Visits at the bound clinic (A5, ported from the legacy {@code VisitService}).
+ *
+ * <p>Visits are append-only: recording inserts a row, a correction inserts
+ * another row that names the first, and a void inserts a {@code voided_visit}
+ * row. Nothing here updates or deletes a visit.
+ *
+ * <p>There is no capacity check on the patient (legacy VIS-R13, D3): v1 has no
+ * capacity column, and registration already refuses anyone under 21, so every
+ * patient a visit can name is an adult.
+ */
+@Service
+public class VisitService {
+
+    /** How far ahead of the server's clock a visit may be dated: clock drift, not intent. */
+    static final Duration FUTURE_TOLERANCE = Duration.ofMinutes(5);
+
+    private final VisitRepository visits;
+    private final VoidedVisitRepository voids;
+    private final PatientRepository patients;
+    private final AppUserRepository users;
+    private final DepartmentRepository departments;
+    private final StaffRoleRepository grants;
+    private final Clock clock;
+
+    @Autowired
+    public VisitService(VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
+                        AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants) {
+        this(visits, voids, patients, users, departments, grants, Clock.systemUTC());
+    }
+
+    VisitService(VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
+                 AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
+                 Clock clock) {
+        this.visits = visits;
+        this.voids = voids;
+        this.patients = patients;
+        this.users = users;
+        this.departments = departments;
+        this.grants = grants;
+        this.clock = clock;
+    }
+
+    /**
+     * Records a visit for a patient of the bound clinic (VIS-R3 to R6). The doctor
+     * is the caller; the department comes from the doctor's record and the
+     * specialty from the doctor's grant, snapshotted now.
+     */
+    @PreAuthorize("hasRole('DOCTOR')")
+    @Transactional
+    @AuditPatientAccess(action = AuditAction.CREATE_VISIT, patient = "#result.patientId()")
+    public VisitResponse create(long patientId, RecordVisitRequest request) {
+        Patient patient = requirePatient(patientId);
+        Doctor doctor = currentDoctor();
+        rejectSelfVisit(patient, doctor);
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        OffsetDateTime at = request.visitDatetime() == null ? now : request.visitDatetime();
+        if (at.isAfter(now.plus(FUTURE_TOLERANCE))) {
+            throw new DomainException(DomainError.VISIT_IN_FUTURE);
+        }
+        String diagnosis = trimToNull(request.diagnosis());
+        String notes = trimToNull(request.notes());
+        requireContent(diagnosis, notes);
+
+        Visit visit = doctor.stamp(new Visit());
+        visit.setPatientId(patient.getId());
+        visit.setVisitDatetime(at);
+        visit.setDiagnosis(diagnosis);
+        visit.setNotes(notes);
+        visit.setPatientVisible(request.patientVisible() == null || request.patientVisible());
+        Visit saved = visits.saveAndFlush(visit);
+        return VisitViews.response(saved, List.of(), names(List.of(saved)));
+    }
+
+    // ------------------------------------------------------------------
+
+    private Patient requirePatient(long patientId) {
+        CurrentStaff.clinicId();
+        return patients.findById(patientId).orElseThrow(() -> new DomainException(DomainError.PATIENT_NOT_FOUND));
+    }
+
+    /**
+     * The caller as a doctor of the bound clinic. The token's DOCTOR role is not
+     * enough: the grant must still be ACTIVE here, so a doctor revoked after
+     * signing in writes nothing.
+     */
+    private Doctor currentDoctor() {
+        long clinicId = CurrentStaff.clinicId();
+        AuthenticatedUser caller = CurrentStaff.caller();
+        StaffRole grant = grants.findByPersonAndClinicAndStatus(caller.personId(), clinicId, "ACTIVE").stream()
+                .filter(r -> r.type() == StaffType.DOCTOR && Objects.equals(r.getAppUserId(), caller.userId()))
+                .findFirst()
+                .orElseThrow(() -> new DomainException(DomainError.DOCTOR_GRANT_REQUIRED));
+        AppUser user = users.findById(caller.userId())
+                .orElseThrow(() -> new DomainException(DomainError.DOCTOR_GRANT_REQUIRED));
+        return new Doctor(user, grant.getSpecialty());
+    }
+
+    /** VIS-R5: a doctor never writes about their own person, a correction included. */
+    private static void rejectSelfVisit(Patient patient, Doctor doctor) {
+        if (Objects.equals(patient.getPersonId(), doctor.user().getPersonId())) {
+            throw new DomainException(DomainError.SELF_VISIT);
+        }
+    }
+
+    private static void requireContent(String diagnosis, String notes) {
+        if (diagnosis == null && notes == null) {
+            throw new DomainException(DomainError.VISIT_EMPTY);
+        }
+    }
+
+    /** Doctor and department names for these visits, one query each. */
+    VisitViews.Names names(Collection<Visit> rows) {
+        Map<Long, AppUser> doctors = users.findAllById(
+                        rows.stream().map(Visit::getDoctorId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(AppUser::getId, Function.identity()));
+        Map<Long, Department> depts = departments.findAllById(
+                        rows.stream().map(Visit::getDepartmentId).filter(Objects::nonNull)
+                                .collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(Department::getId, Function.identity()));
+        return new VisitViews.Names(doctors, depts);
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /** The calling doctor: their credential and their grant's specialty. */
+    private record Doctor(AppUser user, String specialty) {
+
+        Visit stamp(Visit visit) {
+            visit.setDoctorId(user.getId());
+            visit.setDepartmentId(user.getDepartmentId());
+            visit.setDoctorSpecialtySnapshot(specialty);
+            return visit;
+        }
+    }
+}
