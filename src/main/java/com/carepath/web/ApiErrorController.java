@@ -2,6 +2,7 @@ package com.carepath.web;
 
 import com.carepath.security.RateLimitUnavailableException;
 import com.carepath.web.dto.ErrorResponse;
+import com.carepath.service.GenericError;
 
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,7 +43,7 @@ public class ApiErrorController implements ErrorController {
             return ResponseEntity.status(unavailable)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(ErrorResponse.withCode(unavailable.value(), unavailable.getReasonPhrase(),
-                            ErrorCodes.RATE_LIMIT_UNAVAILABLE_MESSAGE, ErrorCodes.RATE_LIMIT_UNAVAILABLE_CODE));
+                            ErrorCodes.RATE_LIMIT_UNAVAILABLE_MESSAGE, GenericError.RATE_LIMIT_UNAVAILABLE.code()));
         }
         Object attribute = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
         int status = attribute instanceof Integer code ? code : 500;

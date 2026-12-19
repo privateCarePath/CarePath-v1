@@ -5,6 +5,7 @@
 // most 30 minutes after the last use and 8 hours after sign-in; the server enforces both).
 
 import { ApiError, request } from './http';
+import { withTabLock } from '../lib/tabLock';
 
 export type ClinicStatus = 'PENDING' | 'VERIFIED' | 'REJECTED' | 'SUSPENDED';
 export type FirstAdminStatus = 'INVITED' | 'INVITE_EXPIRED' | 'JOINED' | 'NONE';
@@ -94,7 +95,9 @@ export const platformApi = {
   refresh(): Promise<{ email: string } | null> {
     inflight ??= (async () => {
       try {
-        const res = await request<{ token: string; email: string }>('POST', '/platform/auth/refresh');
+        const res = await withTabLock('carepath-platform-refresh', () =>
+          request<{ token: string; email: string }>('POST', '/platform/auth/refresh'),
+        );
         token = res.token;
         return { email: res.email };
       } catch (err) {

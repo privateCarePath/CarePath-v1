@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { holdTabLocks } from '../lib/tabLock.test-helper';
 import { licenceTakenBy, platformApi } from './platform';
 
 function respond(status: number, body?: unknown) {
@@ -36,6 +37,23 @@ const SUMMARY = {
 };
 
 describe('platformApi', () => {
+  // Review #7 findings F7 and B3: two tabs presenting one cookie at once looks like theft and ends both.
+  it('refresh waits for the lock every tab shares before sending the cookie', async () => {
+    const locks = holdTabLocks();
+    try {
+      fetchMock.mockResolvedValue(respond(200, { token: 'p-9', email: 'ops@platform.test' }));
+      const pending = platformApi.refresh();
+      await new Promise((r) => setTimeout(r, 0));
+
+      expect(locks.requested).toEqual(['carepath-platform-refresh']);
+      expect(fetchMock).not.toHaveBeenCalled();
+      locks.grant();
+      expect(await pending).toEqual({ email: 'ops@platform.test' });
+    } finally {
+      locks.restore();
+    }
+  });
+
   it('signs in and sends the token on later calls', async () => {
     fetchMock.mockResolvedValueOnce(respond(200, { token: 'p-1', expires_in: 900 })).mockResolvedValueOnce(respond(200, [SUMMARY]));
 

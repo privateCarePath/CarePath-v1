@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.carepath.web.dto.ErrorResponse;
+import com.carepath.service.GenericError;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.http.HttpStatus;
@@ -37,7 +38,7 @@ public class RestAccessDeniedHandler implements AccessDeniedHandler {
                 HttpStatus.FORBIDDEN.value(),
                 "Forbidden",
                 "You do not have permission to perform this action",
-                "FORBIDDEN");
+                GenericError.FORBIDDEN.code());
         objectMapper.writeValue(response.getOutputStream(), body);
     }
 }

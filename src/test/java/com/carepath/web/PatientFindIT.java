@@ -159,6 +159,18 @@ class PatientFindIT extends IntegrationTest {
 
     // ------------------------------------------------------------------ search
 
+    /** Review #7 finding B6: a name search with an ID or phone number in it is refused. */
+    @Test
+    void search_nameHoldingALongNumber_isRefused() throws Exception {
+        for (String q : new String[] {"ID 29001011234567", "Mona ٢٩٠٠١٠١١٢٣٤٥٦٧", "2900101/1234567"}) {
+            mockMvc.perform(get("/api/v1/patients/search").param("q", q).param("phone", "01001234567").with(desk.auth()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_PATIENT_SEARCH"));
+        }
+        mockMvc.perform(get("/api/v1/patients/search").param("q", "Mona 2").param("phone", "01001234567").with(desk.auth()))
+                .andExpect(status().isOk());
+    }
+
     @Test
     void search_nameNeedsASecondDetail() throws Exception {
         mockMvc.perform(get("/api/v1/patients/search").param("q", "Mona").with(desk.auth()))

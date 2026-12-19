@@ -4,10 +4,7 @@ import java.util.Optional;
 
 import com.carepath.domain.PlatformAdmin;
 
-import jakarta.persistence.LockModeType;
-
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -18,10 +15,12 @@ public interface PlatformAdminRepository extends JpaRepository<PlatformAdmin, Lo
     Optional<PlatformAdmin> findByEmail(String email);
 
     /**
-     * Locks the operator's row (SELECT … FOR UPDATE) so their refreshes run one at a
-     * time: a replay's revocation then always sees the token the winner issued.
+     * Makes the operator's refreshes run one at a time, so a replay's revocation always
+     * sees the token the winner issued. A transaction-scoped advisory lock, not a row lock:
+     * {@code SELECT … FOR UPDATE} needs UPDATE on platform_admin, which the runtime role
+     * does not hold (V2). Released at commit or rollback. Ids past the int range fold onto a shared key, which only serialises.
      */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT a FROM PlatformAdmin a WHERE a.id = :id")
-    Optional<PlatformAdmin> lockById(@Param("id") Long id);
+    @Query(value = "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext('platform_refresh'), CAST(:id % 2147483647 AS integer))) l",
+            nativeQuery = true)
+    Integer lockRefreshes(@Param("id") Long id);
 }

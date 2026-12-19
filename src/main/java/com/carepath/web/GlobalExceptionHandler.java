@@ -17,6 +17,7 @@ import com.carepath.tenant.TenantIsolationException;
 import com.carepath.web.dto.DuplicatePatientResponse;
 import com.carepath.web.dto.ErrorResponse;
 import com.carepath.web.dto.LicenceTakenResponse;
+import com.carepath.service.GenericError;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 
 import jakarta.validation.ConstraintViolationException;
@@ -99,7 +100,7 @@ public class GlobalExceptionHandler {
             fieldErrors.putIfAbsent(safeKey(snakeCase(error.getField())),
                     safeValue(message, error.getRejectedValue()));
         }
-        return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed", fieldErrors);
+        return build(HttpStatus.BAD_REQUEST, GenericError.VALIDATION_ERROR.code(), "Validation failed", fieldErrors);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -108,7 +109,7 @@ public class GlobalExceptionHandler {
         ex.getConstraintViolations().forEach(violation -> fieldErrors.putIfAbsent(
                 safeKey(snakeCase(lastPathNode(violation.getPropertyPath().toString()))),
                 safeValue(violation.getMessage(), violation.getInvalidValue())));
-        return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed", fieldErrors);
+        return build(HttpStatus.BAD_REQUEST, GenericError.VALIDATION_ERROR.code(), "Validation failed", fieldErrors);
     }
 
     /**
@@ -119,13 +120,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex) {
         if (ex.getCause() instanceof UnrecognizedPropertyException unknown) {
-            return build(HttpStatus.BAD_REQUEST, "UNKNOWN_FIELD",
+            return build(HttpStatus.BAD_REQUEST, GenericError.UNKNOWN_FIELD.code(),
                     "The request contains a field that this endpoint does not accept",
                     Map.of(safeKey(unknown.getPropertyName()),
                             "This field is not accepted here. If it is derived from the national ID "
                                     + "(birth date, sex, birth governorate), the server determines it."));
         }
-        return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Malformed or unreadable request body");
+        return build(HttpStatus.BAD_REQUEST, GenericError.MALFORMED_REQUEST.code(), "Malformed or unreadable request body");
     }
 
     /**
@@ -138,36 +139,36 @@ public class GlobalExceptionHandler {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         ex.getParameterValidationResults().forEach(result -> fieldErrors.putIfAbsent(
                 safeKey(snakeCase(result.getMethodParameter().getParameterName())), INVALID_VALUE));
-        return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed", fieldErrors);
+        return build(HttpStatus.BAD_REQUEST, GenericError.VALIDATION_ERROR.code(), "Validation failed", fieldErrors);
     }
 
     /** A missing header or other required request value (a missing request parameter has its own handler). */
     @ExceptionHandler(ServletRequestBindingException.class)
     public ResponseEntity<ErrorResponse> handleRequestBinding(ServletRequestBindingException ex) {
-        return build(HttpStatus.BAD_REQUEST, "MISSING_PARAMETER", "A required request value is missing");
+        return build(HttpStatus.BAD_REQUEST, GenericError.MISSING_PARAMETER.code(), "A required request value is missing");
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-        return build(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "A request parameter has an invalid value");
+        return build(HttpStatus.BAD_REQUEST, GenericError.INVALID_PARAMETER.code(), "A request parameter has an invalid value");
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException ex) {
-        return build(HttpStatus.BAD_REQUEST, "MISSING_PARAMETER", "A required request parameter is missing");
+        return build(HttpStatus.BAD_REQUEST, GenericError.MISSING_PARAMETER.code(), "A required request parameter is missing");
     }
 
     // ---- Routing (404, 405, 415) --------------------------------------------
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
-        return build(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED",
+        return build(HttpStatus.METHOD_NOT_ALLOWED, GenericError.METHOD_NOT_ALLOWED.code(),
                 "This resource does not support that HTTP method");
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException ex) {
-        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE",
+        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, GenericError.UNSUPPORTED_MEDIA_TYPE.code(),
                 "Unsupported content type for this endpoint");
     }
 
@@ -176,7 +177,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleNotAcceptable(HttpMediaTypeNotAcceptableException ex) {
         return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE).contentType(MediaType.APPLICATION_JSON)
                 .body(ErrorResponse.withCode(406, HttpStatus.NOT_ACCEPTABLE.getReasonPhrase(),
-                        ErrorCodes.messageFor(406), "NOT_ACCEPTABLE"));
+                        ErrorCodes.messageFor(406), GenericError.NOT_ACCEPTABLE.code()));
     }
 
     /** The status is kept; the reason (free text, often built from input) is dropped. */
@@ -190,12 +191,12 @@ public class GlobalExceptionHandler {
     /** Authentication required, raised by method security rather than the filter chain. */
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
-        return build(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Authentication is required");
+        return build(HttpStatus.UNAUTHORIZED, GenericError.UNAUTHORIZED.code(), "Authentication is required");
     }
 
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
     public ResponseEntity<ErrorResponse> handleNoHandler(Exception ex) {
-        return build(HttpStatus.NOT_FOUND, "NOT_FOUND", "No such endpoint");
+        return build(HttpStatus.NOT_FOUND, GenericError.NOT_FOUND.code(), "No such endpoint");
     }
 
     // ---- Authorization, tenancy, availability -------------------------------
@@ -203,7 +204,7 @@ public class GlobalExceptionHandler {
     /** Method-level ({@code @PreAuthorize}) denials; the filter-level path is {@code RestAccessDeniedHandler}. */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
-        return build(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to perform this action");
+        return build(HttpStatus.FORBIDDEN, GenericError.FORBIDDEN.code(), "You do not have permission to perform this action");
     }
 
     /**
@@ -213,14 +214,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(TenantIsolationException.class)
     public ResponseEntity<ErrorResponse> handleTenantIsolation(TenantIsolationException ex) {
         log.error("Tenant isolation breach: {}", describe(ex));
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An unexpected error occurred");
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, GenericError.INTERNAL_ERROR.code(), "An unexpected error occurred");
     }
 
     /** The rate limiter's store is unreachable; it fails closed. */
     @ExceptionHandler(RateLimitUnavailableException.class)
     public ResponseEntity<ErrorResponse> handleRateLimitUnavailable(RateLimitUnavailableException ex) {
         log.warn("Rate limiting unavailable: {}", describe(ex));
-        return build(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodes.RATE_LIMIT_UNAVAILABLE_CODE,
+        return build(HttpStatus.SERVICE_UNAVAILABLE, GenericError.RATE_LIMIT_UNAVAILABLE.code(),
                 ErrorCodes.RATE_LIMIT_UNAVAILABLE_MESSAGE);
     }
 
@@ -236,7 +237,7 @@ public class GlobalExceptionHandler {
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
                 .body(ErrorResponse.withCode(HttpStatus.TOO_MANY_REQUESTS.value(),
                         HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(),
-                        "Too many failed sign-in attempts. Please try again later.", "ACCOUNT_LOCKED"));
+                        "Too many failed sign-in attempts. Please try again later.", GenericError.ACCOUNT_LOCKED.code()));
     }
 
     /** A service refusal with a fixed status, code and constant message. */
@@ -250,7 +251,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ListCapExceededException.class)
     public ResponseEntity<ErrorResponse> handleListCapExceeded(ListCapExceededException ex) {
         log.error("List cap exceeded [{}]", ex.listName());
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "LIST_TOO_LARGE",
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, GenericError.LIST_TOO_LARGE.code(),
                 "This list has grown too large to return in one response");
     }
 
@@ -282,7 +283,7 @@ public class GlobalExceptionHandler {
             return build(error.status(), error.name(), error.message());
         }
         log.warn("Data integrity violation [constraint={}]: {}", constraint, describe(ex));
-        return build(HttpStatus.CONFLICT, "CONFLICT", "The request conflicts with existing data");
+        return build(HttpStatus.CONFLICT, GenericError.CONFLICT.code(), "The request conflicts with existing data");
     }
 
     // ---- Everything else ------------------------------------------------------
@@ -290,7 +291,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
         log.error("Unhandled exception: {}", describe(ex));
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An unexpected error occurred");
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, GenericError.INTERNAL_ERROR.code(), "An unexpected error occurred");
     }
 
     // ---- Helpers --------------------------------------------------------------

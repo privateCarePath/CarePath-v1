@@ -78,3 +78,21 @@ what is left out of the first version on purpose is in [`docs/LATER.md`](docs/LA
 
 Known gap: no message is sent yet. Invite links are copied and sent by hand
 (WhatsApp, QR code or copy), until SMS and email sending are set up.
+
+## Changing CarePath
+
+- **Fresh review:** every pull request is reviewed by a fresh reviewer agent before it is
+  marked ready. Its findings are in the PR's "Fresh review" section. The rules are in
+  [`CLAUDE.md`](CLAUDE.md).
+- **API contract:** `docs/api/contract.txt` lists every request and response shape. CI fails
+  when the code changes without it. Regenerate it on purpose with
+  `mvn -q -Dtest=ApiContractTest -Dcontract.update=true test`.
+- **One setting only the owner can change.** On GitHub:
+  1. Open Settings → Rules → Rulesets → New ruleset → New branch ruleset.
+  2. Name it `main`, set Enforcement to Active, and under Target branches add the default
+     branch.
+  3. Turn on "Require a pull request before merging", with required approvals at 0. GitHub
+     never lets an owner approve their own PR; the fresh review stands in for a second
+     reviewer.
+  4. Turn on "Require status checks to pass" and add `verify`, `frontend` and `images`.
+  5. Turn on "Block force pushes", then save.

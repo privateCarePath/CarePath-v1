@@ -9,6 +9,8 @@
 // /api/v1/auth; nothing here can read it, and nothing should try to. Requests are same-origin,
 // so the browser attaches it to /auth/refresh and /auth/logout by itself.
 
+import { readClaims } from '../lib/jwt';
+import { withTabLock } from '../lib/tabLock';
 import { ApiError, request } from './http';
 
 /**
@@ -49,6 +51,28 @@ export { ApiError as StaffApiError };
 
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
+/**
+ * Who this tab is signed in as, and at which clinic, from its first token. The refresh cookie is
+ * shared by every tab and belongs to the last sign-in, so a refresh can answer for another clinic
+ * (review #7, finding F1) or another person at the same clinic, as on a shared reception PC
+ * (fresh review, finding I1). Either would put someone else's name in the access log.
+ */
+let pinned: { sub: number | null; facility: number | null } | null = null;
+/** Set when a refresh answered for another session: the cookie is another tab's now. */
+let elsewhere = false;
+
+function adopt(token: string): boolean {
+  const claims = readClaims(token);
+  const next = { sub: claims?.sub ?? null, facility: claims?.facilityId ?? null };
+  if (pinned !== null && (next.sub !== pinned.sub || next.facility !== pinned.facility)) {
+    accessToken = null;
+    elsewhere = true;
+    return false;
+  }
+  accessToken = token;
+  pinned = next;
+  return true;
+}
 
 const post = <T>(path: string, body?: unknown, turnstile?: string): Promise<T> =>
   request<T>('POST', path, { body, turnstile });
@@ -56,9 +80,13 @@ const post = <T>(path: string, body?: unknown, turnstile?: string): Promise<T> =
 export const staffAuth = {
   get: (): string | null => accessToken,
   hasSession: (): boolean => accessToken !== null,
+  /** True after a refresh answered for another clinic: this tab must sign in again. */
+  signedInElsewhere: (): boolean => elsewhere,
   clear(): void {
     accessToken = null;
     refreshing = null;
+    pinned = null;
+    elsewhere = false;
   },
 
   /**
@@ -71,10 +99,11 @@ export const staffAuth = {
     if (refreshing) return refreshing;
     refreshing = (async () => {
       try {
-        const pair = await post<{ access_token?: string; expires_in?: number }>('/auth/refresh');
+        const pair = await withTabLock('carepath-staff-refresh', () =>
+          post<{ access_token?: string; expires_in?: number }>('/auth/refresh'),
+        );
         if (!pair?.access_token) return false;
-        accessToken = pair.access_token;
-        return true;
+        return adopt(pair.access_token);
       } catch {
         return false;
       } finally {
@@ -97,7 +126,8 @@ export async function login(
   turnstileToken: string | undefined,
 ): Promise<StaffAuthResponse> {
   const res = await post<StaffAuthResponse>('/auth/login', { email, password, facility_id: facilityId }, turnstileToken);
-  accessToken = res.token;
+  staffAuth.clear();
+  adopt(res.token);
   return res;
 }
 
@@ -119,10 +149,14 @@ export async function acceptInvite(token: string, password: string, turnstileTok
   }
 }
 
-/** Revokes the refresh cookie server-side. Local state is cleared whether or not that worked. */
+/**
+ * Revokes the refresh cookie server-side. Local state is cleared whether or not that worked.
+ * After a refresh answered for another clinic the cookie is another tab's session, so it is left
+ * alone and only this tab signs out.
+ */
 export async function logout(): Promise<void> {
   try {
-    await post('/auth/logout');
+    if (!elsewhere) await post('/auth/logout');
   } catch {
     /* offline or already signed out: nothing more to do here */
   } finally {

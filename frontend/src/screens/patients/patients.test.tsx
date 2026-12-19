@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { staffAuth } from '../../api/staff';
@@ -175,6 +175,32 @@ describe('finding a patient', () => {
     await waitFor(() => expect(requestsTo(fetchMock, search({ q: 'منى', phone: '01001234567' }))).toHaveLength(1));
   });
 
+  // Review #7 findings F3 and B6: a national ID never reaches a URL, whatever else is in the box.
+  it('a national ID wrapped in direction marks is still looked up in the request body', async () => {
+    const { fetchMock } = openAt('/staff/patients', { '/api/v1/patients/lookup': () => json(200, SUMMARY) });
+    const box = await screen.findByLabelText('National ID, file number or name');
+
+    fireEvent.change(box, { target: { value: `\u200F${NID}\u200E` } });
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+
+    await screen.findByText('•••• 4567');
+    expect(JSON.parse(requestsTo(fetchMock, '/api/v1/patients/lookup')[0].body as string)).toEqual({ national_id: NID });
+    expect(fetchMock.mock.calls.every(([url]) => !String(url).includes(NID))).toBe(true);
+  });
+
+  it('a name search with an ID or phone number in it is refused before anything is sent', async () => {
+    const { fetchMock } = openAt('/staff/patients', {});
+    const box = await screen.findByLabelText('National ID, file number or name');
+    await userEvent.type(screen.getByLabelText('Mobile'), '01001234567');
+
+    for (const value of [`ID ${NID}`, `منى ${NID}`, `${NID.slice(0, 7)}/${NID.slice(7)}`]) {
+      fireEvent.change(box, { target: { value } });
+      await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+      expect(await screen.findByText(/Enter a national ID on its own/)).toBeInTheDocument();
+    }
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/patients/search'))).toHaveLength(0);
+  });
+
   it('results show mobile last 4 and open the file', async () => {
     const { view } = openAt('/staff/patients', {
       [search({ file_no: '12' })]: () => json(200, { items: [SUMMARY], truncated: false }),
@@ -257,6 +283,29 @@ describe('registering a patient', () => {
     const body = JSON.parse(requestsTo(fetchMock, '/api/v1/patients')[0].body as string);
     expect(body).toMatchObject({ identifier_type: 'PASSPORT', passport_number: 'A1234567', adult_attested: true });
     expect(body).not.toHaveProperty('national_id');
+  });
+
+  // Review #7 finding F6: the tick answered for the candidates of the details as they were.
+  it('editing the details after ticking "This is a different person" checks the new details again', async () => {
+    let calls = 0;
+    const { dialog, fetchMock } = await openNewPatient({
+      '/api/v1/patients': () =>
+        ++calls === 1
+          ? json(409, { status: 409, code: 'POSSIBLE_DUPLICATE', candidates: [SUMMARY] })
+          : json(409, { status: 409, code: 'POSSIBLE_DUPLICATE', candidates: [{ ...SUMMARY, id: 43, file_no: 14 }] }),
+    });
+    await fillNationalIdPatient(dialog);
+    await userEvent.click(dialog.getByRole('button', { name: 'Register' }));
+    await userEvent.click(await dialog.findByLabelText('This is a different person'));
+
+    await userEvent.clear(dialog.getByLabelText('Full name'));
+    await userEvent.type(dialog.getByLabelText('Full name'), 'Mona Aly');
+    expect(dialog.queryByLabelText('This is a different person')).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Register' }));
+
+    await waitFor(() => expect(requestsTo(fetchMock, '/api/v1/patients')).toHaveLength(2));
+    const bodies = requestsTo(fetchMock, '/api/v1/patients').map((r) => JSON.parse(r.body as string));
+    expect(bodies[1].acknowledge_duplicate_warning).toBe(false);
   });
 
   it('PATIENT_EXISTS shows "Open their file"', async () => {

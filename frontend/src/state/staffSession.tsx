@@ -168,8 +168,10 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // After a refresh answered for another clinic, the remembered clinic is the other tab's.
+    const otherTabsSession = staffAuth.signedInElsewhere();
     await logout();
-    forgetFacility();
+    if (!otherTabsSession) forgetFacility();
     setStaffTypes([]);
     setDisplayName(null);
     setClinicStatus(null);

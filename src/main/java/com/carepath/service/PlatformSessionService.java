@@ -24,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>A token expires at {@code min(issued + access TTL + idle, sessionStarted + cap)}:
  *       30 minutes after the operator's last possible use with the access token issued with
  *       it, or 8 hours after sign-in, whichever comes first.</li>
- *   <li>A refresh first locks the operator's row, so two refreshes of one operator run
+ *   <li>A refresh first takes a transaction-scoped advisory lock for the operator (the app
+ *       role may not lock the platform_admin row), so two refreshes of one operator run
  *       one at a time. It then consumes its token with one conditional UPDATE. A token
  *       already used, or lost in a race, is a replay: every open token of the operator
  *       is revoked and audited, and that commits though the refresh is refused.</li>
@@ -81,7 +82,7 @@ public class PlatformSessionService {
         PlatformRefreshToken existing = tokens.findByTokenHash(Tokens.sha256Hex(rawToken))
                 .orElseThrow(InvalidRefreshTokenException::new);
         long adminId = existing.getPlatformAdminId();
-        admins.lockById(adminId);
+        admins.lockRefreshes(adminId);
         OffsetDateTime now = OffsetDateTime.now();
         if (existing.isUsed()) {
             replay(adminId, now);

@@ -116,11 +116,24 @@ class PatientUpdateIT extends IntegrationTest {
     }
 
     @Test
-    void update_sameIdentifierValue_isAccepted() throws Exception {
-        update(patient, Map.of("identifier_type", "NATIONAL_ID",
-                        "national_id", PatientRegisterIT.toArabicDigits(nationalId), "occupation", "Nurse"))
+    void update_sameIdentifierType_isAccepted() throws Exception {
+        update(patient, Map.of("identifier_type", "NATIONAL_ID", "occupation", "Nurse"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.occupation").value("Nurse"));
+    }
+
+    /**
+     * Review #7 finding B2: the same number is refused exactly like any other, so an edit
+     * cannot be used to test guesses at a patient's national ID.
+     */
+    @Test
+    void update_withTheSameNationalId_isRefusedLikeAnyOther() throws Exception {
+        update(patient, Map.of("national_id", PatientRegisterIT.toArabicDigits(nationalId), "occupation", "Nurse"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("IMMUTABLE_FIELD"));
+        update(patient, Map.of("national_id", nationalId)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("IMMUTABLE_FIELD"));
+        assertThat(actions()).containsExactly("REGISTER_PATIENT");
     }
 
     @Test

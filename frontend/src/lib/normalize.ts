@@ -36,9 +36,17 @@ export function identifierPreview(raw: string): string | null {
   return normalized;
 }
 
-/** Phone and national ID: digits → Western, then drop spaces and dashes the user typed as separators. */
+/**
+ * Phone and national ID: digits → Western, then drop spaces and dashes the user typed as
+ * separators, and invisible format characters (direction marks a paste from Arabic text brings).
+ */
 export function normalizeDigitsField(raw: string): string {
-  return toWesternDigits(raw).replace(/[\s-]/g, '');
+  return toWesternDigits(raw).replace(/[\s\-\p{Cf}]/gu, '');
+}
+
+/** Ten or more digits anywhere: an ID or phone number, which must never go into a search URL. */
+export function holdsLongNumber(raw: string): boolean {
+  return (toWesternDigits(raw).match(/\d/g)?.length ?? 0) >= 10;
 }
 
 export function normalizePhone(raw: string): string {

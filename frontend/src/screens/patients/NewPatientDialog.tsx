@@ -65,6 +65,16 @@ export function NewPatientDialog({
     setDifferent(false);
   }
 
+  /**
+   * The duplicate warning and its "different person" tick answered for the details as they were;
+   * a change to who this is asks the server again (review #7, finding F6).
+   */
+  function editIdentity(set: (value: string) => void, value: string) {
+    set(value);
+    setDuplicate(null);
+    setDifferent(false);
+  }
+
   function openFile(id: number) {
     onClose();
     navigate(`/staff/patients/${id}`);
@@ -171,7 +181,7 @@ export function NewPatientDialog({
               autoComplete="off"
               value={nid}
               maxLength={20}
-              onChange={(e) => setNid(e.target.value)}
+              onChange={(e) => editIdentity(setNid, e.target.value)}
               {...describe(ids.nid, errors.nid)}
             />
             <span className="field-hint">{t('patients.form.nationalIdHint')}</span>
@@ -198,7 +208,7 @@ export function NewPatientDialog({
                 spellCheck={false}
                 value={passport}
                 maxLength={30}
-                onChange={(e) => setPassport(e.target.value)}
+                onChange={(e) => editIdentity(setPassport, e.target.value)}
                 {...describe(ids.passport, errors.passport)}
               />
               {err(ids.passport, errors.passport)}
@@ -217,7 +227,7 @@ export function NewPatientDialog({
           <label className="field-label" htmlFor={ids.name}>
             {t('patients.form.name')}
           </label>
-          <input id={ids.name} className="input" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} {...describe(ids.name, errors.name)} />
+          <input id={ids.name} className="input" value={name} maxLength={200} onChange={(e) => editIdentity(setName, e.target.value)} {...describe(ids.name, errors.name)} />
           {err(ids.name, errors.name)}
         </div>
         <div className="field span-2">
@@ -231,7 +241,7 @@ export function NewPatientDialog({
             inputMode="tel"
             value={phone}
             maxLength={20}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(e) => editIdentity(setPhone, e.target.value)}
             {...describe(ids.phone, errors.phone)}
           />
           {err(ids.phone, errors.phone)}

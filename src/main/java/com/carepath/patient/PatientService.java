@@ -230,7 +230,7 @@ public class PatientService {
                     .map(p -> List.of(summary(p, today))).orElse(List.of());
             return new PatientSearchResponse(items, false);
         }
-        if (name == null || (mobile == null && sex == null && born == null)) {
+        if (name == null || (mobile == null && sex == null && born == null) || holdsLongNumber(name)) {
             throw new DomainException(DomainError.INVALID_PATIENT_SEARCH);
         }
         if ((mobile != null && !mobile.matches("01[0125][0-9]{8}")) || (sex != null && !sex.matches("[MF]"))) {
@@ -303,8 +303,9 @@ public class PatientService {
                 && !(byPassport && request.passportNumber().equals(patient.getPassportNumber()))) {
             throw new DomainException(DomainError.IMMUTABLE_FIELD);
         }
-        if (request.nationalId() != null
-                && (byPassport || !hasher.hash(request.nationalId()).equals(personHash(patient)))) {
+        // Refused without comparing, even when it is the number on file: an answer that differs
+        // for the right number would let staff test guesses at it (review #7, finding B2).
+        if (request.nationalId() != null) {
             throw new DomainException(DomainError.IMMUTABLE_FIELD);
         }
     }
@@ -320,8 +321,12 @@ public class PatientService {
         return patients.findById(patientId).orElseThrow(() -> new DomainException(DomainError.PATIENT_NOT_FOUND));
     }
 
-    private String personHash(Patient patient) {
-        return personRows.findById(patient.getPersonId()).map(Person::getNationalIdHash).orElse(null);
+    /**
+     * Ten or more digits (any script) in a name: an ID or phone number, which belongs in a
+     * request body, not a search URL (review #7, finding B6). Refused so no client relies on it.
+     */
+    private static boolean holdsLongNumber(String name) {
+        return name.codePoints().filter(Character::isDigit).count() >= 10;
     }
 
     private static LocalDate parseDate(String value) {
