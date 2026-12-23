@@ -74,6 +74,7 @@
 .tab[aria-selected='true'] .tab-count { background: var(--color-accent); color: var(--color-bg); }
 
 /* — table — */
+.list-done { margin: 0 0 var(--space-4); }
 .list-more { margin-top: var(--space-4); }
 .list-region { padding-top: var(--space-4); }
 .data-table { margin-top: var(--space-2); }

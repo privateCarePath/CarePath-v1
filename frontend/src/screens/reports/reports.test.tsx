@@ -242,3 +242,170 @@ describe('the Reports page', () => {
     expect(await screen.findByText('No patient has reported a visit.')).toBeInTheDocument();
   });
 });
+
+const minute = (iso: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+const VISIT_DAY = '2026-12-18T10:00:00+02:00';
+const REPLY = '/api/v1/visits/21/dispute/responses';
+const WITHDRAW = '/api/v1/visits/21/dispute/withdraw';
+
+describe('answering from the Reports page', () => {
+  it('names each button with its report', async () => {
+    open('/staff/reports', { [UNANSWERED]: () => page([report(21), report(20, { file_no: 40, withdrawn_at: '2026-12-21T09:00:00Z' })]) });
+
+    await reports();
+    expect(screen.getAllByRole('button', { name: /^(Reply|Withdraw)/ }).map((b) => b.getAttribute('aria-labelledby'))).toHaveLength(3);
+    expect(screen.getByRole('button', { name: `Reply File 12 ${minute(VISIT_DAY)}` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Withdraw the visit File 12 ${minute(VISIT_DAY)}` })).toBeInTheDocument();
+    // A withdrawn visit can still be replied to, not withdrawn again.
+    expect(screen.getByRole('button', { name: `Reply File 40 ${minute(VISIT_DAY)}` })).toBeInTheDocument();
+  });
+
+  it('sends a reply, reads the list and the number again, and says it was sent', async () => {
+    let open21 = true;
+    const { fetchMock } = open('/staff/reports', {
+      [UNANSWERED]: () => page(open21 ? [report(21, { detail: 'I was away' }), report(20)] : [report(20)]),
+      [COUNT]: () => json(200, { unanswered: open21 ? 2 : 1 }),
+      [REPLY]: () => {
+        open21 = false;
+        return json(201, { id: 1, kind: 'REPLY', body: 'We are checking', author_name: 'Nadia Admin', created_at: '2026-12-21T09:00:00Z' });
+      },
+    });
+    await reports();
+    await userEvent.click(screen.getAllByRole('button', { name: /^Reply/ })[0]);
+    const dialog = within(screen.getByRole('dialog', { name: 'Reply to the report' }));
+    expect(dialog.getByLabelText('Your reply')).toHaveAccessibleDescription(
+      `File 12 ${minute(VISIT_DAY)} Wasn't at the clinic that day I was away The patient reads this in the portal, and you can't change it later.`,
+    );
+    await userEvent.type(dialog.getByLabelText('Your reply'), 'We are checking');
+    await userEvent.click(dialog.getByRole('button', { name: 'Send the reply' }));
+
+    const done = await screen.findByText('Reply sent.');
+    expect(done.closest('[role="status"]')).toHaveFocus();
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(1));
+    expect(await screen.findByRole('link', { name: 'Reports, 1 unanswered' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(JSON.parse(requestsTo(fetchMock, REPLY)[0].body as string)).toEqual({ body: 'We are checking' });
+    expect(done.closest('[role="status"]')).toHaveFocus();
+  });
+
+  it('withdrawing asks first, says it is final, needs a reason, and is sent once', async () => {
+    let release = () => {};
+    let gone = false;
+    const { fetchMock } = open('/staff/reports?show=all', {
+      [ALL]: () => page([report(21, gone ? { answered: true, withdrawn_at: '2026-12-21T09:00:00Z' } : { corrected_at: '2026-12-19T09:00:00Z' })]),
+      [COUNT]: () => json(200, { unanswered: gone ? 0 : 1 }),
+      [WITHDRAW]: () =>
+        new Promise<Response>((resolve) => {
+          release = () => {
+            gone = true;
+            resolve(new Response(null, { status: 204 }));
+          };
+        }),
+    });
+    await reports();
+    await userEvent.click(screen.getByRole('button', { name: /^Withdraw/ }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Withdraw this visit?' }));
+    const field = dialog.getByLabelText('Reason');
+    expect(field).toHaveFocus();
+    expect(field).toHaveAttribute('maxlength', '1000');
+    expect(field).toHaveAccessibleDescription(
+      `The visit and all its corrections leave the patient's file. You can't undo this. File 12 ${minute(VISIT_DAY)} Correction ${minute('2026-12-19T09:00:00Z')} Wasn't at the clinic that day The patient reads this in the portal. Don't write the diagnosis here.`,
+    );
+    const confirm = dialog.getByRole('button', { name: 'Withdraw' });
+    expect(confirm).toBeDisabled();
+    await userEvent.type(field, '  {Enter}');
+    expect(confirm).toBeDisabled();
+    await userEvent.type(field, 'Wrong patient ');
+    await userEvent.dblClick(confirm);
+
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(requestsTo(fetchMock, WITHDRAW)).toHaveLength(1);
+    expect(JSON.parse(requestsTo(fetchMock, WITHDRAW)[0].body as string)).toEqual({ reason: 'Wrong patient' });
+
+    await act(async () => release());
+    expect((await screen.findByText('The visit was withdrawn.')).closest('[role="status"]')).toHaveFocus();
+    expect(await screen.findByText('Withdrawn')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Reply/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Withdraw/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Reports' })).toBeInTheDocument();
+  });
+
+  it('Cancel withdraws nothing', async () => {
+    const { fetchMock } = open('/staff/reports', { [UNANSWERED]: () => page([report(21)]) });
+    await reports();
+    await userEvent.click(screen.getByRole('button', { name: /^Withdraw/ }));
+    await userEvent.type(screen.getByLabelText('Reason'), 'Wrong patient');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Withdraw/ })).toHaveFocus();
+    expect(requestsTo(fetchMock, WITHDRAW)).toHaveLength(0);
+  });
+
+  it('a visit a colleague already withdrew closes the dialog, says so, and shows the list as it is now', async () => {
+    let lists = 0;
+    open('/staff/reports', {
+      [UNANSWERED]: () => page(++lists === 1 ? [report(21), report(20)] : [report(20)]),
+      [WITHDRAW]: () => json(409, { status: 409, code: 'VISIT_ALREADY_VOIDED' }),
+    });
+    await reports();
+    await userEvent.click(screen.getAllByRole('button', { name: /^Withdraw/ })[0]);
+    await userEvent.type(screen.getByLabelText('Reason'), 'Wrong patient');
+    await userEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+
+    expect((await screen.findByText('This visit was already withdrawn.')).closest('[role="status"]')).toHaveFocus();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(1));
+  });
+
+  it.each([
+    ['OWN_REPORT', 409, 'You made this report as a patient, so a colleague has to handle it.'],
+    ['INTERNAL_ERROR', 500, 'Something went wrong. Try again in a moment.'],
+  ])('a withdrawal refused with %s keeps the dialog and the reason', async (code, status, line) => {
+    open('/staff/reports', { [UNANSWERED]: () => page([report(21)]), [WITHDRAW]: () => json(status, { status, code }) });
+    await reports();
+    await userEvent.click(screen.getByRole('button', { name: /^Withdraw/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Reason'), 'Wrong patient');
+    await userEvent.click(dialog.getByRole('button', { name: 'Withdraw' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(line);
+    expect(dialog.getByLabelText('Reason')).toHaveValue('Wrong patient');
+    expect(dialog.getByRole('button', { name: 'Withdraw' })).toBeEnabled();
+  });
+
+  it('a page still loading when the list is read again adds nothing to it', async () => {
+    let release = (_: Response) => {};
+    let lists = 0;
+    open('/staff/reports', {
+      [UNANSWERED]: () => (++lists === 1 ? page([report(21), report(20)], 'c1') : page([report(20)], 'c1')),
+      [`${UNANSWERED}&cursor=c1`]: () => new Promise<Response>((resolve) => (release = resolve)),
+      [WITHDRAW]: () => new Response(null, { status: 204 }),
+    });
+    await reports();
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await userEvent.click(screen.getAllByRole('button', { name: /^Withdraw/ })[0]);
+    await userEvent.type(screen.getByLabelText('Reason'), 'Wrong patient');
+    await userEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(1));
+
+    await act(async () => release(page([report(19)])));
+
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeInTheDocument();
+  });
+
+  it('withdraws in Arabic', async () => {
+    open('/staff/reports', { [UNANSWERED]: () => page([report(21)]) }, { locale: 'ar' });
+    await reports();
+    await userEvent.click(screen.getByRole('button', { name: /^اسحب الزيارة/ }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'تسحب الزيارة دي؟' }));
+    expect(dialog.getByText('الزيارة وكل تصحيحاتها هتخرج من ملف المريض. ومش هتقدر ترجع فيها.')).toBeInTheDocument();
+    expect(dialog.getByLabelText('السبب')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'اسحب' })).toBeDisabled();
+  });
+});

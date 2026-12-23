@@ -61,4 +61,14 @@ describe('reportsApi', () => {
 
     expect(await reportsApi.count()).toBe(3);
   });
+
+  it('withdraws the visit of a report', async () => {
+    const path = '/api/v1/visits/13/dispute/withdraw';
+    const fetchMock = backend({ [path]: () => new Response(null, { status: 204 }) });
+
+    await reportsApi.withdraw(13, 'Wrong patient');
+
+    expect(requestsTo(fetchMock, path)[0].method).toBe('POST');
+    expect(JSON.parse(requestsTo(fetchMock, path)[0].body as string)).toEqual({ reason: 'Wrong patient' });
+  });
 });

@@ -1,4 +1,4 @@
-import type { Amendment, Visit } from '../../api/visits';
+import type { Amendment, DisputeReason, Visit } from '../../api/visits';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf, genericErrorKey } from '../../lib/apiErrors';
 
@@ -12,6 +12,29 @@ const CODES = ['VISIT_EMPTY', 'VISIT_IN_FUTURE', 'SELF_VISIT', 'VISIT_VOIDED', '
 export function visitErrorKey(err: unknown): MessageKey {
   const code = codeOf(err);
   return (CODES as readonly string[]).includes(code) ? (`patients.visits.error.${code}` as MessageKey) : genericErrorKey(err);
+}
+
+/** A version a patient reported, as the dialogs about it need it. */
+export interface ReportedVersion {
+  /** The version's own id, not the visit's. */
+  visitId: number;
+  visitDatetime: string;
+  /** Set when the version is a correction: when it was written. */
+  correctedAt: string | null;
+  voided: boolean;
+  reason: DisputeReason | null;
+  detail: string | null;
+}
+
+export function reportedVersion(v: Visit | Amendment): ReportedVersion {
+  return {
+    visitId: v.id,
+    visitDatetime: v.visitDatetime,
+    correctedAt: v.amendmentReason !== null ? v.createdAt : null,
+    voided: v.voided !== null,
+    reason: v.review?.reason ?? null,
+    detail: v.review?.detail ?? null,
+  };
 }
 
 /**

@@ -1,5 +1,5 @@
-// Patients' reports about their visits, for the clinic's administrator: list and count them. No clinical
-// text and no patient name: a report carries the file number.
+// Patients' reports about their visits, for the clinic's administrator: list and count them, and
+// withdraw a reported visit. No clinical text and no patient name: a report carries the file number.
 
 import { request } from './http';
 import { staffAuth } from './staff';
@@ -57,6 +57,11 @@ export const reportsApi = {
       items: (page.items as Raw[]).map(toReport),
       nextCursor: (page.next_cursor as string | undefined) ?? null,
     };
+  },
+
+  /** Withdraws the visit of a report, with all its corrections. Final. */
+  async withdraw(visitId: number, reason: string): Promise<void> {
+    await request<void>('POST', `/visits/${encodeURIComponent(visitId)}/dispute/withdraw`, { ...auth, body: { reason } });
   },
 
   /** How many reports wait for an answer. */
