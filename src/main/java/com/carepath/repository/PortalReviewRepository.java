@@ -29,14 +29,19 @@ public interface PortalReviewRepository extends Repository<PatientAccountLink, L
             WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL AND v.patient_visible""")
     List<PortalReviewRow> findReviews(@Param("accountId") long accountId);
 
-    /** The clinic's answers to those reviews, oldest first, without who wrote them. */
+    /**
+     * The clinic's answers to those reviews, oldest first, without who wrote them. A CORRECTION answer is the
+     * correction's reason, so a voided version leaves it out, like the rest of its clinical text.
+     */
     @NativeQuery("""
             SELECT r.visit_id AS "visitId", a.kind AS "kind", a.body AS "body", a.created_at AS "createdAt"
             FROM patient_account_link l
             JOIN visit v ON v.patient_id = l.patient_id AND v.facility_id = l.facility_id
             JOIN visit_review r ON r.visit_id = v.id AND r.facility_id = v.facility_id
             JOIN visit_review_response a ON a.visit_review_id = r.id AND a.facility_id = r.facility_id
+            LEFT JOIN voided_visit w ON w.visit_id = v.id
             WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL AND v.patient_visible
+              AND (w.visit_id IS NULL OR a.kind <> 'CORRECTION')
             ORDER BY a.created_at, a.id""")
     List<PortalAnswerRow> findAnswers(@Param("accountId") long accountId);
 

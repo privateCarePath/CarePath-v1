@@ -372,6 +372,26 @@ class PortalVisitsIT extends IntegrationTest {
         }
     }
 
+    /** A correction's reason is what was written, so a withdrawn version leaves that answer out. */
+    @Test
+    void aWithdrawnVisit_leavesOutACorrectionsAnswer_andKeepsTheOthers() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        dispute(visit, "ATTENDED_BUT_CONTENT_WRONG", null);
+        answer(visit, doctorA, "DOCTOR", "CORRECTION", "X-ray came back", "2026-12-01T10:00:00Z");
+        answer(visit, doctorA, "DOCTOR", "REPLY", "We are checking", "2026-12-02T10:00:00Z");
+        answer(visit, doctorA, "ADMIN", "WITHDRAWAL", "Entered for another person", "2026-12-03T10:00:00Z");
+        voidVisit(visit);
+
+        for (String path : List.of(LIST, LIST + "/" + visit)) {
+            String body = read(path).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            JsonNode entry = mapper.readTree(body);
+            entry = entry.isArray() ? entry.get(0) : entry;
+            JsonNode answers = entry.path("review").path("answers");
+            assertThat(answers).extracting(a -> a.path("kind").asText()).containsExactly("REPLY", "WITHDRAWAL");
+            assertThat(body).doesNotContain("X-ray came back");
+        }
+    }
+
     @Test
     void aVoidedVisitNobodyReported_staysOut() throws Exception {
         long visit = visits.record(doctorA.auth(), atA, "Flu");
