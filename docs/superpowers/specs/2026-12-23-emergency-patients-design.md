@@ -74,8 +74,8 @@ number. Here such a file has no person behind it until the ID arrives.
   unknown patient. Adding an ID gives the same warning.
 - **EMG-8 A normal file needs a name and a mobile,** so adding the ID asks for them if they are
   missing. The description is removed then: it was only there to tell unknown people apart.
-- **EMG-9 No ID in free text.** A name or description with ten or more digits is refused, as in
-  search.
+- **EMG-9 No ID in free text.** A name or description with ten or more digits is refused in every patient
+  form, as search already does.
 - **EMG-10 Known to be under 21.** The form says that these patients can't be registered during the
   Beta, so the button isn't a way around the rule. Nothing checks it: nobody knows the age.
 - **EMG-11 Link without the ID.** A doctor can also link by file number, for example when the person
