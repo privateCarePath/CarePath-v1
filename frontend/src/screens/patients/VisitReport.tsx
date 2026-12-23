@@ -9,6 +9,25 @@ const REASON_KEYS: Record<DisputeReason, MessageKey> = {
   OTHER: 'patients.visits.review.reason.OTHER',
 };
 
+/** What the patient reported about one version: the reason, and their own words if they left any. */
+export function Reported({ review, reasonId }: { review: VisitReview; reasonId?: string }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {review.reason && (
+        <p id={reasonId} className="visit-reason">
+          {t(REASON_KEYS[review.reason])}
+        </p>
+      )}
+      {review.detail && (
+        <p className="visit-reason">
+          <bdi>{review.detail}</bdi>
+        </p>
+      )}
+    </>
+  );
+}
+
 interface Props {
   /** The reviewed version's own id, not the visit's. */
   versionId: number;
@@ -33,12 +52,7 @@ export function VisitReport({ versionId, review, when, onReply }: Props) {
   return (
     <div className="visit-review">
       <span className="tag tag-accent-2">{t('patients.visits.review.reported')}</span>
-      {review.reason && <p className="visit-reason">{t(REASON_KEYS[review.reason])}</p>}
-      {review.detail && (
-        <p className="visit-reason">
-          <bdi>{review.detail}</bdi>
-        </p>
-      )}
+      <Reported review={review} />
       {review.answers.map((a) => (
         <div key={a.id} className="visit-answer">
           <div className="visit-meta">

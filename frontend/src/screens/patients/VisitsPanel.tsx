@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n/I18n';
 import { useStaffSession } from '../../state/staffSession';
 import { CorrectVisitDialog } from './CorrectVisitDialog';
 import { RecordVisitDialog } from './RecordVisitDialog';
-import { ReplyDialog } from './ReplyDialog';
+import { ReplyDialog, type ReportedVersion } from './ReplyDialog';
 import { useAuthLost } from './shared';
 import { VisitReport } from './VisitReport';
 import { standing } from './visitShared';
@@ -25,8 +25,7 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [recording, setRecording] = useState(false);
   const [correcting, setCorrecting] = useState<Visit | null>(null);
-  /** The id of the reported version being replied to. */
-  const [replying, setReplying] = useState<number | null>(null);
+  const [replying, setReplying] = useState<ReportedVersion | null>(null);
 
   const fetchVisits = useCallback(async () => {
     setLoad({ state: 'loading' });
@@ -77,8 +76,16 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
   const voidedTag = (v: Visit | Amendment) =>
     v.voided && <span className="tag tag-outline">{t('patients.visits.review.voided')}</span>;
 
-  const report = (v: Visit | Amendment) =>
-    v.review && <VisitReport versionId={v.id} review={v.review} when={when} onReply={() => setReplying(v.id)} />;
+  /** `date` is the one the version shows. */
+  const report = ({ id: versionId, review, amendmentReason }: Visit | Amendment, date: string) =>
+    review && (
+      <VisitReport
+        versionId={versionId}
+        review={review}
+        when={when}
+        onReply={() => setReplying({ versionId, review, date, isCorrection: amendmentReason !== null })}
+      />
+    );
 
   let body;
   if (!isDoctor) body = <p className="text-muted">{t('patients.visits.doctorsOnly')}</p>;
@@ -110,7 +117,7 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
               {text(v.diagnosis, 'visit-diagnosis')}
               {text(v.notes, 'visit-notes')}
               {v.amendmentReason !== null && reason(v.amendmentReason)}
-              {report(v)}
+              {report(v, v.visitDatetime)}
               {v.amendments.map((a) => (
                 <div key={a.id} role="group" aria-label={t('patients.visits.correctionLabel')} className="visit-correction">
                   <div className="visit-meta">
@@ -124,7 +131,7 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
                   {text(a.diagnosis, 'visit-diagnosis')}
                   {text(a.notes, 'visit-notes')}
                   {reason(a.amendmentReason)}
-                  {report(a)}
+                  {report(a, a.createdAt)}
                 </div>
               ))}
             </article>
@@ -157,9 +164,10 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
           }}
         />
       )}
-      {replying !== null && (
+      {replying && (
         <ReplyDialog
-          versionId={replying}
+          report={replying}
+          when={when}
           onClose={() => setReplying(null)}
           onSaved={() => {
             setReplying(null);

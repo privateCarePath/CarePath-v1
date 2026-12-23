@@ -368,7 +368,12 @@ describe('reports in the patient file', () => {
         json(200, [
           visit(12, 'Influenza', {
             review: report(),
-            amendments: [{ ...CORRECTION, review: report({ answers: ++lists === 1 ? [] : [reply] }) }],
+            amendments: [
+              {
+                ...CORRECTION,
+                review: report({ reason: 'OTHER', detail: 'Another name is on it', answers: ++lists === 1 ? [] : [reply] }),
+              },
+            ],
           }),
         ]),
       [path]: () =>
@@ -387,7 +392,11 @@ describe('reports in the patient file', () => {
 
     const dialog = within(screen.getByRole('dialog', { name: 'Reply to the report' }));
     const field = dialog.getByLabelText('Your reply');
-    expect(field).toHaveAccessibleDescription("The patient reads this in the portal, and you can't change it later.");
+    // It says which report this answers, also by ear: a reply can't be taken back.
+    expect(field).toHaveAccessibleDescription(
+      `Correction ${minute(CORRECTION.created_at)} Something else The patient reads this in the portal, and you can't change it later.`,
+    );
+    expect(dialog.getByText('Another name is on it').tagName).toBe('BDI');
     expect(field).toHaveAttribute('maxlength', '1000');
     const send = dialog.getByRole('button', { name: 'Send the reply' });
     expect(send).toBeDisabled();
@@ -437,7 +446,10 @@ describe('reports in the patient file', () => {
     expect(screen.getByText('اتلغت')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^رد/ }));
     const dialog = within(screen.getByRole('dialog', { name: 'رد على البلاغ' }));
-    expect(dialog.getByLabelText('ردك')).toHaveAccessibleDescription('المريض هيقرا ده في البوابة، ومش هتقدر تغيّره بعدين.');
+    const day = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium', timeStyle: 'short' });
+    expect(dialog.getByLabelText('ردك')).toHaveAccessibleDescription(
+      `${day.format(new Date('2026-12-18T10:00:00+02:00'))} مكانش في العيادة اليوم ده المريض هيقرا ده في البوابة، ومش هتقدر تغيّره بعدين.`,
+    );
     expect(dialog.getByRole('button', { name: 'ابعت الرد' })).toBeDisabled();
   });
 
