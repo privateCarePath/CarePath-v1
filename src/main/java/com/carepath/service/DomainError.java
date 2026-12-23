@@ -76,7 +76,8 @@ public enum DomainError {
     VISIT_VOIDED(HttpStatus.CONFLICT, "A voided visit cannot be corrected"),
     /** The card check would attach a national ID to them (D17), which a passport file does not carry. */
     PORTAL_NEEDS_NATIONAL_ID(HttpStatus.CONFLICT,
-            "Portal access needs a patient registered with a national ID");
+            "Portal access needs a patient registered with a national ID"),
+    PORTAL_NOT_LINKED(HttpStatus.NOT_FOUND, "This patient has no portal access at this clinic");
 
     private final HttpStatus status;
     private final String message;

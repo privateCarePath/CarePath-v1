@@ -1,6 +1,7 @@
 package com.carepath.portal;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -27,6 +28,7 @@ import com.carepath.service.IdentityVerificationService;
 import com.carepath.service.VerificationStatus;
 import com.carepath.web.dto.GivePortalAccessResponse;
 import com.carepath.web.dto.PortalAccessResponse;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,7 +74,11 @@ public class PortalAccessService {
     @PreAuthorize("hasAnyRole('DOCTOR','NURSE','RECEPTIONIST')")
     @Transactional(readOnly = true)
     public PortalAccessResponse status(long patientId) {
-        Patient patient = requirePatient(patientId);
+        return view(requirePatient(patientId));
+    }
+
+    private PortalAccessResponse view(Patient patient) {
+        long patientId = patient.getId();
         VerificationStatus verified = identity.status(patient.getPersonId());
         String clinic = verified.facilityId() == null ? null
                 : facilities.findById(verified.facilityId()).map(Facility::getName).orElse(null);
@@ -98,7 +104,8 @@ public class PortalAccessService {
         }
         long clinicId = CurrentStaff.clinicId();
         long personId = patient.getPersonId();
-        long staffRoleId = deskGrant(clinicId);
+        long staffRoleId = activeGrant(clinicId, StaffType.RECEPTIONIST, StaffType.ADMIN)
+                .orElseThrow(() -> new DomainException(DomainError.IDENTITY_CHECK_NOT_ALLOWED));
         identity.verifyAtClinic(personId, nationalId, clinicId, staffRoleId);
 
         accounts.insertIfAbsent(personId);
@@ -115,6 +122,29 @@ public class PortalAccessService {
             return GivePortalAccessResponse.linked();
         }
         return issueSetupLink(accountId, patientId, clinicId, staffRoleId);
+    }
+
+    /**
+     * Ends this clinic's access: its link, and a setup link it gave that is still open. The
+     * account, and what it sees of other clinics, stay as they are.
+     */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    @AuditPatientAccess(action = AuditAction.UNLINK_PATIENT_ACCOUNT, patient = "#patientId")
+    public PortalAccessResponse remove(long patientId, String reason) {
+        Patient patient = requirePatient(patientId);
+        long staffRoleId = activeGrant(CurrentStaff.clinicId(), StaffType.ADMIN)
+                .orElseThrow(() -> new AccessDeniedException("Not an active administrator at this clinic"));
+        long accountId = accounts.findIdByPersonId(patient.getPersonId())
+                .orElseThrow(() -> new DomainException(DomainError.PORTAL_NOT_LINKED));
+        accounts.lock(accountId);
+        OffsetDateTime now = OffsetDateTime.now();
+        int ended = links.unlinkPatient(patientId, staffRoleId, reason.trim(), now)
+                + setupTokens.supersedeOpenForPatient(patientId, now);
+        if (ended == 0) {
+            throw new DomainException(DomainError.PORTAL_NOT_LINKED);
+        }
+        return view(patient);
     }
 
     private GivePortalAccessResponse issueSetupLink(long accountId, long patientId, long clinicId, long staffRoleId) {
@@ -137,15 +167,13 @@ public class PortalAccessService {
         return patients.findById(patientId).orElseThrow(() -> new DomainException(DomainError.PATIENT_NOT_FOUND));
     }
 
-    /** The caller's own grant that may check a card, still ACTIVE at this clinic. */
-    private long deskGrant(long clinicId) {
+    /** The caller's own grant of one of these types, still ACTIVE at this clinic (the token alone is not enough). */
+    private Optional<Long> activeGrant(long clinicId, StaffType... types) {
         AuthenticatedUser caller = CurrentStaff.caller();
         return grants.findByPersonAndClinicAndStatus(caller.personId(), clinicId, "ACTIVE").stream()
-                .filter(r -> r.type() == StaffType.RECEPTIONIST || r.type() == StaffType.ADMIN)
-                .filter(r -> Objects.equals(r.getAppUserId(), caller.userId()))
+                .filter(r -> List.of(types).contains(r.type()) && Objects.equals(r.getAppUserId(), caller.userId()))
                 .map(StaffRole::getId)
-                .findFirst()
-                .orElseThrow(() -> new DomainException(DomainError.IDENTITY_CHECK_NOT_ALLOWED));
+                .findFirst();
     }
 
     /** {@code mona@gmail.com} becomes {@code m•••@gmail.com}. */

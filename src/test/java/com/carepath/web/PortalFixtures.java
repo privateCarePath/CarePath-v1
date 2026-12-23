@@ -42,6 +42,13 @@ final class PortalFixtures {
                 .with(caller.auth()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)));
     }
 
+    ResultActions remove(Member caller, long patientId, String reason) throws Exception {
+        Map<String, Object> body = new HashMap<>();
+        body.put("reason", reason);
+        return mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/patients/{id}/portal-access/unlink", patientId)
+                .with(caller.auth()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)));
+    }
+
     /** Gives access and returns the raw token from the one-time setup link. */
     String setupToken(Member caller, long patientId, String nationalId, String choice) throws Exception {
         JsonNode json = json(give(caller, patientId, nationalId, choice));

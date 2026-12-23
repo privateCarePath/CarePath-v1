@@ -66,6 +66,10 @@ POST /api/v1/patients/{id}/portal-access
   path id integer
   request GivePortalAccessRequest
   response GivePortalAccessResponse
+POST /api/v1/patients/{id}/portal-access/unlink
+  path id integer
+  request RemovePortalAccessRequest
+  response PortalAccessResponse
 GET /api/v1/patients/{patientId}/visits
   path patientId integer
   response list<VisitResponse>
@@ -327,6 +331,8 @@ RegisterPatientRequest
   identifier_consistent boolean
 RejectFacilityRequest
   reason string required
+RemovePortalAccessRequest
+  reason string required
 RevokeStaffRequest
   reason string required
 StaffProfileResponse
@@ -453,6 +459,7 @@ PATIENT_NOT_FOUND 404
 PAYLOAD_TOO_LARGE 413
 PERSON_NOT_FOUND 404
 PORTAL_NEEDS_NATIONAL_ID 409
+PORTAL_NOT_LINKED 404
 POSSIBLE_DUPLICATE 409
 RATE_LIMITED 429
 RATE_LIMIT_UNAVAILABLE 503

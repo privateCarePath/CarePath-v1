@@ -4,6 +4,7 @@ import com.carepath.portal.PortalAccessService;
 import com.carepath.web.dto.GivePortalAccessRequest;
 import com.carepath.web.dto.GivePortalAccessResponse;
 import com.carepath.web.dto.PortalAccessResponse;
+import com.carepath.web.dto.RemovePortalAccessRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -39,5 +40,12 @@ public class PortalAccessController {
                                                          @Valid @RequestBody GivePortalAccessRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(portalAccess.give(id, request.nationalId(), request.accountChoice()));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/unlink")
+    public PortalAccessResponse remove(@PathVariable("id") long id,
+                                       @Valid @RequestBody RemovePortalAccessRequest request) {
+        return portalAccess.remove(id, request.reason());
     }
 }

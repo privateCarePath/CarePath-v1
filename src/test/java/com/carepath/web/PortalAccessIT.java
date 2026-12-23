@@ -278,6 +278,87 @@ class PortalAccessIT extends IntegrationTest {
     }
 
     @Test
+    void remove_unlinksThisClinicOnly_andAuditsIt() throws Exception {
+        Member admin = staff.active(deskA.facilityId(), StaffType.ADMIN);
+        long account = portal.activeAccount(deskA, atA, PortalFixtures.email(), "hash");
+        long atB = atB();
+        portal.link(account, atB, deskB);
+
+        portal.remove(admin, atA, "  Wrong patient ")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.access").value("NONE"));
+
+        var row = jdbc.queryForMap("SELECT * FROM patient_account_link WHERE patient_id = ?", atA);
+        assertThat(row.get("unlinked_at")).isNotNull();
+        assertThat(row.get("unlinked_by_staff_role_id")).isEqualTo(admin.grantId());
+        assertThat(row.get("unlink_reason")).isEqualTo("Wrong patient");
+        assertThat(portal.activeLinks(atB)).isEqualTo(1);
+        assertThat(portal.auditRows(atA, "UNLINK_PATIENT_ACCOUNT")).isEqualTo(1);
+    }
+
+    @Test
+    void remove_cancelsThisClinicsOpenSetupLink() throws Exception {
+        Member admin = staff.active(deskA.facilityId(), StaffType.ADMIN);
+        portal.setupToken(deskA, atA, card, null);
+        portal.remove(admin, atA, "Given by mistake")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.access").value("NONE"))
+                .andExpect(jsonPath("$.setup_link_expires_at").doesNotExist());
+        assertThat(portal.openTokens(portal.personOf(atA))).isZero();
+    }
+
+    @Test
+    void remove_leavesAnotherClinicsOpenSetupLink() throws Exception {
+        Member admin = staff.active(deskA.facilityId(), StaffType.ADMIN);
+        portal.activeAccount(deskA, atA, PortalFixtures.email(), "hash");
+        portal.setupToken(deskB, atB(), card, "NEW_SETUP_LINK");
+        portal.remove(admin, atA, "Asked to leave").andExpect(status().isOk());
+        assertThat(portal.activeLinks(atA)).isZero();
+        assertThat(portal.openTokens(portal.personOf(atA))).isEqualTo(1);
+    }
+
+    @Test
+    void remove_whenNothingWasGiven_is404_PORTAL_NOT_LINKED() throws Exception {
+        Member admin = staff.active(deskA.facilityId(), StaffType.ADMIN);
+        portal.remove(admin, atA, "Mistake")
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PORTAL_NOT_LINKED"));
+        portal.activeAccount(deskA, atA, PortalFixtures.email(), "hash");
+        portal.remove(admin, atA, "Mistake").andExpect(status().isOk());
+        portal.remove(admin, atA, "Mistake")
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PORTAL_NOT_LINKED"));
+    }
+
+    @Test
+    void remove_byReception_is403() throws Exception {
+        portal.activeAccount(deskA, atA, PortalFixtures.email(), "hash");
+        portal.remove(deskA, atA, "Mistake").andExpect(status().isForbidden());
+        assertThat(portal.activeLinks(atA)).isEqualTo(1);
+    }
+
+    @Test
+    void remove_byAnAdminRevokedSinceSigningIn_is403() throws Exception {
+        Member admin = staff.active(deskA.facilityId(), StaffType.ADMIN);
+        portal.activeAccount(deskA, atA, PortalFixtures.email(), "hash");
+        jdbc.update("UPDATE staff_role SET status = 'REJECTED', rejected_reason = 'left' WHERE id = ?", admin.grantId());
+        portal.remove(admin, atA, "Mistake").andExpect(status().isForbidden());
+        assertThat(portal.activeLinks(atA)).isEqualTo(1);
+    }
+
+    @Test
+    void remove_withoutAReason_is400() throws Exception {
+        Member admin = staff.active(deskA.facilityId(), StaffType.ADMIN);
+        portal.remove(admin, atA, "   ").andExpect(status().isBadRequest());
+        portal.remove(admin, atA, "x".repeat(501)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void remove_forAnotherClinicsPatient_is404() throws Exception {
+        portal.activeAccount(deskA, atA, PortalFixtures.email(), "hash");
+        portal.remove(staff.active(deskB.facilityId(), StaffType.ADMIN), atA, "Mistake")
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PATIENT_NOT_FOUND"));
+        assertThat(portal.activeLinks(atA)).isEqualTo(1);
+    }
+
+    @Test
     void neitherTheCardNorTheLinkIsLogged(CapturedOutput output) throws Exception {
         String raw = portal.setupToken(deskA, atA, card, null);
         portal.give(deskA, atA, PatientFixtures.nationalId(1975), "NOT_A_CHOICE").andExpect(status().isBadRequest());
