@@ -19,9 +19,12 @@ public interface PortalVisitRepository extends Repository<PatientAccountLink, Lo
     /**
      * Newest first; visits the doctor kept from the patient are left out. A voided version is left out too,
      * unless the patient reported it: then it comes back as withdrawn, without its clinical text.
+     *
+     * <p>{@code h} is the file that holds the visit: the account's own ({@code p}), or an emergency file a
+     * doctor linked to it (EMG-13). A row names the account's file, the one the patient has access to.
      */
     @NativeQuery("""
-            SELECT v.id AS "id", v.facility_id AS "facilityId", v.patient_id AS "patientId",
+            SELECT v.id AS "id", v.facility_id AS "facilityId", p.id AS "patientId",
                    p.person_id AS "personId", f.name AS "clinic", u.full_name AS "doctorName",
                    v.doctor_specialty_snapshot AS "doctorSpecialty", d.name AS "departmentName",
                    v.visit_datetime AS "visitDatetime",
@@ -32,7 +35,8 @@ public interface PortalVisitRepository extends Repository<PatientAccountLink, Lo
                    v.created_at AS "createdAt", w.visit_id IS NOT NULL AS "withdrawn"
             FROM patient_account_link l
             JOIN patient p ON p.id = l.patient_id AND p.facility_id = l.facility_id
-            JOIN visit v ON v.patient_id = p.id AND v.facility_id = p.facility_id
+            JOIN patient h ON h.facility_id = p.facility_id AND (h.id = p.id OR h.main_patient_id = p.id)
+            JOIN visit v ON v.patient_id = h.id AND v.facility_id = h.facility_id
             JOIN facility f ON f.id = v.facility_id
             JOIN app_user u ON u.id = v.doctor_id
             LEFT JOIN department d ON d.id = v.department_id

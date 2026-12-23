@@ -19,12 +19,13 @@ import org.springframework.data.repository.query.Param;
  */
 public interface PortalReviewRepository extends Repository<PatientAccountLink, Long> {
 
-    /** The reviews of the visits the account can read. */
+    /** The reviews of the visits the account can read, those of a linked file ({@code h}) included. */
     @NativeQuery("""
             SELECT r.visit_id AS "visitId", r.state AS "state", r.dispute_reason AS "reason",
                    r.dispute_detail AS "detail", r.created_at AS "reviewedAt"
             FROM patient_account_link l
-            JOIN visit v ON v.patient_id = l.patient_id AND v.facility_id = l.facility_id
+            JOIN patient h ON h.facility_id = l.facility_id AND (h.id = l.patient_id OR h.main_patient_id = l.patient_id)
+            JOIN visit v ON v.patient_id = h.id AND v.facility_id = h.facility_id
             JOIN visit_review r ON r.visit_id = v.id AND r.facility_id = v.facility_id
             WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL AND v.patient_visible""")
     List<PortalReviewRow> findReviews(@Param("accountId") long accountId);
@@ -37,7 +38,8 @@ public interface PortalReviewRepository extends Repository<PatientAccountLink, L
     @NativeQuery("""
             SELECT r.visit_id AS "visitId", a.kind AS "kind", a.body AS "body", a.created_at AS "createdAt"
             FROM patient_account_link l
-            JOIN visit v ON v.patient_id = l.patient_id AND v.facility_id = l.facility_id
+            JOIN patient h ON h.facility_id = l.facility_id AND (h.id = l.patient_id OR h.main_patient_id = l.patient_id)
+            JOIN visit v ON v.patient_id = h.id AND v.facility_id = h.facility_id
             JOIN visit_review r ON r.visit_id = v.id AND r.facility_id = v.facility_id
             JOIN visit_review_response a ON a.visit_review_id = r.id AND a.facility_id = r.facility_id
             LEFT JOIN voided_visit w ON w.visit_id = v.id
