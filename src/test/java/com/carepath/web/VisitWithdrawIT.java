@@ -179,6 +179,20 @@ class VisitWithdrawIT extends IntegrationTest {
         assertThat(portal.auditRows(patient, "VOID_VISIT")).isZero();
     }
 
+    /** The owner's decision (2026-12-23): a clinic with one doctor may have nobody else to withdraw it. */
+    @Test
+    void anAdminWhoIsTheVisitsDoctor_canWithdraw() throws Exception {
+        long visit = reported("Flu");
+        long grant = staff.grant(doctor, StaffType.ADMIN, "ACTIVE");
+        Member both = new Member(clinic, doctor.personId(), doctor.userId(), grant, StaffType.ADMIN);
+
+        withdraw(both, visit, "Wrong patient").andExpect(status().isNoContent());
+
+        assertThat(voids()).extracting(v -> v.get("visit_id") + " by " + v.get("voided_by"))
+                .containsExactly(visit + " by " + doctor.userId());
+        assertThat(answers(visit)).containsExactly("WITHDRAWAL");
+    }
+
     /** Whitespace of any kind: the patient reads this as the clinic's answer. */
     @Test
     void aBlankOrLongReason_is400() throws Exception {
