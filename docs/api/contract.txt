@@ -130,6 +130,11 @@ POST /api/v1/portal/auth/setup
   response PortalAuthResponse
 GET /api/v1/portal/me
   response PortalProfileResponse
+GET /api/v1/portal/visits
+  response list<PortalVisitResponse>
+GET /api/v1/portal/visits/{id}
+  path id integer
+  response PortalVisitResponse
 GET /api/v1/staff/{staffRoleId}/profile
   path staffRoleId integer
   response StaffProfileResponse
@@ -332,6 +337,15 @@ PortalAccessResponse
 PortalAuthResponse
   token string
   expires_in integer
+PortalCorrection
+  id integer
+  doctor_name string
+  doctor_specialty string
+  diagnosis string
+  has_notes boolean
+  notes string
+  reason string
+  created_at datetime
 PortalLinkRequest
   token string required
   email string required
@@ -353,6 +367,19 @@ PortalSetupRequest
   token string required
   email string required
   password string required
+PortalVisitResponse
+  id integer
+  clinic string
+  doctor_name string
+  doctor_specialty string
+  department_name string
+  visit_datetime datetime
+  diagnosis string
+  has_notes boolean
+  notes string
+  correction_reason string
+  created_at datetime
+  corrections list<PortalCorrection>
 RecordVisitRequest
   visit_datetime datetime
   diagnosis string

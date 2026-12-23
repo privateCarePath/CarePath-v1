@@ -1,0 +1,37 @@
+package com.carepath.repository;
+
+import java.util.List;
+
+import com.carepath.portal.PatientAccountLink;
+import com.carepath.portal.PortalVisitRow;
+
+import org.springframework.data.jpa.repository.NativeQuery;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+/**
+ * The visits a portal account may read (POR-9). Native, because the portal binds no tenant: the
+ * account's active links are the scope, so they are where the query starts. It hangs off the link,
+ * not the visit, so no staff code can reach a visit through it.
+ */
+public interface PortalVisitRepository extends Repository<PatientAccountLink, Long> {
+
+    /** Newest first; voided visits and visits the doctor kept from the patient are left out. */
+    @NativeQuery("""
+            SELECT v.id AS "id", v.facility_id AS "facilityId", v.patient_id AS "patientId",
+                   p.person_id AS "personId", f.name AS "clinic", u.full_name AS "doctorName",
+                   v.doctor_specialty_snapshot AS "doctorSpecialty", d.name AS "departmentName",
+                   v.visit_datetime AS "visitDatetime", v.diagnosis AS "diagnosis", v.notes AS "notes",
+                   v.amends_visit_id AS "amendsVisitId", v.amendment_reason AS "amendmentReason",
+                   v.created_at AS "createdAt"
+            FROM patient_account_link l
+            JOIN patient p ON p.id = l.patient_id AND p.facility_id = l.facility_id
+            JOIN visit v ON v.patient_id = p.id AND v.facility_id = p.facility_id
+            JOIN facility f ON f.id = v.facility_id
+            JOIN app_user u ON u.id = v.doctor_id
+            LEFT JOIN department d ON d.id = v.department_id
+            WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL AND v.patient_visible
+              AND NOT EXISTS (SELECT 1 FROM voided_visit w WHERE w.visit_id = v.id)
+            ORDER BY v.visit_datetime DESC, v.id DESC""")
+    List<PortalVisitRow> findVisible(@Param("accountId") long accountId);
+}

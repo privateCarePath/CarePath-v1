@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import com.carepath.audit.ClinicFile;
 import com.carepath.portal.PatientAccountLink;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -19,6 +20,12 @@ public interface PatientAccountLinkRepository extends JpaRepository<PatientAccou
     Optional<PatientAccountLink> findByPatientIdAndUnlinkedAtIsNull(Long patientId);
 
     List<PatientAccountLink> findByPatientAccountIdAndUnlinkedAtIsNull(Long patientAccountId);
+
+    /** The files the account reads now, one per linked clinic, for the access log. */
+    @Query("SELECT new com.carepath.audit.ClinicFile(l.facilityId, l.patientId, a.personId) "
+            + "FROM PatientAccountLink l JOIN PatientAccount a ON a.id = l.patientAccountId "
+            + "WHERE l.patientAccountId = :accountId AND l.unlinkedAt IS NULL ORDER BY l.id")
+    List<ClinicFile> findActiveFiles(@Param("accountId") long accountId);
 
     /** Ends one file's active link, if any. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
