@@ -52,7 +52,9 @@ The owner chose who answers: doctors and administrators.
 - **REV-1 Versions.** A visit and its corrections are versions of one visit. Only the newest
   version that isn't voided can be reviewed, once (`VISIT_ALREADY_REVIEWED`), and for good. A later
   correction is a new version, so it can be reviewed again. This is the rule the old system missed
-  (STOP ب, REV-R9).
+  (STOP ب, REV-R9). One exception: when a version in the middle is voided on its own, the patient's
+  list shows what is left as separate visits, and each can be reviewed. The screens can't do that
+  today, only the API can.
 - **REV-2 What was read.** The request names the version. If the doctor corrected the visit in the
   meantime, the answer is 409 `VISIT_CHANGED`, nothing is written, and the page shows the new version.
 - **REV-3 Whose.** Only a visit the patient can see now: an active link, visible to the patient,
