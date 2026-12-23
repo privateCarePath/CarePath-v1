@@ -39,7 +39,7 @@ public class PortalAccessController {
     public ResponseEntity<GivePortalAccessResponse> give(@PathVariable("id") long id,
                                                          @Valid @RequestBody GivePortalAccessRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(portalAccess.give(id, request.nationalId(), request.accountChoice()));
+                .body(portalAccess.give(id, request.nationalId()));
     }
 
     @PreAuthorize("hasRole('ADMIN')")

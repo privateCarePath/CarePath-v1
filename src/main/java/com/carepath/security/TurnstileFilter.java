@@ -34,6 +34,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *   <tr><td>{@code /api/v1/portal/auth/login}</td><td>{@code portal-login}</td></tr>
  *   <tr><td>{@code /api/v1/platform/auth/login}</td><td>{@code platform-login}</td></tr>
  *   <tr><td>{@code /api/v1/portal/auth/setup}</td><td>{@code portal-setup}</td></tr>
+ *   <tr><td>{@code /api/v1/portal/auth/link}</td><td>{@code portal-link}</td></tr>
  *   <tr><td>{@code /api/v1/auth/register-facility}</td><td>{@code register-facility}</td></tr>
  *   <tr><td>{@code /api/v1/staff/signup}</td><td>{@code staff-signup}</td></tr>
  * </table>
@@ -62,7 +63,7 @@ public class TurnstileFilter extends OncePerRequestFilter {
 
     /**
      * The challenged routes and the widget action each token must carry: the three
-     * sign-ins, invite acceptance and portal setup. Track B's recovery and signup routes
+     * sign-ins, invite acceptance, portal setup and adding a clinic. Track B's recovery and signup routes
      * arrive with B1/B3 (A0 carry).
      */
     static final Map<String, String> ACTIONS = Map.of(
@@ -70,7 +71,8 @@ public class TurnstileFilter extends OncePerRequestFilter {
             "/api/v1/platform/auth/login", "platform-login",
             "/api/v1/auth/accept-invite", "accept-invite",
             "/api/v1/portal/auth/login", "portal-login",
-            "/api/v1/portal/auth/setup", "portal-setup");
+            "/api/v1/portal/auth/setup", "portal-setup",
+            "/api/v1/portal/auth/link", "portal-link");
 
     private final TurnstileVerifier verifier;
     private final ClientAddressResolver clientAddresses;

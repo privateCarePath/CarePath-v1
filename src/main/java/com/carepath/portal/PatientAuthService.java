@@ -1,6 +1,7 @@
 package com.carepath.portal;
 
 import java.time.OffsetDateTime;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.carepath.repository.PatientAccountLinkRepository;
@@ -15,9 +16,11 @@ import com.carepath.service.SessionStates;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
-/** Portal setup from a desk link, and sign-in (POR-5, POR-6). */
+/** What a desk link can do (setup, or signing in to add the clinic), and sign-in (POR-5, POR-5a, POR-6). */
 @Service
 public class PatientAuthService {
 
@@ -28,11 +31,13 @@ public class PatientAuthService {
     private final SessionStates sessionStates;
     private final LoginAttemptService loginAttempts;
     private final PasswordEncoder passwordEncoder;
+    private final TransactionTemplate transaction;
     private final String dummyHash;
 
     public PatientAuthService(PatientAccountRepository accounts, PatientAccountLinkRepository links,
                               PatientSetupTokenRepository setupTokens, PatientSessionService sessions,
-                              SessionStates sessionStates, LoginAttemptService loginAttempts, PasswordEncoder passwordEncoder) {
+                              SessionStates sessionStates, LoginAttemptService loginAttempts, PasswordEncoder passwordEncoder,
+                              PlatformTransactionManager transactionManager) {
         this.accounts = accounts;
         this.links = links;
         this.setupTokens = setupTokens;
@@ -40,6 +45,7 @@ public class PatientAuthService {
         this.sessionStates = sessionStates;
         this.loginAttempts = loginAttempts;
         this.passwordEncoder = passwordEncoder;
+        this.transaction = new TransactionTemplate(transactionManager);
         this.dummyHash = passwordEncoder.encode("no-such-patient-" + UUID.randomUUID());
     }
 
@@ -83,13 +89,32 @@ public class PatientAuthService {
         sessions.revokeAll(accountId, "password set from a desk link");
         sessionStates.evictPatientAfterCommit(accountId);
         links.unlinkAllExcept(accountId, token.getPatientId(), "new setup link from another clinic", now);
-        if (links.findByPatientIdAndUnlinkedAtIsNull(token.getPatientId()).isEmpty()) {
-            links.save(new PatientAccountLink(accountId, token.getPatientId(), token.getFacilityId(),
-                    token.getCreatedByStaffRoleId()));
-        }
+        linkIssuingClinic(token);
         // The desk link is this realm's forgot-password: the failed tries that led to it are over.
         loginAttempts.recordSuccess(loginAttempts.patientKey(email));
         return sessions.issue(account, now);
+    }
+
+    /**
+     * Signs in to the account a desk link was given for, and adds that desk's clinic to it. Only
+     * the account's own email and password will do, so an account someone else set up in the
+     * patient's name gains nothing. Unlike setup, it disconnects no clinic and ends no session.
+     */
+    public IssuedPatientSession addClinic(String rawToken, String rawEmail, String password) {
+        PatientSetupToken token = setupTokens.findByTokenHash(Tokens.sha256Hex(rawToken))
+                .filter(t -> t.isOpen(OffsetDateTime.now()))
+                .orElseThrow(PatientAuthService::invalidLink);
+        String email = PersonIdentityService.normalizeEmail(rawEmail);
+        PatientAccount account = checkPassword(email, password, accounts.findById(token.getPatientAccountId())
+                .filter(own -> own.isActive() && own.getEmail().equals(email)));
+        return transaction.execute(status -> {
+            accounts.lock(account.getId());
+            if (setupTokens.claim(token.getId(), OffsetDateTime.now()) != 1) {
+                throw invalidLink();
+            }
+            linkIssuingClinic(token);
+            return sessions.open(account.getId(), account.getPasswordHash());
+        });
     }
 
     /**
@@ -98,17 +123,30 @@ public class PatientAuthService {
      */
     public IssuedPatientSession login(String rawEmail, String password) {
         String email = PersonIdentityService.normalizeEmail(rawEmail);
+        PatientAccount account = checkPassword(email, password,
+                accounts.findByEmail(email).filter(PatientAccount::isActive));
+        return sessions.open(account.getId(), account.getPasswordHash());
+    }
+
+    private PatientAccount checkPassword(String email, String password, Optional<PatientAccount> found) {
         String lockoutKey = loginAttempts.patientKey(email);
         loginAttempts.assertNotLocked(lockoutKey);
-
-        PatientAccount account = accounts.findByEmail(email).filter(PatientAccount::isActive).orElse(null);
+        PatientAccount account = found.orElse(null);
         boolean matches = passwordEncoder.matches(password, account == null ? dummyHash : account.getPasswordHash());
         if (account == null || !matches) {
             loginAttempts.recordFailure(lockoutKey);
             throw new DomainException(DomainError.INVALID_CREDENTIALS);
         }
         loginAttempts.recordSuccess(lockoutKey);
-        return sessions.open(account.getId(), account.getPasswordHash());
+        return account;
+    }
+
+    /** The caller holds the account's lock. */
+    private void linkIssuingClinic(PatientSetupToken token) {
+        if (links.findByPatientIdAndUnlinkedAtIsNull(token.getPatientId()).isEmpty()) {
+            links.save(new PatientAccountLink(token.getPatientAccountId(), token.getPatientId(),
+                    token.getFacilityId(), token.getCreatedByStaffRoleId()));
+        }
     }
 
     private static DomainException invalidLink() {

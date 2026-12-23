@@ -250,7 +250,6 @@ textarea.input { min-height: 84px; resize: vertical; }
 .portal-home { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--space-4); padding-top: var(--space-4); align-items: start; }
 .portal-home .text-muted { margin: 0; }
 .portal-clinics { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
-.portal-email { font-size: 18px; font-weight: 700; }
 
 /* Visits in the patient file: newest first, each correction indented under its visit. */
 .visit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }

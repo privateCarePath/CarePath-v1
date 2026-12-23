@@ -110,6 +110,9 @@ POST /api/v1/platform/facilities/{id}/verify
   path id integer
   request VerifyFacilityRequest
   response FacilityReviewSummary
+POST /api/v1/portal/auth/link
+  request PortalLinkRequest
+  response PortalAuthResponse
 POST /api/v1/portal/auth/login
   request PortalLoginRequest
   response PortalAuthResponse
@@ -227,12 +230,9 @@ FacilitySearchResult
   verification_status string
 GivePortalAccessRequest
   national_id string required
-  account_choice AccountChoice
 GivePortalAccessResponse
-  outcome string
   setup_link string
   expires_at datetime
-  masked_email string
 InviteLinkResponse
   invite_url string
   expires_at datetime
@@ -330,6 +330,10 @@ PortalAccessResponse
 PortalAuthResponse
   token string
   expires_in integer
+PortalLinkRequest
+  token string required
+  email string required
+  password string required
 PortalLoginRequest
   email string required
   password string required
@@ -443,7 +447,6 @@ VoidedVisitResponse
   live_correction_ids list<integer>
 
 ## enums
-AccountChoice: LINK_EXISTING, NEW_SETUP_LINK
 FacilityType: CLINIC, HOSPITAL
 FacilityVerificationStatus: PENDING, VERIFIED, REJECTED, SUSPENDED
 FirstAdminStatus: INVITED, INVITE_EXPIRED, JOINED, NONE

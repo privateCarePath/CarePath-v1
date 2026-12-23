@@ -39,6 +39,8 @@ interface PortalSessionValue {
   signIn(email: string, password: string, turnstile: string | undefined): Promise<void>;
   /** Uses a desk's setup link, which also signs the patient in. */
   setUp(linkToken: string, email: string, password: string, turnstile: string | undefined): Promise<void>;
+  /** Signs in from a desk's link, which adds that clinic and keeps the others. */
+  addClinic(linkToken: string, email: string, password: string, turnstile: string | undefined): Promise<void>;
   /** Loads the profile; a 401 that a refresh could not fix signs the patient out. */
   loadProfile(): Promise<void>;
   signOut(): void;
@@ -113,6 +115,14 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
     [opened],
   );
 
+  const addClinic = useCallback(
+    async (linkToken: string, email: string, password: string, turnstile: string | undefined) => {
+      await portalApi.addClinic(linkToken, email, password, turnstile);
+      opened();
+    },
+    [opened],
+  );
+
   const loadProfile = useCallback(async () => {
     try {
       setProfile(await portalApi.me());
@@ -125,8 +135,8 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
   }, [settle]);
 
   const value = useMemo(
-    () => ({ signedIn, profile, restoring, signOutFailed, restore, signIn, setUp, loadProfile, signOut }),
-    [signedIn, profile, restoring, signOutFailed, restore, signIn, setUp, loadProfile, signOut],
+    () => ({ signedIn, profile, restoring, signOutFailed, restore, signIn, setUp, addClinic, loadProfile, signOut }),
+    [signedIn, profile, restoring, signOutFailed, restore, signIn, setUp, addClinic, loadProfile, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

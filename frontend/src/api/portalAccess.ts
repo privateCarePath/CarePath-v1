@@ -1,13 +1,11 @@
-// Portal access, from the patient file: the desk checks the ID card, then links the patient's
-// account to this clinic or gives a one-time setup link. The card number travels only in a body.
+// Portal access, from the patient file: the desk checks the ID card, then gives the patient a
+// one-time link. Only the patient adds the clinic, by signing in or setting up from it. The card number travels only in a body.
 
 import { request } from './http';
 import { staffAuth } from './staff';
 
 /** NONE, a link given and not used (also once it has expired), or linked to this clinic. */
 export type PortalAccess = 'NONE' | 'SETUP_LINK_GIVEN' | 'LINKED';
-/** The patient's answer about an account they already have. */
-export type AccountChoice = 'LINK_EXISTING' | 'NEW_SETUP_LINK';
 
 export interface PortalAccessStatus {
   identityVerified: boolean;
@@ -18,11 +16,9 @@ export interface PortalAccessStatus {
 }
 
 export interface GivenAccess {
-  outcome: 'SETUP_LINK' | 'LINKED' | 'CONFIRM_ACCOUNT';
   /** Shown once and never readable again. */
-  setupLink: string | null;
-  expiresAt: string | null;
-  maskedEmail: string | null;
+  setupLink: string;
+  expiresAt: string;
 }
 
 type Raw = Record<string, unknown>;
@@ -46,15 +42,9 @@ export const portalAccessApi = {
     return toStatus(await request<Raw>('GET', path(patientId), auth));
   },
 
-  async give(patientId: number, nationalId: string, accountChoice?: AccountChoice): Promise<GivenAccess> {
-    const body = { national_id: nationalId, ...(accountChoice ? { account_choice: accountChoice } : {}) };
-    const r = await request<Raw>('POST', path(patientId), { ...auth, body });
-    return {
-      outcome: r.outcome as GivenAccess['outcome'],
-      setupLink: text(r.setup_link),
-      expiresAt: text(r.expires_at),
-      maskedEmail: text(r.masked_email),
-    };
+  async give(patientId: number, nationalId: string): Promise<GivenAccess> {
+    const r = await request<Raw>('POST', path(patientId), { ...auth, body: { national_id: nationalId } });
+    return { setupLink: r.setup_link as string, expiresAt: r.expires_at as string };
   },
 
   async remove(patientId: number, reason: string): Promise<PortalAccessStatus> {

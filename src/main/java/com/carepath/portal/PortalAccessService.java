@@ -34,12 +34,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The clinic desk's side of the patient portal (POR-2 to POR-4): check the card, then link the
- * account the patient confirms or give a one-time setup link.
+ * The clinic desk's side of the patient portal (POR-2 to POR-4): check the card, then give
+ * the patient a one-time link.
  *
  * <p>The card check is a number typed by staff, so it proves less than it seems. A setup link
- * therefore links nothing by itself: finishing setup opens the clinic that gave it and closes
- * every other (see {@link PatientAuthService}).
+ * therefore links nothing by itself: the patient adds the clinic by signing in from it, or by
+ * finishing setup, which closes every other clinic (see {@link PatientAuthService}).
  */
 @Service
 public class PortalAccessService {
@@ -93,14 +93,16 @@ public class PortalAccessService {
     }
 
     /**
-     * Checks the card, then gives access. A failed check leaves only its own verification row.
+     * Checks the card, then gives a one-time link. The desk can't link an account itself, and isn't
+     * told that one exists: only whoever signs in to it from the link adds this clinic, so an account
+     * someone else set up in the patient's name never reaches this clinic's file.
+     * A failed check leaves only its own verification row.
      * Everything after it holds the account's lock, so two desks take turns.
      */
     @PreAuthorize("hasAnyRole('RECEPTIONIST','ADMIN')")
     @Transactional
-    @AuditPatientAccess(action = AuditAction.LINK_PATIENT_ACCOUNT,
-            patient = "#result.outcome() == 'CONFIRM_ACCOUNT' ? null : #patientId")
-    public GivePortalAccessResponse give(long patientId, String nationalId, AccountChoice choice) {
+    @AuditPatientAccess(action = AuditAction.LINK_PATIENT_ACCOUNT, patient = "#patientId")
+    public GivePortalAccessResponse give(long patientId, String nationalId) {
         Patient patient = requirePatient(patientId);
         if (!"NATIONAL_ID".equals(patient.getIdentifierType())) {
             throw new DomainException(DomainError.PORTAL_NEEDS_NATIONAL_ID);
@@ -114,16 +116,6 @@ public class PortalAccessService {
         accounts.insertIfAbsent(personId);
         long accountId = accounts.findIdByPersonId(personId).orElseThrow();
         accounts.lock(accountId);
-        PatientAccount account = accounts.findById(accountId).orElseThrow();
-
-        Optional<PatientAccountLink> linkedHere = links.findByPatientIdAndUnlinkedAtIsNull(patientId);
-        if (account.isActive() && linkedHere.isEmpty() && choice != AccountChoice.NEW_SETUP_LINK) {
-            if (choice == null) {
-                return GivePortalAccessResponse.confirm(mask(account.getEmail()));
-            }
-            links.save(new PatientAccountLink(accountId, patientId, clinicId, staffRoleId));
-            return GivePortalAccessResponse.linked();
-        }
         return issueSetupLink(accountId, patientId, clinicId, staffRoleId);
     }
 
@@ -159,7 +151,7 @@ public class PortalAccessService {
                 expiresAt));
         String base = app.getBaseUrl();
         String root = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
-        return GivePortalAccessResponse.link(root + "/portal/setup#token=" + raw, expiresAt);
+        return new GivePortalAccessResponse(root + "/portal/setup#token=" + raw, expiresAt);
     }
 
     // ------------------------------------------------------------------
@@ -177,10 +169,5 @@ public class PortalAccessService {
                 .filter(r -> List.of(types).contains(r.type()) && Objects.equals(r.getAppUserId(), caller.userId()))
                 .map(StaffRole::getId)
                 .findFirst();
-    }
-
-    /** {@code mona@gmail.com} becomes {@code m•••@gmail.com}. */
-    static String mask(String email) {
-        return email.substring(0, 1) + "•••" + email.substring(email.lastIndexOf('@'));
     }
 }

@@ -35,6 +35,7 @@ import org.springframework.stereotype.Component;
  *   <tr><td>{@code POST /api/v1/portal/auth/login} (A7)</td><td>same budget as the other sign-ins, separate
  *       buckets</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/portal/auth/setup} (A7)</td><td>IP 10/10min</td><td>closed</td></tr>
+ *   <tr><td>{@code POST /api/v1/portal/auth/link} (A7)</td><td>IP 10/10min; account 5/min</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/portal/auth/refresh} and {@code /logout} (A7)</td><td>IP 60/min each</td><td>open</td></tr>
  *   <tr><td>{@code POST /api/v1/facilities/search}</td><td>IP 30/min</td><td>open</td></tr>
  *   <tr><td>National-ID card check ({@code IdentityVerificationService}, D17)</td>
@@ -101,6 +102,10 @@ public class RateLimitPolicy {
                         limit(factory, "accept-invite-ip", config.getAcceptInviteIp(), FailMode.CLOSED, KeyKind.IP)),
                 route("/api/v1/portal/auth/setup",
                         limit(factory, "portal-setup-ip", config.getAcceptInviteIp(), FailMode.CLOSED, KeyKind.IP)),
+                route("/api/v1/portal/auth/link",
+                        limit(factory, "portal-link-ip", config.getAcceptInviteIp(), FailMode.CLOSED, KeyKind.IP),
+                        limit(factory, "portal-link-account", config.getLoginAccount(), FailMode.CLOSED,
+                                KeyKind.PATIENT_ACCOUNT)),
                 route("/api/v1/auth/refresh",
                         limit(factory, "refresh-ip", config.getRefreshIp(), FailMode.OPEN, KeyKind.IP)),
                 route("/api/v1/platform/auth/refresh",
