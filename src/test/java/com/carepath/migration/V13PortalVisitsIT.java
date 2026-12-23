@@ -60,6 +60,9 @@ class V13PortalVisitsIT extends IntegrationTest {
             long used = before.token(account, linked, true);
             long unused = before.token(account, linked, false);
             long movedAway = before.link(account, linked, "moved");
+            long session = before.session(account, false, null);
+            long rotated = before.session(account, true, null);
+            long signedOut = before.session(account, true, "logout");
 
             Flyway.configure().dataSource(old).load().migrate();
 
@@ -70,6 +73,14 @@ class V13PortalVisitsIT extends IntegrationTest {
             assertThat(before.row("patient_account_link", movedAway).get("unlink_reason")).isEqualTo("moved");
             assertThat(before.row("patient_setup_token", unused).get("superseded_at")).isNotNull();
             assertThat(before.row("patient_setup_token", used).get("superseded_at")).isNull();
+            // A browser signed in from the desk's link must not see what a doctor's link opens later.
+            for (long open : new long[] {session, rotated}) {
+                assertThat(before.row("patient_refresh_token", open).get("revoked_at")).isNotNull();
+                assertThat(before.row("patient_refresh_token", open).get("revoked_reason"))
+                        .isEqualTo("Links are now given by a doctor");
+            }
+            assertThat(before.row("patient_refresh_token", signedOut).get("revoked_reason")).isEqualTo("logout");
+            assertThat(before.row("patient_account", account)).containsEntry("credential_version", 1);
             assertThat(before.row("patient_account", account)).containsEntry("status", "ACTIVE")
                     .containsEntry("email", "mona@example.test").containsEntry("password_hash", "hash");
         } finally {
@@ -115,6 +126,14 @@ class V13PortalVisitsIT extends IntegrationTest {
                     + "now() + interval '72 hours', CASE WHEN ? THEN now() END) RETURNING id",
                     account, patient, desk.facilityId(), desk.grantId(),
                     (UUID.randomUUID().toString() + UUID.randomUUID()).replace("-", ""), used);
+        }
+
+        long session(long account, boolean used, String endedBecause) {
+            return id("INSERT INTO patient_refresh_token (patient_account_id, token_hash, session_started_at, "
+                    + "expires_at, used_at, revoked_at, revoked_reason) VALUES (?, ?, now(), now() + interval '14 days', "
+                    + "CASE WHEN ? THEN now() END, CASE WHEN ?::text IS NULL THEN NULL ELSE now() END, ?) RETURNING id",
+                    account, (UUID.randomUUID().toString() + UUID.randomUUID()).replace("-", ""), used,
+                    endedBecause, endedBecause);
         }
 
         Map<String, Object> row(String table, long id) {

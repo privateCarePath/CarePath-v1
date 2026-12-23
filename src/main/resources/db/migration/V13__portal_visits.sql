@@ -7,6 +7,10 @@
 --    would now show visits that only doctors may read. From this version a doctor gives
 --    the link. Accounts and passwords stay: a patient signs in from a doctor's link and
 --    the clinic is back.
+-- 3. Every portal session ends too. One may be open in the browser at the desk, and it would
+--    show the visits as soon as the patient used a doctor's link. Used rows are ended as well,
+--    or an old browser coming back would count as a stolen session and end the patient's new
+--    one. The credential version ends the access tokens that are still in their 15 minutes.
 --
 -- No new table or sequence, so no new grants.
 
@@ -20,3 +24,8 @@ WHERE used_at IS NULL AND superseded_at IS NULL;
 
 UPDATE patient_account_link SET unlinked_at = now(), unlink_reason = 'Links are now given by a doctor'
 WHERE unlinked_at IS NULL;
+
+UPDATE patient_refresh_token SET revoked_at = now(), revoked_reason = 'Links are now given by a doctor'
+WHERE revoked_at IS NULL;
+
+UPDATE patient_account SET credential_version = credential_version + 1;
