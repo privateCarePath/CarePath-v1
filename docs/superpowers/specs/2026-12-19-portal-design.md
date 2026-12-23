@@ -1,7 +1,7 @@
 # Patient portal (A7): design
 
 Date: 2026-12-19. Status: approved by the owner on 2026-12-19 ("sounds right, desk gives
-access"); the amendment below was approved on 2026-12-23. Roadmap row A7, PORT-CHECKLIST §9 (and the portal rows of §1 and §6 moved here
+access"); the amendments below were approved on 2026-12-23. Roadmap row A7, PORT-CHECKLIST §9 (and the portal rows of §1 and §6 moved here
 by D16).
 
 ## Amendment, 2026-12-23: one clinic's desk can't open another clinic's visits
@@ -14,7 +14,8 @@ every other clinic. Three changes close it:
 1. **A setup link opens only the issuing clinic.** The clinic is linked when the patient
    finishes setup, not when the link is given. Finishing setup also unlinks every other
    clinic. A patient who forgot their password asks each other clinic to link them again.
-2. **Linking an existing account asks the patient first.** The desk sees the account's
+2. *(Replaced by "The patient signs in to add a clinic", below.)* **Linking an existing
+   account asks the patient first.** The desk sees the account's
    masked email ("m•••@gmail.com") and asks whether it is theirs. If it isn't, or they
    forgot the password, the desk gives a new setup link.
 3. **A clinic sees only its own state:** no access, link given, or linked. It learns that
@@ -35,11 +36,43 @@ Changed in PR 1, following point 3 above (the owner has been told):
 
 Open, for the owner:
 
-- **"Yes, link it" (point 2) isn't proof.** Emails aren't verified and the desk sees the masked
-  one first, so a dishonest desk can set up the account with a look-alike email and have
-  another clinic link it. Must be settled before PR 1 merges.
 - **A receptionist could open a setup link themselves** and, once PR 2 ships, read visits that
   only doctors may read. Must be settled before PR 2.
+
+## The patient signs in to add a clinic, 2026-12-23
+
+Approved by the owner ("yes, build the sign-in fix"). It replaces point 2 of the first
+amendment.
+
+**The hole.** A masked email proves nothing: emails aren't verified, so a dishonest desk that
+knows a patient's number could set up the account with a look-alike email. At another clinic
+the patient would say "yes, that's mine", and that clinic's visits would open to the wrong
+person.
+
+**The rule now.** Only someone who holds the account's password, or who takes the account over
+with a new one, can add a clinic to it.
+
+1. The desk always gives a one-time link after the card check. It's never asked about, or told
+   of, an account the patient already has.
+2. The link's page asks: "Do you already sign in to the CarePath portal?"
+   - **Yes:** the patient signs in. The clinic is added, every other clinic stays, and other
+     devices stay signed in.
+   - **No, or can't sign in:** the setup as before. It ends every session and disconnects every
+     other clinic.
+3. An impostor's account gains nothing. The patient can't sign in to it, so they choose
+   "no", which ends the impostor's sessions and disconnects the impostor's clinic.
+
+Approaches:
+
+- **The patient signs in on the link's page** (chosen). One extra step for a patient who
+  already has an account.
+- **Keep the desk question.** Quicker, but the hole stays.
+- **Verify emails first.** Needs an email provider, which doesn't exist yet (D15), and still
+  leaves the desk deciding.
+
+What this doesn't stop: a dishonest desk can still give itself a link and use it. That
+disconnects the patient's other clinics and replaces the password, but opens no other
+clinic's visits.
 
 ## Why
 
@@ -117,15 +150,13 @@ A **Portal access** section on the patient file, next to the existing details:
 - **Give portal access** (RECEPTIONIST, ADMIN). It opens a dialog: "Type the number
   on the patient's ID card." The server checks the card (the same rules as
   `IdentityVerificationService.verifyAtClinic`) and then:
-  - If the person has no active account, it shows a setup link **once**, with a copy
-    button and its expiry ("valid for 72 hours"). Closing the dialog loses it.
-  - If the person has an active account that isn't linked here, it shows the masked
-    email and asks "Is this the patient's email?" **Yes, link it** links this clinic
-    and shows no link. **No, or password forgotten** gives a new setup link.
+  - It shows a one-time link **once**, with a copy button and its expiry ("valid for 72
+    hours"). Closing the dialog loses it. It's the same whether or not the patient
+    already has an account.
   - If the account is already linked here, the button reads **New setup link**. The
     patient uses it to choose a new password (this replaces forgot-password).
-  - A new link stops the older one from working. The dialog says that using a new link
-    disconnects the patient's other clinics until each links them again.
+  - A new link stops the older one from working. The dialog says that a new password
+    disconnects the patient's other clinics until each gives them a new link.
 - **Remove portal access** (ADMIN only, with a required reason). It unlinks this
   clinic and cancels its open setup link. The account keeps existing and still sees its other clinics. A screen is
   included because unlinking is the clinic's only tool when access was given in error.
@@ -134,8 +165,9 @@ A **Portal access** section on the patient file, next to the existing details:
 
 ### Patient (portal, its own pages under `/portal`)
 
-- `/portal/setup#token=…`: "Set up your CarePath account". Email, password, and
-  password again. The token comes from the fragment and is cleared from the address bar
+- `/portal/setup#token=…`: first "Do you already sign in to the CarePath portal?" **Yes**
+  opens a sign-in that adds the clinic. **No, or I can't sign in** opens "Set up your
+  CarePath account": email, password, and password again. The token comes from the fragment and is cleared from the address bar
   once read, like `/invite`. On success the patient is signed in and taken to
   `/portal`. An expired, used or replaced link shows: "This link no longer works. Ask
   the clinic desk for a new one."
@@ -159,9 +191,10 @@ A **Portal access** section on the patient file, next to the existing details:
 |---|------|
 | POR-1 | A person has at most one portal account (`patient_account.person_id` unique). The account holds no national ID; its person holds the fingerprint. |
 | POR-2 | Access is given only by the desk action, by RECEPTIONIST or ADMIN of the patient's clinic, and only after the card check succeeds in the same transaction. A failed check creates, links and issues nothing. The failed check's own `identity_verification` row (MISMATCH or IN_USE) stays, as today. |
-| POR-3 | A link is created when the patient finishes setup from this clinic's setup link, or when the desk links an existing account after the patient confirms its masked email. A link joins an account to one clinic's patient row whose `person_id` is the account's person. There's at most one active link per patient row. Unlink is soft: `unlinked_at`, a reason, and who (empty when a setup did it). |
+| POR-3 | A link is created when the patient finishes setup from this clinic's setup link, or signs in from that link. A link joins an account to one clinic's patient row whose `person_id` is the account's person. There's at most one active link per patient row. Unlink is soft: `unlinked_at`, a reason, and who (empty when a setup did it). |
 | POR-4 | Setup tokens: only the SHA-256 is stored; 72 hours (the invite TTL); single use; issuing a new one supersedes the open one; at most one open per account. The raw link is returned once, `Cache-Control: no-store`, and never logged. |
-| POR-5 | Using a setup token sets the email and password, makes the account ACTIVE, revokes every refresh token of the account, links the issuing clinic, unlinks every other clinic, and signs the patient in. The email is unique across patient accounts (lower-cased). A taken email is refused with its own code, which is acceptable because only a desk-issued token holder can ask. |
+| POR-5 | Finishing setup sets the email and password, makes the account ACTIVE, revokes every refresh token of the account, links the issuing clinic, unlinks every other clinic, and signs the patient in. The email is unique across patient accounts (lower-cased). A taken email is refused with its own code, which is acceptable because only a desk-issued token holder can ask. |
+| POR-5a | Signing in from a setup link adds the issuing clinic and uses the link up. It unlinks nothing and ends no session. The email and password must be those of the account the link was given for. A wrong email, a wrong password and an unfinished account get the same 401, count toward the same lockout as sign-in, and leave the link usable. |
 | POR-6 | Sign-in: unknown email, wrong password and an account not yet set up get the same answer and the same timing (dummy BCrypt, AUTH-R9). Lockout uses `LoginAttemptService` with a patient-realm key. It's rate-limited per IP plus email and challenged by Turnstile like staff sign-in. |
 | POR-7 | The patient realm: a JWT with its own key id and audience (`patient-1`, `carepath-patient`), subject type PATIENT, carrying the account id. A rotating refresh token in its own table (like `platform_refresh_token`), with replay revoking every token of the account. The cookie is `carepath_portal_refresh`, path `/api/v1/portal/auth`, HttpOnly, Secure, SameSite=Strict. |
 | POR-8 | Realm separation: a patient token is refused on every staff and platform endpoint, and staff and platform tokens on every portal endpoint (SEC-R4). |
@@ -207,12 +240,10 @@ PR 1:
   - Returns: the verification status (verified, at, clinic name), this clinic's
     state (`NONE`, `SETUP_LINK_GIVEN`, `LINKED`), and its open link's expiry if any.
   - Another clinic's patient answers 404.
-- `POST /api/v1/patients/{id}/portal-access` with body `{national_id, account_choice?}`,
-  where `account_choice` is `LINK_EXISTING` or `NEW_SETUP_LINK`:
+- `POST /api/v1/patients/{id}/portal-access` with body `{national_id}`:
   - Who: RECEPTIONIST, ADMIN.
-  - Returns `{outcome: LINKED | SETUP_LINK | CONFIRM_ACCOUNT, setup_link?, expires_at?,
-    masked_email?}` with no-store.
-  - Audited `LINK_PATIENT_ACCOUNT` when it links or gives a setup link.
+  - Returns `{setup_link, expires_at}` with no-store.
+  - Audited `LINK_PATIENT_ACCOUNT`.
 - `POST /api/v1/patients/{id}/portal-access/unlink` with body `{reason}` (1–500):
   - Who: ADMIN.
   - Audited `UNLINK_PATIENT_ACCOUNT`.
@@ -220,6 +251,9 @@ PR 1:
 - `POST /api/v1/portal/auth/setup` with body `{token, email, password}`:
   - Public, rate-limited per IP, with Turnstile.
   - Returns the access token plus the refresh cookie.
+- `POST /api/v1/portal/auth/link` with body `{token, email, password}`:
+  - Public, rate-limited per IP and per email, with Turnstile.
+  - Adds the link's clinic and returns a session, like setup.
 - `POST /api/v1/portal/auth/login`, `/refresh`, `/logout`: as the platform realm.
 - `GET /api/v1/portal/me`: the name (newest linked file), email, the verification line, and the
   linked clinics (id, name).
