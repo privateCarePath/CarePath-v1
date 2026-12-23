@@ -1,0 +1,90 @@
+// The patient's client: setup from a desk link, sign-in, and the portal home.
+//
+// The access token is held in memory only. The rotating refresh token lives in an HttpOnly cookie
+// scoped to /api/v1/portal/auth, so a reload restores the session (at most 14 days after the last
+// use and 30 days after sign-in; the server enforces both).
+
+import { ApiError, request } from './http';
+import { withTabLock } from '../lib/tabLock';
+
+export interface LinkedClinic {
+  id: number;
+  name: string;
+}
+
+export interface PortalProfile {
+  /** From the newest linked clinic; null when none is linked. */
+  fullName: string | null;
+  email: string;
+  identityVerified: boolean;
+  identityVerifiedAt: string | null;
+  identityVerifiedClinic: string | null;
+  clinics: LinkedClinic[];
+}
+
+interface Issued {
+  token: string;
+}
+
+let token: string | null = null;
+/** One refresh at a time: two callers in the same moment share it instead of replaying the cookie. */
+let inflight: Promise<boolean> | null = null;
+// A refresh that fails for any reason counts as "no new token", so the caller sees the original 401.
+const auth = { token: () => token, refresh: () => portalApi.refresh().catch(() => false) };
+
+export const portalApi = {
+  hasSession: (): boolean => token !== null,
+  /** Drops the in-memory token only; {@link logout} also ends the session on the server. */
+  signOut(): void {
+    token = null;
+  },
+
+  /** Exchanges the refresh cookie for a new token; false when the server refuses. Other failures are rethrown. */
+  refresh(): Promise<boolean> {
+    inflight ??= (async () => {
+      try {
+        token = (await withTabLock('carepath-portal-refresh', () => request<Issued>('POST', '/portal/auth/refresh'))).token;
+        return true;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          token = null;
+          return false;
+        }
+        throw err;
+      } finally {
+        inflight = null;
+      }
+    })();
+    return inflight;
+  },
+
+  async setup(linkToken: string, email: string, password: string, turnstile?: string): Promise<void> {
+    const body = { token: linkToken, email, password };
+    token = (await request<Issued>('POST', '/portal/auth/setup', { body, turnstile })).token;
+  },
+
+  async login(email: string, password: string, turnstile?: string): Promise<void> {
+    token = (await request<Issued>('POST', '/portal/auth/login', { body: { email, password }, turnstile })).token;
+  },
+
+  /**
+   * Drops the in-memory token, then ends the session on the server. Rejects when the server was not
+   * reached: the cookie is then still good, and the caller must not call the patient signed out.
+   */
+  async logout(): Promise<void> {
+    token = null;
+    await request('POST', '/portal/auth/logout');
+  },
+
+  async me(): Promise<PortalProfile> {
+    const r = await request<Record<string, unknown>>('GET', '/portal/me', auth);
+    return {
+      fullName: (r.full_name as string | null) ?? null,
+      email: r.email as string,
+      identityVerified: r.identity_verified === true,
+      identityVerifiedAt: (r.identity_verified_at as string | null) ?? null,
+      identityVerifiedClinic: (r.identity_verified_clinic as string | null) ?? null,
+      clinics: (r.clinics as LinkedClinic[] | undefined) ?? [],
+    };
+  },
+};

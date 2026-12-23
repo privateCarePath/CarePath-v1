@@ -4,6 +4,7 @@ import { AppRoutes } from './App';
 import { I18nProvider, type Locale } from './i18n/I18n';
 import { FlowProvider, type FlowState } from './state/flow';
 import { PlatformSessionProvider } from './state/platformSession';
+import { PortalSessionProvider } from './state/portalSession';
 import { StaffSessionProvider } from './state/staffSession';
 
 let currentPath = '';
@@ -25,10 +26,12 @@ export function renderAt(path: string, options: { flow?: FlowState; locale?: Loc
       <FlowProvider initial={options.flow}>
         <StaffSessionProvider>
           <PlatformSessionProvider>
-            <MemoryRouter initialEntries={[path]}>
-              <AppRoutes live={options.live} />
-              <LocationProbe />
-            </MemoryRouter>
+            <PortalSessionProvider>
+              <MemoryRouter initialEntries={[path]}>
+                <AppRoutes live={options.live} />
+                <LocationProbe />
+              </MemoryRouter>
+            </PortalSessionProvider>
           </PlatformSessionProvider>
         </StaffSessionProvider>
       </FlowProvider>

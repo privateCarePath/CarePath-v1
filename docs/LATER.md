@@ -27,6 +27,7 @@ it costs, and the sign that it's time.
 | **SMS provider** (needs an approved Sender ID) | Login OTP (B2), recovery codes, signup verification, patient shares (B6) | Per message | Patients sign up on their own instead of at reception |
 | **File storage + virus scan** | Attachments (B5), doctor syndicate card upload (B4) | Storage is cheap; scanning is the work | Clinics ask to upload lab results or scans |
 | **Photo identity check** (method B): a provider with a data-processing agreement Egyptian law allows | Patients verify their national ID card by photo and selfie instead of at the desk; switch `carepath.identity.photo.enabled` ([spec 2026-12-08](superpowers/specs/2026-12-08-national-id-verification-design.md)) | Per check | Patients ask to verify without visiting a clinic |
+| **Portal access for passport patients**: a card check that isn't a national ID | Patients registered by passport sign in to the portal | Free (work only) | A clinic with foreign patients asks for it |
 
 ## Product (after the core loop works)
 

@@ -31,4 +31,8 @@ public class SessionStates {
     public void evictPlatformAdminAfterCommit(long platformAdminId) {
         cache.evict(SessionStateCache.platformAdminKey(platformAdminId));
     }
+
+    public void evictPatientAfterCommit(long patientAccountId) {
+        cache.evict(SessionStateCache.patientAccountKey(patientAccountId));
+    }
 }

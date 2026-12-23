@@ -33,7 +33,15 @@ final class PatientFixtures {
 
     /** Registers through the API (acknowledging any soft duplicate) and returns the patient id. */
     long register(RequestPostProcessor auth, String nationalId, String name, String phone) throws Exception {
-        Map<String, Object> body = PatientRegisterIT.byNationalId(nationalId, name, phone);
+        return register(auth, PatientRegisterIT.byNationalId(nationalId, name, phone));
+    }
+
+    /** Registers an adult by passport, as {@link #register(RequestPostProcessor, String, String, String)}. */
+    long registerByPassport(RequestPostProcessor auth, String passport, String name, String phone) throws Exception {
+        return register(auth, PatientRegisterIT.byPassport(passport, name, phone, true));
+    }
+
+    private long register(RequestPostProcessor auth, Map<String, Object> body) throws Exception {
         body.put("acknowledge_duplicate_warning", true);
         String json = mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/patients").with(auth)
                         .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)))

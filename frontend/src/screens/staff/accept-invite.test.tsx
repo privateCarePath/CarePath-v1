@@ -2,10 +2,10 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { staffAuth } from '../../api/staff';
+import { readLinkToken } from '../../lib/linkToken';
 import { resetTurnstileLoaderForTests, TURNSTILE_HEADER, type TurnstileRenderOptions } from '../../lib/turnstile';
 import { backend, json, requestsTo } from '../../test-backend';
 import { renderAt } from '../../test-utils';
-import { readInviteToken } from './AcceptInvite';
 
 // Accepting a staff invitation (roadmap A9; legacy PR #120, screens/auth/AcceptInvite.tsx).
 // An admin invites, hands over the link ({APP_BASE_URL}/invite#token=…, D14), and the invitee
@@ -45,18 +45,18 @@ afterEach(() => {
 
 describe('reading the invite token', () => {
   it('takes the token from the fragment', () => {
-    expect(readInviteToken('#token=abc-123_XYZ')).toBe('abc-123_XYZ');
+    expect(readLinkToken('#token=abc-123_XYZ')).toBe('abc-123_XYZ');
   });
 
   it('decodes a token the link percent-encoded', () => {
-    expect(readInviteToken('#token=abc%2B%2F%3D')).toBe('abc+/=');
+    expect(readLinkToken('#token=abc%2B%2F%3D')).toBe('abc+/=');
   });
 
   it('finds nothing when the fragment has no token', () => {
-    expect(readInviteToken('')).toBeNull();
-    expect(readInviteToken('#other=1')).toBeNull();
-    expect(readInviteToken('#token=')).toBeNull();
-    expect(readInviteToken('#token=%20%20')).toBeNull();
+    expect(readLinkToken('')).toBeNull();
+    expect(readLinkToken('#other=1')).toBeNull();
+    expect(readLinkToken('#token=')).toBeNull();
+    expect(readLinkToken('#token=%20%20')).toBeNull();
   });
 });
 

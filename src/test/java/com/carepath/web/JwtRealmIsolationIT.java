@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 
 import com.carepath.domain.StaffType;
@@ -62,6 +63,36 @@ class JwtRealmIsolationIT extends IntegrationTest {
     void staffTokenOnPlatformRoute_is401() throws Exception {
         mockMvc.perform(get("/api/v1/platform/facilities").header("Authorization", bearer(staffToken(admin()))))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aPatientTokenOnStaffAndPlatformRoutes_is401() throws Exception {
+        String patient = bearer(jwtService.issuePatient(1L, 0));
+        for (String path : List.of("/api/v1/clinic/staff", "/api/v1/patients/1", "/api/v1/patients/1/portal-access",
+                "/api/v1/platform/facilities")) {
+            mockMvc.perform(get(path).header("Authorization", patient)).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void staffAndPlatformTokensOnAPortalRoute_are401() throws Exception {
+        for (String token : List.of(staffToken(admin()),
+                jwtService.issuePlatformAdmin(PlatformFixtures.seededAdminId(jdbc)))) {
+            mockMvc.perform(get("/api/v1/portal/me").header("Authorization", bearer(token)))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
+    /** A well-signed token for an account that does not exist, or has not finished setup. */
+    @Test
+    void aPatientTokenWithoutAnActiveAccount_is401() throws Exception {
+        long person = jdbc.queryForObject("INSERT INTO person (full_name) VALUES ('Mona Ali') RETURNING id", Long.class);
+        long pending = jdbc.queryForObject("INSERT INTO patient_account (person_id) VALUES (?) RETURNING id",
+                Long.class, person);
+        for (long account : new long[] {pending, 9_999_999_999L}) {
+            mockMvc.perform(get("/api/v1/portal/me").header("Authorization", bearer(jwtService.issuePatient(account, 0))))
+                    .andExpect(status().isUnauthorized());
+        }
     }
 
     @Test

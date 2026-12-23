@@ -359,11 +359,15 @@ public class SecurityConfig {
     @Bean
     @Order(1)
     public SecurityFilterChain portalSecurityFilterChain(HttpSecurity http,
+                                                         SessionRevalidator sessionRevalidator,
+                                                         RateLimitPolicy rateLimitPolicy,
+                                                         TurnstileVerifier turnstileVerifier,
+                                                         CarePathSecurityProperties securityProperties,
+                                                         ObjectMapper objectMapper,
+                                                         JwtService jwtService,
                                                          AuthenticationEntryPoint entryPoint,
                                                          AccessDeniedHandler accessDeniedHandler,
                                                          CorsConfigurationSource corsConfigurationSource) throws Exception {
-        // A0: JwtAuthenticationFilter, RateLimitFilter and TurnstileFilter (and their
-        // constructor dependencies) are not wired. A2 restores them.
         http
                 .securityMatcher("/api/v1/portal/**")
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -377,7 +381,7 @@ public class SecurityConfig {
                 // refresh token from a cookie, and a cookie *is* an ambient credential —
                 // a browser attaches it to a cross-site POST without being asked. With
                 // CSRF disabled, the only thing standing between those two routes and
-                // forgery is `SameSite=Strict` on that cookie (set in RefreshCookie, in
+                // forgery is `SameSite=Strict` on that cookie (set in PatientRefreshCookie, in
                 // the shared `base` builder behind both `issue` and `clear`). Strict
                 // makes the browser withhold the cookie from any cross-site request at
                 // all, so the forged POST reaches /api/v1/portal/auth carrying no token
@@ -385,33 +389,34 @@ public class SecurityConfig {
                 //
                 // That attribute is therefore load-bearing, not hygiene: weakening it to
                 // Lax or None, or dropping it, silently re-opens portal refresh and
-                // logout to CSRF with nothing else left to catch it. RefreshCookieIT
-                // asserts SameSite=Strict on the refresh and logout responses of both
-                // realms, so weakening it fails a test rather than shipping quietly.
+                // logout to CSRF with nothing else left to catch it. PortalAuthIT asserts
+                // SameSite=Strict, so weakening it fails a test rather than shipping quietly.
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
                         // Public portal auth endpoints, named one at a time.
-                        // A0: none exist yet. Legacy entries, restored with the portal
-                        // auth controllers (A2):
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/register").permitAll()
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/login").permitAll()
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/forgot-password").permitAll()
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/reset-password").permitAll()
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/refresh").permitAll()
-                        //   .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/logout").permitAll()
-                        // Every other portal endpoint is patient-only. A staff token
-                        // is authenticated but lacks ROLE_PATIENT, so it is rejected.
+                        // Setup admits whoever holds a one-time link a clinic desk gave after
+                        // checking the patient's card; there is no self-registration (D19), and
+                        // a new desk link stands in for forgot-password.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/setup").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/login").permitAll()
+                        // These two read the patient's refresh cookie.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/logout").permitAll()
+                        // Every other portal endpoint is patient-only; the JWT filter below
+                        // already refuses another realm's token.
                         .requestMatchers("/api/v1/portal/**").hasRole(PATIENT_ROLE)
                         .anyRequest().denyAll())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(accessDeniedHandler));
-                // A7 restores (D16: portal auth ships with patient_account), in this order:
-                //   .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-                //   .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class)
-                //   .addFilterAfter(turnstileFilter, RateLimitFilter.class)
+        http.addFilterBefore(new JwtAuthenticationFilter(jwtService, entryPoint, JwtService.Realm.PATIENT),
+                UsernamePasswordAuthenticationFilter.class);
+        http.addFilterAfter(new SessionRevalidationFilter(sessionRevalidator, objectMapper),
+                JwtAuthenticationFilter.class);
+        http.addFilterAfter(new RateLimitFilter(rateLimitPolicy, objectMapper), SessionRevalidationFilter.class);
+        http.addFilterAfter(turnstileFilter(securityProperties, turnstileVerifier, objectMapper), RateLimitFilter.class);
         applyCommonHardening(http);
         return http.build();
     }

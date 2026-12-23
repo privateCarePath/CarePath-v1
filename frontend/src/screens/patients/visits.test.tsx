@@ -83,6 +83,8 @@ function openFile(staffTypes: string[], handlers: Record<string, Handler> = {}, 
     '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
     '/api/v1/users/7': () => json(200, USER),
     '/api/v1/patients/41': () => json(200, PATIENT),
+    '/api/v1/patients/41/portal-access': () =>
+      json(200, { identity_verified: false, identity_verified_at: null, identity_verified_clinic: null, access: 'NONE', setup_link_expires_at: null }),
     ...handlers,
   });
   const view = renderAt('/staff/patients/41', { live: true, locale });

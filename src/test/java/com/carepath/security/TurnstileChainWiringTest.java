@@ -28,9 +28,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * The Turnstile filter is in the staff and platform chains (the portal chain's returns
- * in A7, D16) — and
- * platform operator — and a browser on another origin may send its token. A web
+ * The Turnstile filter is in the staff, platform and portal chains, and a browser on
+ * another origin may send its token. A web
  * slice: the rules live in the chains, so this runs without a database.
  */
 @WebMvcTest(HealthController.class)
@@ -52,7 +51,7 @@ class TurnstileChainWiringTest {
         when(verifier.verify(any(), any(), any())).thenReturn(Verdict.failed(List.of("missing-token")));
 
         for (String path : List.of("/api/v1/auth/login", "/api/v1/auth/accept-invite",
-                "/api/v1/platform/auth/login")) {
+                "/api/v1/platform/auth/login", "/api/v1/portal/auth/login", "/api/v1/portal/auth/setup")) {
             mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("CHALLENGE_FAILED"));
@@ -70,7 +69,7 @@ class TurnstileChainWiringTest {
     @Test
     void aPercentEncodedSignInPath_isRefusedBeforeTheChallenge() throws Exception {
         for (String path : List.of("/api/v1/auth/%6Cogin", "/api/v1/%61uth/login", "/api/v1/auth/%61ccept-invite",
-                "/api/v1/platform/auth/%6Cogin")) {
+                "/api/v1/platform/auth/%6Cogin", "/api/v1/portal/auth/%73etup")) {
             mockMvc.perform(post(URI.create(path)).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isBadRequest());
         }
@@ -90,6 +89,16 @@ class TurnstileChainWiringTest {
                 .andExpect(status().is(Matchers.not(403)));
 
         verify(verifier).verify(eq("the-token"), any(), eq("accept-invite"));
+    }
+
+    @Test
+    void thePortalFormsCarryTheirOwnActions() throws Exception {
+        when(verifier.verify(any(), any(), any())).thenReturn(Verdict.passed());
+        for (String form : List.of("login", "setup")) {
+            mockMvc.perform(post("/api/v1/portal/auth/" + form).header(TurnstileFilter.TOKEN_HEADER, "t-" + form)
+                    .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().is(Matchers.not(403)));
+            verify(verifier).verify(eq("t-" + form), any(), eq("portal-" + form));
+        }
     }
 
     @Test

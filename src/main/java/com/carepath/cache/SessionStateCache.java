@@ -87,6 +87,10 @@ public class SessionStateCache {
         return KEY_PREFIX + "platform:" + platformAdminId;
     }
 
+    public static String patientAccountKey(Long patientAccountId) {
+        return KEY_PREFIX + "patient:" + patientAccountId;
+    }
+
     private static String generationKey(String key) {
         return key + ":gen";
     }

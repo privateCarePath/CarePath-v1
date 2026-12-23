@@ -48,6 +48,30 @@ class JwtServiceTest {
     }
 
     @Test
+    void aPatientToken_parsesToItsAccount() {
+        String token = jwtService.issuePatient(5L, 2);
+
+        assertThat(jwtService.parse(token)).isEqualTo(new ParsedToken.Patient(new PatientPrincipal(5L, 2)));
+        assertThat(header(token)).contains("\"kid\":\"patient-1\"");
+        assertThat(payload(token)).contains("carepath-patient").contains("\"subject_type\":\"PATIENT\"");
+        assertThat(new PatientPrincipal(5L, 2).authorities()).containsExactly("ROLE_PATIENT");
+    }
+
+    @Test
+    void aPatientToken_signedWithTheStaffKey_isRefused() {
+        var claims = Jwts.builder().header().keyId("patient-1").and()
+                .issuer("carepath").audience().add("carepath-patient").and()
+                .subject("5").claim("subject_type", "PATIENT")
+                .expiration(Date.from(Instant.now().plusSeconds(600)));
+        String wrongKey = claims.signWith(Keys.hmacShaKeyFor(realmKey("STAFF")), Jwts.SIG.HS256).compact();
+        assertThatThrownBy(() -> jwtService.parse(wrongKey)).isInstanceOf(JwtException.class);
+
+        String staffKeyId = claims.header().keyId("staff-1").and()
+                .signWith(Keys.hmacShaKeyFor(realmKey("STAFF")), Jwts.SIG.HS256).compact();
+        assertThatThrownBy(() -> jwtService.parse(staffKeyId)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void aTamperedPayloadIsRejected() {
         String[] parts = staffToken().split("\\.");
         String tampered = parts[0] + "." + flipFirstChar(parts[1]) + "." + parts[2];

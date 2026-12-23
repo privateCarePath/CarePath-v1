@@ -58,6 +58,26 @@ class RateLimitIT extends IntegrationTest {
         assertThat(audits()).as("throttled before the service").isEqualTo(before);
     }
 
+    @Test
+    void portalLogin_isRateLimited() throws Exception {
+        String ip = nextIp();
+        String email = "patient-" + UUID.randomUUID() + "@example.test";
+        for (int i = 0; i < 5; i++) {
+            portalLogin(ip, email).andExpect(status().isUnauthorized());
+        }
+        portalLogin(ip, email)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    }
+
+    private ResultActions portalLogin(String ip, String email) throws Exception {
+        return mockMvc.perform(post("/api/v1/portal/auth/login").with(r -> {
+            r.setRemoteAddr(ip);
+            return r;
+        }).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(
+                Map.of("email", email, "password", "Wrong-Pass-1"))));
+    }
+
     private ResultActions staffLogin(String ip, String email) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login").with(r -> {
             r.setRemoteAddr(ip);

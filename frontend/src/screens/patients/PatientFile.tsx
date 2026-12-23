@@ -8,6 +8,7 @@ import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf } from '../../lib/apiErrors';
 import { EditDetailsDialog } from './EditDetailsDialog';
+import { PortalAccessPanel } from './PortalAccessPanel';
 import { sexKey, useAuthLost } from './shared';
 import { VisitsPanel } from './VisitsPanel';
 
@@ -154,7 +155,10 @@ export function PatientFile() {
           </dl>
         </section>
 
-        <VisitsPanel patientId={p.id} />
+        <div className="file-side">
+          <PortalAccessPanel patientId={p.id} />
+          <VisitsPanel patientId={p.id} />
+        </div>
       </div>
 
       {editing && (

@@ -239,6 +239,19 @@ textarea.input { min-height: 84px; resize: vertical; }
   .file-layout { grid-template-columns: 1fr; }
 }
 
+/* Portal access: beside the details, above the visits. */
+.file-side { display: grid; gap: var(--space-4); min-width: 0; }
+.portal-badge, .portal-state { margin: 0 0 var(--space-2); font-size: 14px; }
+.portal-badge .tag-status { white-space: normal; }
+.portal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
+.portal-dialog { display: flex; flex-direction: column; gap: var(--space-3); }
+.portal-dialog > p { margin: 0; }
+.portal-identity { margin: var(--space-3) 0 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-100); color: var(--color-accent-900); font-size: 14px; }
+.portal-home { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--space-4); padding-top: var(--space-4); align-items: start; }
+.portal-home .text-muted { margin: 0; }
+.portal-clinics { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.portal-email { font-size: 18px; font-weight: 700; }
+
 /* Visits in the patient file: newest first, each correction indented under its visit. */
 .visit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .visit { border-top: 1px solid var(--color-neutral-200); padding-top: var(--space-3); }

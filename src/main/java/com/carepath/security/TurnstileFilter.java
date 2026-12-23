@@ -33,8 +33,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *   <tr><td>{@code /api/v1/auth/login}</td><td>{@code staff-login}</td></tr>
  *   <tr><td>{@code /api/v1/portal/auth/login}</td><td>{@code portal-login}</td></tr>
  *   <tr><td>{@code /api/v1/platform/auth/login}</td><td>{@code platform-login}</td></tr>
- *   <tr><td>{@code /api/v1/portal/auth/register}</td><td>{@code portal-register}</td></tr>
- *   <tr><td>{@code /api/v1/portal/auth/forgot-password}</td><td>{@code forgot-password}</td></tr>
+ *   <tr><td>{@code /api/v1/portal/auth/setup}</td><td>{@code portal-setup}</td></tr>
  *   <tr><td>{@code /api/v1/auth/register-facility}</td><td>{@code register-facility}</td></tr>
  *   <tr><td>{@code /api/v1/staff/signup}</td><td>{@code staff-signup}</td></tr>
  * </table>
@@ -61,16 +60,17 @@ public class TurnstileFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(TurnstileFilter.class);
 
-    /** Challenged path → the widget action its token must carry. */
     /**
-     * The challenged routes and their widget actions. A2: the staff and platform
-     * sign-ins and invite acceptance. Portal routes return in A7 (D16); Track B's
-     * recovery and signup routes arrive with B1/B3 (A0 carry).
+     * The challenged routes and the widget action each token must carry: the three
+     * sign-ins, invite acceptance and portal setup. Track B's recovery and signup routes
+     * arrive with B1/B3 (A0 carry).
      */
     static final Map<String, String> ACTIONS = Map.of(
             "/api/v1/auth/login", "staff-login",
             "/api/v1/platform/auth/login", "platform-login",
-            "/api/v1/auth/accept-invite", "accept-invite");
+            "/api/v1/auth/accept-invite", "accept-invite",
+            "/api/v1/portal/auth/login", "portal-login",
+            "/api/v1/portal/auth/setup", "portal-setup");
 
     private final TurnstileVerifier verifier;
     private final ClientAddressResolver clientAddresses;
