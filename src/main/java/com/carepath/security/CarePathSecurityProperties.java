@@ -322,6 +322,13 @@ public class CarePathSecurityProperties {
          */
         private Bucket patientLookupStaff = new Bucket(10, Duration.ofMinutes(1));
 
+        /**
+         * A patient's reads of their own visits, list and single visit together, per portal account
+         * (A7). Each read adds access-log rows that can't be deleted. Fails open: it is the patient's
+         * own history.
+         */
+        private Bucket portalVisitsAccount = new Bucket(30, Duration.ofMinutes(1));
+
         public boolean isEnabled() {
             return enabled;
         }
@@ -356,6 +363,10 @@ public class CarePathSecurityProperties {
 
         public Bucket getPatientLookupStaff() {
             return patientLookupStaff;
+        }
+
+        public Bucket getPortalVisitsAccount() {
+            return portalVisitsAccount;
         }
 
         /** One bucket's allowance: {@code capacity} requests per {@code window}. */

@@ -182,6 +182,23 @@ describe('one visit', () => {
   });
 });
 
+describe('too many reads in a minute', () => {
+  const LIMITED = 'You opened a lot of pages in a short time. Wait a minute and try again.';
+
+  it.each([
+    ['/portal', VISITS],
+    ['/portal/visits/8', `${VISITS}/8`],
+  ])('%s says to wait, and a retry brings it back', async (path, api) => {
+    let calls = 0;
+    open(path, {
+      [api]: () => (++calls === 1 ? refusal(429, 'PORTAL_VISITS_RATE_LIMITED') : json(200, path === '/portal' ? [FLU] : FLU_FULL)),
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(LIMITED);
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Seasonal flu')).toBeInTheDocument();
+  });
+});
+
 describe('visits in Arabic', () => {
   it('reads in Arabic, with an English diagnosis kept in its own direction', async () => {
     const { view } = open('/portal', {}, 'ar');

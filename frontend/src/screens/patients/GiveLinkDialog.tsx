@@ -73,11 +73,15 @@ export function GiveLinkDialog({ patientId, onClose }: { patientId: number; onCl
 function GivenLink({ given, onDone }: { given: GivenAccess; onDone: () => void }) {
   const { t, locale } = useI18n();
   const link = given.setupLink;
+  const intro = useRef<HTMLParagraphElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const caption = useId();
   const [qr, setQr] = useState(true);
   const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle');
+
+  // The button that had the focus is gone: move to what to do with the link, which also reads it out.
+  useEffect(() => intro.current?.focus(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -105,7 +109,9 @@ function GivenLink({ given, onDone }: { given: GivenAccess; onDone: () => void }
 
   return (
     <div className="portal-dialog">
-      <p>{t('patients.portal.linkOnce')}</p>
+      <p ref={intro} tabIndex={-1}>
+        {t('patients.portal.linkOnce')}
+      </p>
       {qr && (
         <figure className="invite-qr">
           <canvas ref={canvas} role="img" aria-labelledby={caption} />

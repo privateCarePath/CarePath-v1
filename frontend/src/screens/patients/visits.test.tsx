@@ -244,6 +244,21 @@ describe('visits in the patient file', () => {
     expect(JSON.parse(amend.body as string)).toEqual({ diagnosis: 'Influenza B', amendment_reason: 'Typo' });
   });
 
+  it('says that the patient can read the reason, but not for a visit kept from the patient', async () => {
+    openFile(['DOCTOR'], {
+      [VISITS]: () => json(200, [visit(12, 'Influenza'), visit(11, 'Private', { patient_visible: false })]),
+    });
+    const hint = 'The patient can read this reason in the portal.';
+
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Correct' }))[0]);
+    expect(within(screen.getByRole('dialog')).getByLabelText('Reason for the correction')).toHaveAccessibleDescription(hint);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Correct' })[1]);
+    expect(within(screen.getByRole('dialog')).getByLabelText('Reason for the correction')).not.toHaveAccessibleDescription();
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
   it('an error code shows its message', async () => {
     openFile(['DOCTOR'], {
       [VISITS]: (_body, init) =>

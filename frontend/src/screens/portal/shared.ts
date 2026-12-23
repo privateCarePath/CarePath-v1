@@ -19,3 +19,8 @@ export function portalErrorKey(err: unknown): MessageKey {
       return 'admin.error.generic';
   }
 }
+
+/** The patient's line for visits that didn't load. */
+export function readErrorKey(err: unknown): MessageKey {
+  return codeOf(err) === 'PORTAL_VISITS_RATE_LIMITED' ? 'portal.visits.rateLimited' : 'admin.loadError';
+}

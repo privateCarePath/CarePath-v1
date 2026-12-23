@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { portalAccessApi } from '../../api/portalAccess';
 import { Dialog } from '../../components/admin/Dialog';
 import { useI18n } from '../../i18n/I18n';
@@ -34,6 +34,12 @@ export function CheckCardDialog({ patientId, onClose }: { patientId: number; onC
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
+  const result = useRef<HTMLParagraphElement>(null);
+
+  // The form, and the focus in it, is gone: move to the answer, which also reads it out.
+  useEffect(() => {
+    if (matches) result.current?.focus();
+  }, [matches]);
 
   async function send() {
     if (busy) return;
@@ -67,7 +73,9 @@ export function CheckCardDialog({ patientId, onClose }: { patientId: number; onC
   if (matches) {
     body = (
       <div className="portal-dialog">
-        <p role="status">{t('patients.portal.cardMatches')}</p>
+        <p ref={result} tabIndex={-1}>
+          {t('patients.portal.cardMatches')}
+        </p>
         <div className="dialog-actions">
           <button type="button" className="btn btn-primary" onClick={() => onClose(true)}>
             {t('admin.invite.done')}

@@ -332,6 +332,9 @@ PR 2:
   has none (an earlier version of this line said it did). It leaves out the notes and says
   whether there are any (`has_notes`).
 - `GET /api/v1/portal/visits/{id}`: one visit with its notes and corrections.
+- Both reads share one allowance of 30 a minute per portal account (`PORTAL_VISITS_RATE_LIMITED`),
+  because each adds access-log rows that can't be deleted. With Redis down they are let through:
+  it is the patient's own history.
 - The administrator's access log gains `actor_type`, so a patient's own reads don't look like
   staff rows with no name.
 

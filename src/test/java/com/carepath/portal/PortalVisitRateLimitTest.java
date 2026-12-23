@@ -1,0 +1,46 @@
+package com.carepath.portal;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.Duration;
+
+import com.carepath.audit.AccessLogWriter;
+import com.carepath.config.RateLimitConfig;
+import com.carepath.repository.PatientAccountLinkRepository;
+import com.carepath.repository.PortalVisitRepository;
+import com.carepath.security.CarePathSecurityProperties;
+import com.carepath.security.RateLimiter;
+import com.carepath.security.RedisRateLimiter.FailMode;
+import com.carepath.service.DomainException;
+import org.junit.jupiter.api.Test;
+
+/** One allowance for the list and a single visit, spent before anything is read or logged. */
+class PortalVisitRateLimitTest {
+
+    private final PortalVisitRepository visits = mock(PortalVisitRepository.class);
+    private final PatientAccountLinkRepository links = mock(PatientAccountLinkRepository.class);
+    private final AccessLogWriter accessLog = mock(AccessLogWriter.class);
+    private final RateLimitConfig rateLimits = mock(RateLimitConfig.class);
+    private final RateLimiter limiter = mock(RateLimiter.class);
+
+    @Test
+    void aRefusedRead_readsNothingAndLogsNothing_andRedisDownLetsPatientsRead() {
+        when(rateLimits.limiter(anyString(), anyInt(), any(), any())).thenReturn(limiter);
+        PortalVisitService service =
+                new PortalVisitService(visits, links, accessLog, rateLimits, new CarePathSecurityProperties());
+        verify(rateLimits).limiter("portal-visits-account", 30, Duration.ofMinutes(1), FailMode.OPEN);
+
+        when(limiter.tryConsume("account:9")).thenReturn(false);
+        assertThatThrownBy(() -> service.list(9)).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> service.visit(9, 4)).isInstanceOf(DomainException.class);
+
+        verifyNoInteractions(visits, links, accessLog);
+    }
+}

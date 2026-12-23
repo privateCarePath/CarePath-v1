@@ -46,7 +46,9 @@ export function Dialog({
         if (items.length === 0) return;
         const firstEl = items[0];
         const lastEl = items[items.length - 1];
-        if (e.shiftKey && document.activeElement === firstEl) {
+        // Text that took the focus when a step changed isn't one of the items, and comes before them.
+        const inside = items.includes(document.activeElement as HTMLElement);
+        if (e.shiftKey && (document.activeElement === firstEl || !inside)) {
           e.preventDefault();
           lastEl.focus();
         } else if (!e.shiftKey && document.activeElement === lastEl) {

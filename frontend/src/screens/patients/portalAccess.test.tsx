@@ -251,6 +251,41 @@ describe('portal access on the patient file', () => {
     expect(region.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('a nurse sees that the card was checked, and still has no buttons', async () => {
+    openFile(['NURSE'], { [ACCESS]: () => json(200, state('NONE', CHECKED)) });
+    const region = within(await panel());
+    expect(await region.findByText(/^Card checked\. A doctor can give the link until/)).toBeInTheDocument();
+    expect(region.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it.each([['DOCTOR'], ['RECEPTIONIST'], ['NURSE']])('a passport patient has no card to check (%s)', async (type) => {
+    openFile([type], { '/api/v1/patients/41': () => json(200, { ...PATIENT, identifier_type: 'PASSPORT', passport_number: 'A123' }) });
+    const region = within(await panel());
+    expect(
+      await region.findByText("Portal access needs an Egyptian national ID card. It isn't available for passport patients yet."),
+    ).toBeInTheDocument();
+    expect(region.queryByText(/reception checks/)).not.toBeInTheDocument();
+    expect(region.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('focus moves to the result when the card matches, and stays in the dialog', async () => {
+    openFile(['RECEPTIONIST'], { [CHECK]: () => json(200, state('NONE', CHECKED)) });
+    const dialog = await typeCard();
+    await waitFor(() => expect(dialog.getByText('The card matches. The doctor can now give the patient their link.')).toHaveFocus());
+    await userEvent.tab({ shift: true });
+    expect(dialog.getByRole('button', { name: 'Done' })).toHaveFocus();
+  });
+
+  it('focus moves to the instructions when the link shows', async () => {
+    openFile(['DOCTOR'], { [ACCESS]: () => json(200, state('NONE', CHECKED)), [GIVE]: linkGiven });
+    await userEvent.click(await within(await panel()).findByRole('button', { name: 'Give portal link' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Show the link' }));
+    await waitFor(() => expect(dialog.getByText(/^Give this link to the patient\./)).toHaveFocus());
+    await userEvent.tab();
+    expect(dialog.getByDisplayValue(LINK)).toHaveFocus();
+  });
+
   it('says when a setup link has expired', async () => {
     openFile(['NURSE'], { [ACCESS]: () => json(200, state('SETUP_LINK_GIVEN', { setup_link_expires_at: '2026-12-01T09:00:00Z' })) });
     await panel();

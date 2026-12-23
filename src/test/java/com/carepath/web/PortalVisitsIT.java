@@ -228,6 +228,25 @@ class PortalVisitsIT extends IntegrationTest {
                 .containsEntry("patient_account_id", account).containsEntry("user_id", null);
     }
 
+    /** Each read adds log rows that can't be deleted, so one account can't fill the clinic's log with a script. */
+    @Test
+    void reads_areLimitedPerAccount_andARefusedOneLeavesNoRow() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        for (int i = 0; i < 15; i++) {
+            read(LIST).andExpect(status().isOk());
+            read(LIST + "/" + visit).andExpect(status().isOk());
+        }
+
+        read(LIST).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("PORTAL_VISITS_RATE_LIMITED"));
+        read(LIST + "/" + visit).andExpect(status().isTooManyRequests());
+        assertThat(patientRows(atA)).hasSize(30);
+
+        long other = register(doctorA, PatientFixtures.nationalId(1982));
+        token = jwt.issuePatient(portal.activeAccount(doctorA, other, PortalFixtures.email(), "hash"), 0);
+        read(LIST).andExpect(status().isOk());
+    }
+
     // ------------------------------------------------------------------
 
     private Member doctor(String clinicName, String name, String specialty) {

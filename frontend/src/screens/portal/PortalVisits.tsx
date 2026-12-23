@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import { portalApi, type PortalVisit } from '../../api/portal';
 import { ErrorRetry, Skeleton } from '../../components/admin/StateViews';
 import { useI18n } from '../../i18n/I18n';
+import type { MessageKey } from '../../i18n/messages';
 import { formatDateTime } from '../../lib/dates';
 import { usePortalSession } from '../../state/portalSession';
+import { readErrorKey } from './shared';
 import { Byline, Corrections, NotesOnly, Reason, Written } from './visitParts';
 
-type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; visits: PortalVisit[] };
+type Load = { state: 'loading' } | { state: 'failed'; why: MessageKey } | { state: 'ready'; visits: PortalVisit[] };
 
 /** The patient's visits from every clinic linked to them, newest first. Notes are on each visit's own page. */
 export function PortalVisits() {
@@ -21,7 +23,7 @@ export function PortalVisits() {
     setLoad({ state: 'loading' });
     guard(() => portalApi.visits()).then(
       (visits) => current && setLoad({ state: 'ready', visits }),
-      () => current && setLoad({ state: 'failed' }),
+      (err: unknown) => current && setLoad({ state: 'failed', why: readErrorKey(err) }),
     );
     return () => {
       current = false;
@@ -29,7 +31,7 @@ export function PortalVisits() {
   }, [guard, attempt]);
 
   if (load.state === 'loading') return <Skeleton rows={2} />;
-  if (load.state === 'failed') return <ErrorRetry onRetry={() => setAttempt((n) => n + 1)} />;
+  if (load.state === 'failed') return <ErrorRetry message={t(load.why)} onRetry={() => setAttempt((n) => n + 1)} />;
   if (load.visits.length === 0) return <p className="text-muted">{t('portal.visits.empty')}</p>;
   return (
     <ol className="visit-list">

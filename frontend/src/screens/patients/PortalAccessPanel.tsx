@@ -14,10 +14,10 @@ type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; statu
 /**
  * Whether the patient's ID was checked, and whether they can sign in to see this clinic's visits.
  * Everyone who opens the file sees it. Reception and administrators check the ID card; while that
- * check is good, a doctor gives the link; administrators remove access. It says nothing about the
- * patient's access at other clinics.
+ * check is good, a doctor gives the link; administrators remove access. A passport patient has no card
+ * to check, so no link. It says nothing about the patient's access at other clinics.
  */
-export function PortalAccessPanel({ patientId }: { patientId: number }) {
+export function PortalAccessPanel({ patientId, hasIdCard }: { patientId: number; hasIdCard: boolean }) {
   const { t, locale } = useI18n();
   const { staffTypes } = useStaffSession();
   const onAuthLost = useAuthLost();
@@ -25,7 +25,7 @@ export function PortalAccessPanel({ patientId }: { patientId: number }) {
   const [open, setOpen] = useState<'check' | 'give' | 'remove' | null>(null);
   const isAdmin = staffTypes.includes('ADMIN');
   const isDoctor = staffTypes.includes('DOCTOR');
-  const canCheck = isAdmin || staffTypes.includes('RECEPTIONIST');
+  const canCheck = hasIdCard && (isAdmin || staffTypes.includes('RECEPTIONIST'));
 
   const fetchStatus = useCallback(async () => {
     setLoad({ state: 'loading' });
@@ -54,7 +54,7 @@ export function PortalAccessPanel({ patientId }: { patientId: number }) {
     const s = load.status;
     const expiry = s.setupLinkExpiresAt;
     const checkedUntil = s.cardCheckedUntil !== null && new Date(s.cardCheckedUntil).getTime() > Date.now() ? s.cardCheckedUntil : null;
-    const canGive = isDoctor && checkedUntil !== null;
+    const canGive = hasIdCard && isDoctor && checkedUntil !== null;
     const canRemove = isAdmin && s.access !== 'NONE';
     const line =
       s.access === 'LINKED' ? (
@@ -90,10 +90,11 @@ export function PortalAccessPanel({ patientId }: { patientId: number }) {
           )}
         </p>
         <p className="portal-state">{line}</p>
-        {checkedUntil !== null && (canCheck || isDoctor) && (
+        {hasIdCard && checkedUntil !== null && (
           <p className="portal-card text-muted">{t('patients.portal.cardGood', { date: formatDateTime(checkedUntil, locale) })}</p>
         )}
-        {checkedUntil === null && isDoctor && <p className="portal-card text-muted">{t('patients.portal.cardNeeded')}</p>}
+        {hasIdCard && checkedUntil === null && isDoctor && <p className="portal-card text-muted">{t('patients.portal.cardNeeded')}</p>}
+        {!hasIdCard && <p className="portal-card text-muted">{t('patients.portal.error.PORTAL_NEEDS_NATIONAL_ID')}</p>}
         {(canCheck || canGive || canRemove) && (
           <div className="portal-actions">
             {canCheck && (
