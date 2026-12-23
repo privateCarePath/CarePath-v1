@@ -43,8 +43,8 @@ function VisitPage({ id }: { id: number | null }) {
   const { guard } = usePortalSession();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  /** The doctor corrected the visit while the patient was checking it; said until the next saved check. */
-  const [corrected, setCorrected] = useState(false);
+  /** The version was corrected or withdrawn while the patient was checking it; said until the next saved check. */
+  const [replaced, setReplaced] = useState<'changed' | 'gone' | null>(null);
   /** Set when a dialog is over and its button may be gone: the focus then needs somewhere to go. */
   const [land, setLand] = useState<Stale | null>(null);
   const notice = useRef<HTMLParagraphElement>(null);
@@ -71,7 +71,7 @@ function VisitPage({ id }: { id: number | null }) {
   useEffect(() => {
     if (!land || (load.state !== 'ready' && load.state !== 'missing')) return;
     let target: HTMLElement | null = null;
-    if (land === 'changed') target = notice.current;
+    if (land === 'changed' || land === 'gone') target = notice.current;
     else if (land === 'reviewed' && load.state === 'ready') {
       target = document.getElementById(`visit-review-${newestVersion(load.visit).id}`);
     }
@@ -80,14 +80,14 @@ function VisitPage({ id }: { id: number | null }) {
   }, [land, load]);
 
   function reviewed(versionId: number, review: PortalReview) {
-    setCorrected(false);
+    setReplaced(null);
     setLoad((now) => (now.state === 'ready' ? { state: 'ready', visit: withReview(now.visit, versionId, review) } : now));
     setLand('reviewed');
   }
 
   /** The visit isn't as the patient saw it: load it again. */
   function stale(why: Stale) {
-    setCorrected(why === 'changed');
+    setReplaced(why === 'reviewed' ? null : why);
     setLand(why);
     setLoad({ state: 'loading' });
     setAttempt((n) => n + 1);
@@ -145,9 +145,9 @@ function VisitPage({ id }: { id: number | null }) {
         intro={<Byline parts={[v.clinic, v.doctorName, v.doctorSpecialty]} />}
         meta={v.correctionReason && <span className="tag tag-accent">{t('patients.visits.correctionLabel')}</span>}
       />
-      {corrected && (
+      {replaced && (
         <p ref={notice} className="notice notice-accent review-notice" role="alert" tabIndex={-1}>
-          {t('portal.review.changed')}
+          {t(`portal.review.${replaced}`)}
         </p>
       )}
       <div className="panel portal-visit" ref={page} tabIndex={-1}>

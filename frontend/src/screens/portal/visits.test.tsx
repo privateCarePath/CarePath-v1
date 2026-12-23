@@ -398,6 +398,31 @@ describe('checking a visit', () => {
     await waitFor(() => expect(saved.closest('.visit-review')).toHaveFocus());
   });
 
+  it('a correction withdrawn while the patient reads it says so', async () => {
+    const record = visitThatChanges(FLU_FULL);
+    open('/portal/visits/8', {
+      [`${VISITS}/8`]: record.read,
+      [CONFIRM]: () => {
+        record.becomes({ ...FLU_FULL, corrections: [] });
+        return refusal(404, 'VISIT_NOT_FOUND');
+      },
+      [`${VISITS}/8/confirm`]: () => json(200, CONFIRMED),
+    });
+    await userEvent.click(await button(RIGHT));
+    await userEvent.click(dialog().getByRole('button', { name: RIGHT }));
+
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent('The clinic withdrew the version you were reading. This is what stands now.');
+    await waitFor(() => expect(notice).toHaveFocus());
+    expect(screen.queryByText('Bronchitis')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await userEvent.click(await button(RIGHT));
+    await userEvent.click(dialog().getByRole('button', { name: RIGHT }));
+    expect(await screen.findByText('You confirmed this')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('a visit withdrawn while sending shows what is left', async () => {
     const record = visitThatChanges(FLU_FULL);
     open('/portal/visits/8', {
@@ -410,6 +435,7 @@ describe('checking a visit', () => {
     await userEvent.click(await button(RIGHT));
     await userEvent.click(dialog().getByRole('button', { name: RIGHT }));
     expect(await screen.findByText('The clinic withdrew this visit')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(document.body).not.toHaveFocus();
   });
@@ -551,5 +577,12 @@ describe('what each visit is waiting for', () => {
     await userEvent.click(await button('دي صح'));
     await userEvent.click(dialog().getByRole('button', { name: 'دي صح' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('الدكتور صحّح الزيارة دي. اقرا النسخة الجديدة وبعدين راجعها.');
+  });
+
+  it('a correction withdrawn while the patient reads it says so in Arabic', async () => {
+    open('/portal/visits/8', { [CONFIRM]: () => refusal(404, 'VISIT_NOT_FOUND') }, 'ar');
+    await userEvent.click(await button('دي صح'));
+    await userEvent.click(dialog().getByRole('button', { name: 'دي صح' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('العيادة سحبت النسخة اللي كنت بتقراها. دي النسخة الموجودة دلوقتي.');
   });
 });
