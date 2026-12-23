@@ -127,6 +127,7 @@ class FacilityOnboardingIT extends IntegrationTest {
     void onboard_failureLeavesNothing() throws Exception {
         String name = "Doomed " + UUID.randomUUID();
         String email = uniqueEmail();
+        int audits = count("platform_admin_audit_log");
         doThrow(new IllegalStateException("forced")).when(staffRoles).save(any(StaffRole.class));
 
         onboard(name, email).andExpect(status().isInternalServerError());
@@ -134,8 +135,7 @@ class FacilityOnboardingIT extends IntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM facility WHERE name = ?", Integer.class, name)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM person WHERE email = ?", Integer.class, email)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM app_user WHERE email = ?", Integer.class, email)).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM platform_admin_audit_log a WHERE action = 'ONBOARD' "
-                + "AND NOT EXISTS (SELECT 1 FROM facility f WHERE f.id = a.facility_id)", Integer.class)).isZero();
+        assertThat(count("platform_admin_audit_log")).isEqualTo(audits);
     }
 
     @Test

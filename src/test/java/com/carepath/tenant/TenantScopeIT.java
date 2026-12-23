@@ -39,7 +39,7 @@ class TenantScopeIT extends IntegrationTest {
     @BeforeEach
     void seed() {
         TenantContext.clear();
-        jdbc.execute("TRUNCATE tenant_probe, facility RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE tenant_probe, facility CASCADE");
         facilityA = jdbc.queryForObject(
                 "INSERT INTO facility (type, name) VALUES ('CLINIC', 'A') RETURNING id", Long.class);
         facilityB = jdbc.queryForObject(

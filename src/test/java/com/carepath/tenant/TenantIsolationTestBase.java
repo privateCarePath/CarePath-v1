@@ -40,7 +40,7 @@ abstract class TenantIsolationTestBase extends IntegrationTest {
     void resetAndSeed() {
         TenantContext.clear();
         // Raw truncate, bypassing Hibernate/tenant filter, for a clean slate per test.
-        jdbc.execute("TRUNCATE tenant_probe, facility RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE tenant_probe, facility CASCADE");
         facilityA = insertFacility("CLINIC", "Alpha Clinic");
         facilityB = insertFacility("HOSPITAL", "Beta Hospital");
 
