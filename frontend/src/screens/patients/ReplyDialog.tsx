@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { visitsApi, type VisitReview } from '../../api/visits';
+import { visitsApi, type Amendment, type Visit } from '../../api/visits';
 import { Dialog } from '../../components/admin/Dialog';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -7,17 +7,9 @@ import { useAuthLost } from './shared';
 import { Reported } from './VisitReport';
 import { REASON_MAX, visitErrorKey } from './visitShared';
 
-/** A patient's report on one version of a visit, and how the file names that version. */
-export interface ReportedVersion {
-  versionId: number;
-  review: VisitReview;
-  /** The date the version shows in the file. */
-  date: string;
-  isCorrection: boolean;
-}
-
 interface Props {
-  report: ReportedVersion;
+  /** The version the patient reported. */
+  version: Visit | Amendment;
   when: Intl.DateTimeFormat;
   onClose: () => void;
   onSaved: () => void;
@@ -25,9 +17,10 @@ interface Props {
 
 /**
  * Answers a patient's report on one version of a visit. A reply can't be changed once it is sent, so
- * the dialog shows which report it answers.
+ * the dialog shows which report it answers. A correction shows the visit's date too: the patient's
+ * "that day" is the visit's.
  */
-export function ReplyDialog({ report, when, onClose, onSaved }: Props) {
+export function ReplyDialog({ version, when, onClose, onSaved }: Props) {
   const { t } = useI18n();
   const onAuthLost = useAuthLost();
   const base = useId();
@@ -43,7 +36,7 @@ export function ReplyDialog({ report, when, onClose, onSaved }: Props) {
     setBusy(true);
     setFailure(null);
     try {
-      await visitsApi.answer(report.versionId, body.trim());
+      await visitsApi.answer(version.id, body.trim());
       onSaved();
     } catch (err) {
       if (onAuthLost(err)) return;
@@ -62,12 +55,20 @@ export function ReplyDialog({ report, when, onClose, onSaved }: Props) {
         )}
         <div className="span-2">
           <div id={`${base}-version`} className="visit-meta">
-            {report.isCorrection && <span className="tag tag-accent">{t('patients.visits.correctionLabel')}</span>}{' '}
-            <time dateTime={report.date} className="visit-when">
-              {when.format(new Date(report.date))}
-            </time>
+            <time dateTime={version.visitDatetime} className="visit-when">
+              {when.format(new Date(version.visitDatetime))}
+            </time>{' '}
+            {version.amendmentReason !== null && (
+              <>
+                <span className="tag tag-accent">{t('patients.visits.correctionLabel')}</span>{' '}
+                <time dateTime={version.createdAt} className="text-muted">
+                  {when.format(new Date(version.createdAt))}
+                </time>{' '}
+              </>
+            )}
+            {version.voided && <span className="tag tag-outline">{t('patients.visits.review.voided')}</span>}
           </div>
-          <Reported review={report.review} reasonId={`${base}-reason`} />
+          {version.review && <Reported review={version.review} id={`${base}-report`} />}
         </div>
         <div className="field span-2">
           <label className="field-label" htmlFor={`${base}-body`}>
@@ -78,7 +79,7 @@ export function ReplyDialog({ report, when, onClose, onSaved }: Props) {
             className="input"
             rows={4}
             maxLength={REASON_MAX}
-            aria-describedby={`${base}-version ${base}-reason ${base}-hint`}
+            aria-describedby={`${base}-version ${base}-report ${base}-hint`}
             value={body}
             onChange={(e) => setBody(e.target.value)}
           />

@@ -393,8 +393,9 @@ describe('reports in the patient file', () => {
     const dialog = within(screen.getByRole('dialog', { name: 'Reply to the report' }));
     const field = dialog.getByLabelText('Your reply');
     // It says which report this answers, also by ear: a reply can't be taken back.
+    // The patient's "that day" is the visit's day, not the day the correction was written.
     expect(field).toHaveAccessibleDescription(
-      `Correction ${minute(CORRECTION.created_at)} Something else The patient reads this in the portal, and you can't change it later.`,
+      `${minute(CORRECTION.visit_datetime)} Correction ${minute(CORRECTION.created_at)} Something else Another name is on it The patient reads this in the portal, and you can't change it later.`,
     );
     expect(dialog.getByText('Another name is on it').tagName).toBe('BDI');
     expect(field).toHaveAttribute('maxlength', '1000');
@@ -448,7 +449,7 @@ describe('reports in the patient file', () => {
     const dialog = within(screen.getByRole('dialog', { name: 'رد على البلاغ' }));
     const day = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium', timeStyle: 'short' });
     expect(dialog.getByLabelText('ردك')).toHaveAccessibleDescription(
-      `${day.format(new Date('2026-12-18T10:00:00+02:00'))} مكانش في العيادة اليوم ده المريض هيقرا ده في البوابة، ومش هتقدر تغيّره بعدين.`,
+      `${day.format(new Date('2026-12-18T10:00:00+02:00'))} اتلغت مكانش في العيادة اليوم ده المريض هيقرا ده في البوابة، ومش هتقدر تغيّره بعدين.`,
     );
     expect(dialog.getByRole('button', { name: 'ابعت الرد' })).toBeDisabled();
   });

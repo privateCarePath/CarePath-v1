@@ -10,21 +10,17 @@ const REASON_KEYS: Record<DisputeReason, MessageKey> = {
 };
 
 /** What the patient reported about one version: the reason, and their own words if they left any. */
-export function Reported({ review, reasonId }: { review: VisitReview; reasonId?: string }) {
+export function Reported({ review, id }: { review: VisitReview; id?: string }) {
   const { t } = useI18n();
   return (
-    <>
-      {review.reason && (
-        <p id={reasonId} className="visit-reason">
-          {t(REASON_KEYS[review.reason])}
-        </p>
-      )}
+    <div id={id}>
+      {review.reason && <p className="visit-reason">{t(REASON_KEYS[review.reason])}</p>}{' '}
       {review.detail && (
         <p className="visit-reason">
           <bdi>{review.detail}</bdi>
         </p>
       )}
-    </>
+    </div>
   );
 }
 
