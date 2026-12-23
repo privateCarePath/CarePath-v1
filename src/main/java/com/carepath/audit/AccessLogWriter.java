@@ -33,6 +33,9 @@ import org.springframework.transaction.annotation.Transactional;
  * staff_role row per grant, and no single one of them performed the action. The
  * person behind each patient is read from the patient row at the actor's clinic; a
  * patient that is not there fails the action rather than log a cross-clinic read.
+ *
+ * <p>A patient reading their own files in the portal belongs to no clinic, so each row
+ * takes its clinic from the file and names the portal account instead of a user.
  */
 @Component
 public class AccessLogWriter {
@@ -60,6 +63,15 @@ public class AccessLogWriter {
             }
             accessLogs.save(AccessLog.staffAccess(actor.facilityId(), actor.userId(), actorStaffTypes,
                     patientId, personId, action));
+        }
+    }
+
+    /** One row per file the patient read. The caller has already scoped the files to the account. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordPatientAccess(AuditAction action, long patientAccountId, Collection<ClinicFile> files) {
+        for (ClinicFile file : new LinkedHashSet<>(files)) {
+            accessLogs.save(AccessLog.patientAccess(file.facilityId(), patientAccountId, file.patientId(),
+                    file.personId(), action));
         }
     }
 

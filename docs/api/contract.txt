@@ -157,6 +157,7 @@ AcceptInviteRequest
   password string required
 AccessLogEntry
   at datetime
+  actor_type string
   action string
   actor_name string
   actor_staff_types string

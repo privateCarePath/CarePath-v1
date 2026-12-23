@@ -67,6 +67,21 @@ class AccessLogTransactionIT extends IntegrationTest {
         }
     }
 
+    /** Stands in for the portal's reads. */
+    public static class Portal {
+
+        private final AccessLogWriter writer;
+
+        public Portal(AccessLogWriter writer) {
+            this.writer = writer;
+        }
+
+        @Transactional
+        public void read(long accountId, List<ClinicFile> files) {
+            writer.recordPatientAccess(AuditAction.PORTAL_VIEW_HISTORY, accountId, files);
+        }
+    }
+
     /** An outer transaction that fails after the audited call returned. */
     public static class Outer {
 
@@ -92,6 +107,11 @@ class AccessLogTransactionIT extends IntegrationTest {
         }
 
         @Bean
+        Portal auditProbePortal(AccessLogWriter writer) {
+            return new Portal(writer);
+        }
+
+        @Bean
         Outer auditProbeOuter(Inner inner) {
             return new Outer(inner);
         }
@@ -105,6 +125,9 @@ class AccessLogTransactionIT extends IntegrationTest {
 
     @Autowired
     Outer outer;
+
+    @Autowired
+    Portal portal;
 
     @Autowired
     AccessLogWriter writer;
@@ -194,6 +217,34 @@ class AccessLogTransactionIT extends IntegrationTest {
         assertThatThrownBy(() -> writer.recordStaffAccess(AuditAction.VIEW_PROFILE, ids))
                 .isInstanceOf(IllegalTransactionStateException.class);
         assertThat(rows(patientId)).isEmpty();
+    }
+
+    @Test
+    void aPatientRow_carriesTheAccountAndEachFilesClinic() {
+        // Even with a staff member bound, a patient's own read names no staff member.
+        long elsewhere = facility();
+        long second = patient(elsewhere, personId, 1);
+
+        portal.read(77L, List.of(new ClinicFile(facilityId, patientId, personId),
+                new ClinicFile(elsewhere, second, personId)));
+
+        for (long[] file : new long[][] {{facilityId, patientId}, {elsewhere, second}}) {
+            assertThat(rows(file[1])).singleElement().satisfies(row -> assertThat(row)
+                    .containsEntry("facility_id", file[0]).containsEntry("person_id", personId)
+                    .containsEntry("actor_type", "PATIENT").containsEntry("patient_account_id", 77L)
+                    .containsEntry("action", "PORTAL_VIEW_HISTORY")
+                    .containsEntry("user_id", null).containsEntry("actor_staff_types", null));
+        }
+    }
+
+    @Test
+    void aPatientReadOfNoFiles_writesNothing_andOutsideATransactionItIsRefused() {
+        long before = jdbc.queryForObject("SELECT count(*) FROM access_log", Long.class);
+        portal.read(77L, List.of());
+        List<ClinicFile> files = List.of(new ClinicFile(facilityId, patientId, personId));
+        assertThatThrownBy(() -> writer.recordPatientAccess(AuditAction.PORTAL_VIEW_HISTORY, 77L, files))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM access_log", Long.class)).isEqualTo(before);
     }
 
     private List<Map<String, Object>> rows(long patient) {

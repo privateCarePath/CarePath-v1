@@ -18,7 +18,7 @@ import org.hibernate.generator.EventType;
 /**
  * One {@code access_log} row: who read or wrote which patient, and when. Insert-only
  * ({@link Immutable}; the table's trigger refuses UPDATE and DELETE). Not
- * tenant-filtered: the writer stamps {@code facility_id} from the actor, and the
+ * tenant-filtered: the writer stamps {@code facility_id} from the actor or the file read, and the
  * read path (the clinic's access-log view) filters by it explicitly.
  *
  * <p>{@code actorStaffTypes} is display-only: the grants the actor held when the row
@@ -47,6 +47,9 @@ public class AccessLog {
 
     @Column(name = "actor_staff_types", updatable = false, length = 120)
     private String actorStaffTypes;
+
+    @Column(name = "patient_account_id", updatable = false)
+    private Long patientAccountId;
 
     @Column(name = "patient_id", updatable = false)
     private Long patientId;
@@ -77,6 +80,19 @@ public class AccessLog {
         return entry;
     }
 
+    /** The patient's own read: no staff member, and the portal account that read. */
+    public static AccessLog patientAccess(long facilityId, long patientAccountId, long patientId, long personId,
+                                          AuditAction action) {
+        AccessLog entry = new AccessLog();
+        entry.facilityId = facilityId;
+        entry.actorType = "PATIENT";
+        entry.patientAccountId = patientAccountId;
+        entry.patientId = patientId;
+        entry.personId = personId;
+        entry.action = action.name();
+        return entry;
+    }
+
     public Long getId() {
         return id;
     }
@@ -99,6 +115,10 @@ public class AccessLog {
 
     public String getActorStaffTypes() {
         return actorStaffTypes;
+    }
+
+    public Long getPatientAccountId() {
+        return patientAccountId;
     }
 
     public Long getPatientId() {
