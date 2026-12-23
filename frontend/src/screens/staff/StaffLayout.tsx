@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AppHeader } from '../../components/admin/AppHeader';
 import type { NavItem } from '../../components/admin/AppHeader';
-import { IconBadge, IconPatients, IconShieldCheck } from '../../components/admin/Icons';
+import { IconBadge, IconFlag, IconPatients, IconShieldCheck } from '../../components/admin/Icons';
 import { useI18n } from '../../i18n/I18n';
 import { formatDate } from '../../lib/dates';
 import type { StaffType } from '../../lib/jwt';
@@ -12,16 +12,16 @@ import { usableTypes } from './StaffGate';
 const ROLE_ORDER: StaffType[] = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
 
 /**
- * The clinic shell: CarePath, the Patients tab (clinical staff) and the Staff tab (admins), the
- * person, their role and clinic. An admin who is also clinical lands on Patients, so their Staff
+ * The clinic shell: CarePath, the Patients tab (clinical staff), the Reports and Staff tabs (admins),
+ * the person, their role and clinic. Each page change reads again how many reports wait. An admin who is also clinical lands on Patients, so their Staff
  * tab lives at /staff/team; an admin-only member keeps it at /staff. While the clinic waits for
  * review, a banner says so and only the Staff tab shows; each page change re-reads the status.
  */
 export function StaffLayout({ children }: { children: ReactNode }) {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const { session, staffTypes, isAdmin, displayName, signOut, clinicStatus, clinicPending, refreshClinicStatus } =
-    useStaffSession();
+  const { session, staffTypes, isAdmin, displayName, signOut, clinicStatus, clinicPending, refreshClinicStatus,
+    openReports, refreshOpenReports } = useStaffSession();
   const { key } = useLocation();
   const firstKey = useRef(key);
 
@@ -31,9 +31,26 @@ export function StaffLayout({ children }: { children: ReactNode }) {
     if (!clinicPending || key === firstKey.current) return;
     void refreshClinicStatus();
   }, [key, clinicPending, refreshClinicStatus]);
+
+  const reports = isAdmin && !clinicPending;
+  useEffect(() => {
+    if (reports) void refreshOpenReports();
+  }, [key, reports, refreshOpenReports]);
+
   const clinical = usableTypes(staffTypes, clinicPending).some((r) => r !== 'ADMIN');
   const nav: NavItem[] = [
     ...(clinical ? [{ to: '/staff/patients', label: t('patients.nav'), icon: <IconPatients /> }] : []),
+    ...(reports
+      ? [
+          {
+            to: '/staff/reports',
+            label: t('reports.nav'),
+            icon: <IconFlag />,
+            count: openReports ?? undefined,
+            countLabel: t('reports.navCount', { n: openReports ?? 0 }),
+          },
+        ]
+      : []),
     ...(isAdmin ? [{ to: clinical ? '/staff/team' : '/staff', label: t('staffAdmin.nav'), icon: <IconBadge />, end: true }] : []),
   ];
 

@@ -9,6 +9,9 @@ export interface NavItem {
   icon: ReactNode;
   /** Active only on this exact path, not the paths under it. */
   end?: boolean;
+  /** A number after the label, left out at 0; `countLabel` is what is read aloud for it. */
+  count?: number;
+  countLabel?: string;
 }
 
 function initials(name: string): string {
@@ -51,6 +54,14 @@ export function AppHeader({
           <NavLink key={item.to} to={item.to} end={item.end} className="app-nav-item">
             {item.icon}
             <span>{item.label}</span>
+            {!!item.count && (
+              <>
+                <bdi className="nav-count num" dir="ltr" aria-hidden="true">
+                  {item.count}
+                </bdi>
+                <span className="visually-hidden">{item.countLabel}</span>
+              </>
+            )}
           </NavLink>
         ))}
       </nav>

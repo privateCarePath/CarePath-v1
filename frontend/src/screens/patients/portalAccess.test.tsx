@@ -58,6 +58,7 @@ function openFile(staffTypes: string[], handlers: Record<string, Handler> = {}, 
   localStorage.setItem(STAFF_FACILITY_KEY, JSON.stringify({ id: 3, name: 'Nile', type: 'CLINIC', address: 'Giza' }));
   const fetchMock = backend({
     '/api/v1/auth/refresh': () => json(200, { access_token: jwt(staffTypes), expires_in: 900 }),
+    '/api/v1/clinic/disputes/count': () => json(200, { unanswered: 0 }),
     '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
     '/api/v1/users/7': () => json(200, { id: 7, facility_id: 3, full_name: 'Nada', email: 'n@nile.test', active: true }),
     '/api/v1/patients/41': () => json(200, PATIENT),

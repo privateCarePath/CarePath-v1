@@ -46,6 +46,7 @@ async function signInAs(staffTypes: string[], handlers: Record<string, Handler> 
     '/api/v1/auth/login': () => json(200, { token: jwt(staffTypes), expires_in: 900, user: USER }),
     '/api/v1/clinic/staff': () => json(200, ROSTER),
     '/api/v1/clinic/staff/pending': () => json(200, pending(5)),
+    '/api/v1/clinic/disputes/count': () => json(200, { unanswered: 0 }),
     '/api/v1/clinic/status': () => json(200, VERIFIED),
     ...handlers,
   });

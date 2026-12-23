@@ -68,7 +68,7 @@ export function ReplyDialog({ version, when, onClose, onSaved }: Props) {
             )}
             {version.voided && <span className="tag tag-outline">{t('patients.visits.review.voided')}</span>}
           </div>
-          {version.review && <Reported review={version.review} id={`${base}-report`} />}
+          {version.review && <Reported reason={version.review.reason} detail={version.review.detail} id={`${base}-report`} />}
         </div>
         <div className="field span-2">
           <label className="field-label" htmlFor={`${base}-body`}>

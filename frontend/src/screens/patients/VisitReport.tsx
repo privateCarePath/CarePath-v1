@@ -1,4 +1,4 @@
-import type { DisputeReason, VisitReview } from '../../api/visits';
+import type { DisputeAnswer, DisputeReason, VisitReview } from '../../api/visits';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 
@@ -10,18 +10,54 @@ const REASON_KEYS: Record<DisputeReason, MessageKey> = {
 };
 
 /** What the patient reported about one version: the reason, and their own words if they left any. */
-export function Reported({ review, id }: { review: VisitReview; id?: string }) {
+export function Reported({ reason, detail, id }: { reason: DisputeReason | null; detail: string | null; id?: string }) {
   const { t } = useI18n();
   return (
     <div id={id}>
-      {review.reason && <p className="visit-reason">{t(REASON_KEYS[review.reason])}</p>}{' '}
-      {review.detail && (
+      {reason && <p className="visit-reason">{t(REASON_KEYS[reason])}</p>}{' '}
+      {detail && (
         <p className="visit-reason">
-          <bdi>{review.detail}</bdi>
+          <bdi>{detail}</bdi>
         </p>
       )}
     </div>
   );
+}
+
+/**
+ * The clinic's answers to a report, oldest first. `markCorrections` tags those a correction gave, for
+ * a page that doesn't show the corrections themselves.
+ */
+export function Answers({
+  answers,
+  when,
+  markCorrections = false,
+}: {
+  answers: DisputeAnswer[];
+  when: Intl.DateTimeFormat;
+  markCorrections?: boolean;
+}) {
+  const { t } = useI18n();
+  return answers.map((a) => (
+    <div key={a.id} className="visit-answer">
+      <div className="visit-meta">
+        {a.authorName && (
+          <strong>
+            <bdi>{a.authorName}</bdi>
+          </strong>
+        )}
+        <time dateTime={a.createdAt} className="text-muted">
+          {when.format(new Date(a.createdAt))}
+        </time>
+        {markCorrections && a.kind === 'CORRECTION' && (
+          <span className="tag tag-accent">{t('patients.visits.correctionLabel')}</span>
+        )}
+      </div>
+      <p className="visit-reason">
+        <bdi>{a.body}</bdi>
+      </p>
+    </div>
+  ));
 }
 
 interface Props {
@@ -48,24 +84,8 @@ export function VisitReport({ versionId, review, when, onReply }: Props) {
   return (
     <div className="visit-review">
       <span className="tag tag-accent-2">{t('patients.visits.review.reported')}</span>
-      <Reported review={review} />
-      {review.answers.map((a) => (
-        <div key={a.id} className="visit-answer">
-          <div className="visit-meta">
-            {a.authorName && (
-              <strong>
-                <bdi>{a.authorName}</bdi>
-              </strong>
-            )}
-            <time dateTime={a.createdAt} className="text-muted">
-              {when.format(new Date(a.createdAt))}
-            </time>
-          </div>
-          <p className="visit-reason">
-            <bdi>{a.body}</bdi>
-          </p>
-        </div>
-      ))}
+      <Reported reason={review.reason} detail={review.detail} />
+      <Answers answers={review.answers} when={when} />
       {/* Named with the version's date, so the buttons can be told apart by ear. */}
       <button
         type="button"
