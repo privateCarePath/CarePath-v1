@@ -132,6 +132,7 @@ export function NoIdDialog({ onClose }: { onClose: () => void }) {
         <TextField
           label="patients.noId.description"
           error={errors.description}
+          dir={description ? 'auto' : undefined}
           value={description}
           maxLength={200}
           onChange={(e) => setDescription(e.target.value)}

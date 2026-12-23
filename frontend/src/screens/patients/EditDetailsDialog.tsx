@@ -118,7 +118,7 @@ export function EditDetailsDialog({
     }
   }
 
-  const field = (key: Key, label: MessageKey, opts: { ltr?: boolean; max: number; span?: boolean; inputMode?: 'tel' } = { max: 200 }) => {
+  const field = (key: Key, label: MessageKey, opts: { ltr?: boolean; typed?: boolean; max: number; span?: boolean; inputMode?: 'tel' } = { max: 200 }) => {
     const id = `${base}-${key}`;
     const error = errors[key];
     return (
@@ -129,7 +129,7 @@ export function EditDetailsDialog({
         <input
           id={id}
           className="input"
-          dir={opts.ltr ? 'ltr' : undefined}
+          dir={opts.ltr ? 'ltr' : opts.typed && values[key] ? 'auto' : undefined}
           inputMode={opts.inputMode}
           value={values[key]}
           maxLength={opts.max}
@@ -167,7 +167,7 @@ export function EditDetailsDialog({
                 <option value="F">{t('patients.sex.F')}</option>
               </select>
             </div>
-            {field('description', 'patients.field.description', { max: 200, span: true })}
+            {field('description', 'patients.field.description', { max: 200, span: true, typed: true })}
           </>
         )}
         {field('phone', 'patients.field.phone', { max: 20, ltr: true, inputMode: 'tel' })}

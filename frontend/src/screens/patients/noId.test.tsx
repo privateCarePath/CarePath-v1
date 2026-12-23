@@ -62,6 +62,8 @@ describe('opening a file without an ID', () => {
     await userEvent.type(dialog().getByLabelText('الموبايل'), '٠١٠٠١٢٣٤٥٦٧');
     await userEvent.selectOptions(dialog().getByLabelText('النوع'), 'M');
     await userEvent.type(dialog().getByLabelText('وصف (اختياري)'), 'جاكت أزرق');
+    // Read in the direction of what is typed, whatever the page's language.
+    expect(dialog().getByLabelText('وصف (اختياري)')).toHaveAttribute('dir', 'auto');
     await userEvent.click(dialog().getByRole('button', { name: 'افتح الملف' }));
 
     await waitFor(() => expect(view.path()).toBe('/staff/patients/61'));
@@ -124,6 +126,18 @@ describe('the files waiting for an ID', () => {
     await waitFor(() => expect(list.getAllByRole('row')).toHaveLength(4)); // the head and three files
     expect(list.getAllByRole('link', { name: 'Sara Adel' })).toHaveLength(1);
     expect(list.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+  });
+
+  it('stays under the search results, however many wait', async () => {
+    openAs(['NURSE'], '/staff/patients', {
+      [WAITING_PATH]: () => json(200, { items: [row(61, 30)], total: 1 }),
+      '/api/v1/patients/search?file_no=12': () => json(200, { items: [MONA_SUMMARY], truncated: false }),
+    });
+    const list = await screen.findByRole('region', { name: 'Waiting for ID (1)' });
+    await userEvent.type(screen.getByLabelText('National ID, file number or name'), '12');
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+    const found = await screen.findByRole('link', { name: 'Mona Ali' });
+    expect(found.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('is not there when nobody waits', async () => {
@@ -196,6 +210,7 @@ describe('a file without an ID', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     await userEvent.selectOptions(dialog().getByLabelText('Sex'), 'F');
     const description = dialog().getByLabelText('Description');
+    expect(description).toHaveAttribute('dir', 'auto');
     await userEvent.clear(description);
     await userEvent.type(description, 'call 01001234567');
     await userEvent.click(dialog().getByRole('button', { name: 'Save' }));

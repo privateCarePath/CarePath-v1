@@ -20,7 +20,7 @@ import { WaitingList } from './WaitingList';
  * Find a patient. One box takes a national ID (14 digits: an exact lookup, the number sent in a
  * POST body), a file number (shorter digits) or a name, which needs a second detail. Results are
  * always a list, never opened for you, and show the mobile's last four digits only. The files still
- * waiting for an ID sit under the search box; doctors and nurses can open such a file.
+ * waiting for an ID sit under the results; doctors and nurses can open such a file.
  */
 export function PatientsPage() {
   const { t } = useI18n();
@@ -91,12 +91,12 @@ export function PatientsPage() {
       label: t('patients.col.name'),
       className: 'col-strong',
       render: (p) => (
-        <>
+        <span>
           <Link className="row-link" to={`/staff/patients/${p.id}`}>
             <PatientName name={p.fullName} />
           </Link>
           {p.identifierType === 'NONE' && <span className="tag tag-neutral name-tag">{t('patients.noId.tag')}</span>}
-        </>
+        </span>
       ),
     },
     { key: 'file', label: t('patients.col.fileNo'), render: (p) => <bdi dir="ltr">{p.fileNo}</bdi> },
@@ -172,8 +172,6 @@ export function PatientsPage() {
         </button>
       </form>
 
-      <WaitingList />
-
       <section className="list-region" aria-live="polite">
         {problem && (
           <p className="form-error" role="alert">
@@ -198,6 +196,8 @@ export function PatientsPage() {
           </>
         )}
       </section>
+
+      <WaitingList />
 
       {noId && <NoIdDialog onClose={() => setNoId(false)} />}
       {newPatient && (
