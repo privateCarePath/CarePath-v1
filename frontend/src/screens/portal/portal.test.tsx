@@ -77,12 +77,12 @@ describe('portal setup', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('a link that no longer works says to ask the desk, and drops the form', async () => {
+  it('a link that no longer works says to ask the clinic, and drops the form', async () => {
     backend({ [SETUP]: () => refusal(400, 'PORTAL_SETUP_INVALID') });
     renderAt('/portal/setup#token=used', { live: true, locale: 'en' });
     await chooseSetup();
     await fillSetup('mona@x.test', PASSWORD);
-    expect(await screen.findByText('This link no longer works. If you already used it, sign in. If not, ask the clinic desk for a new one.')).toBeInTheDocument();
+    expect(await screen.findByText('This link no longer works. If you already used it, sign in. If not, ask your clinic for a new one.')).toBeInTheDocument();
     expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/portal/login');
   });
@@ -190,12 +190,12 @@ describe('adding a clinic from its link', () => {
     expect(screen.getByRole('heading', { name: 'Sign in to add this clinic' })).toBeInTheDocument();
   });
 
-  it('a link that no longer works says to ask the desk', async () => {
+  it('a link that no longer works says to ask the clinic', async () => {
     backend({ [LINK]: () => refusal(400, 'PORTAL_SETUP_INVALID') });
     renderAt('/portal/setup#token=used', { live: true, locale: 'en' });
     await chooseSignIn();
     await fill('mona@x.test', PASSWORD);
-    expect(await screen.findByText('This link no longer works. If you already used it, sign in. If not, ask the clinic desk for a new one.')).toBeInTheDocument();
+    expect(await screen.findByText('This link no longer works. If you already used it, sign in. If not, ask your clinic for a new one.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: "This link can't be used" })).toHaveFocus();
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
   });
@@ -261,7 +261,7 @@ describe('portal sign-in', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The email or password is incorrect. Check them and try again.');
     expect(screen.getByLabelText('Password')).toHaveValue('');
-    expect(screen.getByText('Forgot your password? Ask at your clinic desk for a new setup link.')).toBeInTheDocument();
+    expect(screen.getByText('Forgot your password? Ask your clinic for a new setup link, and bring your ID card.')).toBeInTheDocument();
   });
 
   it('says to wait after too many attempts', async () => {
@@ -390,7 +390,7 @@ describe('portal home', () => {
     });
     renderAt('/portal', { live: true, locale: 'en' });
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('No clinic is linked to your account now. Ask at your clinic desk for a link.')).toBeInTheDocument();
+    expect(await screen.findByText('No clinic is linked to your account now. Ask your clinic for a link.')).toBeInTheDocument();
   });
 });
 

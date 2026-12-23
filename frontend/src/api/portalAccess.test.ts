@@ -22,6 +22,7 @@ const STATUS = {
   identity_verified_clinic: 'Nile Family Clinic',
   access: 'SETUP_LINK_GIVEN',
   setup_link_expires_at: '2026-12-26T09:00:00Z',
+  card_checked_until: '2026-12-24T09:00:00Z',
 };
 
 describe('portalAccessApi', () => {
@@ -33,21 +34,29 @@ describe('portalAccessApi', () => {
       identityVerifiedClinic: 'Nile Family Clinic',
       access: 'SETUP_LINK_GIVEN',
       setupLinkExpiresAt: '2026-12-26T09:00:00Z',
+      cardCheckedUntil: '2026-12-24T09:00:00Z',
     });
     expect(lastCall()).toEqual({ url: '/api/v1/patients/41/portal-access', method: 'GET', body: undefined });
   });
 
-  it('sends the card number in the body, and returns the one-time link', async () => {
-    fetchMock.mockResolvedValue(respond({ setup_link: 'https://x.test/portal/setup#token=t', expires_at: '2026-12-26T09:00:00Z' }));
-    expect(await portalAccessApi.give(41, '29001150100017')).toEqual({
-      setupLink: 'https://x.test/portal/setup#token=t',
-      expiresAt: '2026-12-26T09:00:00Z',
-    });
+  it('sends the card number in the body, and gets the state back', async () => {
+    fetchMock.mockResolvedValue(respond({ ...STATUS, access: 'NONE', setup_link_expires_at: undefined }));
+    const status = await portalAccessApi.checkCard(41, '29001150100017');
+    expect(status).toMatchObject({ access: 'NONE', setupLinkExpiresAt: null, cardCheckedUntil: '2026-12-24T09:00:00Z' });
     expect(lastCall()).toEqual({
-      url: '/api/v1/patients/41/portal-access',
+      url: '/api/v1/patients/41/portal-access/card-check',
       method: 'POST',
       body: { national_id: '29001150100017' },
     });
+  });
+
+  it('gets the one-time link with nothing in the request', async () => {
+    fetchMock.mockResolvedValue(respond({ setup_link: 'https://x.test/portal/setup#token=t', expires_at: '2026-12-26T09:00:00Z' }));
+    expect(await portalAccessApi.giveLink(41)).toEqual({
+      setupLink: 'https://x.test/portal/setup#token=t',
+      expiresAt: '2026-12-26T09:00:00Z',
+    });
+    expect(lastCall()).toEqual({ url: '/api/v1/patients/41/portal-access/setup-link', method: 'POST', body: undefined });
   });
 
   it('removes access with a reason and returns the new state', async () => {
