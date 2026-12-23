@@ -122,27 +122,6 @@ public class Patient extends TenantScopedEntity {
     protected Patient() {
     }
 
-    static Patient byNationalId(Long personId, Long fileNo, LocalDate birthDate, String gender,
-                                String birthGovernorate) {
-        Patient patient = new Patient();
-        patient.personId = personId;
-        patient.fileNo = fileNo;
-        patient.identifierType = NATIONAL_ID;
-        patient.birthDate = birthDate;
-        patient.gender = gender;
-        patient.birthGovernorate = birthGovernorate;
-        return patient;
-    }
-
-    static Patient byPassport(Long personId, Long fileNo, String passportNumber) {
-        Patient patient = new Patient();
-        patient.personId = personId;
-        patient.fileNo = fileNo;
-        patient.identifierType = PASSPORT;
-        patient.passportNumber = passportNumber;
-        return patient;
-    }
-
     /** A file for someone whose ID isn't known. The sex is what staff saw, not decoded from anything. */
     static Patient withoutId(Long fileNo, String gender, String description) {
         Patient patient = new Patient();
@@ -151,6 +130,25 @@ public class Patient extends TenantScopedEntity {
         patient.gender = gender;
         patient.description = description;
         return patient;
+    }
+
+    /**
+     * Gives the file its ID and person. A national ID also tells the birth date, sex and governorate of
+     * birth; a passport tells none, so a sex that staff typed stays. The description only told unknown
+     * patients apart, so it goes.
+     */
+    void identify(PatientIdentities.Checked id, long person) {
+        personId = person;
+        description = null;
+        if (id.nationalId() == null) {
+            identifierType = PASSPORT;
+            passportNumber = id.passportNumber();
+            return;
+        }
+        identifierType = NATIONAL_ID;
+        birthDate = id.nationalId().dateOfBirth();
+        gender = id.nationalId().gender();
+        birthGovernorate = id.nationalId().governorateCode();
     }
 
     public boolean isWithoutId() {

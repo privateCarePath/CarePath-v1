@@ -53,6 +53,7 @@ public enum DomainError {
     IDENTITY_CHECK_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many identity checks; please wait and try again"),
     PATIENT_NOT_FOUND(HttpStatus.NOT_FOUND, "No such patient"),
     PATIENT_EXISTS(HttpStatus.CONFLICT, "This patient is already registered at this clinic"),
+    PATIENT_HAS_ID(HttpStatus.CONFLICT, "This file already has an ID"),
     POSSIBLE_DUPLICATE(HttpStatus.CONFLICT,
             "A patient with the same name and mobile or birth date is already registered; confirm to register anyway"),
     MINOR_NOT_SUPPORTED_IN_BETA(HttpStatus.UNPROCESSABLE_ENTITY,

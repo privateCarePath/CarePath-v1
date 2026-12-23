@@ -11,6 +11,7 @@ import com.carepath.service.CurrentStaff;
 import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
 import com.carepath.service.KeysetCursor;
+import com.carepath.web.dto.AddIdentityRequest;
 import com.carepath.web.dto.OpenWithoutIdRequest;
 import com.carepath.web.dto.PatientResponse;
 import com.carepath.web.dto.WaitingPatient;
@@ -30,14 +31,17 @@ public class WaitingPatientService {
     private final PatientRepository patients;
     private final PatientFileNumbers fileNumbers;
     private final PatientDuplicates duplicates;
+    private final PatientIdentities identities;
     private final ArabicNameNormalizer names;
     private final Clock clock = Clock.system(PatientService.CAIRO);
 
     public WaitingPatientService(PatientRepository patients, PatientFileNumbers fileNumbers,
-                                 PatientDuplicates duplicates, ArabicNameNormalizer names) {
+                                 PatientDuplicates duplicates, PatientIdentities identities,
+                                 ArabicNameNormalizer names) {
         this.patients = patients;
         this.fileNumbers = fileNumbers;
         this.duplicates = duplicates;
+        this.identities = identities;
         this.names = names;
     }
 
@@ -49,9 +53,37 @@ public class WaitingPatientService {
         long fileNo = fileNumbers.next(CurrentStaff.clinicId());
         String normalizedName = request.fullName() == null ? null : names.normalize(request.fullName());
         if (!request.acknowledgeDuplicateWarning()) {
-            duplicates.requireNone(normalizedName, request.phone(), null, today);
+            duplicates.requireNone(normalizedName, request.phone(), null, null, today);
         }
         Patient file = Patient.withoutId(fileNo, request.gender(), request.description());
+        file.rename(request.fullName(), normalizedName);
+        file.setPhone(request.phone());
+        return PatientService.response(patients.save(file), today);
+    }
+
+    /**
+     * Gives a waiting file its ID, name and mobile; from then on it is a patient's file like any other,
+     * with the same number and visits. The clinic's file-number lock comes first, as in a registration:
+     * of two desks that give one person two files, the second is told about the first one's.
+     */
+    @Transactional
+    @AuditPatientAccess(action = AuditAction.PATIENT_ID_ADDED, patient = "#result.id()")
+    public PatientResponse addIdentity(long patientId, AddIdentityRequest request) {
+        LocalDate today = LocalDate.now(clock);
+        PatientIdentities.Checked id = identities.check(request.identifierType(), request.nationalId(),
+                request.passportNumber(), request.adultAttested(), today);
+        fileNumbers.lock(CurrentStaff.clinicId());
+        Patient file = patients.findById(patientId)
+                .orElseThrow(() -> new DomainException(DomainError.PATIENT_NOT_FOUND));
+        if (!file.isWithoutId()) {
+            throw new DomainException(DomainError.PATIENT_HAS_ID);
+        }
+        long personId = identities.claim(id, request.fullName(), request.phone(), today);
+        String normalizedName = names.normalize(request.fullName());
+        if (!request.acknowledgeDuplicateWarning()) {
+            duplicates.requireNone(normalizedName, request.phone(), id.birthDate(), patientId, today);
+        }
+        file.identify(id, personId);
         file.rename(request.fullName(), normalizedName);
         file.setPhone(request.phone());
         return PatientService.response(patients.save(file), today);

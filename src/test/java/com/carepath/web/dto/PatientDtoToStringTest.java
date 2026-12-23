@@ -45,6 +45,14 @@ class PatientDtoToStringTest {
     }
 
     @Test
+    void addIdentity_showsTheTypeOnly() {
+        AddIdentityRequest request = new AddIdentityRequest("NATIONAL_ID", "29001010100113", "AB1234567", "Mona Ali",
+                "01001234567", true, false);
+        assertThat(request.toString()).contains("NATIONAL_ID")
+                .doesNotContain("29001010100113", "AB1234567", "Mona Ali", "01001234567");
+    }
+
+    @Test
     void waitingPatient_showsIdsOnly() {
         WaitingPatient waiting = new WaitingPatient(1L, 2L, "Mona Ali", "F", "blue jacket", OffsetDateTime.now());
         assertThat(waiting.toString()).doesNotContain("Mona Ali", "blue jacket").contains("fileNo=2");

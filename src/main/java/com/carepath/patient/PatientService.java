@@ -25,7 +25,6 @@ import com.carepath.security.RateLimiter;
 import com.carepath.security.RedisRateLimiter.FailMode;
 import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
-import com.carepath.service.PersonIdentityService;
 import com.carepath.tenant.TenantContext;
 import com.carepath.tenant.TenantIsolationException;
 import com.carepath.web.dto.PatientResponse;
@@ -67,7 +66,7 @@ public class PatientService {
     private final PatientRepository patients;
     private final PatientFileNumbers fileNumbers;
     private final PatientDuplicates duplicates;
-    private final PersonIdentityService persons;
+    private final PatientIdentities identities;
     private final PersonRepository personRows;
     private final NationalIdHasher hasher;
     private final ArabicNameNormalizer names;
@@ -77,20 +76,20 @@ public class PatientService {
 
     @Autowired
     public PatientService(PatientRepository patients, PatientFileNumbers fileNumbers, PatientDuplicates duplicates,
-                          PersonIdentityService persons, PersonRepository personRows, NationalIdHasher hasher, ArabicNameNormalizer names,
-                          PatientLookupCache lookupCache, RateLimitConfig rateLimits,
+                          PatientIdentities identities, PersonRepository personRows, NationalIdHasher hasher,
+                          ArabicNameNormalizer names, PatientLookupCache lookupCache, RateLimitConfig rateLimits,
                           CarePathSecurityProperties properties) {
-        this(patients, fileNumbers, duplicates, persons, personRows, hasher, names, lookupCache,
+        this(patients, fileNumbers, duplicates, identities, personRows, hasher, names, lookupCache,
                 lookupLimiter(rateLimits, properties), Clock.system(CAIRO));
     }
 
     PatientService(PatientRepository patients, PatientFileNumbers fileNumbers, PatientDuplicates duplicates,
-                   PersonIdentityService persons, PersonRepository personRows, NationalIdHasher hasher, ArabicNameNormalizer names,
-                   PatientLookupCache lookupCache, RateLimiter lookupLimiter, Clock clock) {
+                   PatientIdentities identities, PersonRepository personRows, NationalIdHasher hasher,
+                   ArabicNameNormalizer names, PatientLookupCache lookupCache, RateLimiter lookupLimiter, Clock clock) {
         this.patients = patients;
         this.fileNumbers = fileNumbers;
         this.duplicates = duplicates;
-        this.persons = persons;
+        this.identities = identities;
         this.personRows = personRows;
         this.hasher = hasher;
         this.names = names;
@@ -120,40 +119,17 @@ public class PatientService {
     public PatientResponse register(RegisterPatientRequest request) {
         long facilityId = boundFacility();
         LocalDate today = LocalDate.now(clock);
-        boolean byPassport = Patient.PASSPORT.equals(request.identifierType());
-        ParsedNationalId nationalId = null;
-        if (byPassport) {
-            if (!Boolean.TRUE.equals(request.adultAttested())) {
-                throw new DomainException(DomainError.ADULT_ATTESTATION_REQUIRED);
-            }
-        } else {
-            nationalId = NationalIdParser.parse(request.nationalId(), today);
-            if (Period.between(nationalId.dateOfBirth(), today).getYears() < ADULT_AGE) {
-                throw new DomainException(DomainError.MINOR_NOT_SUPPORTED_IN_BETA);
-            }
-        }
+        PatientIdentities.Checked id = identities.check(request.identifierType(), request.nationalId(),
+                request.passportNumber(), request.adultAttested(), today);
 
         long fileNo = fileNumbers.next(facilityId);
         String normalizedName = names.normalize(request.fullName());
-
-        Patient patient;
-        if (byPassport) {
-            patients.findByIdentifierTypeAndPassportNumber(Patient.PASSPORT, request.passportNumber())
-                    .ifPresent(existing -> {
-                        throw DuplicatePatientException.exists(summary(existing, today));
-                    });
-            warnOfDuplicates(request, normalizedName, null, today);
-            Person person = persons.createWithoutNationalId(request.fullName(), null);
-            patient = Patient.byPassport(person.getId(), fileNo, request.passportNumber());
-        } else {
-            Person person = persons.findOrCreateByNationalId(nationalId, request.fullName(), request.phone());
-            patients.findByPersonId(person.getId()).ifPresent(existing -> {
-                throw DuplicatePatientException.exists(summary(existing, today));
-            });
-            warnOfDuplicates(request, normalizedName, nationalId.dateOfBirth(), today);
-            patient = Patient.byNationalId(person.getId(), fileNo, nationalId.dateOfBirth(), nationalId.gender(),
-                    nationalId.governorateCode());
+        long personId = identities.claim(id, request.fullName(), request.phone(), today);
+        if (!request.acknowledgeDuplicateWarning()) {
+            duplicates.requireNone(normalizedName, request.phone(), id.birthDate(), null, today);
         }
+        Patient patient = Patient.withoutId(fileNo, null, null);
+        patient.identify(id, personId);
         patient.rename(request.fullName(), normalizedName);
         patient.setPhone(request.phone());
         patient.setAddress(request.address());
@@ -348,13 +324,6 @@ public class PatientService {
             return user.userId();
         }
         throw new IllegalStateException("No authenticated staff member is bound to the current request");
-    }
-
-    private void warnOfDuplicates(RegisterPatientRequest request, String normalizedName, LocalDate birthDate,
-                                  LocalDate today) {
-        if (!request.acknowledgeDuplicateWarning()) {
-            duplicates.requireNone(normalizedName, request.phone(), birthDate, today);
-        }
     }
 
     static Integer age(LocalDate birthDate, LocalDate today) {

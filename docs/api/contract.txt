@@ -73,6 +73,10 @@ GET /api/v1/patients/{id}/access-log
   query cursor string
   query size integer
   response AccessLogPage
+POST /api/v1/patients/{id}/identity
+  path id integer
+  request AddIdentityRequest
+  response PatientResponse
 GET /api/v1/patients/{id}/portal-access
   path id integer
   response PortalAccessResponse
@@ -198,6 +202,15 @@ AccessLogEntry
 AccessLogPage
   items list<AccessLogEntry>
   next_cursor string
+AddIdentityRequest
+  identifier_type string required
+  national_id string
+  passport_number string
+  full_name string required
+  phone string required
+  adult_attested boolean
+  acknowledge_duplicate_warning boolean
+  identifier_consistent boolean
 AmendVisitRequest
   diagnosis string
   notes string
@@ -634,6 +647,7 @@ NOT_ACCEPTABLE 406
 NOT_FOUND 404
 OWN_REPORT 409
 PATIENT_EXISTS 409
+PATIENT_HAS_ID 409
 PATIENT_LOOKUP_RATE_LIMITED 429
 PATIENT_NOT_FOUND 404
 PAYLOAD_TOO_LARGE 413

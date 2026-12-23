@@ -34,4 +34,14 @@ public class PatientFileNumbers {
         }
         return next;
     }
+
+    /**
+     * Takes the same lock without a new number, for an ID or a link given to an existing file. A clinic
+     * with no counter has no files, so there is nothing to lock.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lock(long facilityId) {
+        jdbc.queryForList("SELECT last_file_no FROM patient_file_counter WHERE facility_id = ? FOR UPDATE",
+                Long.class, facilityId);
+    }
 }
