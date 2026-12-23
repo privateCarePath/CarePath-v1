@@ -143,6 +143,7 @@ describe('visitsApi', () => {
       detail: 'Not my file',
       reviewed_at: '2026-12-20T08:00:00Z',
       answers: [{ id: 3, kind: 'REPLY', body: 'We are checking', author_name: 'Dr. Mona', created_at: '2026-12-20T09:00:00Z' }],
+      link_undone: true,
     };
     fetchMock.mockResolvedValue(
       respond(200, [
@@ -165,6 +166,7 @@ describe('visitsApi', () => {
       detail: 'Not my file',
       reviewedAt: '2026-12-20T08:00:00Z',
       answers: [{ id: 3, kind: 'REPLY', body: 'We are checking', authorName: 'Dr. Mona', createdAt: '2026-12-20T09:00:00Z' }],
+      linkUndone: true,
     });
     expect(out.amendments[0].review).toEqual({
       state: 'CONFIRMED',
@@ -172,6 +174,7 @@ describe('visitsApi', () => {
       detail: null,
       reviewedAt: '2026-12-20T08:00:00Z',
       answers: [],
+      linkUndone: false,
     });
     expect(out.amendments[0].voided).toBeNull();
   });

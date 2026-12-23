@@ -237,6 +237,8 @@ class PatientLinkIT extends IntegrationTest {
         Member patientAdmin = staff.active(clinic, StaffType.ADMIN);
         for (Member self : List.of(patientDoctor, patientAdmin)) {
             jdbc.update("UPDATE patient SET person_id = ? WHERE id = ?", self.personId(), main);
+            jdbc.update("UPDATE patient_account SET person_id = ? WHERE id = (SELECT created_by_account_id "
+                    + "FROM visit_review WHERE visit_id = ?)", self.personId(), visit);
             if (self == patientDoctor) {
                 refused(visits.post(self.auth(), "/api/v1/visits/" + visit + "/amend",
                         Map.of("diagnosis", "Flu", "amendment_reason", "Typo")), "SELF_VISIT");
@@ -265,7 +267,8 @@ class PatientLinkIT extends IntegrationTest {
         assertThat(actions(emergency)).doesNotContain("DISPUTE_LIST_VIEWED");
 
         unlink(doctor, emergency).andExpect(status().isOk());
-        visits.get(admin.auth(), "/api/v1/clinic/disputes").andExpect(jsonPath("$.items[0].file_no").value(2));
+        visits.get(admin.auth(), "/api/v1/clinic/disputes?unanswered=false")
+                .andExpect(jsonPath("$.items[0].file_no").value(2));
         assertThat(actions(emergency)).endsWith("DISPUTE_LIST_VIEWED");
     }
 

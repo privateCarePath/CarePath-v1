@@ -62,6 +62,44 @@ describe('after an ID that is already here', () => {
   });
 });
 
+describe('after an ID that may be here under another one', () => {
+  const PASSPORT = { ...MONA_SUMMARY, identifier_type: 'PASSPORT' };
+  const WAITING = { id: 60, file_no: 29, identifier_type: 'NONE' };
+
+  async function addNewId(roles: string[], candidates: object[]) {
+    const out = openAs(roles, '/staff/patients/61', {
+      '/api/v1/patients/61/identity': () => json(409, { code: 'POSSIBLE_DUPLICATE', candidates }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add ID' }));
+    await userEvent.type(dialog().getByLabelText('National ID number'), '29001150100018');
+    await userEvent.type(dialog().getByLabelText('Full name'), 'Mona Ali');
+    await userEvent.type(dialog().getByLabelText('Mobile'), '01001234567');
+    await userEvent.click(dialog().getByRole('button', { name: 'Add ID' }));
+    await dialog().findByRole('checkbox', { name: 'This is a different person' });
+    return out;
+  }
+
+  it('a doctor can say it is the same person, for a match that has an ID', async () => {
+    const { fetchMock } = await addNewId(['DOCTOR'], [WAITING, PASSPORT]);
+    expect(dialog().getByText('No ID yet')).toBeInTheDocument();
+    await userEvent.click(dialog().getByRole('button', { name: `${SAME} Mona Ali` }));
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('Is this the same person as Mona Ali, file 12?');
+    expect(requestsTo(fetchMock, LINK)).toHaveLength(0);
+  });
+
+  it('a nurse is told to ask a doctor', async () => {
+    await addNewId(['NURSE'], [PASSPORT]);
+    expect(dialog().getByText('If this is the same person, ask a doctor to link the two files.')).toBeInTheDocument();
+    expect(dialog().queryByRole('button', { name: /^Same person/ })).not.toBeInTheDocument();
+  });
+
+  it('two files without an ID have nothing to link yet', async () => {
+    await addNewId(['DOCTOR'], [WAITING]);
+    expect(dialog().queryByRole('button', { name: /^Same person/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('linking by file number', () => {
   const found = (items: object[]): Handler => () => json(200, { items, truncated: false });
 

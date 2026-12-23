@@ -224,6 +224,16 @@ describe('a file without an ID', () => {
     expect(patches.map(sent)).toEqual([{ gender: 'F', description: 'grey coat' }]);
   });
 
+  it("the emergency contact's name takes no long number either", async () => {
+    const { fetchMock } = openAs(['NURSE'], '/staff/patients/41');
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await userEvent.type(dialog().getByLabelText('Emergency contact'), 'Omar 01001234567');
+    await userEvent.click(dialog().getByRole('button', { name: 'Save' }));
+
+    expect(await dialog().findByText("Don't write an ID or phone number here.")).toBeInTheDocument();
+    expect(requestsTo(fetchMock, '/api/v1/patients/41').every((r) => (r.method ?? 'GET') === 'GET')).toBe(true);
+  });
+
   it('a file with an ID has neither field, and no notice', async () => {
     openAs(['NURSE'], '/staff/patients/41');
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));

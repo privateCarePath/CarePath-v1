@@ -250,12 +250,16 @@ public class PatientService {
     /**
      * Edits a patient's details. What the national ID decided (identifier, birth date,
      * sex, governorate) cannot change; the identifier fields are compared, not applied. On a file
-     * without an ID the sex and the description are what staff saw, so those two can.
+     * without an ID the sex and the description are what staff saw, so those two can: such an
+     * edit waits for an ID that is being added, and is then refused.
      */
     @Transactional
     @AuditPatientAccess(action = AuditAction.UPDATE_PATIENT, patient = "#result.id()")
     public PatientResponse update(long patientId, UpdatePatientRequest request) {
-        boundFacility();
+        long facilityId = boundFacility();
+        if (request.gender() != null || request.description() != null) {
+            fileNumbers.lock(facilityId);
+        }
         Patient patient = find(patientId);
         requireUnchangedIdentity(patient, request);
         if (request.fullName() != null) {

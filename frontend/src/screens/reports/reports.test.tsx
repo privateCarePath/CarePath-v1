@@ -23,6 +23,7 @@ function jwt(staffTypes: string[]) {
 /** A report as the server sends it: absent fields are left out. */
 function report(visitId: number, extra: Record<string, unknown> = {}) {
   return {
+    id: visitId,
     visit_id: visitId,
     file_no: 12,
     visit_datetime: '2026-12-18T10:00:00+02:00',
@@ -59,6 +60,28 @@ const reports = () => screen.findAllByRole('article');
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
+
+describe('a report whose link was undone', () => {
+  const undone = report(12, { id: 1, link_undone: true, detail: 'Never been there' });
+
+  it('says whose it is and takes no action, beside the report of the right patient', async () => {
+    open('/staff/reports?show=all', { [ALL]: () => page([report(12, { id: 2 }), undone]) });
+
+    const [right, wrong] = await reports();
+    expect(within(right).getByText('Waiting for an answer')).toBeInTheDocument();
+    expect(within(right).getAllByRole('button')).toHaveLength(2);
+    expect(within(wrong).getByText('From another patient, before the link was undone')).toBeInTheDocument();
+    expect(within(wrong).getByText('Never been there')).toBeInTheDocument();
+    expect(within(wrong).queryByText('Waiting for an answer')).not.toBeInTheDocument();
+    expect(within(wrong).queryAllByRole('button')).toHaveLength(0);
+    expect(right.id).not.toBe(wrong.id);
+  });
+
+  it('says so in Arabic', async () => {
+    open('/staff/reports?show=all', { [ALL]: () => page([undone]) }, { locale: 'ar' });
+    expect(await screen.findByText('من مريض تاني، قبل ما الربط يتلغي')).toBeInTheDocument();
+  });
+});
 
 describe('the menu', () => {
   it('shows how many reports wait for an answer', async () => {

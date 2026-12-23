@@ -1,16 +1,18 @@
 package com.carepath.review;
 
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.BinaryOperator;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.carepath.domain.AppUser;
 import com.carepath.domain.StaffType;
-import com.carepath.patient.Patient;
-import com.carepath.patient.PatientFiles;
 import com.carepath.repository.AppUserRepository;
-import com.carepath.repository.PatientRepository;
 import com.carepath.repository.VisitRepository;
 import com.carepath.repository.VisitReviewRepository;
 import com.carepath.repository.VisitReviewResponseRepository;
@@ -37,18 +39,13 @@ public class DisputeAnswers {
     private final VisitReviewRepository reviews;
     private final VisitReviewResponseRepository responses;
     private final VisitRepository visits;
-    private final PatientRepository patients;
-    private final PatientFiles files;
     private final AppUserRepository users;
 
     public DisputeAnswers(VisitReviewRepository reviews, VisitReviewResponseRepository responses,
-                          VisitRepository visits, PatientRepository patients, PatientFiles files,
-                          AppUserRepository users) {
+                          VisitRepository visits, AppUserRepository users) {
         this.reviews = reviews;
         this.responses = responses;
         this.visits = visits;
-        this.patients = patients;
-        this.files = files;
         this.users = users;
     }
 
@@ -57,27 +54,28 @@ public class DisputeAnswers {
      * correction that was voided since doesn't count.
      */
     public void onCorrection(Visit original, Visit correction) {
-        reviews.findUnanswered(VisitVersions.family(visits, original))
+        reviews.findWaiting(VisitVersions.family(visits, original))
                 .forEach(review -> add(review, correction.getDoctorId(), StaffType.DOCTOR, AnswerKind.CORRECTION,
                         correction.getAmendmentReason(), correction.getId()));
     }
 
     /** Answers the voided version's report, if it has one, also when it was answered before. */
     public void onVoid(long visitId, long staffId, String reason) {
-        reviews.findByVisitIdAndState(visitId, ReviewState.DISPUTED)
+        reviews.findReport(visitId)
                 .ifPresent(review -> add(review, staffId, StaffType.ADMIN, AnswerKind.WITHDRAWAL, reason, null));
     }
 
-    /** Whether the patient reported this version. */
-    public boolean isReported(long visitId) {
-        return reviews.findByVisitIdAndState(visitId, ReviewState.DISPUTED).isPresent();
+    /** The patient's report on this version, if they made one. */
+    public Optional<VisitReview> reportOn(long visitId) {
+        return reviews.findReport(visitId);
     }
 
-    /** REV-6: nobody answers, or withdraws on, a report they made as the patient, also of a linked file (EMG-14). */
-    public void rejectOwnReport(long patientId) {
-        Patient patient = patients.findById(patientId)
-                .orElseThrow(() -> new DomainException(DomainError.PATIENT_NOT_FOUND));
-        if (Objects.equals(files.personOf(patient), CurrentStaff.caller().personId())) {
+    /**
+     * REV-6: nobody answers, or withdraws on, a visit they reported as the patient, also of a linked file
+     * (EMG-14), and also after that link is undone.
+     */
+    public void rejectOwnReport(Collection<Long> visitIds) {
+        if (reviews.existsReportBy(CurrentStaff.caller().personId(), visitIds)) {
             throw new DomainException(DomainError.OWN_REPORT);
         }
     }
@@ -88,18 +86,33 @@ public class DisputeAnswers {
         return view(saved, authors(List.of(saved)));
     }
 
-    /** The reviews of these visit versions with their answers, by the version's id. */
+    /**
+     * The reviews of these visit versions with their answers, by the version's id: the patient's own, or
+     * else the last report of someone the file was linked to by mistake, marked as such.
+     */
     public Map<Long, VisitReviewView> reviewsOf(List<Long> visitIds) {
-        List<VisitReview> found = reviews.findByVisitIdIn(visitIds);
+        Set<Long> current = reviews.findCurrentIds(visitIds);
+        Comparator<VisitReview> ownLast = Comparator
+                .comparing((VisitReview review) -> current.contains(review.getId()))
+                .thenComparing(VisitReview::getId);
+        Collection<VisitReview> shown = reviews.findByVisitIdIn(visitIds).stream()
+                .filter(review -> current.contains(review.getId()) || review.getState() == ReviewState.DISPUTED)
+                .collect(Collectors.toMap(VisitReview::getVisitId, Function.identity(), BinaryOperator.maxBy(ownLast)))
+                .values();
+        Map<Long, List<DisputeAnswerView>> answers = answersTo(shown);
+        return shown.stream().collect(Collectors.toMap(VisitReview::getVisitId, review -> new VisitReviewView(
+                review.getState(), review.getReason(), review.getDetail(), review.getCreatedAt(),
+                answers.getOrDefault(review.getId(), List.of()), !current.contains(review.getId()))));
+    }
+
+    /** The answers to each of these reviews, oldest first, by the review's id; none for one without. */
+    public Map<Long, List<DisputeAnswerView>> answersTo(Collection<VisitReview> found) {
         List<VisitReviewResponse> answers = responses.findByVisitReviewIdInOrderByCreatedAtAscIdAsc(
                 found.stream().map(VisitReview::getId).toList());
         Map<Long, String> authors = authors(answers);
-        Map<Long, List<DisputeAnswerView>> byReview = answers.stream()
+        return answers.stream()
                 .collect(Collectors.groupingBy(VisitReviewResponse::getVisitReviewId,
                         Collectors.mapping(answer -> view(answer, authors), Collectors.toList())));
-        return found.stream().collect(Collectors.toMap(VisitReview::getVisitId, review -> new VisitReviewView(
-                review.getState(), review.getReason(), review.getDetail(), review.getCreatedAt(),
-                byReview.getOrDefault(review.getId(), List.of()))));
     }
 
     private VisitReviewResponse add(VisitReview report, long staffId, StaffType as, AnswerKind kind, String body,

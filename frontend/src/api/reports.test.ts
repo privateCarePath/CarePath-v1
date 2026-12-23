@@ -3,7 +3,9 @@ import { reportsApi } from './reports';
 import { backend, json, requestsTo } from '../test-backend';
 
 const RAW = {
+  id: 7,
   visit_id: 13,
+  link_undone: true,
   file_no: 12,
   visit_datetime: '2026-12-18T23:30:00+02:00',
   corrected_at: '2026-12-19T09:00:00Z',
@@ -28,7 +30,9 @@ describe('reportsApi', () => {
     expect(await reportsApi.list({ unanswered: false })).toEqual({
       items: [
         {
+          id: 7,
           visitId: 13,
+          linkUndone: true,
           fileNo: 12,
           visitDatetime: '2026-12-18T23:30:00+02:00',
           correctedAt: '2026-12-19T09:00:00Z',

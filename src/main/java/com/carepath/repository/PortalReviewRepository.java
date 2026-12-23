@@ -19,7 +19,10 @@ import org.springframework.data.repository.query.Param;
  */
 public interface PortalReviewRepository extends Repository<PatientAccountLink, Long> {
 
-    /** The reviews of the visits the account can read, those of a linked file ({@code h}) included. */
+    /**
+     * The account's own reviews of the visits it can read, those of a linked file ({@code h}) included. A
+     * visit can also carry the review of a patient it was linked to by mistake: that one is not theirs.
+     */
     @NativeQuery("""
             SELECT r.visit_id AS "visitId", r.state AS "state", r.dispute_reason AS "reason",
                    r.dispute_detail AS "detail", r.created_at AS "reviewedAt"
@@ -27,6 +30,7 @@ public interface PortalReviewRepository extends Repository<PatientAccountLink, L
             JOIN patient h ON h.facility_id = l.facility_id AND (h.id = l.patient_id OR h.main_patient_id = l.patient_id)
             JOIN visit v ON v.patient_id = h.id AND v.facility_id = h.facility_id
             JOIN visit_review r ON r.visit_id = v.id AND r.facility_id = v.facility_id
+                 AND r.created_by_account_id = l.patient_account_id
             WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL AND v.patient_visible""")
     List<PortalReviewRow> findReviews(@Param("accountId") long accountId);
 
@@ -41,6 +45,7 @@ public interface PortalReviewRepository extends Repository<PatientAccountLink, L
             JOIN patient h ON h.facility_id = l.facility_id AND (h.id = l.patient_id OR h.main_patient_id = l.patient_id)
             JOIN visit v ON v.patient_id = h.id AND v.facility_id = h.facility_id
             JOIN visit_review r ON r.visit_id = v.id AND r.facility_id = v.facility_id
+                 AND r.created_by_account_id = l.patient_account_id
             JOIN visit_review_response a ON a.visit_review_id = r.id AND a.facility_id = r.facility_id
             LEFT JOIN voided_visit w ON w.visit_id = v.id
             LEFT JOIN voided_visit c ON c.visit_id = a.correction_visit_id
@@ -49,13 +54,13 @@ public interface PortalReviewRepository extends Repository<PatientAccountLink, L
             ORDER BY a.created_at, a.id""")
     List<PortalAnswerRow> findAnswers(@Param("accountId") long accountId);
 
-    /** One review per visit: returns 0, and writes nothing, when the visit already has one. */
+    /** One review per visit and patient: returns 0, and writes nothing, when they already reviewed it. */
     @Modifying
     @NativeQuery("""
             INSERT INTO visit_review (facility_id, visit_id, state, dispute_reason, dispute_detail,
                                       created_by_account_id, created_at)
             VALUES (:facilityId, :visitId, :state, :reason, :detail, :accountId, :createdAt)
-            ON CONFLICT (visit_id) DO NOTHING""")
+            ON CONFLICT (visit_id, created_by_account_id) DO NOTHING""")
     int insert(@Param("facilityId") long facilityId, @Param("visitId") long visitId, @Param("state") String state,
                @Param("reason") String reason, @Param("detail") String detail, @Param("accountId") long accountId,
                @Param("createdAt") OffsetDateTime createdAt);

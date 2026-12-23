@@ -24,6 +24,8 @@ export interface VisitReview {
   detail: string | null;
   reviewedAt: string;
   answers: DisputeAnswer[];
+  /** Another patient wrote it, while the file was linked to theirs by mistake. */
+  linkUndone: boolean;
 }
 
 export interface VisitVoid {
@@ -102,6 +104,7 @@ function toReview(r: Raw | null): VisitReview | null {
     detail: nullable<string>(r.detail),
     reviewedAt: r.reviewed_at as string,
     answers: Array.isArray(r.answers) ? (r.answers as Raw[]).map(toAnswer) : [],
+    linkUndone: r.link_undone === true,
   };
 }
 

@@ -6,6 +6,8 @@ import { staffAuth } from './staff';
 import { toAnswer, type DisputeAnswer, type DisputeReason } from './visits';
 
 export interface Report {
+  /** The report's own id: a visit can have two, when a wrong link to another patient was undone. */
+  id: number;
   /** The reported version, which a reply names. */
   visitId: number;
   fileNo: number;
@@ -20,6 +22,8 @@ export interface Report {
   /** Set when the reported version was withdrawn. */
   withdrawnAt: string | null;
   answers: DisputeAnswer[];
+  /** Another patient wrote it, while the file was linked to theirs by mistake. It takes no action. */
+  linkUndone: boolean;
 }
 
 export interface ReportPage {
@@ -34,6 +38,7 @@ const auth = { token: staffAuth.get, refresh: staffAuth.restore };
 
 function toReport(r: Raw): Report {
   return {
+    id: r.id as number,
     visitId: r.visit_id as number,
     fileNo: r.file_no as number,
     visitDatetime: r.visit_datetime as string,
@@ -45,6 +50,7 @@ function toReport(r: Raw): Report {
     answered: r.answered === true,
     withdrawnAt: (r.withdrawn_at as string | undefined) ?? null,
     answers: (r.answers as Raw[]).map(toAnswer),
+    linkUndone: r.link_undone === true,
   };
 }
 

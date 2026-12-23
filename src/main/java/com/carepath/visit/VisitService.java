@@ -208,9 +208,7 @@ public class VisitService {
         if (voids.existsByVisitId(visit.getId())) {
             throw new DomainException(DomainError.VISIT_ALREADY_VOIDED);
         }
-        if (disputes.isReported(visit.getId())) {
-            disputes.rejectOwnReport(visit.getPatientId());
-        }
+        disputes.rejectOwnReport(List.of(visit.getId()));
         VoidedVisit saved = retire(visit.getId(), request.reason());
         return new VoidedVisitResponse(visit.getId(), visit.getPatientId(), saved.getReason(), saved.getVoidedBy(),
                 saved.getCreatedAt(), liveCorrectionIds(visit.getId()));
@@ -219,22 +217,23 @@ public class VisitService {
     /**
      * Withdraws the visit whose version {@code visitId} the patient reported (REV-7): voids every
      * version of it that still stands, all or none, and so answers each of their reports. A version
-     * nobody reported is the same 404 as an unknown one. Of two at the same moment one wins.
+     * its patient did not report is the same 404 as an unknown one. Of two at the same moment one wins.
      */
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public void withdraw(long visitId, VoidVisitRequest request) {
         CurrentStaff.clinicId();
         Visit reported = visits.findById(visitId)
-                .filter(visit -> disputes.isReported(visit.getId()))
+                .filter(visit -> disputes.reportOn(visit.getId()).isPresent())
                 .orElseThrow(() -> new DomainException(DomainError.DISPUTE_NOT_FOUND));
         // Read once: with a check of its own first, a withdrawal that commits in between would leave
         // nothing to void, and this one would pass for done.
-        List<Long> standing = standing(VisitVersions.family(visits, reported));
+        Set<Long> family = VisitVersions.family(visits, reported);
+        List<Long> standing = standing(family);
         if (!standing.contains(reported.getId())) {
             throw new DomainException(DomainError.VISIT_ALREADY_VOIDED);
         }
-        disputes.rejectOwnReport(reported.getPatientId());
+        disputes.rejectOwnReport(family);
         // In id order, so that two withdrawals wait for each other instead of deadlocking.
         standing.forEach(id -> retire(id, request.reason()));
         accessLog.recordStaffAccess(AuditAction.VOID_VISIT, List.of(reported.getPatientId()));

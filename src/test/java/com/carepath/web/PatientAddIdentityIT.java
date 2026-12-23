@@ -2,6 +2,7 @@ package com.carepath.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -32,6 +33,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -287,6 +290,46 @@ class PatientAddIdentityIT extends IntegrationTest {
                 .containsEntry("full_name", "Mona Ali").containsEntry("description", null);
         assertThat(row.get("person_id")).isNotNull();
         assertThat(row.get("birth_date")).hasToString("1980-01-15");
+    }
+
+    /**
+     * The sex and the description are staff's guesses only while there is no ID: an edit of them that
+     * meets the ID being added waits for it, and is then refused like any later one.
+     */
+    @ParameterizedTest
+    @CsvSource({"gender, F", "description, red hat"})
+    void anEditOfAGuess_whileTheIdIsAdded_neverReplacesIt(String field, String value) throws Exception {
+        jdbc.update("UPDATE patient SET gender = NULL WHERE id = ?", file);
+        ExecutorService other = Executors.newSingleThreadExecutor();
+        try {
+            TenantContext.set(clinic);
+            Future<String> edit = new TransactionTemplate(transactions).execute(tx -> {
+                jdbc.queryForList("SELECT 1 FROM patient_file_counter WHERE facility_id = ? FOR UPDATE", clinic);
+                jdbc.queryForList("SELECT 1 FROM patient WHERE id = ? FOR UPDATE", file);
+                Future<String> waiting = other.submit(() -> outcome(mockMvc.perform(
+                        patch("/api/v1/patients/" + file).with(nurse.auth())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(mapper.writeValueAsString(Map.of(field, value))))));
+                try {
+                    for (int tries = 0; tries < 400 && jdbc.queryForObject(
+                            "SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class) == 0; tries++) {
+                        Thread.sleep(50);
+                    }
+                    add(desk, file, byNationalId()).andExpect(status().isOk());
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+                return waiting;
+            });
+
+            assertThat(edit.get(30, TimeUnit.SECONDS)).isEqualTo("IMMUTABLE_FIELD");
+        } finally {
+            TenantContext.clear();
+            other.shutdownNow();
+        }
+        assertThat(jdbc.queryForMap("SELECT gender, description, identifier_type FROM patient WHERE id = ?", file))
+                .containsEntry("gender", "M").containsEntry("description", null)
+                .containsEntry("identifier_type", "NATIONAL_ID");
     }
 
     // ------------------------------------------------------------------ helpers

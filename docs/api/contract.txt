@@ -259,6 +259,7 @@ DisputePage
   items list<DisputeReport>
   next_cursor string
 DisputeReport
+  id integer
   visit_id integer
   file_no integer
   visit_datetime datetime
@@ -270,6 +271,7 @@ DisputeReport
   answered boolean
   withdrawn_at datetime
   answers list<DisputeAnswerView>
+  link_undone boolean
 DisputeVisitRequest
   reason DisputeReason required
   detail string
@@ -587,6 +589,7 @@ VisitReviewView
   detail string
   reviewed_at datetime
   answers list<DisputeAnswerView>
+  link_undone boolean
 VisitVoidView
   reason string
   voided_at datetime

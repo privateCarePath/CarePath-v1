@@ -18,7 +18,7 @@ public interface PortalVisitRepository extends Repository<PatientAccountLink, Lo
 
     /**
      * Newest first; visits the doctor kept from the patient are left out. A voided version is left out too,
-     * unless the patient reported it: then it comes back as withdrawn, without its clinical text.
+     * unless this patient reported it: then it comes back as withdrawn, without its clinical text.
      *
      * <p>{@code h} is the file that holds the visit: the account's own ({@code p}), or an emergency file a
      * doctor linked to it (EMG-13). A row names the account's file, the one the patient has access to.
@@ -43,7 +43,8 @@ public interface PortalVisitRepository extends Repository<PatientAccountLink, Lo
             LEFT JOIN voided_visit w ON w.visit_id = v.id
             WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL AND v.patient_visible
               AND (w.visit_id IS NULL
-                   OR EXISTS (SELECT 1 FROM visit_review r WHERE r.visit_id = v.id AND r.state = 'DISPUTED'))
+                   OR EXISTS (SELECT 1 FROM visit_review r WHERE r.visit_id = v.id AND r.state = 'DISPUTED'
+                              AND r.created_by_account_id = l.patient_account_id))
             ORDER BY v.visit_datetime DESC, v.id DESC""")
     List<PortalVisitRow> findVisible(@Param("accountId") long accountId);
 }

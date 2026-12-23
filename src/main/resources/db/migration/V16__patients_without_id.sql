@@ -8,6 +8,9 @@
 -- main_patient_id links a file without an ID to the patient's own file at the same
 -- clinic. Visits are append-only and stay where they were written; readers follow the
 -- link. A linked file never has an ID and a main file always does, so links form no chain.
+--
+-- A visit can now belong to one patient, and after an undone link to another. So a visit is
+-- reviewed once per patient, not once: a report belongs to the account that wrote it.
 
 ALTER TABLE patient
     ALTER COLUMN person_id DROP NOT NULL,
@@ -31,3 +34,7 @@ ALTER TABLE patient
 CREATE INDEX ix_patient_waiting ON patient (facility_id, created_at DESC, id DESC)
     WHERE identifier_type = 'NONE' AND main_patient_id IS NULL;
 CREATE INDEX ix_patient_main ON patient (main_patient_id) WHERE main_patient_id IS NOT NULL;
+
+ALTER TABLE visit_review
+    DROP CONSTRAINT ux_visit_review_visit,
+    ADD CONSTRAINT ux_visit_review_visit_account UNIQUE (visit_id, created_by_account_id);

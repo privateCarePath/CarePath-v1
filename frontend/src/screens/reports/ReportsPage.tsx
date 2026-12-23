@@ -49,7 +49,7 @@ type Load = { state: 'loading' } | { state: 'failed' } | Ready;
 
 type Action = 'reply' | 'withdraw';
 
-const articleId = (visitId: number) => `report-${visitId}`;
+const articleId = (reportId: number) => `report-${reportId}`;
 
 function ReportList({ filter }: { filter: Filter }) {
   const { t, locale } = useI18n();
@@ -107,7 +107,7 @@ function ReportList({ filter }: { filter: Filter }) {
       const page = await reportsApi.list({ unanswered, cursor: nextCursor! });
       if (read !== latestRead.current) return;
       // The button is gone after the last page, so focus goes on to what it brought.
-      focusNext.current = (page.items[0] ?? items[items.length - 1]).visitId;
+      focusNext.current = (page.items[0] ?? items[items.length - 1]).id;
       setLoad({ state: 'ready', items: [...items, ...page.items], nextCursor: page.nextCursor, more: 'idle' });
     } catch (err) {
       if (!onAuthLost(err) && read === latestRead.current) setLoad({ state: 'ready', items, nextCursor, more: 'failed' });
@@ -125,7 +125,7 @@ function ReportList({ filter }: { filter: Filter }) {
       <>
         <ol className="visit-list">
           {load.items.map((report) => (
-            <li key={report.visitId}>
+            <li key={report.id}>
               <ReportItem report={report} when={when} onAct={(action) => setActing({ action, report })} />
             </li>
           ))}
@@ -190,7 +190,7 @@ function ReportItem({
   onAct: (action: Action) => void;
 }) {
   const { t } = useI18n();
-  const id = articleId(report.visitId);
+  const id = articleId(report.id);
   const at = (iso: string) => when.format(new Date(iso));
   return (
     <article id={id} className="visit" tabIndex={-1} aria-labelledby={`${id}-file ${id}-when`}>
@@ -212,7 +212,11 @@ function ReportItem({
             </time>
           </>
         )}
-        {!report.answered && <span className="tag tag-accent-2">{t('reports.waiting')}</span>}
+        {report.linkUndone ? (
+          <span className="tag tag-neutral">{t('patients.visits.review.linkUndone')}</span>
+        ) : (
+          !report.answered && <span className="tag tag-accent-2">{t('reports.waiting')}</span>
+        )}
         {report.withdrawnAt && <span className="tag tag-outline">{t('reports.withdrawn')}</span>}
       </div>
       <Reported reason={report.reason} detail={report.detail} />
@@ -220,29 +224,31 @@ function ReportItem({
         <time dateTime={report.reportedAt}>{t('reports.reportedAt', { date: at(report.reportedAt) })}</time>
       </p>
       <Answers answers={report.answers} when={when} markCorrections />
-      <div className="review-buttons">
-        {/* Named with the file and the date, so the buttons can be told apart by ear. */}
-        <button
-          type="button"
-          id={`${id}-reply`}
-          className="btn btn-secondary btn-sm"
-          aria-labelledby={`${id}-reply ${id}-file ${id}-when`}
-          onClick={() => onAct('reply')}
-        >
-          {t('patients.visits.review.reply')}
-        </button>
-        {!report.withdrawnAt && (
+      {!report.linkUndone && (
+        <div className="review-buttons">
+          {/* Named with the file and the date, so the buttons can be told apart by ear. */}
           <button
             type="button"
-            id={`${id}-withdraw`}
+            id={`${id}-reply`}
             className="btn btn-secondary btn-sm"
-            aria-labelledby={`${id}-withdraw ${id}-file ${id}-when`}
-            onClick={() => onAct('withdraw')}
+            aria-labelledby={`${id}-reply ${id}-file ${id}-when`}
+            onClick={() => onAct('reply')}
           >
-            {t('reports.withdraw')}
+            {t('patients.visits.review.reply')}
           </button>
-        )}
-      </div>
+          {!report.withdrawnAt && (
+            <button
+              type="button"
+              id={`${id}-withdraw`}
+              className="btn btn-secondary btn-sm"
+              aria-labelledby={`${id}-withdraw ${id}-file ${id}-when`}
+              onClick={() => onAct('withdraw')}
+            >
+              {t('reports.withdraw')}
+            </button>
+          )}
+        </div>
+      )}
     </article>
   );
 }

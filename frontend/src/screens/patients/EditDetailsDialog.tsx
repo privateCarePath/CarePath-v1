@@ -88,6 +88,9 @@ export function EditDetailsDialog({
     if (patch.fullName !== undefined && patch.fullName.length < 2) found.fullName = 'patients.form.nameInvalid';
     else if (patch.fullName && holdsLongNumber(patch.fullName)) found.fullName = 'patients.noId.longNumber';
     if (patch.description && holdsLongNumber(patch.description)) found.description = 'patients.noId.longNumber';
+    if (patch.emergencyContactName && holdsLongNumber(patch.emergencyContactName)) {
+      found.emergencyContactName = 'patients.noId.longNumber';
+    }
     if (patch.phone !== undefined && !MOBILE.test(patch.phone)) found.phone = 'patients.search.phoneInvalid';
     if (patch.emergencyContactPhone && !/^\+?\d{7,15}$/.test(patch.emergencyContactPhone)) {
       found.emergencyContactPhone = 'patients.edit.emergencyPhoneInvalid';

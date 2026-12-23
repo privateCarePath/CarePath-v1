@@ -44,6 +44,10 @@ public class VisitReview extends TenantScopedEntity {
     @Column(name = "dispute_detail", updatable = false)
     private String detail;
 
+    /** The portal account that wrote it: the patient, whichever file the visit is read from later. */
+    @Column(name = "created_by_account_id", nullable = false, updatable = false)
+    private Long createdByAccountId;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 

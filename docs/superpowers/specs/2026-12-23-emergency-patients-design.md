@@ -86,9 +86,12 @@ number. Here such a file has no person behind it until the ID arrives.
   number still finds it, because that number may be on paper.
 - **EMG-13 The portal follows the link.** The patient reads the emergency visits that the doctor
   marked as visible, and can report them. The link dialog says so. After an undo they are gone from
-  the next request.
+  the next request. A report belongs to the patient who wrote it: after an undo, the next patient of
+  the visit doesn't see it and can make their own. Staff still see the old one, marked as from another
+  patient, but it no longer waits for an answer, and nobody can reply to it or withdraw on it.
 - **EMG-14 Own-person rules follow the link.** Whoever is the patient of the main file can't correct
-  an emergency visit linked to it, answer a report on it or withdraw it.
+  an emergency visit linked to it, answer a report on it or withdraw it. Whoever reported a visit as
+  its patient can't withdraw or void it as staff later either, also after an undo.
 - **EMG-15 The Reports page names the main file,** since that is the one a doctor opens.
 - **EMG-16 Access log.** New actions: ID added, files linked, link undone (the last two on both
   files). Each file shown in the waiting list gets a row, like a search result. Reading the main

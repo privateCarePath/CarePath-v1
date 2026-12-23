@@ -23,10 +23,10 @@ import com.carepath.service.DomainException;
 import com.carepath.service.KeysetCursor;
 import com.carepath.visit.Visit;
 import com.carepath.visit.VoidedVisit;
+import com.carepath.web.dto.DisputeAnswerView;
 import com.carepath.web.dto.DisputeCount;
 import com.carepath.web.dto.DisputePage;
 import com.carepath.web.dto.DisputeReport;
-import com.carepath.web.dto.VisitReviewView;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -101,18 +101,20 @@ public class DisputeReportService {
         Map<Long, AppUser> doctors = byId(users.findAllById(
                 versions.values().stream().map(Visit::getDoctorId).collect(Collectors.toSet())), AppUser::getId);
         Map<Long, VoidedVisit> withdrawn = byId(voids.findByVisitIdIn(visitIds), VoidedVisit::getVisitId);
-        Map<Long, VisitReview> waiting = byId(reviews.findUnanswered(visitIds), VisitReview::getVisitId);
-        Map<Long, VisitReviewView> words = answers.reviewsOf(visitIds);
+        Set<Long> open = reviews.findUnansweredIds(visitIds);
+        Set<Long> current = reviews.findCurrentIds(visitIds);
+        Map<Long, List<DisputeAnswerView>> given = answers.answersTo(shown);
         accessLog.recordStaffAccess(AuditAction.DISPUTE_LIST_VIEWED,
                 files.values().stream().map(Patient::getId).collect(Collectors.toSet()));
         return shown.stream().map(review -> {
             Visit visit = versions.get(review.getVisitId());
             VoidedVisit voided = withdrawn.get(visit.getId());
-            return new DisputeReport(visit.getId(), files.get(visit.getPatientId()).getFileNo(),
+            return new DisputeReport(review.getId(), visit.getId(), files.get(visit.getPatientId()).getFileNo(),
                     visit.getVisitDatetime(), visit.getAmendsVisitId() == null ? null : visit.getCreatedAt(),
                     doctors.get(visit.getDoctorId()).getFullName(), review.getReason(), review.getDetail(),
-                    review.getCreatedAt(), !waiting.containsKey(visit.getId()),
-                    voided == null ? null : voided.getCreatedAt(), words.get(visit.getId()).answers());
+                    review.getCreatedAt(), !open.contains(review.getId()),
+                    voided == null ? null : voided.getCreatedAt(), given.getOrDefault(review.getId(), List.of()),
+                    !current.contains(review.getId()));
         }).toList();
     }
 

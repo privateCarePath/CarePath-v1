@@ -70,7 +70,8 @@ interface Props {
 
 /**
  * What the patient said about one version: confirmed, or a report with its answers and a Reply
- * button. The version's date must be on the page with the id `visit-when-{versionId}`.
+ * button. A report by another patient, from before a wrong link was undone, says so and takes no reply:
+ * nobody would read it. The version's date must be on the page with the id `visit-when-{versionId}`.
  */
 export function VisitReport({ versionId, review, when, onReply }: Props) {
   const { t } = useI18n();
@@ -83,19 +84,25 @@ export function VisitReport({ versionId, review, when, onReply }: Props) {
   }
   return (
     <div className="visit-review">
-      <span className="tag tag-accent-2">{t('patients.visits.review.reported')}</span>
+      {review.linkUndone ? (
+        <span className="tag tag-neutral">{t('patients.visits.review.linkUndone')}</span>
+      ) : (
+        <span className="tag tag-accent-2">{t('patients.visits.review.reported')}</span>
+      )}
       <Reported reason={review.reason} detail={review.detail} />
       <Answers answers={review.answers} when={when} />
       {/* Named with the version's date, so the buttons can be told apart by ear. */}
-      <button
-        type="button"
-        id={`visit-reply-${versionId}`}
-        className="btn btn-secondary btn-sm"
-        aria-labelledby={`visit-reply-${versionId} visit-when-${versionId}`}
-        onClick={onReply}
-      >
-        {t('patients.visits.review.reply')}
-      </button>
+      {!review.linkUndone && (
+        <button
+          type="button"
+          id={`visit-reply-${versionId}`}
+          className="btn btn-secondary btn-sm"
+          aria-labelledby={`visit-reply-${versionId} visit-when-${versionId}`}
+          onClick={onReply}
+        >
+          {t('patients.visits.review.reply')}
+        </button>
+      )}
     </div>
   );
 }

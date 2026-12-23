@@ -27,7 +27,7 @@ public record UpdatePatientRequest(
         String occupation,
         @Pattern(regexp = "|SINGLE|MARRIED|DIVORCED|WIDOWED", message = "Not a marital status")
         String maritalStatus,
-        @Size(max = 200)
+        @Size(max = 200) @NoLongNumber
         String emergencyContactName,
         @Pattern(regexp = "|\\+?[0-9]{7,15}", message = "Must be a phone number")
         String emergencyContactPhone,

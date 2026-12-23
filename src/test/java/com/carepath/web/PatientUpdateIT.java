@@ -99,6 +99,8 @@ class PatientUpdateIT extends IntegrationTest {
                 .andExpect(jsonPath("$.field_errors.full_name").exists());
         update(patient, Map.of("phone", "")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.field_errors.phone").exists());
+        update(patient, Map.of("emergency_contact_name", "Omar ٠١٠٠١٢٣٤٥٦٧")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field_errors.emergency_contact_name").exists());
         update(patient, Map.of("blood_type", "Z+")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.field_errors.blood_type").exists());
         assertThat(actions()).containsExactly("REGISTER_PATIENT");
