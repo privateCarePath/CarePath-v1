@@ -79,7 +79,8 @@ The owner chose who answers: doctors and administrators.
 - **REV-9 What the patient sees.** The review and the answers show under the version they belong to.
   An answer is from "the clinic", without a staff name. A version that was reported and then voided
   leaves one line: when, where, "The clinic withdrew this visit", the report and the answer. No
-  diagnosis, notes or correction reason.
+  diagnosis, notes or correction reason. A `CORRECTION` answer carries that reason, so it's left
+  out there; replies and the withdrawal stay.
 - **REV-10 Append-only.** Both tables refuse UPDATE and DELETE by trigger and by grant.
 - **REV-11 Audit, in the action's transaction.** One row each: `PATIENT_REVIEW_CONFIRMED` and
   `PATIENT_REVIEW_DISPUTED` (the patient), `CLINIC_ANSWERED_DISPUTE` (a reply). A correction and a
