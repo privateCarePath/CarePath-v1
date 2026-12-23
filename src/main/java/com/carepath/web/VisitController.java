@@ -88,4 +88,12 @@ public class VisitController {
                                                    @Valid @RequestBody AnswerDisputeRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(disputeService.reply(id, request));
     }
+
+    /** Withdraws the visit the patient reported: voids every version of it, once, with one reason. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/visits/{id}/dispute/withdraw")
+    public ResponseEntity<Void> withdraw(@PathVariable("id") long id, @Valid @RequestBody VoidVisitRequest request) {
+        visitService.withdraw(id, request);
+        return ResponseEntity.noContent().build();
+    }
 }

@@ -123,6 +123,13 @@ export const IconSignOut = () => (
   </Svg>
 );
 
+/** A flag: a report about a visit. */
+export const IconFlag = () => (
+  <Svg>
+    <path d="M6 21V4M6 4.5c4-2.5 7.5 2.5 12 0V14c-4.5 2.5-8-2.5-12 0" />
+  </Svg>
+);
+
 export const IconPatients = () => (
   <Svg>
     <path d="M6 3h9l4 4v14H6z" />

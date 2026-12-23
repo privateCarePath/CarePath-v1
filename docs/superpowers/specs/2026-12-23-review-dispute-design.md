@@ -71,7 +71,8 @@ The owner chose who answers: doctors and administrators.
   - A `CORRECTION` answer names its correction. Once that correction is voided, the answer no longer
     counts: the report is unanswered again, and the next correction answers it.
 - **REV-6 Not about yourself.** Staff can't answer, or withdraw, on a report they made as a
-  patient: 409 `OWN_REPORT`.
+  patient: 409 `OWN_REPORT`. An administrator who is also the visit's doctor can answer and withdraw
+  (the owner's decision, 2026-12-23): a clinic with one doctor may have nobody else.
 - **REV-7 Withdrawing.** From a report, an administrator voids every version of the visit that
   still stands, in one transaction. Voiding only the reported correction would bring the original
   back as if it were right. The A5 route still voids one version and lists the rest (D18).
@@ -158,3 +159,14 @@ reason, `OTHER` has words. `person_id` isn't ported: the account names the perso
   patient needs to see what they reported.
 - A doctor can correct a visit in the same second an administrator withdraws it. The correction then
   stands, the patient sees it, and can report it. Not locked against.
+
+## Calls made for PR 2
+
+- **A correction still counts as an answer.** A small correction therefore takes a report out of
+  Unanswered. It stays under All with the correction's reason, tagged "Correction", and the patient can
+  report the new version.
+- **Withdrawing starts from a version that still stands.** If the reported version was voided through
+  the API while a correction of it stands, the page offers Reply only. From the
+  screens, only a correction made in the same second as a withdrawal can leave that state.
+- **File number, no name.** The name isn't needed to judge a report.
+- **The number is read on each page change**, not live. Notices are deferred (D15).

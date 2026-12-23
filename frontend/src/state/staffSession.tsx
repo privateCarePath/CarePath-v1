@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { clinicAdminApi, type ClinicStatus } from '../api/clinicAdmin';
+import { reportsApi } from '../api/reports';
 import { login, logout, staffAuth, type FacilitySearchResult, type StaffUser } from '../api/staff';
 import { readClaims, type StaffType } from '../lib/jwt';
 
@@ -37,6 +38,10 @@ interface StaffSessionValue {
   clinicPending: boolean;
   /** Reads the status again: a pending clinic's pages call it so verification shows on the next click. */
   refreshClinicStatus(): Promise<void>;
+  /** Patients' reports waiting for an answer, for administrators; null until it is read. */
+  openReports: number | null;
+  /** Reads that number again; if that fails, the last one stays. */
+  refreshOpenReports(): Promise<void>;
 }
 
 function currentClaims() {
@@ -119,6 +124,10 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [clinicStatus, setClinicStatus] = useState<ClinicStatus | null>(null);
 
+  const [openReports, setOpenReports] = useState<number | null>(null);
+  /** The latest read of that number: an older one that answers late, or after sign-out, is dropped. */
+  const latestRead = useRef(0);
+
   // A reload drops the in-memory access token; the refresh cookie gets one chance to bring it back.
   useEffect(() => {
     if (!remembered) return;
@@ -167,6 +176,12 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     if (status) setClinicStatus(status);
   }, []);
 
+  const refreshOpenReports = useCallback(async () => {
+    const read = ++latestRead.current;
+    const n = await reportsApi.count().catch(() => null);
+    if (n !== null && read === latestRead.current) setOpenReports(n);
+  }, []);
+
   const signOut = useCallback(async () => {
     // After a refresh answered for another clinic, the remembered clinic is the other tab's.
     const otherTabsSession = staffAuth.signedInElsewhere();
@@ -175,6 +190,8 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     setStaffTypes([]);
     setDisplayName(null);
     setClinicStatus(null);
+    latestRead.current++;
+    setOpenReports(null);
     setSession(null);
   }, []);
 
@@ -190,8 +207,10 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
       clinicStatus,
       clinicPending: clinicStatus?.status === 'PENDING',
       refreshClinicStatus,
+      openReports,
+      refreshOpenReports,
     }),
-    [session, restoring, signIn, signOut, staffTypes, displayName, clinicStatus, refreshClinicStatus],
+    [session, restoring, signIn, signOut, staffTypes, displayName, clinicStatus, refreshClinicStatus, openReports, refreshOpenReports],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -8,7 +8,7 @@ import { RecordVisitDialog } from './RecordVisitDialog';
 import { ReplyDialog } from './ReplyDialog';
 import { useAuthLost } from './shared';
 import { VisitReport } from './VisitReport';
-import { standing } from './visitShared';
+import { reportedVersion, standing } from './visitShared';
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; visits: Visit[] };
 
@@ -159,7 +159,7 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
       )}
       {replying && (
         <ReplyDialog
-          version={replying}
+          version={reportedVersion(replying)}
           when={when}
           onClose={() => setReplying(null)}
           onSaved={() => {

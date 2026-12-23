@@ -11,6 +11,7 @@ import com.carepath.repository.AccessLogRepository;
 import com.carepath.repository.PatientRepository;
 import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
+import com.carepath.service.KeysetCursor;
 import com.carepath.tenant.TenantContext;
 import com.carepath.tenant.TenantIsolationException;
 import com.carepath.web.dto.AccessLogEntry;
@@ -44,7 +45,7 @@ public class AccessLogReader {
         if (pageSize < 1 || pageSize > MAX_SIZE) {
             throw new DomainException(DomainError.INVALID_PAGINATION);
         }
-        AccessLogCursor after = AccessLogCursor.decode(cursorToken);
+        KeysetCursor after = KeysetCursor.decode(cursorToken);
         // Through the tenant repository: another clinic's patient is the same 404 as none.
         patients.findById(patientId).orElseThrow(() -> new DomainException(DomainError.PATIENT_NOT_FOUND));
         long facilityId = boundFacility();
@@ -55,12 +56,12 @@ public class AccessLogReader {
 
         boolean more = rows.size() > pageSize;
         List<AccessLogEntry> items = new ArrayList<>(Math.min(rows.size(), pageSize));
-        AccessLogCursor last = null;
+        KeysetCursor last = null;
         for (int i = 0; i < Math.min(rows.size(), pageSize); i++) {
             Object[] row = rows.get(i);
             OffsetDateTime at = toOffsetDateTime(row[1]);
             items.add(new AccessLogEntry(at, (String) row[5], (String) row[2], (String) row[3], (String) row[4]));
-            last = new AccessLogCursor(at, ((Number) row[0]).longValue());
+            last = new KeysetCursor(at, ((Number) row[0]).longValue());
         }
         return new AccessLogPage(items, more && last != null ? last.encode() : null);
     }

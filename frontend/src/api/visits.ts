@@ -81,7 +81,7 @@ const auth = { token: staffAuth.get, refresh: staffAuth.restore };
 
 const nullable = <T>(v: unknown): T | null => (v === undefined || v === null ? null : (v as T));
 
-function toAnswer(r: Raw): DisputeAnswer {
+export function toAnswer(r: Raw): DisputeAnswer {
   return {
     id: r.id as number,
     kind: r.kind as DisputeAnswer['kind'],
