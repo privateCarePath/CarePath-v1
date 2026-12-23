@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import com.carepath.domain.AppUser;
 import com.carepath.domain.StaffType;
 import com.carepath.patient.Patient;
+import com.carepath.patient.PatientFiles;
 import com.carepath.repository.AppUserRepository;
 import com.carepath.repository.PatientRepository;
 import com.carepath.repository.VisitRepository;
@@ -37,14 +38,17 @@ public class DisputeAnswers {
     private final VisitReviewResponseRepository responses;
     private final VisitRepository visits;
     private final PatientRepository patients;
+    private final PatientFiles files;
     private final AppUserRepository users;
 
     public DisputeAnswers(VisitReviewRepository reviews, VisitReviewResponseRepository responses,
-                          VisitRepository visits, PatientRepository patients, AppUserRepository users) {
+                          VisitRepository visits, PatientRepository patients, PatientFiles files,
+                          AppUserRepository users) {
         this.reviews = reviews;
         this.responses = responses;
         this.visits = visits;
         this.patients = patients;
+        this.files = files;
         this.users = users;
     }
 
@@ -69,11 +73,11 @@ public class DisputeAnswers {
         return reviews.findByVisitIdAndState(visitId, ReviewState.DISPUTED).isPresent();
     }
 
-    /** REV-6: nobody answers, or withdraws on, a report they made as the patient. */
+    /** REV-6: nobody answers, or withdraws on, a report they made as the patient, also of a linked file (EMG-14). */
     public void rejectOwnReport(long patientId) {
         Patient patient = patients.findById(patientId)
                 .orElseThrow(() -> new DomainException(DomainError.PATIENT_NOT_FOUND));
-        if (Objects.equals(patient.getPersonId(), CurrentStaff.caller().personId())) {
+        if (Objects.equals(files.personOf(patient), CurrentStaff.caller().personId())) {
             throw new DomainException(DomainError.OWN_REPORT);
         }
     }

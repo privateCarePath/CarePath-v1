@@ -30,9 +30,11 @@ class PatientDuplicates {
             return;
         }
         Stream<Patient> byPhone = phone == null ? Stream.empty()
-                : patients.findTop5ByNormalizedFullNameAndPhoneOrderByIdAsc(normalizedName, phone).stream();
+                : patients.findTop5ByNormalizedFullNameAndPhoneAndMainPatientIdIsNullOrderByIdAsc(normalizedName, phone)
+                        .stream();
         Stream<Patient> byBirthDate = birthDate == null ? Stream.empty()
-                : patients.findTop5ByNormalizedFullNameAndBirthDateOrderByIdAsc(normalizedName, birthDate).stream();
+                : patients.findTop5ByNormalizedFullNameAndBirthDateAndMainPatientIdIsNullOrderByIdAsc(normalizedName,
+                        birthDate).stream();
         // One session, so the same file found twice is the same object.
         List<Patient> found = Stream.concat(byPhone, byBirthDate).distinct()
                 .filter(file -> !file.getId().equals(except)).limit(CANDIDATE_LIMIT).toList();

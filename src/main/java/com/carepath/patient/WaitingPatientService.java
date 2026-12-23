@@ -32,16 +32,18 @@ public class WaitingPatientService {
     private final PatientFileNumbers fileNumbers;
     private final PatientDuplicates duplicates;
     private final PatientIdentities identities;
+    private final PatientFiles files;
     private final ArabicNameNormalizer names;
     private final Clock clock = Clock.system(PatientService.CAIRO);
 
     public WaitingPatientService(PatientRepository patients, PatientFileNumbers fileNumbers,
                                  PatientDuplicates duplicates, PatientIdentities identities,
-                                 ArabicNameNormalizer names) {
+                                 PatientFiles files, ArabicNameNormalizer names) {
         this.patients = patients;
         this.fileNumbers = fileNumbers;
         this.duplicates = duplicates;
         this.identities = identities;
+        this.files = files;
         this.names = names;
     }
 
@@ -58,7 +60,7 @@ public class WaitingPatientService {
         Patient file = Patient.withoutId(fileNo, request.gender(), request.description());
         file.rename(request.fullName(), normalizedName);
         file.setPhone(request.phone());
-        return PatientService.response(patients.save(file), today);
+        return PatientService.response(patients.save(file), files, today);
     }
 
     /**
@@ -78,6 +80,9 @@ public class WaitingPatientService {
         if (!file.isWithoutId()) {
             throw new DomainException(DomainError.PATIENT_HAS_ID);
         }
+        if (file.getMainPatientId() != null) {
+            throw new DomainException(DomainError.PATIENT_FILE_LINKED);
+        }
         long personId = identities.claim(id, request.fullName(), request.phone(), today);
         String normalizedName = names.normalize(request.fullName());
         if (!request.acknowledgeDuplicateWarning()) {
@@ -86,7 +91,7 @@ public class WaitingPatientService {
         file.identify(id, personId);
         file.rename(request.fullName(), normalizedName);
         file.setPhone(request.phone());
-        return PatientService.response(patients.save(file), today);
+        return PatientService.response(patients.save(file), files, today);
     }
 
     /** The clinic's files that wait for an ID, newest first. Each one shown is logged, like a search result. */

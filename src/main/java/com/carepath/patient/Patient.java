@@ -289,6 +289,11 @@ public class Patient extends TenantScopedEntity {
         return mainPatientId;
     }
 
+    /** Null undoes the link. */
+    void linkTo(Long main) {
+        mainPatientId = main;
+    }
+
     public OffsetDateTime getCreatedAt() {
         return createdAt;
     }

@@ -3,6 +3,8 @@ package com.carepath.review;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -94,14 +96,15 @@ public class DisputeReportService {
     private List<DisputeReport> reports(List<VisitReview> shown) {
         List<Long> visitIds = shown.stream().map(VisitReview::getVisitId).toList();
         Map<Long, Visit> versions = byId(visits.findAllById(visitIds), Visit::getId);
-        Map<Long, Patient> files = byId(patients.findAllById(
-                versions.values().stream().map(Visit::getPatientId).collect(Collectors.toSet())), Patient::getId);
+        Map<Long, Patient> files = mainFiles(
+                versions.values().stream().map(Visit::getPatientId).collect(Collectors.toSet()));
         Map<Long, AppUser> doctors = byId(users.findAllById(
                 versions.values().stream().map(Visit::getDoctorId).collect(Collectors.toSet())), AppUser::getId);
         Map<Long, VoidedVisit> withdrawn = byId(voids.findByVisitIdIn(visitIds), VoidedVisit::getVisitId);
         Map<Long, VisitReview> waiting = byId(reviews.findUnanswered(visitIds), VisitReview::getVisitId);
         Map<Long, VisitReviewView> words = answers.reviewsOf(visitIds);
-        accessLog.recordStaffAccess(AuditAction.DISPUTE_LIST_VIEWED, files.keySet());
+        accessLog.recordStaffAccess(AuditAction.DISPUTE_LIST_VIEWED,
+                files.values().stream().map(Patient::getId).collect(Collectors.toSet()));
         return shown.stream().map(review -> {
             Visit visit = versions.get(review.getVisitId());
             VoidedVisit voided = withdrawn.get(visit.getId());
@@ -111,6 +114,15 @@ public class DisputeReportService {
                     review.getCreatedAt(), !waiting.containsKey(visit.getId()),
                     voided == null ? null : voided.getCreatedAt(), words.get(visit.getId()).answers());
         }).toList();
+    }
+
+    /** The file a doctor opens for each of these: a linked one's main file, or itself (EMG-15). */
+    private Map<Long, Patient> mainFiles(Set<Long> patientIds) {
+        Map<Long, Patient> own = byId(patients.findAllById(patientIds), Patient::getId);
+        Map<Long, Patient> main = byId(patients.findAllById(own.values().stream().map(Patient::getMainPatientId)
+                .filter(Objects::nonNull).collect(Collectors.toSet())), Patient::getId);
+        own.replaceAll((id, file) -> file.getMainPatientId() == null ? file : main.get(file.getMainPatientId()));
+        return own;
     }
 
     private static <T> Map<Long, T> byId(Collection<T> rows, Function<T, Long> id) {

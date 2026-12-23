@@ -13,7 +13,8 @@ import java.util.List;
  * {@code amends_visit_id} and {@code amendment_reason}. {@code doctor_specialty}
  * is the snapshot taken when the row was written, not the doctor's current one.
  * {@code review} is the patient's, and {@code voided} is set only on a reported
- * version that was voided; both are absent when there is none.
+ * version that was voided; both are absent when there is none. {@code from_file} is set only
+ * on a visit that shows in this patient's history because a doctor linked the file it is in.
  */
 public record VisitResponse(
         long id,
@@ -32,7 +33,8 @@ public record VisitResponse(
         OffsetDateTime createdAt,
         List<Amendment> amendments,
         VisitReviewView review,
-        VisitVoidView voided) {
+        VisitVoidView voided,
+        PatientFileRef fromFile) {
 
     @Override
     public String toString() {

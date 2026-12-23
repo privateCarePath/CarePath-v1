@@ -28,9 +28,13 @@ public interface PatientRepository extends TenantScopedRepository<Patient, Long>
 
     Optional<Patient> findByIdentifierTypeAndPassportNumber(String identifierType, String passportNumber);
 
-    List<Patient> findTop5ByNormalizedFullNameAndPhoneOrderByIdAsc(String normalizedFullName, String phone);
+    List<Patient> findTop5ByNormalizedFullNameAndPhoneAndMainPatientIdIsNullOrderByIdAsc(String normalizedFullName, String phone);
 
-    List<Patient> findTop5ByNormalizedFullNameAndBirthDateOrderByIdAsc(String normalizedFullName, LocalDate birthDate);
+    List<Patient> findTop5ByNormalizedFullNameAndBirthDateAndMainPatientIdIsNullOrderByIdAsc(
+            String normalizedFullName, LocalDate birthDate);
+
+    /** The files a doctor linked to this one. */
+    List<Patient> findByMainPatientIdOrderByFileNoAsc(long mainPatientId);
 
     /** The waiting files that come after {@code (at, id)}, newest first. */
     @Query("select p from Patient p where " + WAITING + " and (p.createdAt, p.id) < (:at, :id) "

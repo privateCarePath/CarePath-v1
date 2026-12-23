@@ -77,6 +77,10 @@ POST /api/v1/patients/{id}/identity
   path id integer
   request AddIdentityRequest
   response PatientResponse
+POST /api/v1/patients/{id}/link
+  path id integer
+  request LinkPatientRequest
+  response PatientResponse
 GET /api/v1/patients/{id}/portal-access
   path id integer
   response PortalAccessResponse
@@ -91,6 +95,9 @@ POST /api/v1/patients/{id}/portal-access/unlink
   path id integer
   request RemovePortalAccessRequest
   response PortalAccessResponse
+POST /api/v1/patients/{id}/unlink
+  path id integer
+  response PatientResponse
 GET /api/v1/patients/{patientId}/visits
   path patientId integer
   response list<VisitResponse>
@@ -324,6 +331,8 @@ InviteResponse
   staff_role_id integer
   invite_url string
   expires_at datetime
+LinkPatientRequest
+  main_patient_id integer required
 LoginRequest
   email string required
   password string required
@@ -354,6 +363,9 @@ OpenWithoutIdRequest
   gender string
   description string
   acknowledge_duplicate_warning boolean
+PatientFileRef
+  id integer
+  file_no integer
 PatientResponse
   id integer
   file_no integer
@@ -375,6 +387,8 @@ PatientResponse
   blood_type string
   description string
   created_at datetime
+  linked_to PatientFileRef
+  linked_files list<PatientFileRef>
 PatientSearchResponse
   items list<PatientSummary>
   truncated boolean
@@ -566,6 +580,7 @@ VisitResponse
   amendments list<Amendment>
   review VisitReviewView
   voided VisitVoidView
+  from_file PatientFileRef
 VisitReviewView
   state ReviewState
   reason DisputeReason
@@ -647,9 +662,12 @@ NOT_ACCEPTABLE 406
 NOT_FOUND 404
 OWN_REPORT 409
 PATIENT_EXISTS 409
+PATIENT_FILE_LINKED 409
 PATIENT_HAS_ID 409
+PATIENT_LINK_NEEDS_ID 409
 PATIENT_LOOKUP_RATE_LIMITED 429
 PATIENT_NOT_FOUND 404
+PATIENT_NOT_LINKED 409
 PAYLOAD_TOO_LARGE 413
 PERSON_NOT_FOUND 404
 PORTAL_CARD_CHECK_NEEDED 409

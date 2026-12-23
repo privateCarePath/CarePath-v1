@@ -20,6 +20,7 @@ import com.carepath.domain.Department;
 import com.carepath.domain.StaffRole;
 import com.carepath.domain.StaffType;
 import com.carepath.patient.Patient;
+import com.carepath.patient.PatientFiles;
 import com.carepath.repository.AppUserRepository;
 import com.carepath.repository.DepartmentRepository;
 import com.carepath.repository.PatientRepository;
@@ -32,6 +33,7 @@ import com.carepath.service.CurrentStaff;
 import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
 import com.carepath.web.dto.AmendVisitRequest;
+import com.carepath.web.dto.PatientFileRef;
 import com.carepath.web.dto.RecordVisitRequest;
 import com.carepath.web.dto.VisitResponse;
 import com.carepath.web.dto.VisitVoidView;
@@ -64,6 +66,7 @@ public class VisitService {
     private final VisitRepository visits;
     private final VoidedVisitRepository voids;
     private final PatientRepository patients;
+    private final PatientFiles files;
     private final AppUserRepository users;
     private final DepartmentRepository departments;
     private final StaffRoleRepository grants;
@@ -73,17 +76,18 @@ public class VisitService {
 
     @Autowired
     public VisitService(VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
-                        AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
+                        PatientFiles files, AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
                         DisputeAnswers disputes, AccessLogWriter accessLog) {
-        this(visits, voids, patients, users, departments, grants, disputes, accessLog, Clock.systemUTC());
+        this(visits, voids, patients, files, users, departments, grants, disputes, accessLog, Clock.systemUTC());
     }
 
     VisitService(VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
-                 AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
+                 PatientFiles files, AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
                  DisputeAnswers disputes, AccessLogWriter accessLog, Clock clock) {
         this.visits = visits;
         this.voids = voids;
         this.patients = patients;
+        this.files = files;
         this.users = users;
         this.departments = departments;
         this.grants = grants;
@@ -94,7 +98,7 @@ public class VisitService {
 
     /**
      * Records a visit for a patient of the bound clinic (VIS-R3 to R6). The doctor
-     * is the caller; the department comes from the doctor's record and the
+     * is the caller; a file linked to another takes no new visit (EMG-12). The department comes from the doctor's record and the
      * specialty from the doctor's grant, snapshotted now.
      */
     @PreAuthorize("hasRole('DOCTOR')")
@@ -103,6 +107,9 @@ public class VisitService {
     public VisitResponse create(long patientId, RecordVisitRequest request) {
         Patient patient = requirePatient(patientId);
         Doctor doctor = currentDoctor();
+        if (patient.getMainPatientId() != null) {
+            throw new DomainException(DomainError.PATIENT_FILE_LINKED);
+        }
         rejectSelfVisit(patient, doctor);
 
         OffsetDateTime now = OffsetDateTime.now(clock);
@@ -128,17 +135,22 @@ public class VisitService {
      * A patient's visits, newest first, each with its corrections nested (oldest
      * first), and each version with the patient's review of it. Voided visits are
      * left out (VIS-R8, R10), unless the patient reported them: those stay, marked
-     * as voided (REV-8). Doctors only: an admin has no
-     * clinical read (SEC-R5). One access-log row per read, even when empty.
+     * as voided (REV-8). The visits of the files linked to this one are among them, each
+     * marked with its file (EMG-4). Doctors only: an admin has no clinical read (SEC-R5).
+     * One access-log row per file and read, even when empty.
      */
     @PreAuthorize("hasRole('DOCTOR')")
     @Transactional
-    @AuditPatientAccess(action = AuditAction.VIEW_VISIT_HISTORY, patient = "#patientId")
     public List<VisitResponse> history(long patientId) {
         requirePatient(patientId);
-        List<Visit> rows = visits.findVisitHistory(patientId);
+        Map<Long, PatientFileRef> linked = files.linkedTo(patientId).stream()
+                .collect(Collectors.toMap(Patient::getId, file -> new PatientFileRef(file.getId(), file.getFileNo())));
+        Set<Long> read = new HashSet<>(linked.keySet());
+        read.add(patientId);
+        List<Visit> rows = visits.findVisitHistory(read);
+        accessLog.recordStaffAccess(AuditAction.VIEW_VISIT_HISTORY, read);
         VisitViews.Names names = names(rows);
-        VisitViews.Marks marks = marks(rows);
+        VisitViews.Marks marks = marks(rows, linked);
         return VisitNesting.nest(rows, VisitViews.SHAPE, (visit, corrections) -> VisitViews.response(visit,
                 corrections.stream().map(v -> VisitViews.amendment(v, names, marks)).toList(), names, marks));
     }
@@ -284,9 +296,9 @@ public class VisitService {
         return new Doctor(user, grant.getSpecialty());
     }
 
-    /** VIS-R5: a doctor never writes about their own person, a correction included. */
-    private static void rejectSelfVisit(Patient patient, Doctor doctor) {
-        if (Objects.equals(patient.getPersonId(), doctor.user().getPersonId())) {
+    /** VIS-R5: a doctor never writes about their own person, a correction and a linked file (EMG-14) included. */
+    private void rejectSelfVisit(Patient patient, Doctor doctor) {
+        if (Objects.equals(files.personOf(patient), doctor.user().getPersonId())) {
             throw new DomainException(DomainError.SELF_VISIT);
         }
     }
@@ -310,12 +322,12 @@ public class VisitService {
     }
 
     /** The reviews and voids of these visits: reviews, answers and voids in one query each. */
-    private VisitViews.Marks marks(Collection<Visit> rows) {
+    private VisitViews.Marks marks(Collection<Visit> rows, Map<Long, PatientFileRef> linked) {
         List<Long> ids = rows.stream().map(Visit::getId).toList();
         Map<Long, VisitVoidView> voided = voids.findByVisitIdIn(ids).stream()
                 .collect(Collectors.toMap(VoidedVisit::getVisitId,
                         v -> new VisitVoidView(v.getReason(), v.getCreatedAt())));
-        return new VisitViews.Marks(disputes.reviewsOf(ids), voided);
+        return new VisitViews.Marks(disputes.reviewsOf(ids), voided, linked);
     }
 
     private static String trimToNull(String value) {

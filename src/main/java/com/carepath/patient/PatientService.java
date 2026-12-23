@@ -27,6 +27,7 @@ import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
 import com.carepath.tenant.TenantContext;
 import com.carepath.tenant.TenantIsolationException;
+import com.carepath.web.dto.PatientFileRef;
 import com.carepath.web.dto.PatientResponse;
 import com.carepath.web.dto.PatientSearchResponse;
 import com.carepath.web.dto.PatientSummary;
@@ -67,6 +68,7 @@ public class PatientService {
     private final PatientFileNumbers fileNumbers;
     private final PatientDuplicates duplicates;
     private final PatientIdentities identities;
+    private final PatientFiles files;
     private final PersonRepository personRows;
     private final NationalIdHasher hasher;
     private final ArabicNameNormalizer names;
@@ -76,20 +78,21 @@ public class PatientService {
 
     @Autowired
     public PatientService(PatientRepository patients, PatientFileNumbers fileNumbers, PatientDuplicates duplicates,
-                          PatientIdentities identities, PersonRepository personRows, NationalIdHasher hasher,
-                          ArabicNameNormalizer names, PatientLookupCache lookupCache, RateLimitConfig rateLimits,
+                          PatientIdentities identities, PatientFiles files, PersonRepository personRows,
+                          NationalIdHasher hasher, ArabicNameNormalizer names, PatientLookupCache lookupCache, RateLimitConfig rateLimits,
                           CarePathSecurityProperties properties) {
-        this(patients, fileNumbers, duplicates, identities, personRows, hasher, names, lookupCache,
+        this(patients, fileNumbers, duplicates, identities, files, personRows, hasher, names, lookupCache,
                 lookupLimiter(rateLimits, properties), Clock.system(CAIRO));
     }
 
     PatientService(PatientRepository patients, PatientFileNumbers fileNumbers, PatientDuplicates duplicates,
-                   PatientIdentities identities, PersonRepository personRows, NationalIdHasher hasher,
-                   ArabicNameNormalizer names, PatientLookupCache lookupCache, RateLimiter lookupLimiter, Clock clock) {
+                   PatientIdentities identities, PatientFiles files, PersonRepository personRows,
+                   NationalIdHasher hasher, ArabicNameNormalizer names, PatientLookupCache lookupCache, RateLimiter lookupLimiter, Clock clock) {
         this.patients = patients;
         this.fileNumbers = fileNumbers;
         this.duplicates = duplicates;
         this.identities = identities;
+        this.files = files;
         this.personRows = personRows;
         this.hasher = hasher;
         this.names = names;
@@ -134,7 +137,7 @@ public class PatientService {
         patient.setPhone(request.phone());
         patient.setAddress(request.address());
         patient.setGovernorate(request.governorate());
-        return response(patients.save(patient), today);
+        return response(patients.save(patient), files, today);
     }
 
     /**
@@ -216,6 +219,8 @@ public class PatientService {
         Specification<Patient> criteria = (root, query, cb) -> {
             List<Predicate> where = new ArrayList<>();
             where.add(cb.like(root.get("normalizedFullName"), pattern, '\\'));
+            // A linked file's patient is found by their main file (EMG-12).
+            where.add(cb.isNull(root.get("mainPatientId")));
             if (mobile != null) {
                 where.add(cb.equal(root.get("phone"), mobile));
             }
@@ -239,7 +244,7 @@ public class PatientService {
     @AuditPatientAccess(action = AuditAction.VIEW_PROFILE, patient = "#result.id()")
     public PatientResponse profile(long patientId) {
         boundFacility();
-        return response(find(patientId), LocalDate.now(clock));
+        return response(find(patientId), files, LocalDate.now(clock));
     }
 
     /**
@@ -269,7 +274,7 @@ public class PatientService {
         apply(request.bloodType(), patient::setBloodType);
         apply(request.gender(), patient::setGender);
         apply(request.description(), patient::setDescription);
-        return response(patients.save(patient), LocalDate.now(clock));
+        return response(patients.save(patient), files, LocalDate.now(clock));
     }
 
     private void requireUnchangedIdentity(Patient patient, UpdatePatientRequest request) {
@@ -336,14 +341,20 @@ public class PatientService {
                 patient.getIdentifierType());
     }
 
-    static PatientResponse response(Patient patient, LocalDate today) {
+    static PatientResponse response(Patient patient, PatientFiles files, LocalDate today) {
+        PatientFileRef linkedTo = patient.getMainPatientId() == null ? null : ref(files.mainOf(patient));
+        List<PatientFileRef> linkedFiles = files.linkedTo(patient.getId()).stream().map(PatientService::ref).toList();
         return new PatientResponse(patient.getId(), patient.getFileNo(), patient.getFullName(),
                 patient.getIdentifierType(), patient.getPassportNumber(), patient.getBirthDate(),
                 age(patient.getBirthDate(), today), patient.getGender(), patient.getBirthGovernorate(),
                 patient.getPhone(), patient.getAddress(), patient.getGovernorate(), patient.getOccupation(),
                 patient.getMaritalStatus(), patient.getEmergencyContactName(), patient.getEmergencyContactPhone(),
                 patient.getEmergencyContactRelation(), patient.getBloodType(), patient.getDescription(),
-                patient.getCreatedAt());
+                patient.getCreatedAt(), linkedTo, linkedFiles.isEmpty() ? null : linkedFiles);
+    }
+
+    private static PatientFileRef ref(Patient file) {
+        return new PatientFileRef(file.getId(), file.getFileNo());
     }
 
     private static long boundFacility() {

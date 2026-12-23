@@ -234,7 +234,8 @@ class AuthorizationCoverageTest {
                 .contains("GET /api/v1/clinic/disputes", "GET /api/v1/clinic/disputes/count")
                 // Files without an ID.
                 .contains("POST /api/v1/patients/without-id", "GET /api/v1/patients/without-id",
-                        "POST /api/v1/patients/{id}/identity")
+                        "POST /api/v1/patients/{id}/identity", "POST /api/v1/patients/{id}/link",
+                        "POST /api/v1/patients/{id}/unlink")
                 .doesNotContain("POST /api/v1/clinic/staff/{roleId}/approve",
                         "POST /api/v1/clinic/staff/{roleId}/reject");
     }
