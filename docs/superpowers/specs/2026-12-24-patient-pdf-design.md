@@ -1,8 +1,8 @@
 # Patient PDF: design
 
-Waiting for the owner's approval. The owner chose on 2026-12-23 that a visit the patient reported is
-shown with a note ("Show it with a note"). Everything else is proposed: the rules as shown to the
-owner that day, and what I filled in since under **My calls**.
+Approved by the owner on 2026-12-23 ("Approve PDF design"), who also chose that a visit the patient
+reported is shown with a note ("Show it with a note"). What I filled in is under **My calls**. A
+try-out of the library after the approval changed three of them, listed under **After the try-out**.
 
 Roadmap phase A8. It closes Unknown #10 of the port checklist (Arabic in the PDF).
 
@@ -57,9 +57,9 @@ Visits only. Allergies, medicines and test results are not listed here.
 
 ## Approaches considered
 
-1. **The server builds it from HTML with openhtmltopdf (proposed).** Free, maintained, and works out
+1. **The server builds it from HTML with openhtmltopdf (chosen).** Free, maintained, and works out
    right-to-left order and joined letters. The layout is ordinary HTML and CSS. It adds a library and
-   two font files to the backend.
+   the font files to the backend.
 2. **The server draws it with PDFBox alone.** One library fewer, but PDFBox doesn't join Arabic
    letters, so we would write the joining, line breaking and page breaking ourselves.
 3. **The browser's "Save as PDF".** Nothing to add, but it takes several steps on a phone, looks
@@ -99,14 +99,26 @@ Visits only. Allergies, medicines and test results are not listed here.
 - Building the file takes memory, so one server builds two at a time. Others wait up to 10 seconds and
   then get "try again" (503). Building starts after the database transaction ends, so it never holds a
   connection.
-- No limit on the number of visits. A test builds a very long history, and the plan sets its time and
-  memory limits against the server's 768 MB.
+- No limit on the number of visits. See **After the try-out** for the one limit on size.
 - Text from clinics and patients is escaped, characters a PDF can't hold are dropped, and a character
-  the font lacks, such as an emoji, prints as a box. The builder may load nothing by address: only the
-  two bundled font files.
+  the fonts lack, such as an emoji, prints as `[?]`. The builder may load nothing by address: only the
+  bundled font files.
 - Font: IBM Plex Sans Arabic, regular and bold, which the portal already uses. Its licence (OFL) allows
   embedding, and it has every joined letter shape: checked in the font file on 2026-12-23.
 - The library's licence is LGPL 2.1 or later. We use it unchanged, which leaves our code as it is.
+
+## After the try-out (2026-12-23)
+
+A throwaway test printed Arabic, mixed lines, brackets, numbers and long notes correctly, also on the
+production base image. It changed three things:
+
+- **A character the fonts lack prints as `[?]`, not as a box.** The fonts have no box, and the library
+  prints "#", which doctors also write for "fracture".
+- **A third font file, IBM Plex Sans,** for Greek letters ("β-blocker", "μg"), which the Arabic font
+  lacks. Same licence.
+- **A history of more than 1,000,000 characters is refused** with a clear message, never cut. That is
+  about 500 pages. Running out of memory would stop the server for every clinic. Measured: 346 pages in
+  under 80 MB and 8 seconds, 1,376 pages in under 300 MB and 23 seconds.
 
 ## First step, and when to stop
 
