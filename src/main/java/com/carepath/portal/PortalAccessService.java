@@ -1,5 +1,6 @@
 package com.carepath.portal;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -26,16 +27,17 @@ import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
 import com.carepath.service.IdentityVerificationService;
 import com.carepath.service.VerificationStatus;
-import com.carepath.web.dto.GivePortalAccessResponse;
 import com.carepath.web.dto.PortalAccessResponse;
+import com.carepath.web.dto.SetupLinkResponse;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The clinic desk's side of the patient portal (POR-2 to POR-4): check the card, then give
- * the patient a one-time link.
+ * The clinic's side of the patient portal (POR-2 to POR-4): the desk checks the card, then a
+ * doctor gives the patient a one-time link. The portal shows visits, which only doctors may read,
+ * so nobody else at the clinic ever holds the link.
  *
  * <p>The card check is a number typed by staff, so it proves less than it seems. A setup link
  * therefore links nothing by itself: the patient adds the clinic by signing in from it, or by
@@ -43,6 +45,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class PortalAccessService {
+
+    /** Long enough for a visit later the same day, short enough that the desk saw this patient. */
+    private static final Duration CARD_CHECK_GOOD_FOR = Duration.ofHours(24);
 
     private final PatientRepository patients;
     private final PatientAccountRepository accounts;
@@ -89,34 +94,53 @@ public class PortalAccessService {
                 .map(PatientSetupToken::getExpiresAt).orElse(null);
         String access = links.findByPatientIdAndUnlinkedAtIsNull(patientId).isPresent() ? "LINKED"
                 : linkExpiry != null ? "SETUP_LINK_GIVEN" : "NONE";
-        return new PortalAccessResponse(verified.verified(), checkedHere ? verified.at() : null, clinic, access, linkExpiry);
+        return new PortalAccessResponse(verified.verified(), checkedHere ? verified.at() : null, clinic, access, linkExpiry,
+                cardCheckedUntil(patient.getPersonId(), CurrentStaff.clinicId()).orElse(null));
     }
 
     /**
-     * Checks the card, then gives a one-time link. The desk can't link an account itself, and isn't
-     * told that one exists: only whoever signs in to it from the link adds this clinic, so an account
-     * someone else set up in the patient's name never reaches this clinic's file.
-     * A failed check leaves only its own verification row.
-     * Everything after it holds the account's lock, so two desks take turns.
+     * The desk's step: the number on the card. Reception may not read visits, so it never sees a link,
+     * only whether the card matched. A failed check leaves only its own verification row.
      */
     @PreAuthorize("hasAnyRole('RECEPTIONIST','ADMIN')")
     @Transactional
-    @AuditPatientAccess(action = AuditAction.LINK_PATIENT_ACCOUNT, patient = "#patientId")
-    public GivePortalAccessResponse give(long patientId, String nationalId) {
-        Patient patient = requirePatient(patientId);
-        if (!"NATIONAL_ID".equals(patient.getIdentifierType())) {
-            throw new DomainException(DomainError.PORTAL_NEEDS_NATIONAL_ID);
-        }
+    public PortalAccessResponse checkCard(long patientId, String nationalId) {
+        Patient patient = requireNationalIdPatient(patientId);
         long clinicId = CurrentStaff.clinicId();
-        long personId = patient.getPersonId();
         long staffRoleId = activeGrant(clinicId, StaffType.RECEPTIONIST, StaffType.ADMIN)
                 .orElseThrow(() -> new DomainException(DomainError.IDENTITY_CHECK_NOT_ALLOWED));
-        identity.verifyAtClinic(personId, nationalId, clinicId, staffRoleId);
+        identity.verifyAtClinic(patient.getPersonId(), nationalId, clinicId, staffRoleId);
+        return view(patient);
+    }
 
+    /**
+     * The doctor's step: a one-time link, while this clinic's card check is good. The doctor can't
+     * link an account, and isn't told that one exists: only whoever signs in to it from the link adds
+     * this clinic, so an account someone else set up in the patient's name never reaches this clinic's
+     * file. Issuing holds the account's lock, so two clinics take turns.
+     */
+    @PreAuthorize("hasRole('DOCTOR')")
+    @Transactional
+    @AuditPatientAccess(action = AuditAction.LINK_PATIENT_ACCOUNT, patient = "#patientId")
+    public SetupLinkResponse giveLink(long patientId) {
+        Patient patient = requireNationalIdPatient(patientId);
+        long clinicId = CurrentStaff.clinicId();
+        long personId = patient.getPersonId();
+        long staffRoleId = activeGrant(clinicId, StaffType.DOCTOR)
+                .orElseThrow(() -> new DomainException(DomainError.DOCTOR_GRANT_REQUIRED));
+        if (cardCheckedUntil(personId, clinicId).isEmpty()) {
+            throw new DomainException(DomainError.PORTAL_CARD_CHECK_NEEDED);
+        }
         accounts.insertIfAbsent(personId);
         long accountId = accounts.findIdByPersonId(personId).orElseThrow();
         accounts.lock(accountId);
         return issueSetupLink(accountId, patientId, clinicId, staffRoleId);
+    }
+
+    private Optional<OffsetDateTime> cardCheckedUntil(long personId, long clinicId) {
+        return identity.matchedAtClinic(personId, clinicId)
+                .map(at -> at.plus(CARD_CHECK_GOOD_FOR))
+                .filter(until -> until.isAfter(OffsetDateTime.now()));
     }
 
     /**
@@ -142,7 +166,7 @@ public class PortalAccessService {
         return view(patient);
     }
 
-    private GivePortalAccessResponse issueSetupLink(long accountId, long patientId, long clinicId, long staffRoleId) {
+    private SetupLinkResponse issueSetupLink(long accountId, long patientId, long clinicId, long staffRoleId) {
         OffsetDateTime now = OffsetDateTime.now();
         setupTokens.supersedeOpen(accountId, now);
         String raw = Tokens.newOpaqueToken();
@@ -151,7 +175,7 @@ public class PortalAccessService {
                 expiresAt));
         String base = app.getBaseUrl();
         String root = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
-        return new GivePortalAccessResponse(root + "/portal/setup#token=" + raw, expiresAt);
+        return new SetupLinkResponse(root + "/portal/setup#token=" + raw, expiresAt);
     }
 
     // ------------------------------------------------------------------
@@ -160,6 +184,15 @@ public class PortalAccessService {
     private Patient requirePatient(long patientId) {
         CurrentStaff.clinicId();
         return patients.findById(patientId).orElseThrow(() -> new DomainException(DomainError.PATIENT_NOT_FOUND));
+    }
+
+    /** A card check would attach a national ID to a passport patient's person. */
+    private Patient requireNationalIdPatient(long patientId) {
+        Patient patient = requirePatient(patientId);
+        if (!"NATIONAL_ID".equals(patient.getIdentifierType())) {
+            throw new DomainException(DomainError.PORTAL_NEEDS_NATIONAL_ID);
+        }
+        return patient;
     }
 
     /** The caller's own grant of one of these types, still ACTIVE at this clinic (the token alone is not enough). */

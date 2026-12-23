@@ -62,10 +62,13 @@ GET /api/v1/patients/{id}/access-log
 GET /api/v1/patients/{id}/portal-access
   path id integer
   response PortalAccessResponse
-POST /api/v1/patients/{id}/portal-access
+POST /api/v1/patients/{id}/portal-access/card-check
   path id integer
-  request GivePortalAccessRequest
-  response GivePortalAccessResponse
+  request CardCheckRequest
+  response PortalAccessResponse
+POST /api/v1/patients/{id}/portal-access/setup-link
+  path id integer
+  response SetupLinkResponse
 POST /api/v1/patients/{id}/portal-access/unlink
   path id integer
   request RemovePortalAccessRequest
@@ -180,6 +183,8 @@ AuthResponse
   token string
   expires_in integer
   user UserProfileResponse
+CardCheckRequest
+  national_id string required
 ClinicStatusResponse
   verification_status string
   created_at datetime
@@ -228,11 +233,6 @@ FacilitySearchResult
   type string
   address string
   verification_status string
-GivePortalAccessRequest
-  national_id string required
-GivePortalAccessResponse
-  setup_link string
-  expires_at datetime
 InviteLinkResponse
   invite_url string
   expires_at datetime
@@ -327,6 +327,7 @@ PortalAccessResponse
   identity_verified_clinic string
   access string
   setup_link_expires_at datetime
+  card_checked_until datetime
 PortalAuthResponse
   token string
   expires_in integer
@@ -373,6 +374,9 @@ RemovePortalAccessRequest
   reason string required
 RevokeStaffRequest
   reason string required
+SetupLinkResponse
+  setup_link string
+  expires_at datetime
 StaffProfileResponse
   staff_role_id integer
   person_id integer
@@ -495,6 +499,7 @@ PATIENT_LOOKUP_RATE_LIMITED 429
 PATIENT_NOT_FOUND 404
 PAYLOAD_TOO_LARGE 413
 PERSON_NOT_FOUND 404
+PORTAL_CARD_CHECK_NEEDED 409
 PORTAL_EMAIL_TAKEN 409
 PORTAL_NEEDS_NATIONAL_ID 409
 PORTAL_NOT_LINKED 404

@@ -1,6 +1,7 @@
 package com.carepath.service;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.Set;
@@ -155,6 +156,17 @@ public class IdentityVerificationService {
                 .filter(row -> row.getOutcome() == VerificationOutcome.VERIFIED)
                 .map(row -> new VerificationStatus(true, row.getMethod(), row.getFacilityId(), row.getCreatedAt()))
                 .orElseGet(VerificationStatus::notVerified);
+    }
+
+    /**
+     * When the card matched at this clinic, if its newest check there is that match. Other clinics'
+     * checks neither help nor stop it.
+     */
+    @Transactional(readOnly = true)
+    public Optional<OffsetDateTime> matchedAtClinic(long personId, long facilityId) {
+        return verifications.findFirstByPersonIdAndFacilityIdOrderByCreatedAtDescIdDesc(personId, facilityId)
+                .filter(row -> row.getOutcome() == VerificationOutcome.VERIFIED)
+                .map(IdentityVerification::getCreatedAt);
     }
 
     private void requireStaff(long staffRoleId, long facilityId, Set<StaffType> allowed) {

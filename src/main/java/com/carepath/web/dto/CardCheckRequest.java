@@ -5,17 +5,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * {@code POST /api/v1/patients/{id}/portal-access}: the number on the card, in a body so it
+ * {@code POST /api/v1/patients/{id}/portal-access/card-check}: the number on the card, in a body so it
  * reaches no access log.
  */
-public record GivePortalAccessRequest(@NotBlank @Size(max = 20) String nationalId) {
+public record CardCheckRequest(@NotBlank @Size(max = 20) String nationalId) {
 
-    public GivePortalAccessRequest {
+    public CardCheckRequest {
         nationalId = PatientInput.number(nationalId);
     }
 
     @Override
     public String toString() {
-        return "GivePortalAccessRequest[nationalId=[REDACTED]]";
+        return "CardCheckRequest[nationalId=[REDACTED]]";
     }
 }

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +37,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** The desk checks the card and gives portal access (POR-1 to POR-4). */
+/** The desk checks the card, then a doctor gives the patient their link (POR-1 to POR-4). */
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
 class PortalAccessIT extends IntegrationTest {
@@ -57,6 +58,8 @@ class PortalAccessIT extends IntegrationTest {
     private PortalFixtures portal;
     private Member deskA;
     private Member deskB;
+    private Member doctorA;
+    private Member doctorB;
     private String card;
     private long atA;
 
@@ -67,6 +70,8 @@ class PortalAccessIT extends IntegrationTest {
         portal = new PortalFixtures(mockMvc, mapper, jdbc);
         deskA = staff.active(staff.verifiedClinic(), StaffType.RECEPTIONIST);
         deskB = staff.active(staff.verifiedClinic(), StaffType.RECEPTIONIST);
+        doctorA = staff.active(deskA.facilityId(), StaffType.DOCTOR);
+        doctorB = staff.active(deskB.facilityId(), StaffType.DOCTOR);
         card = PatientFixtures.nationalId(1980);
         atA = patients.register(deskA.auth(), card, "Mona Ali", "01001234567");
     }
@@ -85,12 +90,33 @@ class PortalAccessIT extends IntegrationTest {
                 .andExpect(jsonPath("$.access").value("NONE"))
                 .andExpect(jsonPath("$.identity_verified").value(false))
                 .andExpect(jsonPath("$.identity_verified_clinic").doesNotExist())
+                .andExpect(jsonPath("$.card_checked_until").doesNotExist())
                 .andExpect(jsonPath("$.setup_link_expires_at").doesNotExist());
     }
 
+    /** Only a doctor may read visits, so nobody else may hold a link that opens them. */
     @Test
-    void give_withTheRightCard_verifiesAndReturnsASetupLinkOnce() throws Exception {
-        var given = portal.give(deskA, atA, card)
+    void checkCard_verifies_andNeverReturnsALink() throws Exception {
+        String clinic = jdbc.queryForObject("SELECT name FROM facility WHERE id = ?", String.class, deskA.facilityId());
+        String body = portal.checkCard(deskA, atA, card)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.access").value("NONE"))
+                .andExpect(jsonPath("$.identity_verified").value(true))
+                .andExpect(jsonPath("$.identity_verified_at").exists())
+                .andExpect(jsonPath("$.identity_verified_clinic").value(clinic))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("setup_link").doesNotContain("token=");
+        var json = mapper.readTree(body);
+        assertThat(OffsetDateTime.parse(json.path("card_checked_until").asText()))
+                .isEqualTo(OffsetDateTime.parse(json.path("identity_verified_at").asText()).plusHours(24));
+        assertThat(portal.accounts(portal.personOf(atA))).isZero();
+        assertThat(portal.auditRows(atA, "LINK_PATIENT_ACCOUNT")).isZero();
+    }
+
+    @Test
+    void giveLink_afterTheCheck_returnsTheLinkOnce_andNamesTheDoctor() throws Exception {
+        portal.checkCard(deskA, atA, card).andExpect(status().isOk());
+        var given = portal.giveLink(doctorA, atA)
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(jsonPath("$.setup_link").value(containsString("/portal/setup#token=")))
@@ -98,24 +124,92 @@ class PortalAccessIT extends IntegrationTest {
         String link = portal.json(given).path("setup_link").asText();
         String raw = link.substring(link.indexOf('=') + 1);
 
-        String clinic = jdbc.queryForObject("SELECT name FROM facility WHERE id = ?", String.class, deskA.facilityId());
         String after = portal.status(deskA, atA)
                 .andExpect(jsonPath("$.access").value("SETUP_LINK_GIVEN"))
                 .andExpect(jsonPath("$.setup_link_expires_at").exists())
-                .andExpect(jsonPath("$.identity_verified").value(true))
-                .andExpect(jsonPath("$.identity_verified_at").exists())
-                .andExpect(jsonPath("$.identity_verified_clinic").value(clinic))
                 .andReturn().getResponse().getContentAsString();
         assertThat(after).doesNotContain(raw);
-        assertThat(jdbc.queryForList("SELECT token_hash FROM patient_setup_token WHERE patient_id = ?", String.class, atA))
-                .singleElement().isNotEqualTo(raw).asString().hasSize(64);
+        var token = jdbc.queryForMap("SELECT token_hash, created_by_staff_role_id FROM patient_setup_token "
+                + "WHERE patient_id = ?", atA);
+        assertThat((String) token.get("token_hash")).isNotEqualTo(raw).hasSize(64);
+        assertThat(token.get("created_by_staff_role_id")).isEqualTo(doctorA.grantId());
         assertThat(portal.activeLinks(atA)).isZero();
-        assertThat(portal.auditRows(atA, "LINK_PATIENT_ACCOUNT")).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT user_id FROM access_log WHERE patient_id = ? "
+                + "AND action = 'LINK_PATIENT_ACCOUNT'", Long.class, atA)).containsExactly(doctorA.userId());
+    }
+
+    private void refusedForTheCard(Member doctor, long patient) throws Exception {
+        portal.giveLink(doctor, patient)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PORTAL_CARD_CHECK_NEEDED"));
+        assertThat(portal.openTokens(portal.personOf(patient))).isZero();
+        assertThat(portal.auditRows(patient, "LINK_PATIENT_ACCOUNT")).isZero();
+    }
+
+    private void lastCheckWas(String ago) {
+        jdbc.update("UPDATE identity_verification SET created_at = now() - ?::interval WHERE person_id = ?",
+                ago, portal.personOf(atA));
     }
 
     @Test
-    void give_withAnotherCard_is409_andCreatesNothing() throws Exception {
-        portal.give(deskA, atA, PatientFixtures.nationalId(1975))
+    void giveLink_withoutACheck_is409() throws Exception {
+        refusedForTheCard(doctorA, atA);
+    }
+
+    @Test
+    void giveLink_worksFor24HoursAfterTheCheck() throws Exception {
+        portal.checkCard(deskA, atA, card).andExpect(status().isOk());
+        lastCheckWas("24 hours 1 minute");
+        refusedForTheCard(doctorA, atA);
+        portal.status(doctorA, atA)
+                .andExpect(jsonPath("$.card_checked_until").doesNotExist())
+                .andExpect(jsonPath("$.identity_verified").value(true));
+        lastCheckWas("23 hours");
+        portal.status(doctorA, atA).andExpect(jsonPath("$.card_checked_until").exists());
+        portal.giveLink(doctorA, atA).andExpect(status().isOk());
+    }
+
+    @Test
+    void giveLink_afterALaterMismatch_is409_untilTheCardMatchesAgain() throws Exception {
+        portal.checkCard(deskA, atA, card).andExpect(status().isOk());
+        portal.checkCard(deskA, atA, PatientFixtures.nationalId(1975)).andExpect(status().isConflict());
+        refusedForTheCard(doctorA, atA);
+        portal.checkCard(deskA, atA, card).andExpect(status().isOk());
+        portal.giveLink(doctorA, atA).andExpect(status().isOk());
+    }
+
+    @Test
+    void giveLink_ignoresAnotherClinicsCheck() throws Exception {
+        long atB = atB();
+        portal.checkCard(deskA, atA, card).andExpect(status().isOk());
+        refusedForTheCard(doctorB, atB);
+        portal.status(doctorB, atB).andExpect(jsonPath("$.card_checked_until").doesNotExist());
+        // Nor can another clinic's mistyped number stop this one.
+        portal.checkCard(deskB, atB, PatientFixtures.nationalId(1975)).andExpect(status().isConflict());
+        portal.giveLink(doctorA, atA).andExpect(status().isOk());
+    }
+
+    @Test
+    void anOwnerWhoIsAlsoADoctor_doesBothSteps() throws Exception {
+        Member owner = staff.active(deskA.facilityId(), StaffType.ADMIN);
+        long doctorGrant = jdbc.queryForObject("INSERT INTO staff_role (person_id, clinic_id, app_user_id, staff_type, "
+                + "status, specialty) VALUES (?, ?, ?, 'DOCTOR', 'ACTIVE', 'Dermatology') RETURNING id", Long.class,
+                owner.personId(), owner.facilityId(), owner.userId());
+        portal.checkCard(owner, atA, card).andExpect(status().isOk());
+        portal.giveLink(new Member(owner.facilityId(), owner.personId(), owner.userId(), doctorGrant, StaffType.DOCTOR), atA)
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void theOldDeskEndpoint_isGone() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/patients/{id}/portal-access", atA).with(deskA.auth())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"national_id\":\"" + card + "\"}"))
+                .andExpect(status().isMethodNotAllowed());
+        assertThat(portal.accounts(portal.personOf(atA))).isZero();
+    }
+
+    @Test
+    void checkCard_withAnotherCard_is409_andCreatesNothing() throws Exception {
+        portal.checkCard(deskA, atA, PatientFixtures.nationalId(1975))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("NATIONAL_ID_MISMATCH"));
         long person = portal.personOf(atA);
@@ -126,7 +220,7 @@ class PortalAccessIT extends IntegrationTest {
     }
 
     @Test
-    void give_again_supersedesTheFirstLink() throws Exception {
+    void giveLink_again_supersedesTheFirstLink() throws Exception {
         portal.setupToken(deskA, atA, card);
         portal.setupToken(deskA, atA, card);
         assertThat(jdbc.queryForList("SELECT superseded_at IS NOT NULL FROM patient_setup_token WHERE patient_id = ? "
@@ -134,20 +228,23 @@ class PortalAccessIT extends IntegrationTest {
     }
 
     /**
-     * Only the patient can add a clinic to an account, so the desk gets the same link for
-     * everyone and never learns that an account exists. The old answer "yes, link it" is refused.
+     * Only the patient can add a clinic to an account, so the desk and the doctor see the same for
+     * everyone and never learn that an account exists. The old answer "yes, link it" is refused.
      */
     @Test
-    void give_forAnActiveAccountElsewhere_looksLikeANewPatient_andLinksNothing() throws Exception {
+    void bothSteps_forAnActiveAccountElsewhere_looksLikeANewPatient_andLinksNothing() throws Exception {
         String email = PortalFixtures.email();
         portal.activeAccount(deskA, atA, email, "hash");
         long atB = atB();
-        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/patients/{id}/portal-access", atB)
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/patients/{id}/portal-access/card-check", atB)
                         .with(deskB.auth()).contentType(MediaType.APPLICATION_JSON)
                         .content(mapper.writeValueAsString(Map.of("national_id", card,
                                 "account_choice", "LINK_EXISTING"))))
                 .andExpect(status().isBadRequest());
-        String body = portal.give(deskB, atB, card).andExpect(status().isOk())
+        String checked = portal.checkCard(deskB, atB, card).andExpect(status().isOk())
+                .andExpect(jsonPath("$.access").value("NONE")).andReturn().getResponse().getContentAsString();
+        assertThat(checked).doesNotContain(email.substring(email.indexOf('@')));
+        String body = portal.giveLink(doctorB, atB).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         List<String> fields = new ArrayList<>();
         mapper.readTree(body).fieldNames().forEachRemaining(fields::add);
@@ -160,7 +257,7 @@ class PortalAccessIT extends IntegrationTest {
     }
 
     @Test
-    void give_atASecondClinicBeforeSetup_leavesOnlyTheNewestLinkOpen() throws Exception {
+    void giveLink_atASecondClinicBeforeSetup_leavesOnlyTheNewestLinkOpen() throws Exception {
         portal.setupToken(deskA, atA, card);
         portal.setupToken(deskB, atB(), card);
         assertThat(portal.openTokens(portal.personOf(atA))).isEqualTo(1);
@@ -168,9 +265,10 @@ class PortalAccessIT extends IntegrationTest {
     }
 
     @Test
-    void give_forAPatientLinkedHere_givesAFreshSetupLink_andKeepsTheLink() throws Exception {
+    void giveLink_forAPatientLinkedHere_givesAFreshSetupLink_andKeepsTheLink() throws Exception {
         portal.activeAccount(deskA, atA, PortalFixtures.email(), "hash");
-        portal.give(deskA, atA, card).andExpect(jsonPath("$.setup_link").exists());
+        portal.checkCard(deskA, atA, card).andExpect(jsonPath("$.access").value("LINKED"));
+        portal.giveLink(doctorA, atA).andExpect(jsonPath("$.setup_link").exists());
         assertThat(portal.activeLinks(atA)).isEqualTo(1);
         portal.status(deskA, atA)
                 .andExpect(jsonPath("$.access").value("LINKED"))
@@ -184,10 +282,13 @@ class PortalAccessIT extends IntegrationTest {
     }
 
     @Test
-    void give_forAPassportPatient_is409_andTouchesNothing() throws Exception {
+    void bothSteps_forAPassportPatient_are409_andTouchNothing() throws Exception {
         long passport = patients.registerByPassport(deskA.auth(), "A" + UUID.randomUUID().toString()
                 .replace("-", "").substring(0, 9).toUpperCase(), "John Smith", "01001234567");
-        portal.give(deskA, passport, PatientFixtures.nationalId(1980))
+        portal.checkCard(deskA, passport, PatientFixtures.nationalId(1980))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PORTAL_NEEDS_NATIONAL_ID"));
+        portal.giveLink(doctorA, passport)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PORTAL_NEEDS_NATIONAL_ID"));
         long person = portal.personOf(passport);
@@ -198,17 +299,19 @@ class PortalAccessIT extends IntegrationTest {
     }
 
     @Test
-    void give_atTwoClinicsAtOnce_makesOneAccountAndOneOpenLink() throws Exception {
+    void giveLink_atTwoClinicsAtOnce_makesOneAccountAndOneOpenLink() throws Exception {
         for (int round = 0; round < 10; round++) {
             card = PatientFixtures.nationalId(1980);
             atA = patients.register(deskA.auth(), card, "Mona Ali", "01001234567");
             long atB = patients.register(deskB.auth(), card, "Mona Ali", "01001234567");
+            portal.checkCard(deskA, atA, card).andExpect(status().isOk());
+            portal.checkCard(deskB, atB, card).andExpect(status().isOk());
             CountDownLatch start = new CountDownLatch(1);
             ExecutorService pool = Executors.newFixedThreadPool(2);
             try {
                 List<Future<Integer>> calls = List.of(
-                        pool.submit(() -> giveAfter(start, deskA, atA)),
-                        pool.submit(() -> giveAfter(start, deskB, atB)));
+                        pool.submit(() -> giveAfter(start, doctorA, atA)),
+                        pool.submit(() -> giveAfter(start, doctorB, atB)));
                 start.countDown();
                 for (Future<Integer> call : calls) {
                     assertThat(call.get(30, TimeUnit.SECONDS)).as("round " + round).isEqualTo(200);
@@ -221,38 +324,58 @@ class PortalAccessIT extends IntegrationTest {
         }
     }
 
-    private int giveAfter(CountDownLatch start, Member desk, long patient) throws Exception {
+    private int giveAfter(CountDownLatch start, Member doctor, long patient) throws Exception {
         start.await();
-        return portal.give(desk, patient, card).andReturn().getResponse().getStatus();
+        return portal.giveLink(doctor, patient).andReturn().getResponse().getStatus();
     }
 
     @Test
-    void anAdminWithNoOtherRole_mayGive_butNotReadThePatientsFile() throws Exception {
+    void anAdminWithNoOtherRole_mayCheckTheCard_butNotGiveTheLinkOrReadTheFile() throws Exception {
         Member admin = staff.active(deskA.facilityId(), StaffType.ADMIN);
-        portal.give(admin, atA, card)
-                .andExpect(status().isOk()).andExpect(jsonPath("$.setup_link").exists());
+        portal.checkCard(admin, atA, card).andExpect(status().isOk());
+        portal.giveLink(admin, atA).andExpect(status().isForbidden());
         portal.status(admin, atA).andExpect(status().isForbidden());
     }
 
     @Test
-    void give_byADoctorOrANurse_is403() throws Exception {
-        portal.give(staff.active(deskA.facilityId(), StaffType.DOCTOR), atA, card)
+    void giveLink_byReceptionOrANurse_is403() throws Exception {
+        portal.checkCard(deskA, atA, card).andExpect(status().isOk());
+        portal.giveLink(deskA, atA).andExpect(status().isForbidden());
+        portal.giveLink(staff.active(deskA.facilityId(), StaffType.NURSE), atA).andExpect(status().isForbidden());
+        assertThat(portal.accounts(portal.personOf(atA))).isZero();
+    }
+
+    @Test
+    void giveLink_byADoctorRevokedSinceSigningIn_is403() throws Exception {
+        portal.checkCard(deskA, atA, card).andExpect(status().isOk());
+        jdbc.update("UPDATE staff_role SET status = 'REJECTED', rejected_reason = 'left' WHERE id = ?", doctorA.grantId());
+        portal.giveLink(doctorA, atA)
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("DOCTOR_GRANT_REQUIRED"));
+        assertThat(portal.accounts(portal.personOf(atA))).isZero();
+    }
+
+    @Test
+    void checkCard_byADoctorOrANurse_is403() throws Exception {
+        portal.checkCard(doctorA, atA, card)
                 .andExpect(status().isForbidden());
-        portal.give(staff.active(deskA.facilityId(), StaffType.NURSE), atA, card)
+        portal.checkCard(staff.active(deskA.facilityId(), StaffType.NURSE), atA, card)
                 .andExpect(status().isForbidden());
         assertThat(portal.accounts(portal.personOf(atA))).isZero();
     }
 
     @Test
-    void give_byAReceptionistRevokedSinceSigningIn_is403() throws Exception {
+    void checkCard_byAReceptionistRevokedSinceSigningIn_is403() throws Exception {
         jdbc.update("UPDATE staff_role SET status = 'REJECTED', rejected_reason = 'left' WHERE id = ?", deskA.grantId());
-        portal.give(deskA, atA, card).andExpect(status().isForbidden());
+        portal.checkCard(deskA, atA, card).andExpect(status().isForbidden());
         assertThat(portal.accounts(portal.personOf(atA))).isZero();
     }
 
     @Test
-    void give_forAnotherClinicsPatient_is404() throws Exception {
-        portal.give(deskB, atA, card)
+    void bothSteps_forAnotherClinicsPatient_are404() throws Exception {
+        portal.checkCard(deskA, atA, card).andExpect(status().isOk());
+        portal.checkCard(deskB, atA, card)
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PATIENT_NOT_FOUND"));
+        portal.giveLink(doctorB, atA)
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PATIENT_NOT_FOUND"));
     }
 
@@ -362,7 +485,7 @@ class PortalAccessIT extends IntegrationTest {
     @Test
     void neitherTheCardNorTheLinkIsLogged(CapturedOutput output) throws Exception {
         String raw = portal.setupToken(deskA, atA, card);
-        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/patients/{id}/portal-access", atA).with(deskA.auth())
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/patients/{id}/portal-access/card-check", atA).with(deskA.auth())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"national_id\":[\"" + card + "\"}"))
                 .andExpect(status().isBadRequest());
         assertThat(output.getAll()).doesNotContain(card).doesNotContain(raw);

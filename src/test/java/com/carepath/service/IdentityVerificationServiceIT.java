@@ -256,6 +256,27 @@ class IdentityVerificationServiceIT extends IntegrationTest {
         return persons.createWithoutNationalId("Mona Ali", null).getId();
     }
 
+    @Test
+    void matchedAtClinic_readsOnlyThatClinicsNewestCheck() {
+        long person = newPerson();
+        String card = newCard();
+        long elsewhere = staff.verifiedClinic();
+        Member otherDesk = staff.active(elsewhere, StaffType.RECEPTIONIST);
+        assertThat(service.matchedAtClinic(person, clinic)).isEmpty();
+
+        service.verifyAtClinic(person, card, clinic, receptionist.grantId());
+        assertThat(service.matchedAtClinic(person, clinic)).isPresent();
+        assertThat(service.matchedAtClinic(person, elsewhere)).isEmpty();
+
+        assertRefused(() -> service.verifyAtClinic(person, newCard(), elsewhere, otherDesk.grantId()),
+                DomainError.NATIONAL_ID_MISMATCH);
+        assertThat(service.matchedAtClinic(person, clinic)).isPresent();
+
+        service.verifyAtClinic(person, card, clinic, receptionist.grantId());
+        service.revoke(person, clinic, admin.grantId());
+        assertThat(service.matchedAtClinic(person, clinic)).isEmpty();
+    }
+
     private Map<String, Object> personRow(long person) {
         return jdbc.queryForMap("SELECT national_id_hash, date_of_birth, gender FROM person WHERE id = ?", person);
     }

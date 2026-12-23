@@ -16,4 +16,8 @@ public interface IdentityVerificationRepository extends Repository<IdentityVerif
 
     /** The person's newest check; a person is verified while it is VERIFIED. */
     Optional<IdentityVerification> findFirstByPersonIdOrderByCreatedAtDescIdDesc(Long personId);
+
+    /** The person's newest check at one clinic. */
+    Optional<IdentityVerification> findFirstByPersonIdAndFacilityIdOrderByCreatedAtDescIdDesc(
+            Long personId, Long facilityId);
 }
