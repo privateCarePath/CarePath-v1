@@ -122,6 +122,13 @@ class VisitVoidIT extends IntegrationTest {
         assertThat(voids()).isZero();
     }
 
+    /** The patient reads the reason of a reported visit, so an em space or a line separator isn't one. */
+    @Test
+    void void_withAReasonOfOnlyWhitespace_is400() throws Exception {
+        voidIt(admin, visit, "\u2003\u2028").andExpect(status().isBadRequest());
+        assertThat(voids()).isZero();
+    }
+
     @Test
     void void_reasonOver1000_is400() throws Exception {
         voidIt(admin, visit, "x".repeat(1001)).andExpect(status().isBadRequest());

@@ -169,6 +169,10 @@ POST /api/v1/visits/{id}/dispute/responses
   path id integer
   request AnswerDisputeRequest
   response DisputeAnswerView
+POST /api/v1/visits/{id}/dispute/withdraw
+  path id integer
+  request VoidVisitRequest
+  response none
 POST /api/v1/visits/{id}/void
   path id integer
   request VoidVisitRequest

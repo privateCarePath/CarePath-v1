@@ -33,7 +33,7 @@ public final class VisitVersions {
         return all;
     }
 
-    /** All the versions of the visit this row belongs to: the first one and every correction of it. */
+    /** All the versions of the visit this row belongs to: the first one and every correction of it, in id order. */
     public static Set<Long> family(VisitRepository visits, Visit version) {
         Visit first = version;
         while (first.getAmendsVisitId() != null) {

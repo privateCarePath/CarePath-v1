@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.carepath.audit.AccessLogWriter;
 import com.carepath.audit.AuditAction;
 import com.carepath.audit.AuditPatientAccess;
 import com.carepath.domain.AppUser;
@@ -67,18 +68,19 @@ public class VisitService {
     private final DepartmentRepository departments;
     private final StaffRoleRepository grants;
     private final DisputeAnswers disputes;
+    private final AccessLogWriter accessLog;
     private final Clock clock;
 
     @Autowired
     public VisitService(VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
                         AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
-                        DisputeAnswers disputes) {
-        this(visits, voids, patients, users, departments, grants, disputes, Clock.systemUTC());
+                        DisputeAnswers disputes, AccessLogWriter accessLog) {
+        this(visits, voids, patients, users, departments, grants, disputes, accessLog, Clock.systemUTC());
     }
 
     VisitService(VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
                  AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
-                 DisputeAnswers disputes, Clock clock) {
+                 DisputeAnswers disputes, AccessLogWriter accessLog, Clock clock) {
         this.visits = visits;
         this.voids = voids;
         this.patients = patients;
@@ -86,6 +88,7 @@ public class VisitService {
         this.departments = departments;
         this.grants = grants;
         this.disputes = disputes;
+        this.accessLog = accessLog;
         this.clock = clock;
     }
 
@@ -196,24 +199,57 @@ public class VisitService {
         if (disputes.isReported(visit.getId())) {
             disputes.rejectOwnReport(visit.getPatientId());
         }
+        VoidedVisit saved = retire(visit.getId(), request.reason());
+        return new VoidedVisitResponse(visit.getId(), visit.getPatientId(), saved.getReason(), saved.getVoidedBy(),
+                saved.getCreatedAt(), liveCorrectionIds(visit.getId()));
+    }
+
+    /**
+     * Withdraws the visit whose version {@code visitId} the patient reported (REV-7): voids every
+     * version of it that still stands, all or none, and so answers each of their reports. A version
+     * nobody reported is the same 404 as an unknown one. Of two at the same moment one wins.
+     */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public void withdraw(long visitId, VoidVisitRequest request) {
+        CurrentStaff.clinicId();
+        Visit reported = visits.findById(visitId)
+                .filter(visit -> disputes.isReported(visit.getId()))
+                .orElseThrow(() -> new DomainException(DomainError.DISPUTE_NOT_FOUND));
+        // Read once: with a check of its own first, a withdrawal that commits in between would leave
+        // nothing to void, and this one would pass for done.
+        List<Long> standing = standing(VisitVersions.family(visits, reported));
+        if (!standing.contains(reported.getId())) {
+            throw new DomainException(DomainError.VISIT_ALREADY_VOIDED);
+        }
+        disputes.rejectOwnReport(reported.getPatientId());
+        // In id order, so that two withdrawals wait for each other instead of deadlocking.
+        standing.forEach(id -> retire(id, request.reason()));
+        accessLog.recordStaffAccess(AuditAction.VOID_VISIT, List.of(reported.getPatientId()));
+    }
+
+    /** Voids one version and answers its report, if it has one. The loser of a race is refused. */
+    private VoidedVisit retire(long visitId, String reason) {
         VoidedVisit saved;
         try {
-            saved = voids.saveAndFlush(
-                    new VoidedVisit(visit.getId(), CurrentStaff.caller().userId(), request.reason().trim()));
+            saved = voids.saveAndFlush(new VoidedVisit(visitId, CurrentStaff.caller().userId(), reason));
         } catch (DataIntegrityViolationException e) {
             if (String.valueOf(e.getMostSpecificCause().getMessage()).contains("ux_voided_visit_visit")) {
                 throw new DomainException(DomainError.VISIT_ALREADY_VOIDED);
             }
             throw e;
         }
-        disputes.onVoid(visit.getId(), saved.getVoidedBy(), saved.getReason());
-        return new VoidedVisitResponse(visit.getId(), visit.getPatientId(), saved.getReason(), saved.getVoidedBy(),
-                saved.getCreatedAt(), liveCorrectionIds(visit.getId()));
+        disputes.onVoid(visitId, saved.getVoidedBy(), saved.getReason());
+        return saved;
     }
 
     /** Every correction of this visit, at any depth, that is not voided, in id order. */
     private List<Long> liveCorrectionIds(long visitId) {
-        Set<Long> all = VisitVersions.corrections(visits, visitId);
+        return standing(VisitVersions.corrections(visits, visitId));
+    }
+
+    /** Those of these versions that are not voided, in the same order. */
+    private List<Long> standing(Set<Long> all) {
         if (all.isEmpty()) {
             return List.of();
         }
