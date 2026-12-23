@@ -32,6 +32,8 @@ public enum AuditAction {
     UNLINK_PATIENT_ACCOUNT,
     /** The patient read their visit list in the portal (one row per linked file). */
     PORTAL_VIEW_HISTORY,
+    /** The patient downloaded their visits as a PDF (one row per linked file). */
+    PORTAL_EXPORT_HISTORY,
     /** The patient opened one of their visits in the portal. */
     PORTAL_VIEW_VISIT,
     /** The patient confirmed one of their visits in the portal. */

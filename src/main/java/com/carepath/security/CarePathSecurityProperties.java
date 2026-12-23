@@ -329,6 +329,12 @@ public class CarePathSecurityProperties {
          */
         private Bucket portalVisitsAccount = new Bucket(30, Duration.ofMinutes(1));
 
+        /**
+         * A patient's PDF downloads, per portal account (A8). Printing is the slowest thing a patient
+         * can ask for. Fails open: only two are printed at a time anyway.
+         */
+        private Bucket portalPdfAccount = new Bucket(5, Duration.ofMinutes(10));
+
         public boolean isEnabled() {
             return enabled;
         }
@@ -367,6 +373,10 @@ public class CarePathSecurityProperties {
 
         public Bucket getPortalVisitsAccount() {
             return portalVisitsAccount;
+        }
+
+        public Bucket getPortalPdfAccount() {
+            return portalPdfAccount;
         }
 
         /** One bucket's allowance: {@code capacity} requests per {@code window}. */

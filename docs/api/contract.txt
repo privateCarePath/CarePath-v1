@@ -153,6 +153,9 @@ POST /api/v1/portal/auth/refresh
 POST /api/v1/portal/auth/setup
   request PortalSetupRequest
   response PortalAuthResponse
+GET /api/v1/portal/history.pdf
+  query lang PdfLanguage
+  response byte[]
 GET /api/v1/portal/me
   response PortalProfileResponse
 GET /api/v1/portal/visits
@@ -620,6 +623,7 @@ DisputeReason: I_DID_NOT_ATTEND, ATTENDED_BUT_CONTENT_WRONG, NOT_THIS_DOCTOR, OT
 FacilityType: CLINIC, HOSPITAL
 FacilityVerificationStatus: PENDING, VERIFIED, REJECTED, SUSPENDED
 FirstAdminStatus: INVITED, INVITE_EXPIRED, JOINED, NONE
+PdfLanguage: AR, EN
 ReviewState: CONFIRMED, DISPUTED
 StaffType: ADMIN, DOCTOR, NURSE, RECEPTIONIST
 VerificationCheck: LICENCE, PHONE, ADDRESS
@@ -675,8 +679,11 @@ PAYLOAD_TOO_LARGE 413
 PERSON_NOT_FOUND 404
 PORTAL_CARD_CHECK_NEEDED 409
 PORTAL_EMAIL_TAKEN 409
+PORTAL_HISTORY_TOO_LONG 409
 PORTAL_NEEDS_NATIONAL_ID 409
 PORTAL_NOT_LINKED 404
+PORTAL_PDF_BUSY 503
+PORTAL_PDF_RATE_LIMITED 429
 PORTAL_SETUP_INVALID 400
 PORTAL_VISITS_RATE_LIMITED 429
 POSSIBLE_DUPLICATE 409

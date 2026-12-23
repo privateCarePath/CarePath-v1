@@ -2,7 +2,6 @@ package com.carepath.portal;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Map;
@@ -15,7 +14,6 @@ record HistoryLabels(String copy, String born, String notes, String corrected, S
                      Map<DisputeReason, String> reasons, DateTimeFormatter day, DateTimeFormatter time,
                      PdfLanguage language) {
 
-    private static final ZoneId CAIRO = ZoneId.of("Africa/Cairo");
     private static final Locale EGYPT = Locale.forLanguageTag("ar-EG");
 
     private static final HistoryLabels ARABIC = new HistoryLabels("نسخة المريض", "مواليد", "ملاحظات", "تصحيح",
@@ -63,6 +61,6 @@ record HistoryLabels(String copy, String born, String notes, String corrected, S
     }
 
     String dateTime(OffsetDateTime at) {
-        return time.format(at.atZoneSameInstant(CAIRO));
+        return time.format(at.atZoneSameInstant(PortalHistoryService.CAIRO));
     }
 }

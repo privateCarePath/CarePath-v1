@@ -6,6 +6,7 @@ import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -48,6 +49,9 @@ public class PortalVisitService {
 
     static final VisitNesting.Shape<PortalVisitRow> SHAPE = new VisitNesting.Shape<>(
             PortalVisitRow::getId, PortalVisitRow::getAmendsVisitId, row -> utc(row.getCreatedAt()));
+
+    /** About 1,400 printed pages, which take the server half a minute. */
+    private static final long MAX_CHARACTERS = 1_000_000;
 
     /** The order the query gives the rows in. */
     private static final Comparator<Entry> NEWEST_FIRST = Comparator
@@ -100,6 +104,28 @@ public class PortalVisitService {
     public PortalVisitResponse visit(long accountId, long visitId) {
         spendOneRead(accountId);
         return snapshot.execute(tx -> read(accountId, visitId));
+    }
+
+    /**
+     * Everything the patient's PDF shows, with notes and without what was withdrawn. The caller limits it.
+     * Too long a history is refused in here, so that it leaves no log row.
+     */
+    PortalHistory history(long accountId) {
+        return snapshot.execute(tx -> {
+            accessLog.recordPatientAccess(AuditAction.PORTAL_EXPORT_HISTORY, accountId,
+                    links.findActiveFiles(accountId));
+            Map<Long, PortalReview> reviewed = reviews(accountId);
+            List<Entry> standing = nested(accountId).stream().filter(entry -> !entry.row().isWithdrawn()).toList();
+            int clinics = (int) standing.stream().map(entry -> entry.row().getFacilityId()).distinct().count();
+            Optional<PatientOnFile> patient = links.findPatientOnFile(accountId);
+            PortalHistory history = new PortalHistory(patient.map(PatientOnFile::getFullName).orElse(null),
+                    patient.map(PatientOnFile::getBirthDate).orElse(null), clinics,
+                    standing.stream().map(entry -> view(entry, reviewed, true)).toList());
+            if (history.characters() > MAX_CHARACTERS) {
+                throw new DomainException(DomainError.PORTAL_HISTORY_TOO_LONG);
+            }
+            return history;
+        });
     }
 
     private PortalVisitResponse read(long accountId, long visitId) {

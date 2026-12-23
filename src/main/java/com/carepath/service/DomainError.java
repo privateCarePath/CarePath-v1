@@ -88,6 +88,10 @@ public enum DomainError {
     PORTAL_SETUP_INVALID(HttpStatus.BAD_REQUEST, "This setup link is invalid or has expired"),
     PORTAL_EMAIL_TAKEN(HttpStatus.CONFLICT, "This email is already used by another portal account"),
     PORTAL_VISITS_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many visit reads; please wait and try again"),
+    PORTAL_PDF_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many downloads; please wait and try again"),
+    /** Every place to print is taken. */
+    PORTAL_PDF_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "The server is busy; please try again in a minute"),
+    PORTAL_HISTORY_TOO_LONG(HttpStatus.CONFLICT, "This history is too long for one file"),
     VISIT_ALREADY_REVIEWED(HttpStatus.CONFLICT, "This visit has already been reviewed"),
     /** The version being reviewed has since been corrected. */
     VISIT_CHANGED(HttpStatus.CONFLICT, "This visit has been corrected; reload to see it"),
