@@ -16,31 +16,40 @@ interface Errors {
   confirm?: string;
 }
 
+type Way = 'signIn' | 'setUp';
+
 /**
  * The page behind a clinic desk's link. It asks first whether the patient already signs in: if so
  * they sign in and the clinic is added; if not, or if they can't, they set up a password, which
- * disconnects their other clinics. The token is read once from the fragment and cleared from the
- * address bar, as on the staff invitation.
+ * disconnects their other clinics.
+ *
+ * The token is read from the fragment, cleared from the address bar as on the staff invitation, and
+ * kept only in memory, so a reload loses it: the page then asks for the link again rather than
+ * calling it dead. The chosen form is a step in the history, so Back returns to the question.
  */
 export function PortalSetup() {
   const { t } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
-  const [token, setToken] = useState(() => readLinkToken(location.hash));
-  const [way, setWay] = useState<'signIn' | 'setUp' | null>(null);
+  const [link, setLink] = useState(() => ({ token: readLinkToken(location.hash), refused: false }));
+  const way = (location.state as { way?: Way } | null)?.way;
 
   useEffect(() => {
-    if (location.hash) navigate({ pathname: location.pathname, search: location.search }, { replace: true });
-    // Only on arrival: the token is already in state, and the emptied fragment must not reset it.
-  }, []);
+    if (!location.hash) return;
+    // On arrival, or when another link is opened in this tab.
+    const token = readLinkToken(location.hash);
+    if (token) setLink({ token, refused: false });
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true });
+  }, [location.hash]);
 
+  const { token, refused } = link;
   if (!token) {
     return (
       <AuthFrame>
         <BrandBar />
-        <Title k="portal.setup.deadTitle" />
+        <Title k={refused ? 'portal.setup.deadTitle' : 'portal.setup.missingTitle'} focus={refused} />
         <p className="auth-p" role="status">
-          {t('portal.setup.dead')}
+          {t(refused ? 'portal.setup.dead' : 'portal.setup.missing')}
         </p>
         <div className="auth-end">
           <ButtonLink to="/portal/login">{t('portal.setup.goToSignIn')}</ButtonLink>
@@ -49,17 +58,19 @@ export function PortalSetup() {
     );
   }
 
-  const dropLink = () => setToken(null);
-  if (way === 'signIn') return <AddClinic token={token} onDead={dropLink} onCannotSignIn={() => setWay('setUp')} />;
-  if (way === 'setUp') return <SetupForm token={token} onDead={dropLink} onHasSignIn={() => setWay('signIn')} />;
+  const choose = (next: Way, replace = false) =>
+    navigate({ pathname: location.pathname, search: location.search }, { state: { way: next }, replace });
+  const refuse = () => setLink({ token: null, refused: true });
+  if (way === 'signIn') return <AddClinic token={token} onDead={refuse} onCannotSignIn={() => choose('setUp', true)} />;
+  if (way === 'setUp') return <SetupForm token={token} onDead={refuse} onHasSignIn={() => choose('signIn', true)} />;
   return (
     <AuthFrame>
       <BrandBar />
       <Title k="portal.link.title" />
       <p className="auth-p">{t('portal.link.question')}</p>
       <div className="auth-form">
-        <SecondaryButton onClick={() => setWay('signIn')}>{t('portal.link.yes')}</SecondaryButton>
-        <SecondaryButton onClick={() => setWay('setUp')}>{t('portal.link.no')}</SecondaryButton>
+        <SecondaryButton onClick={() => choose('signIn')}>{t('portal.link.yes')}</SecondaryButton>
+        <SecondaryButton onClick={() => choose('setUp')}>{t('portal.link.no')}</SecondaryButton>
       </div>
     </AuthFrame>
   );

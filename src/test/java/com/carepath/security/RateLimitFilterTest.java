@@ -89,6 +89,8 @@ class RateLimitFilterTest {
         }
         assertThat(login("/api/v1/portal/auth/link", "Q@b.test", 1, "203.0.113.36").getStatus()).isEqualTo(429);
         assertThat(capacities).containsKeys("portal-link-ip", "portal-link-account");
+        // Patients on one clinic's Wi-Fi share an address, and mistyped passwords count: as for sign-in.
+        assertThat(capacities.get("portal-link-ip")).isEqualTo(capacities.get("portal-login-ip"));
         assertThat(capacities).containsKeys("portal-login-ip", "portal-login-account", "portal-setup-ip",
                 "portal-refresh-ip", "portal-logout-ip");
         storeDown = true;

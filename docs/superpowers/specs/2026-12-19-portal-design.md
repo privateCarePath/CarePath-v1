@@ -54,7 +54,7 @@ with a new one, can add a clinic to it.
 
 1. The desk always gives a one-time link after the card check. It's never asked about, or told
    of, an account the patient already has.
-2. The link's page asks: "Do you already sign in to the CarePath portal?"
+2. The link's page asks whether the patient the link is for already has a portal account.
    - **Yes:** the patient signs in. The clinic is added, every other clinic stays, and other
      devices stay signed in.
    - **No, or can't sign in:** the setup as before. It ends every session and disconnects every
@@ -165,12 +165,13 @@ A **Portal access** section on the patient file, next to the existing details:
 
 ### Patient (portal, its own pages under `/portal`)
 
-- `/portal/setup#token=…`: first "Do you already sign in to the CarePath portal?" **Yes**
+- `/portal/setup#token=…`: first it says whose link it is and asks whether that patient already has an account. **Yes**
   opens a sign-in that adds the clinic. **No, or I can't sign in** opens "Set up your
   CarePath account": email, password, and password again. The token comes from the fragment and is cleared from the address bar
   once read, like `/invite`. On success the patient is signed in and taken to
-  `/portal`. An expired, used or replaced link shows: "This link no longer works. Ask
-  the clinic desk for a new one."
+  `/portal`. Back from a form returns to the question. An expired, used or replaced link says it
+  no longer works: sign in if it was already used, otherwise ask the desk for a new one. The token
+  is kept only in memory, so after a reload the page asks for the link again and doesn't call it dead.
 - `/portal/login`: email and password. One message for every failure.
 - `/portal` (home):
   - "Your identity was verified on <date> at <clinic>."
@@ -194,7 +195,7 @@ A **Portal access** section on the patient file, next to the existing details:
 | POR-3 | A link is created when the patient finishes setup from this clinic's setup link, or signs in from that link. A link joins an account to one clinic's patient row whose `person_id` is the account's person. There's at most one active link per patient row. Unlink is soft: `unlinked_at`, a reason, and who (empty when a setup did it). |
 | POR-4 | Setup tokens: only the SHA-256 is stored; 72 hours (the invite TTL); single use; issuing a new one supersedes the open one; at most one open per account. The raw link is returned once, `Cache-Control: no-store`, and never logged. |
 | POR-5 | Finishing setup sets the email and password, makes the account ACTIVE, revokes every refresh token of the account, links the issuing clinic, unlinks every other clinic, and signs the patient in. The email is unique across patient accounts (lower-cased). A taken email is refused with its own code, which is acceptable because only a desk-issued token holder can ask. |
-| POR-5a | Signing in from a setup link adds the issuing clinic and uses the link up. It unlinks nothing and ends no session. The email and password must be those of the account the link was given for. A wrong email, a wrong password and an unfinished account get the same 401, count toward the same lockout as sign-in, and leave the link usable. |
+| POR-5a | Signing in from a setup link adds the issuing clinic and uses the link up. It unlinks nothing and ends no session. The email and password must be those of the account the link was given for. A wrong email, a wrong password and an unfinished account get the same 401, count toward the same lockout as sign-in, and leave the link usable. The page says whose link it is, because the person holding the phone may have an account of their own: signing in to that one gets the same 401. |
 | POR-6 | Sign-in: unknown email, wrong password and an account not yet set up get the same answer and the same timing (dummy BCrypt, AUTH-R9). Lockout uses `LoginAttemptService` with a patient-realm key. It's rate-limited per IP plus email and challenged by Turnstile like staff sign-in. |
 | POR-7 | The patient realm: a JWT with its own key id and audience (`patient-1`, `carepath-patient`), subject type PATIENT, carrying the account id. A rotating refresh token in its own table (like `platform_refresh_token`), with replay revoking every token of the account. The cookie is `carepath_portal_refresh`, path `/api/v1/portal/auth`, HttpOnly, Secure, SameSite=Strict. |
 | POR-8 | Realm separation: a patient token is refused on every staff and platform endpoint, and staff and platform tokens on every portal endpoint (SEC-R4). |

@@ -32,7 +32,9 @@ export function AddClinic({ token, onDead, onCannotSignIn }: { token: string; on
     } catch (err) {
       if (codeOf(err) === 'PORTAL_SETUP_INVALID' || 'token' in fieldErrorsOf(err)) return onDead();
       setPassword('');
-      setFailure(t(portalErrorKey(err)));
+      const key = portalErrorKey(err);
+      // They may have typed their own sign-in for a relative's link; the backend can't say so.
+      setFailure(t(key === 'portal.login.invalid' ? 'portal.link.invalid' : key));
       turnstile.reset(); // single-use: the next attempt needs a fresh token
       setBusy(false);
     }

@@ -35,7 +35,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const chooseSetup = () => userEvent.click(screen.getByRole('button', { name: "No, or I can't sign in" }));
+const MISSING = "This page opens only from the clinic's link. Open that link again. If you already used it, sign in.";
+const chooseSetup = () => userEvent.click(screen.getByRole('button', { name: "No, or can't sign in" }));
 
 async function fillSetup(email: string, password: string, again = password) {
   await userEvent.type(screen.getByLabelText('Email'), email);
@@ -81,14 +82,16 @@ describe('portal setup', () => {
     renderAt('/portal/setup#token=used', { live: true, locale: 'en' });
     await chooseSetup();
     await fillSetup('mona@x.test', PASSWORD);
-    expect(await screen.findByText('This link no longer works. Ask the clinic desk for a new one.')).toBeInTheDocument();
+    expect(await screen.findByText('This link no longer works. If you already used it, sign in. If not, ask the clinic desk for a new one.')).toBeInTheDocument();
     expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/portal/login');
   });
 
-  it('a page opened without a token says the same', () => {
+  it('a page opened without its link asks for the link again, and does not call it dead', () => {
     renderAt('/portal/setup', { live: true, locale: 'en' });
-    expect(screen.getByText('This link no longer works. Ask the clinic desk for a new one.')).toBeInTheDocument();
+    expect(screen.getByText(MISSING)).toBeInTheDocument();
+    expect(screen.queryByText(/no longer works/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/portal/login');
   });
 
   it('a taken email shows its message and keeps the form for another try', async () => {
@@ -134,16 +137,18 @@ describe('adding a clinic from its link', () => {
     await userEvent.type(screen.getByLabelText('Password'), password);
     await userEvent.click(screen.getByRole('button', { name: 'Sign in and add the clinic' }));
   };
-  const chooseSignIn = () => userEvent.click(screen.getByRole('button', { name: 'Yes, I sign in already' }));
+  const chooseSignIn = () => userEvent.click(screen.getByRole('button', { name: 'Yes, sign in' }));
 
   it('asks first, then signs in to the account the patient already has', async () => {
     const fetchMock = backend({ [LINK]: ISSUED, [ME]: () => json(200, PROFILE) });
     const view = renderAt('/portal/setup#token=one-time', { live: true, locale: 'en' });
     expect(view.hash()).toBe('');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    // Whoever holds the phone may have an account of their own, so the page says whose link this is.
+    expect(screen.getByText(/for the patient whose card the clinic checked\. Does that patient already have/)).toBeInTheDocument();
     await chooseSignIn();
     expect(screen.getByRole('heading', { name: 'Sign in to add this clinic' })).toHaveFocus();
-    expect(screen.getByText(/Your other clinics stay connected/)).toBeInTheDocument();
+    expect(screen.getByText(/Use the email and password of the patient this link is for\. Their other clinics stay connected/)).toBeInTheDocument();
 
     await fill('mona@x.test', 'short');
     await waitFor(() => expect(view.path()).toBe('/portal'));
@@ -163,13 +168,15 @@ describe('adding a clinic from its link', () => {
     const view = renderAt('/portal/setup#token=t', { live: true, locale: 'en' });
     await chooseSignIn();
     await fill('mona@x.test', 'nope');
-    expect(await screen.findByRole('alert')).toHaveTextContent('The email or password is incorrect. Check them and try again.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "The email or password is incorrect. If you're helping someone else, use their account, not yours.",
+    );
     expect(screen.getByLabelText('Password')).toHaveValue('');
     expect(screen.getByLabelText('Email')).toHaveValue('mona@x.test');
 
     await userEvent.click(screen.getByRole('button', { name: "I can't sign in" }));
     expect(screen.getByRole('heading', { name: 'Set up your CarePath account' })).toHaveFocus();
-    expect(screen.getByText(/disconnects your other clinics until each one gives you a new link/)).toBeInTheDocument();
+    expect(screen.getByText(/disconnects their other clinics until each one gives them a new link/)).toBeInTheDocument();
     await fillSetup('mona@x.test', PASSWORD);
     await waitFor(() => expect(view.path()).toBe('/portal'));
     expect(requestsTo(fetchMock, SETUP).map((r) => JSON.parse(r.body as string).token)).toEqual(['t']);
@@ -179,7 +186,7 @@ describe('adding a clinic from its link', () => {
     backend({});
     renderAt('/portal/setup#token=t', { live: true, locale: 'en' });
     await chooseSetup();
-    await userEvent.click(screen.getByRole('button', { name: 'I already sign in' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in to an existing account' }));
     expect(screen.getByRole('heading', { name: 'Sign in to add this clinic' })).toBeInTheDocument();
   });
 
@@ -188,8 +195,40 @@ describe('adding a clinic from its link', () => {
     renderAt('/portal/setup#token=used', { live: true, locale: 'en' });
     await chooseSignIn();
     await fill('mona@x.test', PASSWORD);
-    expect(await screen.findByText('This link no longer works. Ask the clinic desk for a new one.')).toBeInTheDocument();
+    expect(await screen.findByText('This link no longer works. If you already used it, sign in. If not, ask the clinic desk for a new one.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: "This link can't be used" })).toHaveFocus();
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+  });
+
+  it('Back from a form returns to the question, with the link still usable', async () => {
+    const fetchMock = backend({ [LINK]: ISSUED, [ME]: () => json(200, PROFILE) });
+    const view = renderAt('/portal/setup#token=one-time', { live: true, locale: 'en' });
+    await chooseSetup();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in to an existing account' }));
+    await view.go(-1);
+    await chooseSignIn();
+    await fill('mona@x.test', PASSWORD);
+    await waitFor(() => expect(view.path()).toBe('/portal'));
+    expect(requestsTo(fetchMock, LINK).map((r) => JSON.parse(r.body as string).token)).toEqual(['one-time']);
+  });
+
+  it('opens a new link in a tab that shows an old one, and clears the address bar again', async () => {
+    const fetchMock = backend({
+      [LINK]: (body) =>
+        (body as { token: string }).token === 'old' ? refusal(400, 'PORTAL_SETUP_INVALID') : ISSUED(),
+      [ME]: () => json(200, PROFILE),
+    });
+    const view = renderAt('/portal/setup#token=old', { live: true, locale: 'en' });
+    await chooseSignIn();
+    await fill('mona@x.test', PASSWORD);
+    await screen.findByText(/no longer works/);
+
+    await view.go('/portal/setup#token=new');
+    expect(view.hash()).toBe('');
+    await chooseSignIn();
+    await fill('mona@x.test', PASSWORD);
+    await waitFor(() => expect(view.path()).toBe('/portal'));
+    expect(requestsTo(fetchMock, LINK).map((r) => JSON.parse(r.body as string).token)).toEqual(['old', 'new']);
   });
 
   it('says to wait after too many attempts', async () => {
@@ -371,7 +410,7 @@ describe('the portal in Arabic', () => {
     login.unmount();
 
     renderAt('/portal/setup#token=t', { live: true });
-    await userEvent.click(screen.getByRole('button', { name: 'أيوه، بدخل قبل كده' }));
+    await userEvent.click(screen.getByRole('button', { name: 'أيوه، عنده حساب' }));
     expect(screen.getByRole('heading', { name: 'ادخل عشان تضيف العيادة دي' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'مش عارف أدخل' }));
     expect(screen.getByRole('heading', { name: 'جهّز حسابك على CarePath' })).toBeInTheDocument();
