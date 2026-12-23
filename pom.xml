@@ -36,9 +36,25 @@
             manages 1.21.4 or later.
         -->
         <testcontainers.version>1.21.4</testcontainers.version>
+        <!--
+            1.2.4 (2026-12-04): newest release at least 14 days old (1.2.5 to 1.4.0 are from 2026-12-11 or later).
+            LGPL 2.1 or later, used unchanged. Brings PDFBox 3.0.8 (Apache 2.0) and, for right-to-left text, ICU4J.
+        -->
+        <openhtmltopdf.version>1.2.4</openhtmltopdf.version>
     </properties>
 
     <dependencies>
+        <!-- The patient's PDF (A8). Only com.carepath.pdf uses it. -->
+        <dependency>
+            <groupId>io.github.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+            <version>${openhtmltopdf.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-rtl-support</artifactId>
+            <version>${openhtmltopdf.version}</version>
+        </dependency>
         <dependency>
             <groupId>net.javacrumbs.shedlock</groupId>
             <artifactId>shedlock-spring</artifactId>
