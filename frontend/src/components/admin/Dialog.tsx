@@ -1,5 +1,14 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 
+/** Where Tab stops for this item: the browser gives a group of radios one stop, the chosen one if there is one. */
+function stopOf(item: HTMLElement, items: HTMLElement[]): HTMLElement {
+  if (!(item instanceof HTMLInputElement) || item.type !== 'radio' || !item.name) return item;
+  const group = items.filter(
+    (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'radio' && el.name === item.name,
+  );
+  return group.find((radio) => radio.checked) ?? group[0];
+}
+
 /**
  * A modal on the Broadsheet `.dialog`. Escape and the backdrop close it (unless `busy`); focus
  * moves inside on open, stays inside on Tab, and goes back to where it was on close.
@@ -48,8 +57,8 @@ export function Dialog({
           box.current.focus();
           return;
         }
-        const firstEl = items[0];
-        const lastEl = items[items.length - 1];
+        const firstEl = stopOf(items[0], items);
+        const lastEl = stopOf(items[items.length - 1], items);
         // A button that was disabled while it worked has dropped the focus to the page.
         if (!box.current.contains(document.activeElement)) {
           e.preventDefault();
@@ -57,11 +66,13 @@ export function Dialog({
           return;
         }
         // Text that took the focus when a step changed isn't one of the items, and comes before them.
-        const onItem = items.includes(document.activeElement as HTMLElement);
-        if (e.shiftKey && (document.activeElement === firstEl || !onItem)) {
+        const active = document.activeElement as HTMLElement;
+        const onItem = items.includes(active);
+        const at = onItem ? stopOf(active, items) : active;
+        if (e.shiftKey && (at === firstEl || !onItem)) {
           e.preventDefault();
           lastEl.focus();
-        } else if (!e.shiftKey && document.activeElement === lastEl) {
+        } else if (!e.shiftKey && at === lastEl) {
           e.preventDefault();
           firstEl.focus();
         }

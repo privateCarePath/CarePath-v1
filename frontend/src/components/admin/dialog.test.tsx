@@ -75,6 +75,66 @@ describe('Dialog', () => {
     expect(screen.getByRole('button', { name: target })).toHaveFocus();
   });
 
+  // The browser gives a group of radios one stop, so any of them can be the edge of the dialog.
+  const radios = (names: string[], checked?: string) =>
+    names.map((name) => <input key={name} type="radio" name="reason" aria-label={name} defaultChecked={name === checked} />);
+
+  it.each(['A', 'C', undefined])('Shift+Tab from a first group of radios goes to the end (chosen: %s)', (checked) => {
+    render(
+      <Dialog title="Report" open onClose={vi.fn()}>
+        {radios(['A', 'B', 'C'], checked)}
+        <button type="button">Send</button>
+      </Dialog>,
+    );
+    screen.getByRole('radio', { name: checked ?? 'C' }).focus();
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true });
+
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveFocus();
+  });
+
+  it('Tab from the end goes to the chosen radio, not the first', () => {
+    render(
+      <Dialog title="Report" open onClose={vi.fn()}>
+        {radios(['A', 'B', 'C'], 'B')}
+        <button type="button">Send</button>
+      </Dialog>,
+    );
+    screen.getByRole('button', { name: 'Send' }).focus();
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+
+    expect(screen.getByRole('radio', { name: 'B' })).toHaveFocus();
+  });
+
+  it('Tab from a last group of radios goes to the start', () => {
+    render(
+      <Dialog title="Report" open onClose={vi.fn()}>
+        <button type="button">Help</button>
+        {radios(['A', 'B', 'C'], 'A')}
+      </Dialog>,
+    );
+    screen.getByRole('radio', { name: 'A' }).focus();
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+
+    expect(screen.getByRole('button', { name: 'Help' })).toHaveFocus();
+  });
+
+  it('a second group of radios is its own stop', () => {
+    render(
+      <Dialog title="Report" open onClose={vi.fn()}>
+        {radios(['A', 'B'], 'B')}
+        <input type="radio" name="other" aria-label="Z" />
+        <button type="button">Send</button>
+      </Dialog>,
+    );
+    screen.getByRole('radio', { name: 'Z' }).focus();
+
+    expect(fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true })).toBe(true);
+    expect(screen.getByRole('radio', { name: 'Z' })).toHaveFocus();
+  });
+
   it.each([
     ['Tab', false],
     ['Shift+Tab', true],
