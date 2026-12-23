@@ -1,7 +1,7 @@
 # Patient portal (A7): design
 
 Date: 2026-12-19. Status: approved by the owner on 2026-12-19 ("sounds right, desk gives
-access"), except the amendment below, which waits for the owner. Roadmap row A7, PORT-CHECKLIST §9 (and the portal rows of §1 and §6 moved here
+access"); the amendment below was approved on 2026-12-23. Roadmap row A7, PORT-CHECKLIST §9 (and the portal rows of §1 and §6 moved here
 by D16).
 
 ## Amendment, 2026-12-23: one clinic's desk can't open another clinic's visits
