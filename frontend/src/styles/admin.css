@@ -268,4 +268,5 @@ textarea.input { min-height: 84px; resize: vertical; }
 .visit-reason { font-size: 14px; }
 .visit-review, .visit-answer, .review-buttons { margin-top: var(--space-3); }
 .review-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.visit-review > .btn { margin-top: var(--space-2); }
 .visit-correction { margin-top: var(--space-3); padding-inline-start: var(--space-3); border-inline-start: 2px solid var(--color-accent-100); }

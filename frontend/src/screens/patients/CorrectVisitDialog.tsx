@@ -4,19 +4,19 @@ import { Dialog } from '../../components/admin/Dialog';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { useAuthLost } from './shared';
-import { DIAGNOSIS_MAX, NOTES_MAX, REASON_MAX, visitErrorKey } from './visitShared';
+import { DIAGNOSIS_MAX, NOTES_MAX, REASON_MAX, standing, visitErrorKey } from './visitShared';
 
 /**
  * Corrects a visit: a new entry under the original, which stays as it was. Starts from the latest
- * wording (the last correction, else the visit) and needs a reason before it can be saved.
+ * wording that stands and needs a reason before it can be saved. Only opened when something stands.
  */
 export function CorrectVisitDialog({ visit, onClose, onSaved }: { visit: Visit; onClose: () => void; onSaved: () => void }) {
   const { t } = useI18n();
   const onAuthLost = useAuthLost();
   const base = useId();
-  const latest = visit.amendments.at(-1) ?? visit;
-  const [diagnosis, setDiagnosis] = useState(latest.diagnosis ?? '');
-  const [notes, setNotes] = useState(latest.notes ?? '');
+  const { target, text } = standing(visit)!;
+  const [diagnosis, setDiagnosis] = useState(text.diagnosis ?? '');
+  const [notes, setNotes] = useState(text.notes ?? '');
   const [reason, setReason] = useState('');
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,7 +29,7 @@ export function CorrectVisitDialog({ visit, onClose, onSaved }: { visit: Visit; 
     setBusy(true);
     setFailure(null);
     try {
-      await visitsApi.amend(visit.id, {
+      await visitsApi.amend(target, {
         diagnosis: diagnosis.trim() || undefined,
         notes: notes.trim() || undefined,
         amendmentReason: reason.trim(),
