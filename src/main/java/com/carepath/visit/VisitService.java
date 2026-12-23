@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -26,6 +25,7 @@ import com.carepath.repository.PatientRepository;
 import com.carepath.repository.StaffRoleRepository;
 import com.carepath.repository.VisitRepository;
 import com.carepath.repository.VoidedVisitRepository;
+import com.carepath.review.DisputeAnswers;
 import com.carepath.security.AuthenticatedUser;
 import com.carepath.service.CurrentStaff;
 import com.carepath.service.DomainError;
@@ -33,6 +33,7 @@ import com.carepath.service.DomainException;
 import com.carepath.web.dto.AmendVisitRequest;
 import com.carepath.web.dto.RecordVisitRequest;
 import com.carepath.web.dto.VisitResponse;
+import com.carepath.web.dto.VisitVoidView;
 import com.carepath.web.dto.VoidVisitRequest;
 import com.carepath.web.dto.VoidedVisitResponse;
 
@@ -65,23 +66,26 @@ public class VisitService {
     private final AppUserRepository users;
     private final DepartmentRepository departments;
     private final StaffRoleRepository grants;
+    private final DisputeAnswers disputes;
     private final Clock clock;
 
     @Autowired
     public VisitService(VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
-                        AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants) {
-        this(visits, voids, patients, users, departments, grants, Clock.systemUTC());
+                        AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
+                        DisputeAnswers disputes) {
+        this(visits, voids, patients, users, departments, grants, disputes, Clock.systemUTC());
     }
 
     VisitService(VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
                  AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
-                 Clock clock) {
+                 DisputeAnswers disputes, Clock clock) {
         this.visits = visits;
         this.voids = voids;
         this.patients = patients;
         this.users = users;
         this.departments = departments;
         this.grants = grants;
+        this.disputes = disputes;
         this.clock = clock;
     }
 
@@ -119,7 +123,9 @@ public class VisitService {
 
     /**
      * A patient's visits, newest first, each with its corrections nested (oldest
-     * first); voided visits left out (VIS-R8, R10). Doctors only: an admin has no
+     * first), and each version with the patient's review of it. Voided visits are
+     * left out (VIS-R8, R10), unless the patient reported them: those stay, marked
+     * as voided (REV-8). Doctors only: an admin has no
      * clinical read (SEC-R5). One access-log row per read, even when empty.
      */
     @PreAuthorize("hasRole('DOCTOR')")
@@ -129,15 +135,17 @@ public class VisitService {
         requirePatient(patientId);
         List<Visit> rows = visits.findVisitHistory(patientId);
         VisitViews.Names names = names(rows);
+        VisitViews.Marks marks = marks(rows);
         return VisitNesting.nest(rows, VisitViews.SHAPE, (visit, corrections) -> VisitViews.response(visit,
-                corrections.stream().map(v -> VisitViews.amendment(v, names)).toList(), names));
+                corrections.stream().map(v -> VisitViews.amendment(v, names, marks)).toList(), names, marks));
     }
 
     /**
      * Corrects a visit by appending a new row that names it (VIS-R7). The new row
      * keeps the original's patient, date and visibility; the original is never
      * touched. A voided visit cannot be corrected: its correction would show in
-     * the history as if the visit still stood.
+     * the history as if the visit still stood. The correction answers the visit's
+     * open reports (REV-5).
      */
     @PreAuthorize("hasRole('DOCTOR')")
     @Transactional
@@ -164,13 +172,16 @@ public class VisitService {
         correction.setAmendsVisitId(original.getId());
         correction.setAmendmentReason(request.amendmentReason().trim());
         Visit saved = visits.saveAndFlush(correction);
+        disputes.onCorrection(original, saved.getDoctorId(), saved.getAmendmentReason());
         return VisitViews.response(saved, List.of(), names(List.of(saved)));
     }
 
     /**
      * Voids a visit: one {@code voided_visit} row, the visit row untouched
      * (VIS-R9). A visit is voided at most once; a second void, including the
-     * loser of two at the same moment, is {@code VISIT_ALREADY_VOIDED}.
+     * loser of two at the same moment, is {@code VISIT_ALREADY_VOIDED}. A void of
+     * a reported version answers the report, and is never the reporter's own
+     * (REV-5, REV-6).
      */
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
@@ -182,6 +193,9 @@ public class VisitService {
         if (voids.existsByVisitId(visit.getId())) {
             throw new DomainException(DomainError.VISIT_ALREADY_VOIDED);
         }
+        if (disputes.isReported(visit.getId())) {
+            disputes.rejectOwnReport(visit.getPatientId());
+        }
         VoidedVisit saved;
         try {
             saved = voids.saveAndFlush(
@@ -192,27 +206,14 @@ public class VisitService {
             }
             throw e;
         }
+        disputes.onVoid(visit.getId(), saved.getVoidedBy(), saved.getReason());
         return new VoidedVisitResponse(visit.getId(), visit.getPatientId(), saved.getReason(), saved.getVoidedBy(),
                 saved.getCreatedAt(), liveCorrectionIds(visit.getId()));
     }
 
-    /**
-     * Every correction of this visit, at any depth, that is not voided, in id order. The walk
-     * follows each level of the chain, voided links included, so a live correction of a voided
-     * correction is still found.
-     */
+    /** Every correction of this visit, at any depth, that is not voided, in id order. */
     private List<Long> liveCorrectionIds(long visitId) {
-        Set<Long> all = new TreeSet<>();
-        Set<Long> level = Set.of(visitId);
-        while (!level.isEmpty()) {
-            Set<Long> next = new HashSet<>();
-            for (Visit correction : visits.findByAmendsVisitIdIn(level)) {
-                if (all.add(correction.getId())) {
-                    next.add(correction.getId());
-                }
-            }
-            level = next;
-        }
+        Set<Long> all = VisitVersions.corrections(visits, visitId);
         if (all.isEmpty()) {
             return List.of();
         }
@@ -270,6 +271,15 @@ public class VisitService {
                                 .collect(Collectors.toSet())).stream()
                 .collect(Collectors.toMap(Department::getId, Function.identity()));
         return new VisitViews.Names(doctors, depts);
+    }
+
+    /** The reviews and voids of these visits: reviews, answers and voids in one query each. */
+    private VisitViews.Marks marks(Collection<Visit> rows) {
+        List<Long> ids = rows.stream().map(Visit::getId).toList();
+        Map<Long, VisitVoidView> voided = voids.findByVisitIdIn(ids).stream()
+                .collect(Collectors.toMap(VoidedVisit::getVisitId,
+                        v -> new VisitVoidView(v.getReason(), v.getCreatedAt())));
+        return new VisitViews.Marks(disputes.reviewsOf(ids), voided);
     }
 
     private static String trimToNull(String value) {

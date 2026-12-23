@@ -87,7 +87,11 @@ public enum DomainError {
     VISIT_ALREADY_REVIEWED(HttpStatus.CONFLICT, "This visit has already been reviewed"),
     /** The version being reviewed has since been corrected. */
     VISIT_CHANGED(HttpStatus.CONFLICT, "This visit has been corrected; reload to see it"),
-    DISPUTE_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "Say what is wrong to report this visit for another reason");
+    DISPUTE_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "Say what is wrong to report this visit for another reason"),
+    /** No report to answer: an unknown visit, another clinic's, and one nobody reported alike. */
+    DISPUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "No such report"),
+    /** REV-6: a staff member who is the patient that reported it. */
+    OWN_REPORT(HttpStatus.CONFLICT, "You reported this visit as its patient; someone else has to handle it");
 
     private final HttpStatus status;
     private final String message;

@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.carepath.domain.StaffType;
@@ -143,6 +144,107 @@ class VisitHistoryIT extends IntegrationTest {
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM access_log WHERE patient_id = ? AND action = 'VIEW_VISIT_HISTORY'",
                 Integer.class, patient)).isEqualTo(1);
+    }
+
+    @Test
+    void aReportedVisit_carriesItsReportAndAnswers() throws Exception {
+        long visit = visits.record(doctor.auth(), patient, "Flu");
+        insertReview(visit, "DISPUTED", "OTHER", "Wrong dose");
+        jdbc.update("UPDATE app_user SET full_name = 'Dr Hany' WHERE id = ?", doctor.userId());
+        visits.post(doctor.auth(), "/api/v1/visits/" + visit + "/dispute/responses", Map.of("body", "We are checking"))
+                .andExpect(status().isCreated());
+
+        history(doctor)
+                .andExpect(jsonPath("$[0].review.state").value("DISPUTED"))
+                .andExpect(jsonPath("$[0].review.reason").value("OTHER"))
+                .andExpect(jsonPath("$[0].review.detail").value("Wrong dose"))
+                .andExpect(jsonPath("$[0].review.reviewed_at").exists())
+                .andExpect(jsonPath("$[0].review.answers.length()").value(1))
+                .andExpect(jsonPath("$[0].review.answers[0].id").isNumber())
+                .andExpect(jsonPath("$[0].review.answers[0].kind").value("REPLY"))
+                .andExpect(jsonPath("$[0].review.answers[0].body").value("We are checking"))
+                .andExpect(jsonPath("$[0].review.answers[0].author_name").value("Dr Hany"))
+                .andExpect(jsonPath("$[0].review.answers[0].created_at").exists())
+                .andExpect(jsonPath("$[0].voided").doesNotExist());
+    }
+
+    @Test
+    void aConfirmedVisit_saysSo() throws Exception {
+        long visit = visits.record(doctor.auth(), patient, "Flu");
+        long correction = insertCorrection(visit, "Flu B", "Lab result came back");
+        insertReview(correction, "CONFIRMED", null, null);
+
+        history(doctor)
+                .andExpect(jsonPath("$[0].review").doesNotExist())
+                .andExpect(jsonPath("$[0].voided").doesNotExist())
+                .andExpect(jsonPath("$[0].amendments[0].review.state").value("CONFIRMED"))
+                .andExpect(jsonPath("$[0].amendments[0].review.reason").doesNotExist())
+                .andExpect(jsonPath("$[0].amendments[0].review.answers.length()").value(0));
+    }
+
+    @Test
+    void aVoidedAndReportedVisit_staysWithBothMarkers() throws Exception {
+        long visit = visits.record(doctor.auth(), patient, "Flu");
+        insertReview(visit, "DISPUTED", "I_DID_NOT_ATTEND", null);
+        insertVoid(visit);
+
+        history(doctor)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(visit))
+                .andExpect(jsonPath("$[0].diagnosis").value("Flu"))
+                .andExpect(jsonPath("$[0].review.state").value("DISPUTED"))
+                .andExpect(jsonPath("$[0].voided.reason").value("Wrong patient"))
+                .andExpect(jsonPath("$[0].voided.voided_at").exists());
+    }
+
+    @Test
+    void aVoidedAndReportedCorrection_staysUnderItsOriginal() throws Exception {
+        long original = visits.record(doctor.auth(), patient, "Flu");
+        long correction = insertCorrection(original, "Flu B", "Lab result came back");
+        insertReview(correction, "DISPUTED", "NOT_THIS_DOCTOR", null);
+        insertVoid(correction);
+
+        history(doctor)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].voided").doesNotExist())
+                .andExpect(jsonPath("$[0].amendments.length()").value(1))
+                .andExpect(jsonPath("$[0].amendments[0].id").value(correction))
+                .andExpect(jsonPath("$[0].amendments[0].review.reason").value("NOT_THIS_DOCTOR"))
+                .andExpect(jsonPath("$[0].amendments[0].voided.reason").value("Wrong patient"));
+    }
+
+    @Test
+    void aCorrectionOfAVoidedAndReportedVisit_staysUnderIt() throws Exception {
+        long original = visits.record(doctor.auth(), patient, "Flu");
+        long correction = insertCorrection(original, "Flu B", "Lab result came back");
+        insertReview(original, "DISPUTED", "I_DID_NOT_ATTEND", null);
+        insertVoid(original);
+
+        history(doctor)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(original))
+                .andExpect(jsonPath("$[0].voided.reason").value("Wrong patient"))
+                .andExpect(jsonPath("$[0].amendments[0].id").value(correction))
+                .andExpect(jsonPath("$[0].amendments[0].voided").doesNotExist());
+    }
+
+    @Test
+    void aConfirmedAndVoidedVisit_staysOut() throws Exception {
+        long visit = visits.record(doctor.auth(), patient, "Flu");
+        insertReview(visit, "CONFIRMED", null, null);
+        insertVoid(visit);
+
+        history(doctor).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    private void insertReview(long visit, String state, String reason, String detail) {
+        PortalFixtures portal = new PortalFixtures(mockMvc, mapper, jdbc);
+        List<Long> accounts = jdbc.queryForList("SELECT id FROM patient_account WHERE person_id = ?", Long.class,
+                portal.personOf(patient));
+        long account = accounts.isEmpty()
+                ? portal.activeAccount(doctor, patient, PortalFixtures.email(), "hash") : accounts.getFirst();
+        jdbc.update("INSERT INTO visit_review (facility_id, visit_id, state, dispute_reason, dispute_detail, "
+                + "created_by_account_id) VALUES (?, ?, ?, ?, ?, ?)", clinic, visit, state, reason, detail, account);
     }
 
     private org.springframework.test.web.servlet.ResultActions history(Member member) throws Exception {

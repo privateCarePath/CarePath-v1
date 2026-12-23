@@ -193,6 +193,50 @@ class VisitVoidIT extends IntegrationTest {
                 .andExpect(jsonPath("$.diagnosis").doesNotExist());
     }
 
+    /** Nobody retires the visit they reported themselves (REV-6). */
+    @Test
+    void void_ofAVisitTheCallerReportedAsThePatient_is409_OWN_REPORT_andWritesNothing() throws Exception {
+        Member self = adminWhoIsThePatient();
+        report(visit);
+
+        voidIt(self, visit, "I was not there")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("OWN_REPORT"));
+
+        assertThat(voids()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM visit_review_response WHERE facility_id = ?",
+                Integer.class, clinic)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM access_log WHERE patient_id = ? AND action = 'VOID_VISIT'",
+                Integer.class, patient)).isZero();
+
+        voidIt(admin, visit, "Wrong patient").andExpect(status().isOk());
+        voidIt(self, visit, "Again")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("VISIT_ALREADY_VOIDED"));
+    }
+
+    @Test
+    void void_ofTheCallersOwnVisitNobodyReported_isAllowed() throws Exception {
+        voidIt(adminWhoIsThePatient(), visit, "Wrong patient").andExpect(status().isOk());
+
+        assertThat(voids()).isEqualTo(1);
+    }
+
+    private Member adminWhoIsThePatient() {
+        Member member = staff.active(clinic, StaffType.ADMIN);
+        long person = new PortalFixtures(mockMvc, mapper, jdbc).personOf(patient);
+        jdbc.update("UPDATE app_user SET person_id = ? WHERE id = ?", person, member.userId());
+        jdbc.update("UPDATE staff_role SET person_id = ? WHERE id = ?", person, member.grantId());
+        return new Member(clinic, person, member.userId(), member.grantId(), StaffType.ADMIN);
+    }
+
+    private void report(long visitId) {
+        long account = new PortalFixtures(mockMvc, mapper, jdbc)
+                .activeAccount(doctor, patient, PortalFixtures.email(), "hash");
+        jdbc.update("INSERT INTO visit_review (facility_id, visit_id, state, dispute_reason, created_by_account_id) "
+                + "VALUES (?, ?, 'DISPUTED', 'I_DID_NOT_ATTEND', ?)", clinic, visitId, account);
+    }
+
     private long amend(long target, String diagnosis) throws Exception {
         String json = visits.post(doctor.auth(), "/api/v1/visits/" + target + "/amend",
                         Map.of("diagnosis", diagnosis, "amendment_reason", "Fix"))

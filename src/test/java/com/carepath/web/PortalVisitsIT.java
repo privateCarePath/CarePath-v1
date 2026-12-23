@@ -284,9 +284,9 @@ class PortalVisitsIT extends IntegrationTest {
         confirm(correction);
         Member admin = staff.active(doctorA.facilityId(), StaffType.ADMIN);
         jdbc.update("UPDATE app_user SET full_name = 'Nadia Admin' WHERE id = ?", admin.userId());
-        // Written newest first, so the order comes from their time and not from their id.
-        answer(visit, admin, "ADMIN", "REPLY", "We are checking", "2026-12-02T10:00:00Z");
-        answer(visit, doctorA, "DOCTOR", "CORRECTION", "X-ray came back", "2026-12-01T10:00:00Z");
+        // The correction has written its own answer. This one is written after it and dated before it,
+        // so the order comes from their time and not from their id.
+        answer(visit, admin, "ADMIN", "REPLY", "We are checking", "2026-12-01T10:00:00Z");
 
         String listBody = read(LIST).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String visitBody = read(LIST + "/" + visit).andExpect(status().isOk())
@@ -304,10 +304,12 @@ class PortalVisitsIT extends IntegrationTest {
             assertThat(review.path("reviewed_at").asText()).endsWith("Z");
             JsonNode answers = review.path("answers");
             assertThat(answers).hasSize(2);
-            assertThat(answers.get(0).path("kind").asText()).isEqualTo("CORRECTION");
-            assertThat(answers.get(0).path("body").asText()).isEqualTo("X-ray came back");
+            assertThat(answers.get(0).path("kind").asText()).isEqualTo("REPLY");
+            assertThat(answers.get(0).path("body").asText()).isEqualTo("We are checking");
             assertThat(answers.get(0).path("created_at").asText()).isEqualTo("2026-12-01T10:00:00Z");
-            assertThat(answers.get(1).path("body").asText()).isEqualTo("We are checking");
+            assertThat(answers.get(1).path("kind").asText()).isEqualTo("CORRECTION");
+            assertThat(answers.get(1).path("body").asText()).isEqualTo("X-ray came back");
+            assertThat(answers.get(1).path("created_at").asText()).endsWith("Z");
             answers.forEach(a -> assertThat(a.fieldNames()).toIterable()
                     .containsExactlyInAnyOrder("kind", "body", "created_at"));
             JsonNode corrected = entry.path("corrections").get(0).path("review");
@@ -325,8 +327,7 @@ class PortalVisitsIT extends IntegrationTest {
                 "visit_datetime", "2026-11-10T09:00:00Z"));
         long newer = record(doctorA, atA, Map.of("diagnosis", "Eczema", "visit_datetime", "2026-11-20T09:00:00Z"));
         dispute(withdrawn, "I_DID_NOT_ATTEND", null);
-        voidVisit(withdrawn);
-        answer(withdrawn, doctorA, "ADMIN", "WITHDRAWAL", "Entered for another person", "2026-12-01T10:00:00Z");
+        voidVisit(withdrawn, "Entered for another person");
 
         String listBody = read(LIST).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String visitBody = read(LIST + "/" + withdrawn).andExpect(status().isOk())
@@ -379,8 +380,7 @@ class PortalVisitsIT extends IntegrationTest {
         dispute(visit, "ATTENDED_BUT_CONTENT_WRONG", null);
         answer(visit, doctorA, "DOCTOR", "CORRECTION", "X-ray came back", "2026-12-01T10:00:00Z");
         answer(visit, doctorA, "DOCTOR", "REPLY", "We are checking", "2026-12-02T10:00:00Z");
-        answer(visit, doctorA, "ADMIN", "WITHDRAWAL", "Entered for another person", "2026-12-03T10:00:00Z");
-        voidVisit(visit);
+        voidVisit(visit, "Entered for another person");
 
         for (String path : List.of(LIST, LIST + "/" + visit)) {
             String body = read(path).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -474,8 +474,7 @@ class PortalVisitsIT extends IntegrationTest {
         dispute(reported, "OTHER", "Never happened");
         long withdrawn = visits.record(doctorA.auth(), atA, "Cough");
         dispute(withdrawn, "I_DID_NOT_ATTEND", null);
-        voidVisit(withdrawn);
-        answer(withdrawn, doctorA, "ADMIN", "WITHDRAWAL", "Entered for another person", "2026-12-01T10:00:00Z");
+        voidVisit(withdrawn, "Entered for another person");
         portal.remove(staff.active(doctorA.facilityId(), StaffType.ADMIN), atA, "Asked to leave")
                 .andExpect(status().isOk());
 
@@ -515,8 +514,12 @@ class PortalVisitsIT extends IntegrationTest {
     }
 
     private void voidVisit(long visit) throws Exception {
+        voidVisit(visit, "Wrong file");
+    }
+
+    private void voidVisit(long visit, String reason) throws Exception {
         visits.post(staff.active(doctorA.facilityId(), StaffType.ADMIN).auth(), "/api/v1/visits/" + visit + "/void",
-                Map.of("reason", "Wrong file")).andExpect(status().is2xxSuccessful());
+                Map.of("reason", reason)).andExpect(status().is2xxSuccessful());
     }
 
     private void confirm(long visit) throws Exception {
@@ -531,7 +534,7 @@ class PortalVisitsIT extends IntegrationTest {
                 .andExpect(status().isCreated());
     }
 
-    /** No endpoint writes answers yet. */
+    /** An answer written straight to the table, so its kind and time can be chosen. */
     private void answer(long visit, Member by, String as, String kind, String body, String at) {
         jdbc.update("INSERT INTO visit_review_response (facility_id, visit_review_id, responding_staff_id, "
                 + "responded_as, kind, body, created_at) SELECT facility_id, id, ?, ?, ?, ?, ?::timestamptz "

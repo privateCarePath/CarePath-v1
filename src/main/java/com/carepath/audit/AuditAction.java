@@ -37,5 +37,7 @@ public enum AuditAction {
     /** The patient confirmed one of their visits in the portal. */
     PATIENT_REVIEW_CONFIRMED,
     /** The patient reported one of their visits in the portal. */
-    PATIENT_REVIEW_DISPUTED
+    PATIENT_REVIEW_DISPUTED,
+    /** A doctor or an administrator replied to the patient's report. */
+    CLINIC_ANSWERED_DISPUTE
 }

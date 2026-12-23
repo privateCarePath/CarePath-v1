@@ -158,6 +158,10 @@ POST /api/v1/visits/{id}/amend
   path id integer
   request AmendVisitRequest
   response VisitResponse
+POST /api/v1/visits/{id}/dispute/responses
+  path id integer
+  request AnswerDisputeRequest
+  response DisputeAnswerView
 POST /api/v1/visits/{id}/void
   path id integer
   request VoidVisitRequest
@@ -192,6 +196,10 @@ Amendment
   notes string
   amendment_reason string
   created_at datetime
+  review VisitReviewView
+  voided VisitVoidView
+AnswerDisputeRequest
+  body string required
 AuthResponse
   token string
   expires_in integer
@@ -200,6 +208,12 @@ CardCheckRequest
   national_id string required
 ClinicStatusResponse
   verification_status string
+  created_at datetime
+DisputeAnswerView
+  id integer
+  kind AnswerKind
+  body string
+  author_name string
   created_at datetime
 DisputeVisitRequest
   reason DisputeReason required
@@ -491,6 +505,17 @@ VisitResponse
   patient_visible boolean
   created_at datetime
   amendments list<Amendment>
+  review VisitReviewView
+  voided VisitVoidView
+VisitReviewView
+  state ReviewState
+  reason DisputeReason
+  detail string
+  reviewed_at datetime
+  answers list<DisputeAnswerView>
+VisitVoidView
+  reason string
+  voided_at datetime
 VoidVisitRequest
   reason string required
 VoidedVisitResponse
@@ -502,6 +527,7 @@ VoidedVisitResponse
   live_correction_ids list<integer>
 
 ## enums
+AnswerKind: REPLY, CORRECTION, WITHDRAWAL
 DisputeReason: I_DID_NOT_ATTEND, ATTENDED_BUT_CONTENT_WRONG, NOT_THIS_DOCTOR, OTHER
 FacilityType: CLINIC, HOSPITAL
 FacilityVerificationStatus: PENDING, VERIFIED, REJECTED, SUSPENDED
@@ -517,6 +543,7 @@ CHALLENGE_FAILED 403
 CHALLENGE_UNAVAILABLE 503
 CONFLICT 409
 DISPUTE_DETAIL_REQUIRED 400
+DISPUTE_NOT_FOUND 404
 DOCTOR_GRANT_REQUIRED 403
 DOCTOR_SPECIALTY_REQUIRED 400
 EMAIL_TAKEN 409
@@ -548,6 +575,7 @@ NATIONAL_ID_IN_USE 409
 NATIONAL_ID_MISMATCH 409
 NOT_ACCEPTABLE 406
 NOT_FOUND 404
+OWN_REPORT 409
 PATIENT_EXISTS 409
 PATIENT_LOOKUP_RATE_LIMITED 429
 PATIENT_NOT_FOUND 404

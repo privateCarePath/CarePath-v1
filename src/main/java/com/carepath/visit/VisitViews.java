@@ -7,6 +7,8 @@ import com.carepath.domain.AppUser;
 import com.carepath.domain.Department;
 import com.carepath.web.dto.Amendment;
 import com.carepath.web.dto.VisitResponse;
+import com.carepath.web.dto.VisitReviewView;
+import com.carepath.web.dto.VisitVoidView;
 
 /** Turns visit rows into API views, with the doctor and department names joined in. */
 final class VisitViews {
@@ -31,16 +33,33 @@ final class VisitViews {
         }
     }
 
+    /** The patient's reviews and the voids of the rows, by visit id. */
+    record Marks(Map<Long, VisitReviewView> reviews, Map<Long, VisitVoidView> voids) {
+
+        /** For a row just written, which has neither. */
+        static final Marks NONE = new Marks(Map.of(), Map.of());
+    }
+
     static VisitResponse response(Visit v, List<Amendment> amendments, Names names) {
+        return response(v, amendments, names, Marks.NONE);
+    }
+
+    static VisitResponse response(Visit v, List<Amendment> amendments, Names names, Marks marks) {
         return new VisitResponse(v.getId(), v.getPatientId(), v.getDoctorId(), names.doctor(v.getDoctorId()),
                 v.getDoctorSpecialtySnapshot(), v.getDepartmentId(), names.department(v.getDepartmentId()),
                 v.getVisitDatetime(), v.getDiagnosis(), v.getNotes(), v.getAmendsVisitId(), v.getAmendmentReason(),
-                v.isPatientVisible(), v.getCreatedAt(), amendments);
+                v.isPatientVisible(), v.getCreatedAt(), amendments, marks.reviews().get(v.getId()),
+                marks.voids().get(v.getId()));
     }
 
     static Amendment amendment(Visit v, Names names) {
+        return amendment(v, names, Marks.NONE);
+    }
+
+    static Amendment amendment(Visit v, Names names, Marks marks) {
         return new Amendment(v.getId(), v.getDoctorId(), names.doctor(v.getDoctorId()), v.getDoctorSpecialtySnapshot(),
                 v.getDepartmentId(), names.department(v.getDepartmentId()), v.getVisitDatetime(), v.getDiagnosis(),
-                v.getNotes(), v.getAmendmentReason(), v.getCreatedAt());
+                v.getNotes(), v.getAmendmentReason(), v.getCreatedAt(), marks.reviews().get(v.getId()),
+                marks.voids().get(v.getId()));
     }
 }
