@@ -9,7 +9,8 @@ import { loadTurnstile, turnstileSiteKey } from '../lib/turnstile';
  */
 export type TurnstileAction = 'login' | 'recovery' | 'signup' | 'staff-login' | 'accept-invite' | 'platform-login'
   | 'portal-login'
-  | 'portal-setup';
+  | 'portal-setup'
+  | 'portal-link';
 
 export interface TurnstileState {
   /** False when the build has no site key: no widget, no token, nothing gates the form. */

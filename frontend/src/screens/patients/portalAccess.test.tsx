@@ -42,8 +42,7 @@ function state(access: string, extra: Record<string, unknown> = {}) {
   };
 }
 const NOT_VERIFIED = { identity_verified: false, identity_verified_at: null, identity_verified_clinic: null };
-const outcome = (value: string, extra: Record<string, unknown> = {}) =>
-  json(200, { outcome: value, setup_link: null, expires_at: null, masked_email: null, ...extra });
+const linkGiven = () => json(200, { setup_link: LINK, expires_at: '2099-12-26T09:00:00Z' });
 const refusal = (status: number, code: string) => json(status, { status, error: 'x', message: 'x', code });
 
 const isPost = (init: RequestInit) => init.method === 'POST';
@@ -87,7 +86,7 @@ describe('portal access on the patient file', () => {
           return json(200, given ? state('SETUP_LINK_GIVEN', { setup_link_expires_at: '2099-12-26T09:00:00Z' }) : state('NONE', NOT_VERIFIED));
         }
         given = true;
-        return outcome('SETUP_LINK', { setup_link: LINK, expires_at: '2099-12-26T09:00:00Z' });
+        return linkGiven();
       },
     });
     expect(await within(await panel()).findByText('ID not verified')).toBeInTheDocument();
@@ -111,7 +110,7 @@ describe('portal access on the patient file', () => {
   it('copies the link', async () => {
     openFile(['RECEPTIONIST'], {
       [ACCESS]: (_b, init) =>
-        isPost(init) ? outcome('SETUP_LINK', { setup_link: LINK, expires_at: '2099-12-26T09:00:00Z' }) : json(200, state('NONE')),
+        isPost(init) ? linkGiven() : json(200, state('NONE')),
     });
     const dialog = await typeCard();
     const copy = await dialog.findByRole('button', { name: 'Copy link' });
@@ -122,48 +121,18 @@ describe('portal access on the patient file', () => {
     expect(await dialog.findByText('Copied.')).toBeInTheDocument();
   });
 
-  it('links an account the patient recognises, with no link shown', async () => {
-    const { fetchMock } = openFile(['RECEPTIONIST'], {
-      [ACCESS]: (body, init) =>
-        !isPost(init)
-          ? json(200, state('NONE'))
-          : body?.account_choice
-            ? outcome('LINKED')
-            : outcome('CONFIRM_ACCOUNT', { masked_email: 'm•••@gmail.com' }),
-    });
-    const dialog = await typeCard();
-    expect(await dialog.findByText('m•••@gmail.com')).toBeInTheDocument();
-    await userEvent.click(dialog.getByRole('button', { name: 'Yes, link it' }));
-
-    expect(await dialog.findByText('Linked. The patient will now see visits from this clinic.')).toBeInTheDocument();
-    expect(dialog.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
-    expect(sent(fetchMock)).toEqual([{ national_id: NID }, { national_id: NID, account_choice: 'LINK_EXISTING' }]);
-  });
-
-  it('gives a new link when the account is not theirs or the password is forgotten, and warns first', async () => {
-    const { fetchMock } = openFile(['RECEPTIONIST'], {
-      [ACCESS]: (body, init) =>
-        !isPost(init)
-          ? json(200, state('NONE'))
-          : body?.account_choice
-            ? outcome('SETUP_LINK', { setup_link: LINK, expires_at: '2099-12-26T09:00:00Z' })
-            : outcome('CONFIRM_ACCOUNT', { masked_email: 'm•••@gmail.com' }),
-    });
-    const warning = "Using this link disconnects the patient's other clinics until each links them again.";
-    const dialog = await typeCard();
-    await userEvent.click(await dialog.findByRole('button', { name: 'No, or password forgotten' }));
-
-    expect(await dialog.findByDisplayValue(LINK)).toBeInTheDocument();
-    expect(dialog.getByText(warning)).toBeInTheDocument();
-    expect(sent(fetchMock).at(-1)).toEqual({ national_id: NID, account_choice: 'NEW_SETUP_LINK' });
-  });
-
-  it('warns on a new link for a patient this clinic already linked', async () => {
-    openFile(['RECEPTIONIST'], { [ACCESS]: () => json(200, state('LINKED')) });
-    expect(await within(await panel()).findByText('Portal access active')).toBeInTheDocument();
-    await userEvent.click(within(await panel()).getByRole('button', { name: 'New setup link' }));
-    expect(within(screen.getByRole('dialog')).getByText(/disconnects the patient's other clinics/)).toBeInTheDocument();
-  });
+  it.each([['NONE', 'Give portal access'], ['LINKED', 'New setup link']] as const)(
+    'asks nothing about an existing account, and says what a new password does (%s)',
+    async (access, button) => {
+      const { fetchMock } = openFile(['RECEPTIONIST'], {
+        [ACCESS]: (_body, init) => (isPost(init) ? linkGiven() : json(200, state(access))),
+      });
+      const dialog = await typeCard(button);
+      expect(await dialog.findByDisplayValue(LINK)).toBeInTheDocument();
+      expect(dialog.getByText(/A new password disconnects their other clinics/)).toBeInTheDocument();
+      expect(sent(fetchMock)).toEqual([{ national_id: NID }]);
+    },
+  );
 
   it.each([
     ['NATIONAL_ID_MISMATCH', 409, "This card doesn't match the patient's file. Check that you opened the right file."],

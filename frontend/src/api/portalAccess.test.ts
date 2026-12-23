@@ -37,24 +37,17 @@ describe('portalAccessApi', () => {
     expect(lastCall()).toEqual({ url: '/api/v1/patients/41/portal-access', method: 'GET', body: undefined });
   });
 
-  it('sends the card number in the body, and the answer only when there is one', async () => {
-    fetchMock.mockImplementation(async () =>
-      respond({ outcome: 'CONFIRM_ACCOUNT', setup_link: null, expires_at: null, masked_email: 'm•••@gmail.com' }),
-    );
+  it('sends the card number in the body, and returns the one-time link', async () => {
+    fetchMock.mockResolvedValue(respond({ setup_link: 'https://x.test/portal/setup#token=t', expires_at: '2026-12-26T09:00:00Z' }));
     expect(await portalAccessApi.give(41, '29001150100017')).toEqual({
-      outcome: 'CONFIRM_ACCOUNT',
-      setupLink: null,
-      expiresAt: null,
-      maskedEmail: 'm•••@gmail.com',
+      setupLink: 'https://x.test/portal/setup#token=t',
+      expiresAt: '2026-12-26T09:00:00Z',
     });
     expect(lastCall()).toEqual({
       url: '/api/v1/patients/41/portal-access',
       method: 'POST',
       body: { national_id: '29001150100017' },
     });
-
-    await portalAccessApi.give(41, '29001150100017', 'LINK_EXISTING');
-    expect(lastCall().body).toEqual({ national_id: '29001150100017', account_choice: 'LINK_EXISTING' });
   });
 
   it('removes access with a reason and returns the new state', async () => {

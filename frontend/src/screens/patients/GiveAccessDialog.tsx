@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { portalAccessApi, type AccountChoice, type GivenAccess } from '../../api/portalAccess';
+import { portalAccessApi, type GivenAccess } from '../../api/portalAccess';
 import { Dialog } from '../../components/admin/Dialog';
 import { IconLink } from '../../components/admin/Icons';
 import { useI18n } from '../../i18n/I18n';
@@ -23,21 +23,18 @@ function errorKey(err: unknown): MessageKey {
 }
 
 /**
- * The desk types the number on the card in front of them. Then either the patient recognises the
- * account they already have and it is linked, or the dialog shows a one-time setup link. The
- * number and the link live only in this dialog: closing it drops both.
+ * The desk types the number on the card in front of them, and the dialog shows a one-time link for
+ * the patient. It is the same whether or not they already have an account: they add the clinic
+ * themselves by signing in, so the desk is never asked whose account it is. The number and the link live only in this dialog: closing it drops both.
  */
 export function GiveAccessDialog({
   patientId,
   title,
-  linkedHere,
   onClose,
 }: {
   patientId: number;
   /** The words on the button that opened it. */
   title: string;
-  /** Already linked here, so a new link is for a forgotten password and ends the other clinics' links. */
-  linkedHere: boolean;
   onClose: (changed: boolean) => void;
 }) {
   const { t, locale } = useI18n();
@@ -46,13 +43,12 @@ export function GiveAccessDialog({
   const linkInput = useRef<HTMLInputElement>(null);
   const [nid, setNid] = useState('');
   const [given, setGiven] = useState<GivenAccess | null>(null);
-  const [warn, setWarn] = useState(linkedHere);
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
   const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle');
 
-  async function send(choice?: AccountChoice) {
+  async function send() {
     if (busy) return;
     const number = normalizeDigitsField(nid);
     setFailure(null);
@@ -63,14 +59,11 @@ export function GiveAccessDialog({
     setBusy(true);
     setTried(true);
     try {
-      const result = await portalAccessApi.give(patientId, number, choice);
-      if (result.outcome !== 'CONFIRM_ACCOUNT') setNid('');
-      if (choice === 'NEW_SETUP_LINK') setWarn(true);
-      setGiven(result);
+      setGiven(await portalAccessApi.give(patientId, number));
+      setNid('');
     } catch (err) {
       if (onAuthLost(err)) return;
       setFailure(errorKey(err));
-      setGiven(null);
     } finally {
       setBusy(false);
     }
@@ -91,7 +84,6 @@ export function GiveAccessDialog({
       {t(failure)}
     </p>
   );
-  const warning = warn && <p className="notice notice-warn">{t('patients.portal.newLinkWarning')}</p>;
   const done = (
     <div className="dialog-actions">
       <button type="button" className="btn btn-primary" onClick={() => onClose(true)}>
@@ -101,26 +93,17 @@ export function GiveAccessDialog({
   );
 
   let body;
-  if (given?.outcome === 'LINKED') {
-    body = (
-      <div className="portal-dialog">
-        <p role="status">{t('patients.portal.linked')}</p>
-        {done}
-      </div>
-    );
-  } else if (given?.outcome === 'SETUP_LINK' && given.setupLink) {
+  if (given) {
     const link = given.setupLink;
     body = (
       <div className="portal-dialog">
         <p>{t('patients.portal.linkOnce')}</p>
-        {warning}
+        <p className="notice notice-warn">{t('patients.portal.linkHow')}</p>
         <label className="field">
           <span className="field-label">{t('patients.portal.linkLabel')}</span>
           <input ref={linkInput} className="input invite-url num" dir="ltr" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
         </label>
-        {given.expiresAt && (
-          <p className="invite-validity">{t('patients.portal.linkUntil', { date: formatDate(given.expiresAt, locale) })}</p>
-        )}
+        <p className="invite-validity">{t('patients.portal.linkUntil', { date: formatDate(given.expiresAt, locale) })}</p>
         <div className="invite-actions">
           <button type="button" className="btn btn-secondary" onClick={() => void copyLink(link)}>
             <IconLink />
@@ -131,24 +114,6 @@ export function GiveAccessDialog({
           {copy === 'done' ? t('admin.invite.copied') : copy === 'failed' ? t('admin.invite.copyFailed') : ''}
         </p>
         {done}
-      </div>
-    );
-  } else if (given?.outcome === 'CONFIRM_ACCOUNT') {
-    body = (
-      <div className="portal-dialog" aria-busy={busy || undefined}>
-        <p>{t('patients.portal.confirm')}</p>
-        <p className="portal-email">
-          <bdi dir="ltr">{given.maskedEmail}</bdi>
-        </p>
-        <p className="text-muted">{t('patients.portal.confirmHelp')}</p>
-        <div className="dialog-actions">
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void send('NEW_SETUP_LINK')}>
-            {t('patients.portal.confirmNo')}
-          </button>
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void send('LINK_EXISTING')}>
-            {t('patients.portal.confirmYes')}
-          </button>
-        </div>
       </div>
     );
   } else {
@@ -164,7 +129,6 @@ export function GiveAccessDialog({
       >
         {alert}
         <p className="text-muted">{t('patients.portal.cardHelp')}</p>
-        {warning}
         <div className="field">
           <label className="field-label" htmlFor={field}>
             {t('patients.portal.cardNumber')}

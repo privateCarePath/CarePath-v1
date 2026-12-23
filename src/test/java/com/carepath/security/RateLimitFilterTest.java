@@ -84,10 +84,18 @@ class RateLimitFilterTest {
             assertThat(login("/api/v1/portal/auth/setup", "p@b.test", 1, "203.0.113.33").getStatus()).isEqualTo(200);
         }
         assertThat(login("/api/v1/portal/auth/setup", "p@b.test", 1, "203.0.113.33").getStatus()).isEqualTo(429);
+        for (int i = 0; i < 5; i++) {
+            assertThat(login("/api/v1/portal/auth/link", "q@b.test", 1, "203.0.113.35").getStatus()).isEqualTo(200);
+        }
+        assertThat(login("/api/v1/portal/auth/link", "Q@b.test", 1, "203.0.113.36").getStatus()).isEqualTo(429);
+        assertThat(capacities).containsKeys("portal-link-ip", "portal-link-account");
+        // Patients on one clinic's Wi-Fi share an address, and mistyped passwords count: as for sign-in.
+        assertThat(capacities.get("portal-link-ip")).isEqualTo(capacities.get("portal-login-ip"));
         assertThat(capacities).containsKeys("portal-login-ip", "portal-login-account", "portal-setup-ip",
                 "portal-refresh-ip", "portal-logout-ip");
         storeDown = true;
         assertThat(login("/api/v1/portal/auth/setup", "p@b.test", 1, "203.0.113.34").getStatus()).isEqualTo(503);
+        assertThat(login("/api/v1/portal/auth/link", "r@b.test", 1, "203.0.113.34").getStatus()).isEqualTo(503);
         assertThat(login("/api/v1/portal/auth/refresh", "p@b.test", 1, "203.0.113.34").getStatus()).isEqualTo(200);
     }
 

@@ -51,7 +51,8 @@ class TurnstileChainWiringTest {
         when(verifier.verify(any(), any(), any())).thenReturn(Verdict.failed(List.of("missing-token")));
 
         for (String path : List.of("/api/v1/auth/login", "/api/v1/auth/accept-invite",
-                "/api/v1/platform/auth/login", "/api/v1/portal/auth/login", "/api/v1/portal/auth/setup")) {
+                "/api/v1/platform/auth/login", "/api/v1/portal/auth/login", "/api/v1/portal/auth/setup",
+                "/api/v1/portal/auth/link")) {
             mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("CHALLENGE_FAILED"));
@@ -94,7 +95,7 @@ class TurnstileChainWiringTest {
     @Test
     void thePortalFormsCarryTheirOwnActions() throws Exception {
         when(verifier.verify(any(), any(), any())).thenReturn(Verdict.passed());
-        for (String form : List.of("login", "setup")) {
+        for (String form : List.of("login", "setup", "link")) {
             mockMvc.perform(post("/api/v1/portal/auth/" + form).header(TurnstileFilter.TOKEN_HEADER, "t-" + form)
                     .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().is(Matchers.not(403)));
             verify(verifier).verify(eq("t-" + form), any(), eq("portal-" + form));

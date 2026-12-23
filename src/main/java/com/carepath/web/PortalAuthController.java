@@ -9,6 +9,7 @@ import com.carepath.security.PatientRefreshCookie;
 import com.carepath.service.InvalidRefreshTokenException;
 import com.carepath.web.dto.ErrorResponse;
 import com.carepath.web.dto.PortalAuthResponse;
+import com.carepath.web.dto.PortalLinkRequest;
 import com.carepath.web.dto.PortalLoginRequest;
 import com.carepath.web.dto.PortalSetupRequest;
 import jakarta.validation.Valid;
@@ -48,6 +49,12 @@ public class PortalAuthController {
     @PostMapping("/setup")
     public ResponseEntity<PortalAuthResponse> setup(@Valid @RequestBody PortalSetupRequest request) {
         return withCookie(auth.setup(request.token(), request.email(), request.password()));
+    }
+
+    /** Signs in to the account the patient already has, from a desk link, and adds that desk's clinic. */
+    @PostMapping("/link")
+    public ResponseEntity<PortalAuthResponse> link(@Valid @RequestBody PortalLinkRequest request) {
+        return withCookie(auth.addClinic(request.token(), request.email(), request.password()));
     }
 
     @PostMapping("/login")

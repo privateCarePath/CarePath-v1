@@ -110,7 +110,6 @@ export function PortalAccessPanel({ patientId }: { patientId: number }) {
         <GiveAccessDialog
           patientId={patientId}
           title={giveLabel(load.status)}
-          linkedHere={load.status.access === 'LINKED'}
           onClose={(changed) => {
             setGiving(false);
             // Any attempt may have changed the badge: a good card verifies the patient, a wrong one does not.

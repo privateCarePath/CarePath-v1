@@ -63,6 +63,12 @@ export const portalApi = {
     token = (await request<Issued>('POST', '/portal/auth/setup', { body, turnstile })).token;
   },
 
+  /** Signs in to the account the patient already has, from a desk link, and adds that clinic. */
+  async addClinic(linkToken: string, email: string, password: string, turnstile?: string): Promise<void> {
+    const body = { token: linkToken, email, password };
+    token = (await request<Issued>('POST', '/portal/auth/link', { body, turnstile })).token;
+  },
+
   async login(email: string, password: string, turnstile?: string): Promise<void> {
     token = (await request<Issued>('POST', '/portal/auth/login', { body: { email, password }, turnstile })).token;
   },

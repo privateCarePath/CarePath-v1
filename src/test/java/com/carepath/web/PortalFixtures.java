@@ -31,13 +31,9 @@ final class PortalFixtures {
                 .with(caller.auth()));
     }
 
-    /** {@code choice} may be null. */
-    ResultActions give(Member caller, long patientId, String nationalId, String choice) throws Exception {
+    ResultActions give(Member caller, long patientId, String nationalId) throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("national_id", nationalId);
-        if (choice != null) {
-            body.put("account_choice", choice);
-        }
         return mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/patients/{id}/portal-access", patientId)
                 .with(caller.auth()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)));
     }
@@ -50,11 +46,11 @@ final class PortalFixtures {
     }
 
     /** Gives access and returns the raw token from the one-time setup link. */
-    String setupToken(Member caller, long patientId, String nationalId, String choice) throws Exception {
-        JsonNode json = json(give(caller, patientId, nationalId, choice));
+    String setupToken(Member caller, long patientId, String nationalId) throws Exception {
+        JsonNode json = json(give(caller, patientId, nationalId));
         String link = json.path("setup_link").asText("");
         if (!link.contains("#token=")) {
-            throw new IllegalStateException("No setup link was given: outcome " + json.path("outcome"));
+            throw new IllegalStateException("No setup link was given: " + json.path("code"));
         }
         return link.substring(link.indexOf("#token=") + "#token=".length());
     }

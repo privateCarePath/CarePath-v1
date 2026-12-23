@@ -1,4 +1,4 @@
-import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { T, useI18n } from '../i18n/I18n';
 import type { MessageKey } from '../i18n/messages';
@@ -59,9 +59,18 @@ export function StepBar({ back, step, total = 5 }: { back?: ReactNode; step: num
   );
 }
 
-export function Title({ k, login }: { k: MessageKey; login?: boolean }) {
+/** `focus` is for a view that replaced another on the same page, so a screen reader starts at its title. */
+export function Title({ k, login, focus }: { k: MessageKey; login?: boolean; focus?: boolean }) {
   const { t } = useI18n();
-  return <h1 className={`auth-title${login ? ' auth-title--login' : ''}`}>{t(k)}</h1>;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focus) heading.current?.focus();
+  }, [focus]);
+  return (
+    <h1 ref={heading} tabIndex={focus ? -1 : undefined} className={`auth-title${login ? ' auth-title--login' : ''}`}>
+      {t(k)}
+    </h1>
+  );
 }
 
 export function Alert({ children, small, id }: { children: ReactNode; small?: boolean; id?: string }) {

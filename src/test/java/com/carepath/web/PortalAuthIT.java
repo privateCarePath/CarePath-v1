@@ -29,6 +29,7 @@ import com.carepath.support.IntegrationTest;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -91,7 +92,7 @@ class PortalAuthIT extends IntegrationTest {
 
     @Test
     void setup_setsThePassword_signsIn_andUsesTheLinkUp() throws Exception {
-        String link = portal.setupToken(deskA, atA, card, null);
+        String link = portal.setupToken(deskA, atA, card);
         MvcResult done = setup(link, email.toUpperCase(), PASSWORD)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
@@ -112,8 +113,8 @@ class PortalAuthIT extends IntegrationTest {
 
     @Test
     void setup_withAnExpiredOrSupersededOrUnknownLink_is400() throws Exception {
-        String first = portal.setupToken(deskA, atA, card, null);
-        String second = portal.setupToken(deskA, atA, card, null);
+        String first = portal.setupToken(deskA, atA, card);
+        String second = portal.setupToken(deskA, atA, card);
         setup(first, email, PASSWORD)
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PORTAL_SETUP_INVALID"));
         jdbc.update("UPDATE patient_setup_token SET expires_at = now() - interval '1 second' WHERE token_hash = ?",
@@ -126,7 +127,7 @@ class PortalAuthIT extends IntegrationTest {
 
     @Test
     void setup_withTheSameLinkTwiceAtOnce_setsOnePassword() throws Exception {
-        String link = portal.setupToken(deskA, atA, card, null);
+        String link = portal.setupToken(deskA, atA, card);
         List<Integer> statuses = atOnce(
                 () -> setup(link, email, PASSWORD).andReturn().getResponse().getStatus(),
                 () -> setup(link, email, OTHER_PASSWORD).andReturn().getResponse().getStatus());
@@ -141,7 +142,7 @@ class PortalAuthIT extends IntegrationTest {
         finishSetup(deskA, atA, card, email, PASSWORD);
         String otherCard = PatientFixtures.nationalId(1981);
         long other = patients.register(deskA.auth(), otherCard, "Huda Said", "01001234568");
-        String link = portal.setupToken(deskA, other, otherCard, null);
+        String link = portal.setupToken(deskA, other, otherCard);
 
         setup(link, email.toUpperCase(), PASSWORD)
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PORTAL_EMAIL_TAKEN"));
@@ -155,8 +156,8 @@ class PortalAuthIT extends IntegrationTest {
     void setup_ofTwoAccountsWithOneEmailAtOnce_givesItToOne() throws Exception {
         String otherCard = PatientFixtures.nationalId(1981);
         long other = patients.register(deskA.auth(), otherCard, "Huda Said", "01001234568");
-        String one = portal.setupToken(deskA, atA, card, null);
-        String two = portal.setupToken(deskA, other, otherCard, null);
+        String one = portal.setupToken(deskA, atA, card);
+        String two = portal.setupToken(deskA, other, otherCard);
         List<Integer> statuses = atOnce(
                 () -> setup(one, email, PASSWORD).andReturn().getResponse().getStatus(),
                 () -> setup(two, email, PASSWORD).andReturn().getResponse().getStatus());
@@ -179,7 +180,7 @@ class PortalAuthIT extends IntegrationTest {
 
     @Test
     void setup_linksTheIssuingClinic() throws Exception {
-        String link = portal.setupToken(deskA, atA, card, null);
+        String link = portal.setupToken(deskA, atA, card);
         assertThat(portal.activeLinks(atA)).isZero();
         setup(link, email, PASSWORD).andExpect(status().isOk());
         assertThat(jdbc.queryForMap("SELECT linked_by_staff_role_id, facility_id FROM patient_account_link "
@@ -195,7 +196,7 @@ class PortalAuthIT extends IntegrationTest {
     void setup_fromAnotherClinicsLink_unlinksTheFirstClinic() throws Exception {
         finishSetup(deskA, atA, card, email, PASSWORD);
         long atB = patients.register(deskB.auth(), card, "Mona Ali", "01001234567");
-        String link = portal.setupToken(deskB, atB, card, "NEW_SETUP_LINK");
+        String link = portal.setupToken(deskB, atB, card);
         assertThat(portal.activeLinks(atA)).isEqualTo(1);
 
         setup(link, PortalFixtures.email(), OTHER_PASSWORD).andExpect(status().isOk());
@@ -207,9 +208,133 @@ class PortalAuthIT extends IntegrationTest {
         assertThat(ended.get("unlink_reason")).isEqualTo("new setup link from another clinic");
     }
 
+    // ---- signing in from a desk link, to add the clinic --------------
+
+    @Test
+    void link_addsTheClinic_keepsTheOthers_andUsesTheLinkUp() throws Exception {
+        MvcResult first = finishSetup(deskA, atA, card, email, PASSWORD);
+        String before = mapper.readTree(first.getResponse().getContentAsString()).path("token").asText();
+        long atB = atB();
+        String link = portal.setupToken(deskB, atB, card);
+
+        MvcResult done = signInFrom(link, email.toUpperCase(), PASSWORD)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.token").isNotEmpty()).andReturn();
+
+        assertThat(portal.activeLinks(atA)).isEqualTo(1);
+        assertThat(jdbc.queryForMap("SELECT linked_by_staff_role_id, facility_id FROM patient_account_link "
+                + "WHERE patient_id = ? AND unlinked_at IS NULL", atB))
+                .containsEntry("linked_by_staff_role_id", deskB.grantId())
+                .containsEntry("facility_id", deskB.facilityId());
+        assertThat(maxAge(done.getResponse().getHeader(HttpHeaders.SET_COOKIE))).isPositive();
+        me(before).andExpect(status().isOk()).andExpect(jsonPath("$.clinics.length()").value(2));
+        refresh(cookie(first)).andExpect(status().isOk());
+
+        signInFrom(link, email, PASSWORD)
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PORTAL_SETUP_INVALID"));
+        setup(link, email, OTHER_PASSWORD).andExpect(status().isBadRequest());
+    }
+
+    /**
+     * The hole this closes: a dishonest desk sets the account up with an email that looks like
+     * the patient's. The honest clinic's link then never reaches that account, and the patient's
+     * own setup ends it.
+     */
+    @Test
+    void link_neverOpensTheClinicToAnAccountSomeoneElseSetUp() throws Exception {
+        String lookAlike = PortalFixtures.email();
+        String impostor = token(setup(portal.setupToken(deskA, atA, card), lookAlike, OTHER_PASSWORD));
+        long atB = atB();
+        String link = portal.setupToken(deskB, atB, card);
+
+        signInFrom(link, email, PASSWORD)
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+        assertThat(portal.activeLinks(atB)).isZero();
+
+        String patient = token(setup(link, email, PASSWORD));
+        me(impostor).andExpect(status().isUnauthorized());
+        login(lookAlike, OTHER_PASSWORD).andExpect(status().isUnauthorized());
+        me(patient).andExpect(jsonPath("$.clinics.length()").value(1))
+                .andExpect(jsonPath("$.clinics[0].id").value(deskB.facilityId()));
+    }
+
+    /** All refused alike, and the link still works afterwards. */
+    @Test
+    void link_withAnythingButThisAccountsOwnSignIn_is401_andLinksNothing() throws Exception {
+        finishSetup(deskA, atA, card, email, PASSWORD);
+        String otherCard = PatientFixtures.nationalId(1981);
+        String otherEmail = PortalFixtures.email();
+        long other = patients.register(deskA.auth(), otherCard, "Huda Said", "01001234568");
+        finishSetup(deskA, other, otherCard, otherEmail, PASSWORD);
+        long atB = atB();
+        String link = portal.setupToken(deskB, atB, card);
+
+        String wrong = refusal(signInFrom(link, email, "Wrong-Password-1"));
+        assertThat(refusal(signInFrom(link, PortalFixtures.email(), PASSWORD))).isEqualTo(wrong);
+        assertThat(refusal(signInFrom(link, otherEmail, PASSWORD))).as("someone else's account").isEqualTo(wrong);
+        assertThat(portal.activeLinks(atB)).isZero();
+
+        String third = PatientFixtures.nationalId(1982);
+        long newcomer = patients.register(deskB.auth(), third, "Sara Adel", "01001234569");
+        assertThat(refusal(signInFrom(portal.setupToken(deskB, newcomer, third), PortalFixtures.email(), PASSWORD)))
+                .as("not set up yet").isEqualTo(wrong);
+
+        signInFrom(link, email, PASSWORD).andExpect(status().isOk());
+        assertThat(portal.activeLinks(atB)).isEqualTo(1);
+    }
+
+    @Test
+    void link_withADeadLink_is400_evenWithTheRightPassword() throws Exception {
+        finishSetup(deskA, atA, card, email, PASSWORD);
+        long atB = atB();
+        String superseded = portal.setupToken(deskB, atB, card);
+        String expired = portal.setupToken(deskB, atB, card);
+        jdbc.update("UPDATE patient_setup_token SET expires_at = now() - interval '1 second' WHERE token_hash = ?",
+                Tokens.sha256Hex(expired));
+        for (String dead : List.of(superseded, expired, "no-such-token")) {
+            signInFrom(dead, email, PASSWORD)
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PORTAL_SETUP_INVALID"));
+        }
+        assertThat(portal.activeLinks(atB)).isZero();
+    }
+
+    /** One count for both forms, or a link would double the guesses at a password. */
+    @Test
+    void link_failuresCountTowardTheSameLockoutAsSignIn() throws Exception {
+        finishSetup(deskA, atA, card, email, PASSWORD);
+        String link = portal.setupToken(deskB, atB(), card);
+        int tries = 0;
+        while (login(email, "Wrong-Password-1").andReturn().getResponse().getStatus() == 401 && tries++ < 20) {
+            signInFrom(link, email, "Wrong-Password-1");
+        }
+        String locked = portal.json(login(email, PASSWORD)).path("code").asText();
+        assertThat(locked).isEqualTo("ACCOUNT_LOCKED");
+        assertThat(tries).as("sign-in alone would have allowed more").isLessThan(5);
+        signInFrom(link, email, PASSWORD).andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
+    }
+
+    @Test
+    void link_twiceAtOnce_addsTheClinicOnce() throws Exception {
+        finishSetup(deskA, atA, card, email, PASSWORD);
+        long atB = atB();
+        String link = portal.setupToken(deskB, atB, card);
+        Callable<Integer> once = () -> signInFrom(link, email, PASSWORD).andReturn().getResponse().getStatus();
+        assertThat(atOnce(once, once)).containsExactlyInAnyOrder(200, 400);
+        assertThat(portal.activeLinks(atB)).isEqualTo(1);
+    }
+
+    @Test
+    void link_forAClinicAlreadyLinked_keepsItsLink() throws Exception {
+        finishSetup(deskA, atA, card, email, PASSWORD);
+        signInFrom(portal.setupToken(deskA, atA, card), email, PASSWORD).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM patient_account_link WHERE patient_id = ?",
+                Integer.class, atA)).isEqualTo(1);
+        portal.status(deskA, atA).andExpect(jsonPath("$.access").value("LINKED"))
+                .andExpect(jsonPath("$.setup_link_expires_at").doesNotExist());
+    }
+
     @Test
     void setup_afterTheClinicRemovedAccess_is400() throws Exception {
-        String link = portal.setupToken(deskA, atA, card, null);
+        String link = portal.setupToken(deskA, atA, card);
         portal.remove(staff.active(deskA.facilityId(), StaffType.ADMIN), atA, "Mistake").andExpect(status().isOk());
         setup(link, email, PASSWORD)
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PORTAL_SETUP_INVALID"));
@@ -217,7 +342,7 @@ class PortalAuthIT extends IntegrationTest {
 
     @Test
     void setup_withABadBody_is400_andTheLinkStillWorks() throws Exception {
-        String link = portal.setupToken(deskA, atA, card, null);
+        String link = portal.setupToken(deskA, atA, card);
         setup(link, "not-an-email", PASSWORD).andExpect(status().isBadRequest());
         setup(link, email, "short").andExpect(status().isBadRequest());
         // 72 characters, but more than the 72 bytes BCrypt reads.
@@ -228,9 +353,9 @@ class PortalAuthIT extends IntegrationTest {
     /** Otherwise whoever held the account a minute ago sees the clinic this setup just linked. */
     @Test
     void setup_again_refusesAccessTokensFromBefore_atOnce() throws Exception {
-        String before = token(setup(portal.setupToken(deskA, atA, card, null), email, PASSWORD));
+        String before = token(setup(portal.setupToken(deskA, atA, card), email, PASSWORD));
         me(before).andExpect(status().isOk());
-        String after = token(setup(portal.setupToken(deskA, atA, card, null), email, "Another-Pass-43"));
+        String after = token(setup(portal.setupToken(deskA, atA, card), email, "Another-Pass-43"));
         me(before).andExpect(status().isUnauthorized());
         me(after).andExpect(status().isOk());
     }
@@ -248,10 +373,13 @@ class PortalAuthIT extends IntegrationTest {
 
     @Test
     void nothingSecretIsLogged(CapturedOutput output) throws Exception {
-        String link = portal.setupToken(deskA, atA, card, null);
+        String link = portal.setupToken(deskA, atA, card);
         setup(link, "not-an-email", PASSWORD).andExpect(status().isBadRequest());
         Cookie cookie = cookie(setup(link, email, PASSWORD).andExpect(status().isOk()).andReturn());
         login(email, "Wrong-Password-1").andExpect(status().isUnauthorized());
+        String again = portal.setupToken(deskA, atA, card);
+        signInFrom(again, email, PASSWORD).andExpect(status().isOk());
+        assertThat(output.getAll()).doesNotContain(again);
         assertThat(output.getAll()).doesNotContain(link).doesNotContain(PASSWORD).doesNotContain(cookie.getValue())
                 .doesNotContain("Wrong-Password-1").doesNotContain(card);
     }
@@ -268,7 +396,7 @@ class PortalAuthIT extends IntegrationTest {
 
     @Test
     void login_beforeSetup_is401() throws Exception {
-        portal.setupToken(deskA, atA, card, null);
+        portal.setupToken(deskA, atA, card);
         login(email, PASSWORD)
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
     }
@@ -339,7 +467,7 @@ class PortalAuthIT extends IntegrationTest {
     /** Gives a link at this desk and finishes setup with it. */
     private MvcResult finishSetup(Member desk, long patient, String nationalId, String mail, String password)
             throws Exception {
-        return setup(portal.setupToken(desk, patient, nationalId, null), mail, password)
+        return setup(portal.setupToken(desk, patient, nationalId), mail, password)
                 .andExpect(status().isOk()).andReturn();
     }
 
@@ -353,6 +481,21 @@ class PortalAuthIT extends IntegrationTest {
 
     private ResultActions me(String token) throws Exception {
         return mockMvc.perform(get("/api/v1/portal/me").header("Authorization", "Bearer " + token));
+    }
+
+    /** Signs in to an existing account from a desk link, which adds that desk's clinic. */
+    private ResultActions signInFrom(String link, String mail, String password) throws Exception {
+        return send("link", Map.of("token", link, "email", mail, "password", password));
+    }
+
+    private long atB() throws Exception {
+        return patients.register(deskB.auth(), card, "Mona Ali", "01001234567");
+    }
+
+    /** The whole body of a 401, less what differs on every request. */
+    private String refusal(ResultActions result) throws Exception {
+        ObjectNode body = (ObjectNode) portal.json(result.andExpect(status().isUnauthorized()));
+        return body.without(List.of("timestamp", "request_id", "correlation_id")).toString();
     }
 
     private ResultActions login(String mail, String password) throws Exception {

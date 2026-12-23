@@ -66,7 +66,7 @@ class PortalProfileIT extends IntegrationTest {
     void me_showsTheIdentityLineAndTheLinkedClinics() throws Exception {
         String token = setUpAccount();
         long atB = patients.register(deskB.auth(), card, "Mona Ali", "01001234567");
-        portal.give(deskB, atB, card, "LINK_EXISTING").andExpect(jsonPath("$.outcome").value("LINKED"));
+        addClinic(deskB, atB);
 
         String body = me(token)
                 .andExpect(status().isOk())
@@ -90,8 +90,7 @@ class PortalProfileIT extends IntegrationTest {
                 .andExpect(status().isOk());
         me(token).andExpect(status().isOk()).andExpect(jsonPath("$.clinics").isEmpty());
 
-        portal.give(deskA, atA, card, null).andExpect(jsonPath("$.outcome").value("CONFIRM_ACCOUNT"));
-        portal.give(deskA, atA, card, "LINK_EXISTING").andExpect(jsonPath("$.outcome").value("LINKED"));
+        addClinic(deskA, atA);
         me(token).andExpect(jsonPath("$.clinics[0].name").value("Zamalek Clinic"));
         send("login", Map.of("email", email, "password", PASSWORD)).andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM patient_account_link WHERE patient_id = ?",
@@ -112,9 +111,9 @@ class PortalProfileIT extends IntegrationTest {
     @Test
     void me_doesNotNameAClinicThatIsNotLinked_norItsNameForThePatient() throws Exception {
         long atB = patients.register(deskB.auth(), card, "M. Aly", "01001234560");
-        String token = token(send("setup", Map.of("token", portal.setupToken(deskB, atB, card, null),
+        String token = token(send("setup", Map.of("token", portal.setupToken(deskB, atB, card),
                 "email", email, "password", PASSWORD)));
-        portal.give(deskA, atA, card, null).andExpect(jsonPath("$.outcome").value("CONFIRM_ACCOUNT"));
+        portal.give(deskA, atA, card).andExpect(status().isOk());
 
         String body = me(token).andExpect(status().isOk())
                 .andExpect(jsonPath("$.full_name").value("M. Aly"))
@@ -138,7 +137,7 @@ class PortalProfileIT extends IntegrationTest {
         String otherCard = PatientFixtures.nationalId(1981);
         long huda = patients.register(deskB.auth(), otherCard, "Huda Said", "01001234568");
         String otherEmail = PortalFixtures.email();
-        String token = token(send("setup", Map.of("token", portal.setupToken(deskB, huda, otherCard, null),
+        String token = token(send("setup", Map.of("token", portal.setupToken(deskB, huda, otherCard),
                 "email", otherEmail, "password", PASSWORD)));
         me(token).andExpect(jsonPath("$.full_name").value("Huda Said")).andExpect(jsonPath("$.email").value(otherEmail))
                 .andExpect(jsonPath("$.clinics.length()").value(1));
@@ -158,7 +157,7 @@ class PortalProfileIT extends IntegrationTest {
 
     /** Access given at A and setup finished; returns the access token. */
     private String setUpAccount() throws Exception {
-        return token(send("setup", Map.of("token", portal.setupToken(deskA, atA, card, null),
+        return token(send("setup", Map.of("token", portal.setupToken(deskA, atA, card),
                 "email", email, "password", PASSWORD)));
     }
 
@@ -168,6 +167,11 @@ class PortalProfileIT extends IntegrationTest {
 
     private ResultActions me(String token) throws Exception {
         return mockMvc.perform(get("/api/v1/portal/me").header("Authorization", "Bearer " + token));
+    }
+
+    private void addClinic(Member desk, long patient) throws Exception {
+        send("link", Map.of("token", portal.setupToken(desk, patient, card), "email", email, "password", PASSWORD))
+                .andExpect(status().isOk());
     }
 
     private ResultActions send(String route, Map<String, String> body) throws Exception {

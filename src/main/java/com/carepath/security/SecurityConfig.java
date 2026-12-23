@@ -400,6 +400,8 @@ public class SecurityConfig {
                         // checking the patient's card; there is no self-registration (D19), and
                         // a new desk link stands in for forgot-password.
                         .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/setup").permitAll()
+                        // The same link, for a patient who signs in to add the clinic.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/link").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/login").permitAll()
                         // These two read the patient's refresh cookie.
                         .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/refresh").permitAll()
