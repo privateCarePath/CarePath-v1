@@ -6,11 +6,17 @@ import { IconArrowBack } from '../../components/admin/Icons';
 import { PageHead } from '../../components/admin/PageHead';
 import { ErrorRetry, Skeleton } from '../../components/admin/StateViews';
 import { useI18n } from '../../i18n/I18n';
+import type { MessageKey } from '../../i18n/messages';
 import { formatDateTime } from '../../lib/dates';
 import { usePortalSession } from '../../state/portalSession';
+import { readErrorKey } from './shared';
 import { Byline, Corrections, Reason, Written } from './visitParts';
 
-type Load = { state: 'loading' } | { state: 'failed' } | { state: 'missing' } | { state: 'ready'; visit: PortalVisit };
+type Load =
+  | { state: 'loading' }
+  | { state: 'failed'; why: MessageKey }
+  | { state: 'missing' }
+  | { state: 'ready'; visit: PortalVisit };
 
 /** The visit an address names, or null when it can't name one. */
 function visitId(param: string | undefined): number | null {
@@ -35,7 +41,8 @@ export function PortalVisitPage() {
     guard(() => portalApi.visit(id)).then(
       (visit) => current && setLoad({ state: 'ready', visit }),
       (err: unknown) =>
-        current && setLoad({ state: err instanceof ApiError && err.status === 404 ? 'missing' : 'failed' }),
+        current &&
+        setLoad(err instanceof ApiError && err.status === 404 ? { state: 'missing' } : { state: 'failed', why: readErrorKey(err) }),
     );
     return () => {
       current = false;
@@ -54,7 +61,11 @@ export function PortalVisitPage() {
     return (
       <>
         <div className="page-head">{back}</div>
-        {load.state === 'loading' ? <Skeleton rows={3} /> : <ErrorRetry onRetry={() => setAttempt((n) => n + 1)} />}
+        {load.state === 'loading' ? (
+          <Skeleton rows={3} />
+        ) : (
+          <ErrorRetry message={t(load.why)} onRetry={() => setAttempt((n) => n + 1)} />
+        )}
       </>
     );
   }

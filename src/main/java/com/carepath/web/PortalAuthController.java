@@ -45,13 +45,13 @@ public class PortalAuthController {
         this.errors = errors;
     }
 
-    /** First use, and every later one: a new desk link is how a patient replaces a forgotten password. */
+    /** First use, and every later one: a new link from a doctor is how a patient replaces a forgotten password. */
     @PostMapping("/setup")
     public ResponseEntity<PortalAuthResponse> setup(@Valid @RequestBody PortalSetupRequest request) {
         return withCookie(auth.setup(request.token(), request.email(), request.password()));
     }
 
-    /** Signs in to the account the patient already has, from a desk link, and adds that desk's clinic. */
+    /** Signs in to the account the patient already has, from a doctor's link, and adds that doctor's clinic. */
     @PostMapping("/link")
     public ResponseEntity<PortalAuthResponse> link(@Valid @RequestBody PortalLinkRequest request) {
         return withCookie(auth.addClinic(request.token(), request.email(), request.password()));

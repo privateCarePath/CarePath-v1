@@ -11,8 +11,10 @@ import java.util.Map;
 
 import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
+import com.carepath.portal.PortalVisitService;
 import com.carepath.security.JwtService;
 import com.carepath.security.NationalIdHasher;
+import com.carepath.security.RateLimiter;
 import com.carepath.support.IntegrationTest;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
@@ -23,8 +25,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** A signed-in patient reads their own visits, from the clinics linked to their account (POR-9 to POR-12). */
 @AutoConfigureMockMvc
@@ -44,6 +49,8 @@ class PortalVisitsIT extends IntegrationTest {
     NationalIdHasher hasher;
     @Autowired
     JwtService jwt;
+    @Autowired
+    PortalVisitService portalVisits;
 
     private StaffFixtures staff;
     private PatientFixtures patients;
@@ -226,6 +233,44 @@ class PortalVisitsIT extends IntegrationTest {
                 + "WHERE patient_id = ? AND action = 'PORTAL_VIEW_VISIT'", atA))
                 .containsEntry("facility_id", doctorA.facilityId()).containsEntry("person_id", portal.personOf(atA))
                 .containsEntry("patient_account_id", account).containsEntry("user_id", null);
+    }
+
+    /** Each read adds log rows that can't be deleted, so one account can't fill the clinic's log with a script. */
+    @Test
+    void reads_areLimitedPerAccount_andARefusedOneLeavesNoRow() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        for (int i = 0; i < 15; i++) {
+            read(LIST).andExpect(status().isOk());
+            read(LIST + "/" + visit).andExpect(status().isOk());
+        }
+
+        read(LIST).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("PORTAL_VISITS_RATE_LIMITED"));
+        read(LIST + "/" + visit).andExpect(status().isTooManyRequests());
+        assertThat(patientRows(atA)).hasSize(30);
+
+        long other = register(doctorA, PatientFixtures.nationalId(1982));
+        token = jwt.issuePatient(portal.activeAccount(doctorA, other, PortalFixtures.email(), "hash"), 0);
+        read(LIST).andExpect(status().isOk());
+    }
+
+    /** A transaction holds a database connection, and a hung Redis would keep it from the staff's requests. */
+    @Test
+    void theAllowance_isSpentBeforeATransactionStarts() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        PortalVisitService service = AopTestUtils.getUltimateTargetObject(portalVisits);
+        Object real = ReflectionTestUtils.getField(service, "readLimiter");
+        List<Boolean> inTransaction = new ArrayList<>();
+        ReflectionTestUtils.setField(service, "readLimiter", (RateLimiter) key ->
+                inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive()));
+        try {
+            read(LIST).andExpect(status().isOk());
+            read(LIST + "/" + visit).andExpect(status().isOk());
+        } finally {
+            ReflectionTestUtils.setField(service, "readLimiter", real);
+        }
+
+        assertThat(inTransaction).containsExactly(false, false);
     }
 
     // ------------------------------------------------------------------

@@ -85,9 +85,16 @@ export function CorrectVisitDialog({ visit, onClose, onSaved }: { visit: Visit; 
             className="input"
             rows={2}
             maxLength={REASON_MAX}
+            aria-describedby={visit.patientVisible ? `${base}-reason-hint` : undefined}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
+          {/* A correction is as visible as the visit it corrects. */}
+          {visit.patientVisible && (
+            <span id={`${base}-reason-hint`} className="field-hint">
+              {t('patients.visits.reasonHint')}
+            </span>
+          )}
         </div>
         <div className="dialog-actions span-2">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>

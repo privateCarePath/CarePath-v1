@@ -8,7 +8,7 @@ import { usePortalSession } from '../../state/portalSession';
 import { portalErrorKey } from './shared';
 
 /**
- * For a patient who already has an account: signing in from the desk's link adds that clinic and
+ * For a patient who already has an account: signing in from the doctor's link adds that clinic and
  * keeps the others. A wrong password doesn't use the link up.
  */
 export function AddClinic({ token, onDead, onCannotSignIn }: { token: string; onDead: () => void; onCannotSignIn: () => void }) {

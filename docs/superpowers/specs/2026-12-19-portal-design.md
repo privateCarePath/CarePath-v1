@@ -206,6 +206,8 @@ A **Portal access** section on the patient file, next to the existing details:
   account, and it's how a forgotten password is replaced.
 - Without a good check, a doctor reads "To give a link, reception checks the patient's ID card
   first."
+- For a passport patient, everyone reads "Portal access needs an Egyptian national ID card. It
+  isn't available for passport patients yet." There is nothing to check and no link to give.
 - The dialog says that a new password disconnects the patient's other clinics until each gives
   them a new link.
 - **Remove portal access** (ADMIN only, with a required reason). It unlinks this
@@ -213,6 +215,9 @@ A **Portal access** section on the patient file, next to the existing details:
   included because unlinking is the clinic's only tool when access was given in error.
 - Card-check failures show the existing messages: the number doesn't match this
   patient, the number belongs to another patient, or the rate limit. Nothing links.
+
+When a doctor corrects a visit the patient can see, a line under the reason says "The patient can
+read this reason in the portal."
 
 ### Patient (portal, its own pages under `/portal`)
 
@@ -332,6 +337,11 @@ PR 2:
   has none (an earlier version of this line said it did). It leaves out the notes and says
   whether there are any (`has_notes`).
 - `GET /api/v1/portal/visits/{id}`: one visit with its notes and corrections.
+- Both reads share one allowance of 30 a minute per portal account (`PORTAL_VISITS_RATE_LIMITED`),
+  because each adds access-log rows that can't be deleted. That slows a script down; it doesn't stop
+  one from filling the newest page of the log, so the log's screen needs a staff or patient filter
+  when it is built. With Redis down they are let through:
+  it is the patient's own history.
 - The administrator's access log gains `actor_type`, so a patient's own reads don't look like
   staff rows with no name.
 

@@ -82,7 +82,8 @@ public enum DomainError {
     PORTAL_NOT_LINKED(HttpStatus.NOT_FOUND, "This patient has no portal access at this clinic"),
     /** Unknown, used, replaced or expired: the page says to ask the clinic for a new one. */
     PORTAL_SETUP_INVALID(HttpStatus.BAD_REQUEST, "This setup link is invalid or has expired"),
-    PORTAL_EMAIL_TAKEN(HttpStatus.CONFLICT, "This email is already used by another portal account");
+    PORTAL_EMAIL_TAKEN(HttpStatus.CONFLICT, "This email is already used by another portal account"),
+    PORTAL_VISITS_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many visit reads; please wait and try again");
 
     private final HttpStatus status;
     private final String message;

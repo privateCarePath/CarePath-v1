@@ -156,7 +156,7 @@ export function PatientFile() {
         </section>
 
         <div className="file-side">
-          <PortalAccessPanel patientId={p.id} />
+          <PortalAccessPanel patientId={p.id} hasIdCard={p.identifierType === 'NATIONAL_ID'} />
           <VisitsPanel patientId={p.id} />
         </div>
       </div>

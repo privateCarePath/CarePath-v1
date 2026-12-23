@@ -20,7 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Which public routes are rate limited, and with which buckets (AUTH-R1…R4). Two
+ * Which public routes are rate limited, and with which buckets (AUTH-R1…R4). Three
  * more buckets live in services rather than here, because their keys are known only
  * after authentication; they are listed in the table for completeness.
  *
@@ -42,6 +42,8 @@ import org.springframework.stereotype.Component;
  *       <td>staff role 30/hour ({@code identity-check-staff})</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/patients/lookup} ({@code PatientService}, A4)</td>
  *       <td>staff member 10/min ({@code patient-lookup-staff})</td><td>closed</td></tr>
+ *   <tr><td>{@code GET /api/v1/portal/visits} and {@code /{id}} ({@code PortalVisitService}, A7)</td>
+ *       <td>portal account 30/min together ({@code portal-visits-account})</td><td>open</td></tr>
  * </table>
  *
  * <p>Keys come from {@link RateLimitKeys}: the client address (Cloudflare-aware),

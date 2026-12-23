@@ -20,7 +20,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** What a desk link can do (setup, or signing in to add the clinic), and sign-in (POR-5, POR-5a, POR-6). */
+/** What a setup link can do (setup, or signing in to add the clinic), and sign-in (POR-5, POR-5a, POR-6). */
 @Service
 public class PatientAuthService {
 
@@ -50,9 +50,9 @@ public class PatientAuthService {
     }
 
     /**
-     * Uses a desk link: sets the email and password, ends every earlier session at once, and leaves the
+     * Uses a setup link: sets the email and password, ends every earlier session at once, and leaves the
      * account linked to the clinic that gave the link and to no other. That last part is the
-     * security of the whole flow: whoever a desk hands a link to sees that clinic's visits only,
+     * security of the whole flow: whoever a doctor hands a link to sees that clinic's visits only,
      * until each other clinic links the account again.
      */
     @Transactional
@@ -86,17 +86,17 @@ public class PatientAuthService {
             throw e;
         }
 
-        sessions.revokeAll(accountId, "password set from a desk link");
+        sessions.revokeAll(accountId, "password set from a setup link");
         sessionStates.evictPatientAfterCommit(accountId);
         links.unlinkAllExcept(accountId, token.getPatientId(), "new setup link from another clinic", now);
         linkIssuingClinic(token);
-        // The desk link is this realm's forgot-password: the failed tries that led to it are over.
+        // The setup link is this realm's forgot-password: the failed tries that led to it are over.
         loginAttempts.recordSuccess(loginAttempts.patientKey(email));
         return sessions.issue(account, now);
     }
 
     /**
-     * Signs in to the account a desk link was given for, and adds that desk's clinic to it. Only
+     * Signs in to the account a setup link was given for, and adds that link's clinic to it. Only
      * the account's own email and password will do, so an account someone else set up in the
      * patient's name gains nothing. Unlike setup, it disconnects no clinic and ends no session.
      */
