@@ -9,16 +9,23 @@ import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf, genericErrorKey } from '../../lib/apiErrors';
 import { holdsLongNumber, normalizeDigitsField, normalizePhone } from '../../lib/normalize';
+import { useStaffSession } from '../../state/staffSession';
 import { NewPatientDialog } from './NewPatientDialog';
+import { NoIdDialog } from './NoIdDialog';
+import { PatientName } from './PatientName';
 import { MOBILE, sexKey, useAuthLost } from './shared';
+import { WaitingList } from './WaitingList';
 
 /**
  * Find a patient. One box takes a national ID (14 digits: an exact lookup, the number sent in a
  * POST body), a file number (shorter digits) or a name, which needs a second detail. Results are
- * always a list, never opened for you, and show the mobile's last four digits only.
+ * always a list, never opened for you, and show the mobile's last four digits only. The files still
+ * waiting for an ID sit under the search box; doctors and nurses can open such a file.
  */
 export function PatientsPage() {
   const { t } = useI18n();
+  const { staffTypes } = useStaffSession();
+  const canOpenWithoutId = staffTypes.includes('DOCTOR') || staffTypes.includes('NURSE');
   const onAuthLost = useAuthLost();
   const ids = { query: useId(), phone: useId(), birth: useId(), gender: useId() };
   const [query, setQuery] = useState('');
@@ -28,6 +35,7 @@ export function PatientsPage() {
   const [result, setResult] = useState<SearchResult | null>(null);
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const [noId, setNoId] = useState(false);
   const [newPatient, setNewPatient] = useState<{ name: string; phone: string } | null>(null);
 
   async function run(find: () => Promise<SearchResult>) {
@@ -83,9 +91,12 @@ export function PatientsPage() {
       label: t('patients.col.name'),
       className: 'col-strong',
       render: (p) => (
-        <Link className="row-link" to={`/staff/patients/${p.id}`}>
-          {p.fullName}
-        </Link>
+        <>
+          <Link className="row-link" to={`/staff/patients/${p.id}`}>
+            <PatientName name={p.fullName} />
+          </Link>
+          {p.identifierType === 'NONE' && <span className="tag tag-neutral name-tag">{t('patients.noId.tag')}</span>}
+        </>
       ),
     },
     { key: 'file', label: t('patients.col.fileNo'), render: (p) => <bdi dir="ltr">{p.fileNo}</bdi> },
@@ -112,10 +123,17 @@ export function PatientsPage() {
         title={t('patients.title')}
         intro={t('patients.intro')}
         action={
-          <button type="button" className="btn btn-primary" onClick={() => setNewPatient({ name: '', phone: '' })}>
-            <IconPlus />
-            <span>{t('patients.new')}</span>
-          </button>
+          <>
+            {canOpenWithoutId && (
+              <button type="button" className="btn btn-secondary" onClick={() => setNoId(true)}>
+                {t('patients.noId.open')}
+              </button>
+            )}
+            <button type="button" className="btn btn-primary" onClick={() => setNewPatient({ name: '', phone: '' })}>
+              <IconPlus />
+              <span>{t('patients.new')}</span>
+            </button>
+          </>
         }
       />
 
@@ -154,6 +172,8 @@ export function PatientsPage() {
         </button>
       </form>
 
+      <WaitingList />
+
       <section className="list-region" aria-live="polite">
         {problem && (
           <p className="form-error" role="alert">
@@ -179,6 +199,7 @@ export function PatientsPage() {
         )}
       </section>
 
+      {noId && <NoIdDialog onClose={() => setNoId(false)} />}
       {newPatient && (
         <NewPatientDialog initialName={newPatient.name} initialPhone={newPatient.phone} onClose={() => setNewPatient(null)} />
       )}

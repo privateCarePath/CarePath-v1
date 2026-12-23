@@ -4,7 +4,7 @@ import { Dialog } from '../../components/admin/Dialog';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf, fieldErrorsOf, genericErrorKey } from '../../lib/apiErrors';
-import { normalizeDigitsField, normalizePhone } from '../../lib/normalize';
+import { holdsLongNumber, normalizeDigitsField, normalizePhone } from '../../lib/normalize';
 import { MOBILE, useAuthLost } from './shared';
 
 const MARITAL = ['SINGLE', 'MARRIED', 'DIVORCED', 'WIDOWED'] as const;
@@ -24,11 +24,13 @@ const SERVER_FIELDS: Record<string, Key> = {
   emergency_contact_phone: 'emergencyContactPhone',
   emergency_contact_relation: 'emergencyContactRelation',
   blood_type: 'bloodType',
+  gender: 'gender',
+  description: 'description',
 };
 
 function initialValues(p: Patient): Record<Key, string> {
   return {
-    fullName: p.fullName,
+    fullName: p.fullName ?? '',
     phone: p.phone ?? '',
     address: p.address ?? '',
     governorate: p.governorate ?? '',
@@ -38,6 +40,8 @@ function initialValues(p: Patient): Record<Key, string> {
     emergencyContactPhone: p.emergencyContactPhone ?? '',
     emergencyContactRelation: p.emergencyContactRelation ?? '',
     bloodType: p.bloodType ?? '',
+    gender: p.gender ?? '',
+    description: p.description ?? '',
   };
 }
 
@@ -48,8 +52,9 @@ function clean(key: Key, value: string): string {
 }
 
 /**
- * Edits what may change. Birth date, sex and the ID are not fields here; only what changed is sent,
- * and an emptied optional field is sent empty, which clears it.
+ * Edits what may change. Birth date, sex and the ID are not fields here, except the sex of a patient
+ * whose file has no ID yet: that file also has a description, and its name may be missing. Only what
+ * changed is sent, and an emptied optional field is sent empty, which clears it.
  */
 export function EditDetailsDialog({
   patient,
@@ -81,6 +86,8 @@ export function EditDetailsDialog({
     }
     const found: Errors = {};
     if (patch.fullName !== undefined && patch.fullName.length < 2) found.fullName = 'patients.form.nameInvalid';
+    else if (patch.fullName && holdsLongNumber(patch.fullName)) found.fullName = 'patients.noId.longNumber';
+    if (patch.description && holdsLongNumber(patch.description)) found.description = 'patients.noId.longNumber';
     if (patch.phone !== undefined && !MOBILE.test(patch.phone)) found.phone = 'patients.search.phoneInvalid';
     if (patch.emergencyContactPhone && !/^\+?\d{7,15}$/.test(patch.emergencyContactPhone)) {
       found.emergencyContactPhone = 'patients.edit.emergencyPhoneInvalid';
@@ -148,6 +155,21 @@ export function EditDetailsDialog({
           </p>
         )}
         {field('fullName', 'patients.form.name', { max: 200, span: true })}
+        {patient.identifierType === 'NONE' && (
+          <>
+            <div className="field span-2">
+              <label className="field-label" htmlFor={`${base}-gender`}>
+                {t('patients.col.sex')}
+              </label>
+              <select id={`${base}-gender`} className="input" value={values.gender} onChange={set('gender')}>
+                <option value="">{t('patients.noId.sexUnknown')}</option>
+                <option value="M">{t('patients.sex.M')}</option>
+                <option value="F">{t('patients.sex.F')}</option>
+              </select>
+            </div>
+            {field('description', 'patients.field.description', { max: 200, span: true })}
+          </>
+        )}
         {field('phone', 'patients.field.phone', { max: 20, ltr: true, inputMode: 'tel' })}
         {field('governorate', 'patients.field.governorate', { max: 50 })}
         {field('address', 'patients.field.address', { max: 500, span: true })}

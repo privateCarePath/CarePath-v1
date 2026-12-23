@@ -11,6 +11,19 @@ import { useAuthLost } from './shared';
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; status: PortalAccessStatus };
 
+/** The panel of a file without an ID: there is no card to check and nobody to give a link to yet. */
+export function PortalAwaitsId() {
+  const { t } = useI18n();
+  return (
+    <section className="panel" aria-labelledby="patient-portal-title">
+      <h2 id="patient-portal-title" className="panel-title">
+        {t('patients.portal.title')}
+      </h2>
+      <p className="portal-state">{t('patients.noId.portal')}</p>
+    </section>
+  );
+}
+
 /**
  * Whether the patient's ID was checked, and whether they can sign in to see this clinic's visits.
  * Everyone who opens the file sees it. Reception and administrators check the ID card; while that

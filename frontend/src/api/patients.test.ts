@@ -45,6 +45,9 @@ const patient = {
   fileNo: 7,
   fullName: 'منى علي',
   identifierType: 'NATIONAL_ID',
+  description: null,
+  linkedTo: null,
+  linkedFiles: [],
   passportNumber: null,
   birthDate: '1990-01-15',
   age: 36,
@@ -62,8 +65,8 @@ const patient = {
   createdAt: '2026-12-17T10:00:00Z',
 };
 
-const rawSummary = { id: 41, file_no: 7, full_name: 'منى علي', age: 36, gender: 'F', phone_last4: '4567' };
-const summary = { id: 41, fileNo: 7, fullName: 'منى علي', age: 36, gender: 'F', phoneLast4: '4567' };
+const rawSummary = { id: 41, file_no: 7, full_name: 'منى علي', age: 36, gender: 'F', phone_last4: '4567', identifier_type: 'NATIONAL_ID' };
+const summary = { id: 41, fileNo: 7, fullName: 'منى علي', age: 36, gender: 'F', phoneLast4: '4567', identifierType: 'NATIONAL_ID' };
 
 beforeEach(async () => {
   staffAuth.clear();

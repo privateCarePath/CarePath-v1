@@ -1,27 +1,43 @@
-// Clinical staff's patient calls: register, look up by national ID, search, open and edit. They
-// ride on the staff session (./staff.ts). A national ID only ever travels in a POST body, never in
+// Clinical staff's patient calls: register, open a file without an ID and add the ID later, look up by
+// national ID, search, open and edit. They ride on the staff session (./staff.ts). A national ID only ever travels in a POST body, never in
 // a URL, so it cannot land in an access log, browser history or a Referer header.
 
 import { ApiError, request } from './http';
 import { staffAuth } from './staff';
 
-export type IdentifierType = 'NATIONAL_ID' | 'PASSPORT';
+export type IdType = 'NATIONAL_ID' | 'PASSPORT';
+/** `NONE`: the file was opened without an ID and still waits for one. */
+export type IdentifierType = IdType | 'NONE';
 export type Gender = 'M' | 'F';
 
 export interface PatientSummary {
   id: number;
   fileNo: number;
-  fullName: string;
+  /** Null while nobody knows it: only on a file without an ID. */
+  fullName: string | null;
   age: number | null;
   gender: string | null;
   phoneLast4: string | null;
+  identifierType: IdentifierType;
+}
+
+/** Another file of the same patient, by its id and the number on paper. */
+export interface FileRef {
+  id: number;
+  fileNo: number;
 }
 
 export interface Patient {
   id: number;
   fileNo: number;
-  fullName: string;
+  fullName: string | null;
   identifierType: IdentifierType;
+  /** What tells an unknown patient apart; only on a file without an ID. */
+  description: string | null;
+  /** The patient's own file, once a doctor linked this one to it. */
+  linkedTo: FileRef | null;
+  /** The files opened without an ID that a doctor linked to this one. */
+  linkedFiles: FileRef[];
   passportNumber: string | null;
   birthDate: string | null;
   age: number | null;
@@ -39,16 +55,43 @@ export interface Patient {
   createdAt: string;
 }
 
-export interface NewPatient {
-  identifierType: IdentifierType;
+/** A person with their ID: what registering and adding the ID to a file both take. */
+export interface IdentifiedPerson {
+  identifierType: IdType;
   nationalId?: string;
   passportNumber?: string;
   fullName: string;
   phone: string;
-  address?: string;
-  governorate?: string;
   adultAttested?: boolean;
   acknowledgeDuplicateWarning?: boolean;
+}
+
+export interface NewPatient extends IdentifiedPerson {
+  address?: string;
+  governorate?: string;
+}
+
+/** Whatever is known about someone with no ID, which may be nothing. */
+export interface NewWithoutId {
+  fullName?: string;
+  phone?: string;
+  gender?: Gender;
+  description?: string;
+  acknowledgeDuplicateWarning?: boolean;
+}
+
+/** A file that waits for its patient's ID. */
+export interface WaitingPatient extends FileRef {
+  fullName: string | null;
+  gender: string | null;
+  description: string | null;
+  createdAt: string;
+}
+
+export interface WaitingPage {
+  items: WaitingPatient[];
+  total: number;
+  nextCursor: string | null;
 }
 
 /** A field left out stays as it is; an empty string clears it where it may be empty. */
@@ -63,6 +106,9 @@ export interface PatientPatch {
   emergencyContactPhone?: string;
   emergencyContactRelation?: string;
   bloodType?: string;
+  /** This and the description change only on a file without an ID. */
+  gender?: string;
+  description?: string;
 }
 
 export interface PatientSearch {
@@ -90,10 +136,23 @@ function toSummary(r: Raw): PatientSummary {
   return {
     id: r.id as number,
     fileNo: r.file_no as number,
-    fullName: r.full_name as string,
+    fullName: nullable<string>(r.full_name),
     age: nullable<number>(r.age),
     gender: nullable<string>(r.gender),
     phoneLast4: nullable<string>(r.phone_last4),
+    identifierType: r.identifier_type as IdentifierType,
+  };
+}
+
+const toFileRef = (r: Raw): FileRef => ({ id: r.id as number, fileNo: r.file_no as number });
+
+function toWaiting(r: Raw): WaitingPatient {
+  return {
+    ...toFileRef(r),
+    fullName: nullable<string>(r.full_name),
+    gender: nullable<string>(r.gender),
+    description: nullable<string>(r.description),
+    createdAt: r.created_at as string,
   };
 }
 
@@ -101,8 +160,11 @@ function toPatient(r: Raw): Patient {
   return {
     id: r.id as number,
     fileNo: r.file_no as number,
-    fullName: r.full_name as string,
+    fullName: nullable<string>(r.full_name),
     identifierType: r.identifier_type as IdentifierType,
+    description: nullable<string>(r.description),
+    linkedTo: r.linked_to ? toFileRef(r.linked_to as Raw) : null,
+    linkedFiles: ((r.linked_files as Raw[] | undefined) ?? []).map(toFileRef),
     passportNumber: nullable<string>(r.passport_number),
     birthDate: nullable<string>(r.birth_date),
     age: nullable<number>(r.age),
@@ -135,6 +197,29 @@ function toWire(input: object): Raw {
 export const patientsApi = {
   async register(input: NewPatient): Promise<Patient> {
     return toPatient(await request<Raw>('POST', '/patients', { ...auth, body: toWire(input) }));
+  },
+
+  /** Opens a file for someone with no ID. */
+  async openWithoutId(input: NewWithoutId): Promise<Patient> {
+    return toPatient(await request<Raw>('POST', '/patients/without-id', { ...auth, body: toWire(input) }));
+  },
+
+  /** The files that wait for an ID, newest first; `cursor` is the page before's `nextCursor`. */
+  async waiting(cursor?: string): Promise<WaitingPage> {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+    const res = await request<Raw>('GET', `/patients/without-id${query}`, auth);
+    return {
+      items: ((res.items as Raw[]) ?? []).map(toWaiting),
+      total: res.total as number,
+      nextCursor: nullable<string>(res.next_cursor),
+    };
+  },
+
+  /** Gives a file that waits for one its patient's ID. */
+  async addIdentity(id: number, input: IdentifiedPerson): Promise<Patient> {
+    return toPatient(
+      await request<Raw>('POST', `/patients/${encodeURIComponent(id)}/identity`, { ...auth, body: toWire(input) }),
+    );
   },
 
   async lookup(nationalId: string): Promise<PatientSummary> {
