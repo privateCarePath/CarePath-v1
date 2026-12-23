@@ -45,15 +45,16 @@ export function WithdrawDialog({ onClose, onDone, ...report }: Props) {
   return (
     <Dialog open onClose={() => !busy && onClose()} busy={busy} title={t('reports.withdraw.title')}>
       <form onSubmit={submit} noValidate className="form-grid" aria-busy={busy || undefined}>
-        <p id={`${base}-body`} className="dialog-body span-2">
-          {t('reports.withdraw.body')}
-        </p>
         {failure && (
           <p className="form-error span-2" role="alert">
             {t(failure)}
           </p>
         )}
         <ReportHead {...report} id={`${base}-report`} />
+        {/* Next to the field, so a long report can't push it off a phone's screen. */}
+        <p id={`${base}-body`} className="dialog-body span-2">
+          {t('reports.withdraw.body')}
+        </p>
         <div className="field span-2">
           <label className="field-label" htmlFor={`${base}-reason`}>
             {t('reports.withdraw.reason')}
@@ -63,7 +64,7 @@ export function WithdrawDialog({ onClose, onDone, ...report }: Props) {
             className="input"
             rows={3}
             maxLength={REASON_MAX}
-            aria-describedby={`${base}-body ${base}-report ${base}-hint`}
+            aria-describedby={`${base}-report ${base}-body ${base}-hint`}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />

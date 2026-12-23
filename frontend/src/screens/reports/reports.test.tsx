@@ -310,8 +310,10 @@ describe('answering from the Reports page', () => {
     expect(field).toHaveFocus();
     expect(field).toHaveAttribute('maxlength', '1000');
     expect(field).toHaveAccessibleDescription(
-      `The visit and all its corrections leave the patient's file. You can't undo this. File 12 ${minute(VISIT_DAY)} Correction ${minute('2026-12-19T09:00:00Z')} Wasn't at the clinic that day The patient reads this in the portal. Don't write the diagnosis here.`,
+      `File 12 ${minute(VISIT_DAY)} Correction ${minute('2026-12-19T09:00:00Z')} Wasn't at the clinic that day The visit and all its corrections leave the patient's file. You can't undo this. The patient reads this in the portal. Don't write the diagnosis here.`,
     );
+    // Next to the field, so a long report can't push it off a phone's screen.
+    expect(field.closest('.field')!.previousElementSibling).toHaveTextContent("You can't undo this.");
     const confirm = dialog.getByRole('button', { name: 'Withdraw' });
     expect(confirm).toBeDisabled();
     await userEvent.type(field, '  {Enter}');
