@@ -259,6 +259,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 .visit { border-top: 1px solid var(--color-neutral-200); padding-top: var(--space-3); }
 .visit-list > li:first-child .visit { border-top: 0; padding-top: 0; }
 .visit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.visit-head > .btn { flex: none; white-space: nowrap; }
 .visit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); font-size: 14px; min-width: 0; }
 .visit-when { font-weight: 600; }
 .visit-diagnosis, .visit-notes, .visit-reason { margin: var(--space-2) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
