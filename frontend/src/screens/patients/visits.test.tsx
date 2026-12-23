@@ -246,11 +246,12 @@ describe('visits in the patient file', () => {
     expect(JSON.parse(amend.body as string)).toEqual({ diagnosis: 'Influenza B', amendment_reason: 'Typo' });
   });
 
-  it('says that the patient can read the reason, but not for a visit kept from the patient', async () => {
+  it('says who can read the reason, but not for a visit kept from the patient', async () => {
     openFile(['DOCTOR'], {
       [VISITS]: () => json(200, [visit(12, 'Influenza'), visit(11, 'Private', { patient_visible: false })]),
     });
-    const hint = 'The patient can read this reason in the portal.';
+    const hint =
+      "The patient can read this reason in the portal. Admins can too, if the patient reported a problem. Don't write the diagnosis here.";
 
     await userEvent.click((await screen.findAllByRole('button', { name: 'Correct' }))[0]);
     expect(within(screen.getByRole('dialog')).getByLabelText('Reason for the correction')).toHaveAccessibleDescription(hint);
@@ -437,6 +438,16 @@ describe('reports in the patient file', () => {
     expect(await dialog.findByRole('alert')).toHaveTextContent(line);
     expect(dialog.getByLabelText('Your reply')).toHaveValue('We are checking');
     expect(dialog.getByRole('button', { name: 'Send the reply' })).toBeEnabled();
+  });
+
+  it('says who can read the reason in Arabic', async () => {
+    openFile(['DOCTOR'], { [VISITS]: () => json(200, [visit(12, 'Influenza')]) }, 'ar');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'صحّح' }));
+
+    expect(screen.getByLabelText('سبب التصحيح')).toHaveAccessibleDescription(
+      'المريض يقدر يقرا السبب ده في البوابة. والمسؤول كمان، لو المريض بلّغ عن مشكلة. متكتبش التشخيص هنا.',
+    );
   });
 
   it('shows a report and its reply dialog in Arabic', async () => {
