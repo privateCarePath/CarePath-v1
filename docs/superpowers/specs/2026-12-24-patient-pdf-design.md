@@ -1,0 +1,127 @@
+# Patient PDF: design
+
+Waiting for the owner's approval. The owner chose on 2026-12-23 that a visit the patient reported is
+shown with a note ("Show it with a note"). Everything else is proposed: the rules as shown to the
+owner that day, and what I filled in since under **My calls**.
+
+Roadmap phase A8. It closes Unknown #10 of the port checklist (Arabic in the PDF).
+
+## Why
+
+Patients read their visits in the portal, but a doctor who doesn't use CarePath can't. A file the
+patient can show, send or print carries the history to that doctor. The old system had such a PDF and
+printed every Arabic letter as "?".
+
+## Goals
+
+- A patient downloads their whole visit history as one file, in one step.
+- It reads correctly in Arabic and English, on a phone and on paper.
+- A doctor who has never seen CarePath understands what it covers and what it leaves out.
+
+## Non-goals
+
+- One visit at a time, or a choice of dates or clinics.
+- A PDF made by the clinic's staff.
+- A signature, stamp or QR code that proves where the file came from.
+- Allergies, medicines, lab results and scans: CarePath-v1 doesn't hold them.
+
+## Anti-goals
+
+- A copy of the file kept on the server or in a log.
+- A visit that disappears because the patient disagrees with it.
+- A doctor who reads "no allergies" where nobody was asked.
+- A history cut short without saying so.
+
+## What people see
+
+On the portal home, above the visits: **Download PDF** (نزّل PDF). It isn't there while there are no
+visits. The file, in English; the Arabic one is the same, right to left:
+
+```
+CarePath                            Patient's copy · 24 December 2026
+Mona Ali · born 15 January 1990
+3 visits · 2 clinics
+
+23 December 2026, 01:30 · Nile Clinic · Dr Omar, Emergency
+Concussion
+Notes: ...
+  Corrected 24 December 2026, 10:15 · Dr Omar
+  ...          Reason: X-ray came back
+  The patient reported a problem with this visit
+  I was there, but what's written is wrong. "..."
+  The clinic answered, 25 December 2026: ...
+
+Visits only. Allergies, medicines and test results are not listed here.
+                                                            Page 1 of 2
+```
+
+## Approaches considered
+
+1. **The server builds it from HTML with openhtmltopdf (proposed).** Free, maintained, and works out
+   right-to-left order and joined letters. The layout is ordinary HTML and CSS. It adds a library and
+   two font files to the backend.
+2. **The server draws it with PDFBox alone.** One library fewer, but PDFBox doesn't join Arabic
+   letters, so we would write the joining, line breaking and page breaking ourselves.
+3. **The browser's "Save as PDF".** Nothing to add, but it takes several steps on a phone, looks
+   different in each browser, and can't be limited or logged as a download.
+
+## Rules
+
+- **PDF-1 Who.** Only the signed-in patient, for their own account. The account comes from the token.
+  Staff and platform tokens are refused.
+- **PDF-2 What.** The visits the portal shows, from every clinic linked now, newest first, with full
+  notes. Corrections sit under the visit they correct, with their reason. Emergency visits linked to
+  the patient's file are included.
+- **PDF-3 Left out.** Visits a doctor hid, and visits or versions a clinic withdrew.
+- **PDF-4 Reported visits (the owner's choice).** A reported version is printed in full with the note,
+  the reason, the patient's own words and the clinic's answers.
+- **PDF-5 No ID number,** and none in the file's name. The file shows the patient's name and, when the
+  clinic has it, the birth date.
+- **PDF-6 What it doesn't cover** is written at the end of the file.
+- **PDF-7 Language.** The labels follow the portal's language. What a clinic or the patient wrote stays
+  as written, each piece kept in its own direction.
+- **PDF-8 Not stored.** It is made on request, sent with `no-store`, and kept nowhere.
+- **PDF-9 Logged.** Each download writes one access-log row per linked file (`PORTAL_EXPORT_HISTORY`),
+  in the same transaction as the read. If the row can't be written, there is no file.
+- **PDF-10 Limited.** Downloads per patient are limited, apart from ordinary reads.
+
+## My calls
+
+- The address is `GET /api/v1/portal/history.pdf?lang=ar|en`, as in the old system plus the language.
+  A missing `lang` means Arabic, and any other value is a 400.
+- Name and birth date come from the newest linked clinic's file, as the name on the portal home does.
+- Dates are Cairo time with Western digits, as on the portal.
+- A visit the patient confirmed gets no mark. It would suggest that the others are in doubt.
+- With no visits the API still returns a file that says so.
+- The file is called `carepath-visits-2026-12-24.pdf`. A patient's name in a file name can show up in
+  chats and download lists.
+- Limit: 5 downloads in 10 minutes per account (429). With Redis down, downloads still work, as reads do.
+- Building the file takes memory, so one server builds two at a time. Others wait up to 10 seconds and
+  then get "try again" (503). Building starts after the database transaction ends, so it never holds a
+  connection.
+- No limit on the number of visits. A test builds a very long history, and the plan sets its time and
+  memory limits against the server's 768 MB.
+- Text from clinics and patients is escaped, characters a PDF can't hold are dropped, and a character
+  the font lacks, such as an emoji, prints as a box. The builder may load nothing by address: only the
+  two bundled font files.
+- Font: IBM Plex Sans Arabic, regular and bold, which the portal already uses. Its licence (OFL) allows
+  embedding, and it has every joined letter shape: checked in the font file on 2026-12-23.
+- The library's licence is LGPL 2.1 or later. We use it unchanged, which leaves our code as it is.
+
+## First step, and when to stop
+
+The first task prints one page with joined Arabic, Arabic and English in one line, numbers, brackets
+and a long note that breaks across lines and pages, and looks at it as a picture. If it doesn't read
+correctly, the work stops and comes back to the owner.
+
+Known limit: vowel marks (tashkeel) may sit slightly off their letters. Clinic notes rarely use them.
+
+## Tests that matter
+
+- Another account, another clinic, a removed link, a hidden visit, a withdrawn version: none of them
+  reaches the file.
+- Text read back from the PDF: names, notes, corrections, the report note, the footer.
+- Staff token refused; the row in the access log at each clinic; the limit; two at once.
+- Clinic text with HTML, a web address, control characters and very long words.
+- The button in both languages, at phone and desktop width: working, limited, busy, failed.
+- The file opened from the production image, which has fewer system fonts than a developer's machine.
