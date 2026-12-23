@@ -23,7 +23,7 @@ import org.w3c.dom.Document;
 
 /** Prints with openhtmltopdf and the bundled fonts only: no system font and no address is ever read. */
 @Component
-class OpenHtmlPdfPrinter implements PdfPrinter {
+public class OpenHtmlPdfPrinter implements PdfPrinter {
 
     private static final int REGULAR = 400;
     private static final int BOLD = 700;

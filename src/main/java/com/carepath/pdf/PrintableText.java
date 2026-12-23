@@ -3,7 +3,7 @@ package com.carepath.pdf;
 import java.util.function.IntPredicate;
 
 /** Makes text that people typed safe to print, without losing anything silently. */
-final class PrintableText {
+public final class PrintableText {
 
     /** The library would print "#", which doctors also write for "fracture". */
     static final String MISSING = "[?]";
@@ -15,7 +15,7 @@ final class PrintableText {
      * Drops control and direction characters (one of those can turn a line around), and puts one
      * {@link #MISSING} for each run of characters the fonts lack. Line breaks become {@code \n}.
      */
-    static String clean(String raw, IntPredicate hasGlyph) {
+    public static String clean(String raw, IntPredicate hasGlyph) {
         if (raw == null) {
             return "";
         }
