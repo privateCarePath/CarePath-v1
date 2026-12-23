@@ -48,6 +48,10 @@ public class VisitReviewResponse extends TenantScopedEntity {
     @Column(name = "body", nullable = false, updatable = false)
     private String body;
 
+    /** The correction that gave this answer; only a CORRECTION has one. */
+    @Column(name = "correction_visit_id", updatable = false)
+    private Long correctionVisitId;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -56,12 +60,13 @@ public class VisitReviewResponse extends TenantScopedEntity {
     }
 
     VisitReviewResponse(Long visitReviewId, Long respondingStaffId, StaffType respondedAs, AnswerKind kind,
-                        String body) {
+                        String body, Long correctionVisitId) {
         this.visitReviewId = visitReviewId;
         this.respondingStaffId = respondingStaffId;
         this.respondedAs = respondedAs;
         this.kind = kind;
         this.body = body;
+        this.correctionVisitId = correctionVisitId;
     }
 
     public Long getId() {
@@ -82,6 +87,10 @@ public class VisitReviewResponse extends TenantScopedEntity {
 
     public String getBody() {
         return body;
+    }
+
+    public Long getCorrectionVisitId() {
+        return correctionVisitId;
     }
 
     public OffsetDateTime getCreatedAt() {

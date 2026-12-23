@@ -40,11 +40,15 @@ CREATE TABLE visit_review_response (
     responded_as        VARCHAR(20) NOT NULL,
     kind                VARCHAR(20) NOT NULL,
     body                TEXT        NOT NULL,
+    -- The correction that gave this answer: once it is voided, the answer no longer counts (REV-5).
+    correction_visit_id BIGINT      REFERENCES visit (id),
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
 
     CONSTRAINT ck_visit_review_response_responded_as CHECK (responded_as IN ('ADMIN', 'DOCTOR')),
     CONSTRAINT ck_visit_review_response_kind CHECK (kind IN ('REPLY', 'CORRECTION', 'WITHDRAWAL')),
-    CONSTRAINT ck_visit_review_response_body CHECK (btrim(body) <> '')
+    CONSTRAINT ck_visit_review_response_body CHECK (btrim(body) <> ''),
+    CONSTRAINT ck_visit_review_response_correction CHECK (
+        (kind = 'CORRECTION') = (correction_visit_id IS NOT NULL))
 );
 
 CREATE INDEX ix_visit_review_response_review ON visit_review_response (visit_review_id, id);

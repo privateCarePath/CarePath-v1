@@ -172,7 +172,7 @@ public class VisitService {
         correction.setAmendsVisitId(original.getId());
         correction.setAmendmentReason(request.amendmentReason().trim());
         Visit saved = visits.saveAndFlush(correction);
-        disputes.onCorrection(original, saved.getDoctorId(), saved.getAmendmentReason());
+        disputes.onCorrection(original, saved);
         return VisitViews.response(saved, List.of(), names(List.of(saved)));
     }
 

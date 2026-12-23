@@ -84,6 +84,20 @@ class V14VisitReviewsIT extends IntegrationTest {
     }
 
     @Test
+    void aCorrectionsAnswer_namesTheCorrection() {
+        long review = review("DISPUTED", "NOT_THIS_DOCTOR", null);
+        assertThat(answer(review, "CORRECTION", visit)).isPositive();
+        refusedAnswer(review, "CORRECTION", null);
+    }
+
+    @Test
+    void anyOtherAnswer_namesNoCorrection() {
+        long review = review("DISPUTED", "NOT_THIS_DOCTOR", null);
+        refusedAnswer(review, "REPLY", visit);
+        refusedAnswer(review, "WITHDRAWAL", visit);
+    }
+
+    @Test
     void updateAndDelete_failAtTheDatabase() {
         long review = review("DISPUTED", "ATTENDED_BUT_CONTENT_WRONG", null);
         long answer = answer(review, "We checked the record");
@@ -122,6 +136,20 @@ class V14VisitReviewsIT extends IntegrationTest {
                 "INSERT INTO visit_review_response (facility_id, visit_review_id, responding_staff_id, responded_as, "
                         + "kind, body) VALUES (?, ?, ?, 'DOCTOR', 'REPLY', ?) RETURNING id",
                 Long.class, facility, review, doctor, body);
+    }
+
+    private long answer(long review, String kind, Long correction) {
+        return jdbc.queryForObject(
+                "INSERT INTO visit_review_response (facility_id, visit_review_id, responding_staff_id, responded_as, "
+                        + "kind, body, correction_visit_id) VALUES (?, ?, ?, 'DOCTOR', ?, 'X-ray came back', ?) "
+                        + "RETURNING id", Long.class, facility, review, doctor, kind, correction);
+    }
+
+    private void refusedAnswer(long review, String kind, Long correction) {
+        assertThatThrownBy(() -> answer(review, kind, correction))
+                .as("%s, %s", kind, correction)
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_visit_review_response_correction");
     }
 
     private void appendOnly(String sql, long id) {

@@ -271,6 +271,68 @@ class VisitDisputeIT extends IntegrationTest {
         assertThat(answers(branch)).extracting(a -> a.get("kind")).containsExactly("CORRECTION");
     }
 
+    /** REV-5: a correction that was voided no longer answers, so the next one does, once. */
+    @Test
+    void correcting_answersAgain_onlyOnceTheAnsweringCorrectionIsVoided() throws Exception {
+        long visit = reported("Flu");
+        long first = amend(visit, "X-ray came back");
+        voidIt(first, "Typo");
+
+        long second = amend(visit, "Second X-ray");
+        amend(second, "Third X-ray");
+
+        assertThat(answers(visit)).containsExactly(row("DOCTOR", "CORRECTION", "X-ray came back", doctor),
+                row("DOCTOR", "CORRECTION", "Second X-ray", doctor));
+        assertThat(correctionsNamed(visit)).containsExactly(first, second);
+    }
+
+    @Test
+    void aReply_stillAnswers_whenTheCorrectionIsVoided() throws Exception {
+        long visit = reported("Flu");
+        long first = amend(visit, "X-ray came back");
+        reply(doctor, visit, "We are checking").andExpect(status().isCreated());
+        voidIt(first, "Typo");
+
+        amend(visit, "Second X-ray");
+
+        assertThat(answers(visit)).extracting(a -> a.get("body")).containsExactly("X-ray came back", "We are checking");
+    }
+
+    /** In a chain, the answer goes with the correction that wrote it, not with the one in between. */
+    @Test
+    void anAnswer_namesTheCorrectionThatWroteIt() throws Exception {
+        long visit = reported("Flu");
+        long middle = insertCorrection(visit);
+        long last = amend(middle, "X-ray came back");
+
+        assertThat(correctionsNamed(visit)).containsExactly(last);
+
+        voidIt(middle, "Typo");
+        amend(last, "Second X-ray");
+
+        assertThat(correctionsNamed(visit)).containsExactly(last);
+        assertThat(portalAnswers(visit)).containsExactly("X-ray came back");
+
+        voidIt(last, "Typo");
+
+        assertThat(portalAnswers(visit)).isEmpty();
+    }
+
+    /** REV-9: only the patient's view leaves the answer out. */
+    @Test
+    void theDoctorsHistory_keepsAVoidedCorrectionsAnswer() throws Exception {
+        long visit = reported("Flu");
+        voidIt(amend(visit, "X-ray came back"), "Typo");
+        amend(visit, "Second X-ray");
+
+        JsonNode history = portal.json(visits.get(doctor.auth(), "/api/v1/patients/" + patient + "/visits"));
+
+        assertThat(history).hasSize(1);
+        assertThat(history.get(0).path("id").asLong()).isEqualTo(visit);
+        assertThat(history.get(0).path("review").path("answers")).extracting(a -> a.path("body").asText())
+                .containsExactly("X-ray came back", "Second X-ray");
+    }
+
     @Test
     void voidingAReportedVersion_answersIt_alsoWhenAnsweredBefore() throws Exception {
         long visit = reported("Flu");
@@ -372,6 +434,24 @@ class VisitDisputeIT extends IntegrationTest {
                 SELECT a.facility_id, a.responding_staff_id, a.responded_as, a.kind, a.body
                 FROM visit_review_response a JOIN visit_review r ON r.id = a.visit_review_id
                 WHERE r.visit_id = ? ORDER BY a.id""", visit);
+    }
+
+    /** The correction each of those answers names. */
+    private List<Long> correctionsNamed(long visit) {
+        return jdbc.queryForList("""
+                SELECT a.correction_visit_id
+                FROM visit_review_response a JOIN visit_review r ON r.id = a.visit_review_id
+                WHERE r.visit_id = ? ORDER BY a.id""", Long.class, visit);
+    }
+
+    /** What the patient reads as answers to the report on this visit. */
+    private List<String> portalAnswers(long visit) throws Exception {
+        for (JsonNode entry : mapper.readTree(patientReads())) {
+            if (entry.path("id").asLong() == visit) {
+                return entry.path("review").path("answers").findValuesAsText("body");
+            }
+        }
+        throw new AssertionError("no visit " + visit);
     }
 
     private Map<String, Object> row(String as, String kind, String body, Member by) {

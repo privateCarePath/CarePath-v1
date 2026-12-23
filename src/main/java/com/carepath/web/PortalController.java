@@ -51,7 +51,10 @@ public class PortalController {
         return visits.list(patient.patientAccountId());
     }
 
-    /** One visit with its notes. Someone else's visit, a voided one and a hidden one are all the same 404. */
+    /**
+     * One visit with its notes. Someone else's visit, a hidden one and a voided one are all the same 404,
+     * unless the patient reported the voided one: that comes back as withdrawn, without its clinical text.
+     */
     @GetMapping("/visits/{id}")
     @PreAuthorize("hasRole('PATIENT')")
     public PortalVisitResponse visit(@AuthenticationPrincipal PatientPrincipal patient, @PathVariable("id") long id) {
