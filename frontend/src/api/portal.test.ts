@@ -125,6 +125,7 @@ describe('portalApi', () => {
         createdAt: '2026-12-20T09:05:00Z',
         review: null,
         withdrawn: false,
+        versionOnly: false,
         corrections: [
           {
             id: 9,
@@ -163,6 +164,7 @@ describe('portalApi', () => {
       has_notes: false,
       created_at: '2026-12-20T09:05:00Z',
       withdrawn: true,
+      version_only: true,
       review,
       corrections: [{ id: 9, doctor_name: 'Dr Hany', has_notes: false, created_at: '2026-12-21T09:00:00Z' }],
     };
@@ -170,6 +172,7 @@ describe('portalApi', () => {
     await portalApi.login('mona@x.test', 'pw-12345');
     const [visit] = await portalApi.visits();
     expect(visit.withdrawn).toBe(true);
+    expect(visit.versionOnly).toBe(true);
     expect(visit.corrections[0]).toMatchObject({ reason: null, review: null });
     expect(visit.review).toEqual({
       state: 'DISPUTED',

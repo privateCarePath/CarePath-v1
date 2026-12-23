@@ -417,6 +417,7 @@ PortalVisitResponse
   corrections list<PortalCorrection>
   review PortalReview
   withdrawn boolean
+  version_only boolean
 RecordVisitRequest
   visit_datetime datetime
   diagnosis string

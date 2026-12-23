@@ -80,8 +80,9 @@ The owner chose who answers: doctors and administrators.
   a voided version nobody reported stays out.
 - **REV-9 What the patient sees.** The review and the answers show under the version they belong to.
   An answer is from "the clinic", without a staff name. A version that was reported and then voided
-  leaves one line: when, where, "The clinic withdrew this visit", the report and the answer. No
-  diagnosis, notes or correction reason. A `CORRECTION` answer carries that reason, so it's left
+  leaves one line: when, where, "The clinic withdrew this visit", the report and the answer. While
+  another version of that visit still stands, it says "The clinic withdrew this version of the visit"
+  instead (`version_only` in the API). No diagnosis, notes or correction reason. A `CORRECTION` answer carries that reason, so it's left
   out there; replies and the withdrawal stay. For the same reason, the answer of a correction that was
   voided is left out under a version that still stands. The doctor's history keeps the whole record.
 - **REV-10 Append-only.** Both tables refuse UPDATE and DELETE by trigger and by grant.

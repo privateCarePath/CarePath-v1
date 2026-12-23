@@ -533,6 +533,23 @@ describe('what each visit is waiting for', () => {
     noButtons();
   });
 
+  it.each([
+    ['en', 'The clinic withdrew this version of the visit', 'The clinic withdrew this visit'],
+    ['ar', 'العيادة سحبت النسخة دي من الزيارة', 'العيادة سحبت الزيارة دي'],
+  ] as const)('while another version stands, only the version was withdrawn (%s)', async (locale, version, visit) => {
+    const gone = { ...WITHDRAWN, version_only: true };
+    const list = open('/portal', { [VISITS]: () => json(200, [{ ...FLU, corrections: [] }, gone]) }, locale);
+    const line = await card(1);
+    // The corrections under it went with it.
+    expect(line.getAllByText(version)).toHaveLength(2);
+    expect(screen.queryByText(visit)).not.toBeInTheDocument();
+    list.view.unmount();
+
+    open('/portal/visits/6', { [`${VISITS}/6`]: () => json(200, gone) }, locale);
+    expect(await screen.findAllByText(version)).toHaveLength(2);
+    expect(screen.queryByText(visit)).not.toBeInTheDocument();
+  });
+
   it("a withdrawn visit's own address shows the same", async () => {
     open('/portal/visits/6', {
       [`${VISITS}/6`]: () => json(200, { ...WITHDRAWN, department_name: 'Heart unit', notes: 'x', correction_reason: 'y' }),

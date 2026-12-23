@@ -473,7 +473,41 @@ class PortalVisitsIT extends IntegrationTest {
         assertThat(gone.path("withdrawn").asBoolean()).isTrue();
         assertThat(gone.has("correction_reason")).isFalse();
         assertThat(body).doesNotContain("Bronchitis").doesNotContain("X-ray came back");
+        assertThat(gone.path("version_only").asBoolean()).isTrue();
+        assertThat(original.path("version_only").asBoolean()).isFalse();
         confirm(visit);
+    }
+
+    /** The line then says that a version was withdrawn, not the visit. */
+    @Test
+    void aReportedOriginalIsVoided_andItsCorrectionStands_onlyTheVersionIsWithdrawn() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        dispute(visit, "ATTENDED_BUT_CONTENT_WRONG", null);
+        long correction = amend(visit, "Bronchitis", "X-ray came back");
+        voidVisit(visit);
+
+        JsonNode list = portal.json(read(LIST).andExpect(status().isOk()));
+
+        assertThat(entry(list, visit).path("version_only").asBoolean()).isTrue();
+        assertThat(entry(list, correction).path("withdrawn").asBoolean()).isFalse();
+        assertThat(portal.json(read(LIST + "/" + visit).andExpect(status().isOk())).path("version_only").asBoolean())
+                .isTrue();
+    }
+
+    @Test
+    void everyVersionIsVoided_andOnlyTheCorrectionWasReported_theVisitIsWithdrawn() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        long correction = amend(visit, "Bronchitis", "X-ray came back");
+        dispute(correction, "I_DID_NOT_ATTEND", null);
+        voidVisit(correction);
+        voidVisit(visit);
+        // Another visit that stands says nothing about this one.
+        visits.record(doctorA.auth(), atA, "Cough");
+
+        JsonNode list = portal.json(read(LIST).andExpect(status().isOk()));
+
+        assertThat(entry(list, correction).path("withdrawn").asBoolean()).isTrue();
+        assertThat(entry(list, correction).path("version_only").asBoolean()).isFalse();
     }
 
     /** REV-1's exception: a middle version voided on its own leaves two visits, and each can be reviewed. */
@@ -506,6 +540,7 @@ class PortalVisitsIT extends IntegrationTest {
         list.forEach(entry -> {
             assertThat(entry.path("corrections")).isEmpty();
             assertThat(entry.path("withdrawn").asBoolean()).isEqualTo(entry.path("id").asLong() == middle);
+            assertThat(entry.path("version_only").asBoolean()).isEqualTo(entry.path("id").asLong() == middle);
         });
     }
 

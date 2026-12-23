@@ -91,8 +91,7 @@ function WithdrawnEntry({ visit: v }: { visit: PortalVisit }) {
         <When visit={v} />
         <Byline parts={[v.clinic]} />
       </div>
-      <Withdrawn version={v} />
-      <Corrections of={v.corrections} withdrawn />
+      <Withdrawn visit={v} />
     </>
   );
 }

@@ -127,8 +127,7 @@ function VisitPage({ id }: { id: number | null }) {
       <>
         <PageHead above={back} title={when} intro={<Byline parts={[v.clinic]} />} />
         <div className="panel portal-visit" ref={page} tabIndex={-1}>
-          <Withdrawn version={v} />
-          <Corrections of={v.corrections} withdrawn />
+          <Withdrawn visit={v} />
         </div>
       </>
     );

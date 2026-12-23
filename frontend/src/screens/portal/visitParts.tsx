@@ -99,58 +99,64 @@ export function underVersion(newestId: number, pending: (versionId: number) => R
   };
 }
 
-/** All that is left of a version the patient reported and the clinic took back. */
-export function Withdrawn({ version }: { version: PortalVisit | PortalCorrection }) {
+/** All that is left of a visit, or of one version of it, that the patient reported and the clinic took back. */
+export function Withdrawn({ visit }: { visit: PortalVisit }) {
+  return (
+    <>
+      <WithdrawnVersion version={visit} versionOnly={visit.versionOnly} />
+      {/* What was withdrawn holds only what went with it. */}
+      {visit.corrections.map((c) => (
+        <div key={c.id} className="visit-correction">
+          <div className="visit-meta">
+            <CorrectedAt correction={c} />
+          </div>
+          <WithdrawnVersion version={c} versionOnly={visit.versionOnly} />
+        </div>
+      ))}
+    </>
+  );
+}
+
+function WithdrawnVersion({ version, versionOnly }: { version: PortalVisit | PortalCorrection; versionOnly: boolean }) {
   const { t } = useI18n();
   return (
     <>
-      <p className="visit-reason">{t('portal.visits.withdrawn')}</p>
+      <p className="visit-reason">{t(versionOnly ? 'portal.visits.versionWithdrawn' : 'portal.visits.withdrawn')}</p>
       {version.review && <ReviewRecord versionId={version.id} review={version.review} />}
     </>
   );
 }
 
-/**
- * Corrections under the visit they correct, oldest first. `under` adds what belongs to one version.
- * Under a withdrawn visit they are withdrawn too, and show only when and what was said.
- */
+function CorrectedAt({ correction }: { correction: PortalCorrection }) {
+  const { locale } = useI18n();
+  return (
+    <time dateTime={correction.createdAt} className="text-muted">
+      {formatDateTime(correction.createdAt, locale)}
+    </time>
+  );
+}
+
+/** Corrections under the visit they correct, oldest first. `under` adds what belongs to one version. */
 export function Corrections({
   of,
   under,
-  withdrawn = false,
 }: {
   of: PortalCorrection[];
   under?: (correction: PortalCorrection) => ReactNode;
-  withdrawn?: boolean;
 }) {
-  const { t, locale } = useI18n();
-  return of.map((c) => {
-    const when = (
-      <time dateTime={c.createdAt} className="text-muted">
-        {formatDateTime(c.createdAt, locale)}
-      </time>
-    );
-    if (withdrawn) {
-      return (
-        <div key={c.id} className="visit-correction">
-          <div className="visit-meta">{when}</div>
-          <Withdrawn version={c} />
-        </div>
-      );
-    }
-    return (
-      <div key={c.id} role="group" aria-label={t('patients.visits.correctionLabel')} className="visit-correction">
-        <div className="visit-meta">
-          <span className="tag tag-accent">{t('patients.visits.correctionLabel')}</span>
-          {when}
-          <Byline parts={[c.doctorName, c.doctorSpecialty]} />
-        </div>
-        <Written value={c.diagnosis} className="visit-diagnosis" />
-        <Written value={c.notes} className="visit-notes" />
-        <NotesOnly of={c} />
-        {c.reason && <Reason value={c.reason} />}
-        {under?.(c)}
+  const { t } = useI18n();
+  return of.map((c) => (
+    <div key={c.id} role="group" aria-label={t('patients.visits.correctionLabel')} className="visit-correction">
+      <div className="visit-meta">
+        <span className="tag tag-accent">{t('patients.visits.correctionLabel')}</span>
+        <CorrectedAt correction={c} />
+        <Byline parts={[c.doctorName, c.doctorSpecialty]} />
       </div>
-    );
-  });
+      <Written value={c.diagnosis} className="visit-diagnosis" />
+      <Written value={c.notes} className="visit-notes" />
+      <NotesOnly of={c} />
+      {c.reason && <Reason value={c.reason} />}
+      {under?.(c)}
+    </div>
+  ));
 }

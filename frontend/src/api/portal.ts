@@ -73,6 +73,8 @@ export interface PortalVisit {
   review: PortalReview | null;
   /** The patient reported it and the clinic took it back: no clinical text is left to show. */
   withdrawn: boolean;
+  /** Withdrawn, while another version of the same visit still stands. */
+  versionOnly: boolean;
 }
 
 type Raw = Record<string, unknown>;
@@ -125,6 +127,7 @@ function toVisit(r: Raw): PortalVisit {
     corrections: ((r.corrections as Raw[] | undefined) ?? []).map(toCorrection),
     review: review(r.review),
     withdrawn: r.withdrawn === true,
+    versionOnly: r.version_only === true,
   };
 }
 

@@ -6,6 +6,8 @@ import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -118,12 +120,33 @@ public class PortalVisitService {
      * none hides under a visit that stands, or holds one.
      */
     private List<Entry> nested(long accountId) {
-        Map<Boolean, List<PortalVisitRow>> rows = visits.findVisible(accountId).stream()
+        List<PortalVisitRow> visible = visits.findVisible(accountId);
+        Map<Long, PortalVisitRow> byId = visible.stream()
+                .collect(Collectors.toMap(PortalVisitRow::getId, Function.identity()));
+        Map<Boolean, List<PortalVisitRow>> rows = visible.stream()
                 .collect(Collectors.partitioningBy(PortalVisitRow::isWithdrawn));
+        Set<Long> standing = rows.get(false).stream().map(row -> original(row, byId)).collect(Collectors.toSet());
         return Stream.of(rows.get(false), rows.get(true))
-                .flatMap(set -> VisitNesting.nest(set, SHAPE, Entry::new).stream())
+                .flatMap(set -> VisitNesting.nest(set, SHAPE, (row, corrections) -> new Entry(row, corrections,
+                        row.isWithdrawn() && standing.contains(original(row, byId)))).stream())
                 .sorted(NEWEST_FIRST)
                 .toList();
+    }
+
+    /**
+     * The id of the visit this version goes back to. A version voided unreported isn't among the rows, so the
+     * way back ends at its id.
+     */
+    private static long original(PortalVisitRow version, Map<Long, PortalVisitRow> byId) {
+        PortalVisitRow row = version;
+        while (row.getAmendsVisitId() != null) {
+            PortalVisitRow amended = byId.get(row.getAmendsVisitId());
+            if (amended == null) {
+                return row.getAmendsVisitId();
+            }
+            row = amended;
+        }
+        return row.getId();
     }
 
     /** Each reviewed version's review with its answers, by the version's id. */
@@ -144,7 +167,8 @@ public class PortalVisitService {
         }
     }
 
-    private record Entry(PortalVisitRow row, List<PortalVisitRow> corrections) {
+    /** {@code versionOnly}: the row was withdrawn, and another version of the same visit still stands. */
+    private record Entry(PortalVisitRow row, List<PortalVisitRow> corrections, boolean versionOnly) {
     }
 
     private static PortalVisitResponse view(Entry entry, Map<Long, PortalReview> reviewed, boolean withNotes) {
@@ -153,7 +177,7 @@ public class PortalVisitService {
                 v.getDepartmentName(), utc(v.getVisitDatetime()), v.getDiagnosis(), v.getNotes() != null,
                 withNotes ? v.getNotes() : null, v.getAmendmentReason(), utc(v.getCreatedAt()),
                 entry.corrections().stream().map(c -> correction(c, reviewed.get(c.getId()), withNotes)).toList(),
-                reviewed.get(v.getId()), v.isWithdrawn());
+                reviewed.get(v.getId()), v.isWithdrawn(), entry.versionOnly());
     }
 
     private static PortalCorrection correction(PortalVisitRow c, PortalReview review, boolean withNotes) {
