@@ -52,4 +52,45 @@ describe('Dialog', () => {
 
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  // A button that is disabled while it works drops the focus to the page body.
+  it.each([
+    ['Tab', false, 'first'],
+    ['Shift+Tab', true, 'last'],
+  ])('%s brings a lost focus back into the dialog', (_, shiftKey, target) => {
+    render(
+      <>
+        <Dialog title="Remove" open onClose={vi.fn()}>
+          <button type="button">first</button>
+          <button type="button">last</button>
+        </Dialog>
+        <a href="/behind">behind</a>
+      </>,
+    );
+    (document.activeElement as HTMLElement).blur();
+    expect(document.body).toHaveFocus();
+
+    fireEvent.keyDown(document.body, { key: 'Tab', shiftKey });
+
+    expect(screen.getByRole('button', { name: target })).toHaveFocus();
+  });
+
+  it.each([
+    ['Tab', false],
+    ['Shift+Tab', true],
+  ])('%s stays in the dialog while everything in it is disabled', (_, shiftKey) => {
+    render(
+      <Dialog title="Remove" open busy onClose={vi.fn()}>
+        <button type="button" disabled>
+          Working
+        </button>
+      </Dialog>,
+    );
+    (document.activeElement as HTMLElement).blur();
+
+    const letThrough = fireEvent.keyDown(document.body, { key: 'Tab', shiftKey });
+
+    expect(letThrough).toBe(false);
+    expect(screen.getByRole('dialog')).toHaveFocus();
+  });
 });

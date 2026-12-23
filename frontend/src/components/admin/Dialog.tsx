@@ -43,12 +43,22 @@ export function Dialog({
         const items = [
           ...box.current.querySelectorAll<HTMLElement>('input, select, textarea, button, [href]'),
         ].filter((el) => !el.hasAttribute('disabled'));
-        if (items.length === 0) return;
+        if (items.length === 0) {
+          e.preventDefault();
+          box.current.focus();
+          return;
+        }
         const firstEl = items[0];
         const lastEl = items[items.length - 1];
+        // A button that was disabled while it worked has dropped the focus to the page.
+        if (!box.current.contains(document.activeElement)) {
+          e.preventDefault();
+          (e.shiftKey ? lastEl : firstEl).focus();
+          return;
+        }
         // Text that took the focus when a step changed isn't one of the items, and comes before them.
-        const inside = items.includes(document.activeElement as HTMLElement);
-        if (e.shiftKey && (document.activeElement === firstEl || !inside)) {
+        const onItem = items.includes(document.activeElement as HTMLElement);
+        if (e.shiftKey && (document.activeElement === firstEl || !onItem)) {
           e.preventDefault();
           lastEl.focus();
         } else if (!e.shiftKey && document.activeElement === lastEl) {
