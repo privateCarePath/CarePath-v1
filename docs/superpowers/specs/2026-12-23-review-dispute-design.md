@@ -165,6 +165,7 @@ reason, `OTHER` has words. `person_id` isn't ported: the account names the perso
   Unanswered. It stays under All with the correction's reason, tagged "Correction", and the patient can
   report the new version.
 - **Withdrawing starts from a version that still stands.** If the reported version was voided through
-  the API while a correction of it stands, the page offers Reply only. No screen can make that state.
+  the API while a correction of it stands, the page offers Reply only. From the
+  screens, only a correction made in the same second as a withdrawal can leave that state.
 - **File number, no name.** The name isn't needed to judge a report.
 - **The number is read on each page change**, not live. Notices are deferred (D15).

@@ -223,6 +223,24 @@ describe('the Reports page', () => {
     expect(view.path()).toBe('/staff/reports');
   });
 
+  it('Reports in the menu reads the list again, not only the number', async () => {
+    let waiting = 1;
+    const { fetchMock } = open('/staff/reports', {
+      [UNANSWERED]: () => page([report(21), report(20)].slice(0, waiting)),
+      [COUNT]: () => json(200, { unanswered: waiting }),
+    });
+    expect(await reports()).toHaveLength(1);
+    waiting = 2;
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Reports, 1 unanswered' }));
+
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
+    expect(requestsTo(fetchMock, UNANSWERED)).toHaveLength(2);
+    await userEvent.click(screen.getByRole('tab', { name: 'All' }));
+    expect(await screen.findByText('No patient has reported a visit.')).toBeInTheDocument();
+    expect(requestsTo(fetchMock, ALL)).toHaveLength(1);
+  });
+
   it('offers to try again when the list fails', async () => {
     let tries = 0;
     open('/staff/reports', {
@@ -398,6 +416,27 @@ describe('answering from the Reports page', () => {
 
     expect(screen.getAllByRole('article')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Show more' })).toBeInTheDocument();
+  });
+
+  it('a page that arrives while a dialog is open leaves the focus, and the typing, in the dialog', async () => {
+    let release = (_: Response) => {};
+    open('/staff/reports', {
+      [UNANSWERED]: () => page([report(21)], 'c1'),
+      [`${UNANSWERED}&cursor=c1`]: () => new Promise<Response>((resolve) => (release = resolve)),
+    });
+    await reports();
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Withdraw/ }));
+    await userEvent.type(screen.getByLabelText('Reason'), 'Wrong ');
+
+    await act(async () => release(page([report(19)])));
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    await userEvent.keyboard('patient');
+
+    expect(screen.getByLabelText('Reason')).toHaveValue('Wrong patient');
+    // Nor later, once the dialog is closed.
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getAllByRole('button', { name: /^Withdraw/ })[0]).toHaveFocus();
   });
 
   it('withdraws in Arabic', async () => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { reportsApi, type Report } from '../../api/reports';
 import { PageHead } from '../../components/admin/PageHead';
 import { Empty, ErrorRetry, Skeleton } from '../../components/admin/StateViews';
@@ -21,6 +21,7 @@ const FILTERS: Filter[] = ['unanswered', 'all'];
 export function ReportsPage() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
+  const { key } = useLocation();
   const filter: Filter = params.get('show') === 'all' ? 'all' : 'unanswered';
   return (
     <>
@@ -35,8 +36,9 @@ export function ReportsPage() {
         />
       </div>
       <section id="report-list" role="tabpanel" aria-labelledby={`tab-${filter}`} className="list-region">
-        {/* A list of its own per tab, so a late answer of one never fills the other. */}
-        <ReportList key={filter} filter={filter} />
+        {/* A list of its own per page change: a late answer of one tab never fills the other, and
+            Reports in the menu reads the list again, as it does the number. */}
+        <ReportList key={key} filter={filter} />
       </section>
     </>
   );
@@ -81,9 +83,10 @@ function ReportList({ filter }: { filter: Filter }) {
 
   useEffect(() => {
     if (focusNext.current === null) return;
-    document.getElementById(articleId(focusNext.current))?.focus();
+    // Not from under an open dialog: what is being typed there would go nowhere.
+    if (!acting) document.getElementById(articleId(focusNext.current))?.focus();
     focusNext.current = null;
-  }, [load]);
+  }, [load, acting]);
 
   // After the dialog has closed and given the focus back to a button that is about to go.
   useEffect(() => {
