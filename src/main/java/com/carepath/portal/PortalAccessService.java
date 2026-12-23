@@ -84,6 +84,10 @@ public class PortalAccessService {
 
     private PortalAccessResponse view(Patient patient) {
         long patientId = patient.getId();
+        if (patient.isWithoutId()) {
+            // No person to have checked, and no access before there is one (EMG-6).
+            return new PortalAccessResponse(false, null, null, "NONE", null, null);
+        }
         VerificationStatus verified = identity.status(patient.getPersonId());
         // Where else a person is treated can itself be health information: another clinic's check
         // shows as "verified", without its name or date.

@@ -5,7 +5,9 @@ import java.time.OffsetDateTime;
 
 /**
  * One patient's file details. Never carries the national ID: a national-ID patient
- * shows only what was decoded from it (birth date, sex, birth-governorate code).
+ * shows only what was decoded from it (birth date, sex, birth-governorate code). A file
+ * without an ID (identifier type NONE) shows what staff know: name, mobile, sex and
+ * description are absent when they don't.
  */
 public record PatientResponse(
         Long id,
@@ -26,6 +28,7 @@ public record PatientResponse(
         String emergencyContactPhone,
         String emergencyContactRelation,
         String bloodType,
+        String description,
         OffsetDateTime createdAt) {
 
     @Override

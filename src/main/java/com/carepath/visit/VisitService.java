@@ -52,8 +52,8 @@ import org.springframework.transaction.annotation.Transactional;
  * row. Nothing here updates or deletes a visit.
  *
  * <p>There is no capacity check on the patient (legacy VIS-R13, D3): v1 has no
- * capacity column, and registration already refuses anyone under 21, so every
- * patient a visit can name is an adult.
+ * capacity column, and an ID of anyone under 21 is refused. Only a file without an
+ * ID can be a minor's, and nobody can know that yet (EMG-5).
  */
 @Service
 public class VisitService {

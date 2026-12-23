@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.Filter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -28,48 +29,56 @@ import org.hibernate.type.SqlTypes;
  * keeps the passport number and has none of the three. {@code normalizedFullName} is
  * the Arabic-normalised match key search and the duplicate warning compare
  * ({@link ArabicNameNormalizer}); {@code fullName} is what is shown.
+ *
+ * <p>A file without an ID ({@link #NONE}) names no person, and may lack everything but its
+ * number. {@code mainPatientId} links it to the patient's own file at the clinic.
+ *
+ * <p>{@link DynamicUpdate}: an edit writes only the columns it changed, so one that was
+ * loaded before an ID was added can't write the old identity back.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "patient")
 @Filter(name = TenantScopedEntity.FILTER_NAME, condition = TenantScopedEntity.TENANT_FILTER_CONDITION)
 public class Patient extends TenantScopedEntity {
 
     public static final String NATIONAL_ID = "NATIONAL_ID";
     public static final String PASSPORT = "PASSPORT";
+    public static final String NONE = "NONE";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "person_id", nullable = false, updatable = false)
+    @Column(name = "person_id")
     private Long personId;
 
     @Column(name = "file_no", nullable = false, updatable = false)
     private Long fileNo;
 
-    @Column(name = "identifier_type", nullable = false, updatable = false, length = 20)
+    @Column(name = "identifier_type", nullable = false, length = 20)
     private String identifierType;
 
-    @Column(name = "passport_number", updatable = false, length = 20)
+    @Column(name = "passport_number", length = 20)
     private String passportNumber;
 
-    @Column(name = "full_name", nullable = false, length = 200)
+    @Column(name = "full_name", length = 200)
     private String fullName;
 
-    @Column(name = "normalized_full_name", nullable = false, length = 200)
+    @Column(name = "normalized_full_name", length = 200)
     private String normalizedFullName;
 
-    @Column(name = "birth_date", updatable = false)
+    @Column(name = "birth_date")
     private LocalDate birthDate;
 
     @JdbcTypeCode(SqlTypes.CHAR)
-    @Column(name = "gender", updatable = false, length = 1)
+    @Column(name = "gender", length = 1)
     private String gender;
 
-    @Column(name = "birth_governorate", updatable = false, length = 50)
+    @Column(name = "birth_governorate", length = 50)
     private String birthGovernorate;
 
-    @Column(name = "phone", nullable = false, length = 11)
+    @Column(name = "phone", length = 11)
     private String phone;
 
     @Column(name = "address")
@@ -95,6 +104,12 @@ public class Patient extends TenantScopedEntity {
 
     @Column(name = "blood_type", length = 3)
     private String bloodType;
+
+    @Column(name = "description", length = 200)
+    private String description;
+
+    @Column(name = "main_patient_id")
+    private Long mainPatientId;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -126,6 +141,20 @@ public class Patient extends TenantScopedEntity {
         patient.identifierType = PASSPORT;
         patient.passportNumber = passportNumber;
         return patient;
+    }
+
+    /** A file for someone whose ID isn't known. The sex is what staff saw, not decoded from anything. */
+    static Patient withoutId(Long fileNo, String gender, String description) {
+        Patient patient = new Patient();
+        patient.fileNo = fileNo;
+        patient.identifierType = NONE;
+        patient.gender = gender;
+        patient.description = description;
+        return patient;
+    }
+
+    public boolean isWithoutId() {
+        return NONE.equals(identifierType);
     }
 
     /** Sets the shown name and its match key together, so they cannot drift apart. */
@@ -168,6 +197,10 @@ public class Patient extends TenantScopedEntity {
 
     public String getGender() {
         return gender;
+    }
+
+    void setGender(String gender) {
+        this.gender = gender;
     }
 
     public String getBirthGovernorate() {
@@ -244,6 +277,18 @@ public class Patient extends TenantScopedEntity {
 
     void setBloodType(String bloodType) {
         this.bloodType = bloodType;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    void setDescription(String description) {
+        this.description = description;
+    }
+
+    public Long getMainPatientId() {
+        return mainPatientId;
     }
 
     public OffsetDateTime getCreatedAt() {

@@ -6,9 +6,7 @@ import java.time.format.DateTimeParseException;
 import java.time.Period;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import com.carepath.audit.AuditAction;
@@ -60,8 +58,6 @@ public class PatientService {
     /** Beta: patients under 21 wait for guardianship (ID-R5). */
     static final int ADULT_AGE = 21;
 
-    private static final int CANDIDATE_LIMIT = 5;
-
     /** The most rows one search returns; more matches set {@code truncated}. */
     static final int SEARCH_CAP = 50;
 
@@ -70,6 +66,7 @@ public class PatientService {
 
     private final PatientRepository patients;
     private final PatientFileNumbers fileNumbers;
+    private final PatientDuplicates duplicates;
     private final PersonIdentityService persons;
     private final PersonRepository personRows;
     private final NationalIdHasher hasher;
@@ -79,19 +76,20 @@ public class PatientService {
     private final Clock clock;
 
     @Autowired
-    public PatientService(PatientRepository patients, PatientFileNumbers fileNumbers, PersonIdentityService persons,
-                          PersonRepository personRows, NationalIdHasher hasher, ArabicNameNormalizer names,
+    public PatientService(PatientRepository patients, PatientFileNumbers fileNumbers, PatientDuplicates duplicates,
+                          PersonIdentityService persons, PersonRepository personRows, NationalIdHasher hasher, ArabicNameNormalizer names,
                           PatientLookupCache lookupCache, RateLimitConfig rateLimits,
                           CarePathSecurityProperties properties) {
-        this(patients, fileNumbers, persons, personRows, hasher, names, lookupCache,
+        this(patients, fileNumbers, duplicates, persons, personRows, hasher, names, lookupCache,
                 lookupLimiter(rateLimits, properties), Clock.system(CAIRO));
     }
 
-    PatientService(PatientRepository patients, PatientFileNumbers fileNumbers, PersonIdentityService persons,
-                   PersonRepository personRows, NationalIdHasher hasher, ArabicNameNormalizer names,
+    PatientService(PatientRepository patients, PatientFileNumbers fileNumbers, PatientDuplicates duplicates,
+                   PersonIdentityService persons, PersonRepository personRows, NationalIdHasher hasher, ArabicNameNormalizer names,
                    PatientLookupCache lookupCache, RateLimiter lookupLimiter, Clock clock) {
         this.patients = patients;
         this.fileNumbers = fileNumbers;
+        this.duplicates = duplicates;
         this.persons = persons;
         this.personRows = personRows;
         this.hasher = hasher;
@@ -144,7 +142,7 @@ public class PatientService {
                     .ifPresent(existing -> {
                         throw DuplicatePatientException.exists(summary(existing, today));
                     });
-            requireNoSoftDuplicate(request, normalizedName, null, today);
+            warnOfDuplicates(request, normalizedName, null, today);
             Person person = persons.createWithoutNationalId(request.fullName(), null);
             patient = Patient.byPassport(person.getId(), fileNo, request.passportNumber());
         } else {
@@ -152,7 +150,7 @@ public class PatientService {
             patients.findByPersonId(person.getId()).ifPresent(existing -> {
                 throw DuplicatePatientException.exists(summary(existing, today));
             });
-            requireNoSoftDuplicate(request, normalizedName, nationalId.dateOfBirth(), today);
+            warnOfDuplicates(request, normalizedName, nationalId.dateOfBirth(), today);
             patient = Patient.byNationalId(person.getId(), fileNo, nationalId.dateOfBirth(), nationalId.gender(),
                     nationalId.governorateCode());
         }
@@ -230,7 +228,8 @@ public class PatientService {
                     .map(p -> List.of(summary(p, today))).orElse(List.of());
             return new PatientSearchResponse(items, false);
         }
-        if (name == null || (mobile == null && sex == null && born == null) || holdsLongNumber(name)) {
+        // A long number belongs in a request body, not in a search URL (review #7, finding B6).
+        if (name == null || (mobile == null && sex == null && born == null) || PatientInput.holdsLongNumber(name)) {
             throw new DomainException(DomainError.INVALID_PATIENT_SEARCH);
         }
         if ((mobile != null && !mobile.matches("01[0125][0-9]{8}")) || (sex != null && !sex.matches("[MF]"))) {
@@ -269,7 +268,8 @@ public class PatientService {
 
     /**
      * Edits a patient's details. What the national ID decided (identifier, birth date,
-     * sex, governorate) cannot change; the identifier fields are compared, not applied.
+     * sex, governorate) cannot change; the identifier fields are compared, not applied. On a file
+     * without an ID the sex and the description are what staff saw, so those two can.
      */
     @Transactional
     @AuditPatientAccess(action = AuditAction.UPDATE_PATIENT, patient = "#result.id()")
@@ -291,6 +291,8 @@ public class PatientService {
         apply(request.emergencyContactPhone(), patient::setEmergencyContactPhone);
         apply(request.emergencyContactRelation(), patient::setEmergencyContactRelation);
         apply(request.bloodType(), patient::setBloodType);
+        apply(request.gender(), patient::setGender);
+        apply(request.description(), patient::setDescription);
         return response(patients.save(patient), LocalDate.now(clock));
     }
 
@@ -301,6 +303,9 @@ public class PatientService {
         }
         if (request.passportNumber() != null
                 && !(byPassport && request.passportNumber().equals(patient.getPassportNumber()))) {
+            throw new DomainException(DomainError.IMMUTABLE_FIELD);
+        }
+        if (!patient.isWithoutId() && (request.gender() != null || request.description() != null)) {
             throw new DomainException(DomainError.IMMUTABLE_FIELD);
         }
         // Refused without comparing, even when it is the number on file: an answer that differs
@@ -319,14 +324,6 @@ public class PatientService {
 
     private Patient find(long patientId) {
         return patients.findById(patientId).orElseThrow(() -> new DomainException(DomainError.PATIENT_NOT_FOUND));
-    }
-
-    /**
-     * Ten or more digits (any script) in a name: an ID or phone number, which belongs in a
-     * request body, not a search URL (review #7, finding B6). Refused so no client relies on it.
-     */
-    private static boolean holdsLongNumber(String name) {
-        return name.codePoints().filter(Character::isDigit).count() >= 10;
     }
 
     private static LocalDate parseDate(String value) {
@@ -353,27 +350,10 @@ public class PatientService {
         throw new IllegalStateException("No authenticated staff member is bound to the current request");
     }
 
-    private void requireNoSoftDuplicate(RegisterPatientRequest request, String normalizedName, LocalDate birthDate,
-                                        LocalDate today) {
-        if (request.acknowledgeDuplicateWarning()) {
-            return;
-        }
-        Map<Long, Patient> candidates = new LinkedHashMap<>();
-        patients.findTop5ByNormalizedFullNameAndPhoneOrderByIdAsc(normalizedName, request.phone())
-                .forEach(p -> candidates.putIfAbsent(p.getId(), p));
-        if (birthDate != null) {
-            patients.findTop5ByNormalizedFullNameAndBirthDateOrderByIdAsc(normalizedName, birthDate)
-                    .forEach(p -> candidates.putIfAbsent(p.getId(), p));
-        }
-        if (!candidates.isEmpty()) {
-            List<PatientSummary> shown = new ArrayList<>();
-            for (Patient candidate : candidates.values()) {
-                if (shown.size() == CANDIDATE_LIMIT) {
-                    break;
-                }
-                shown.add(summary(candidate, today));
-            }
-            throw DuplicatePatientException.possible(shown);
+    private void warnOfDuplicates(RegisterPatientRequest request, String normalizedName, LocalDate birthDate,
+                                  LocalDate today) {
+        if (!request.acknowledgeDuplicateWarning()) {
+            duplicates.requireNone(normalizedName, request.phone(), birthDate, today);
         }
     }
 
@@ -383,7 +363,8 @@ public class PatientService {
 
     static PatientSummary summary(Patient patient, LocalDate today) {
         return new PatientSummary(patient.getId(), patient.getFileNo(), patient.getFullName(),
-                age(patient.getBirthDate(), today), patient.getGender(), PatientInput.lastFour(patient.getPhone()));
+                age(patient.getBirthDate(), today), patient.getGender(), PatientInput.lastFour(patient.getPhone()),
+                patient.getIdentifierType());
     }
 
     static PatientResponse response(Patient patient, LocalDate today) {
@@ -392,7 +373,8 @@ public class PatientService {
                 age(patient.getBirthDate(), today), patient.getGender(), patient.getBirthGovernorate(),
                 patient.getPhone(), patient.getAddress(), patient.getGovernorate(), patient.getOccupation(),
                 patient.getMaritalStatus(), patient.getEmergencyContactName(), patient.getEmergencyContactPhone(),
-                patient.getEmergencyContactRelation(), patient.getBloodType(), patient.getCreatedAt());
+                patient.getEmergencyContactRelation(), patient.getBloodType(), patient.getDescription(),
+                patient.getCreatedAt());
     }
 
     private static long boundFacility() {

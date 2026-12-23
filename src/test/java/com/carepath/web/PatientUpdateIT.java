@@ -163,7 +163,7 @@ class PatientUpdateIT extends IntegrationTest {
     void update_unknownField_is400() throws Exception {
         update(patient, Map.of("birth_date", "1990-01-01")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("UNKNOWN_FIELD"));
-        update(patient, Map.of("gender", "F")).andExpect(status().isBadRequest())
+        update(patient, Map.of("birth_governorate", "01")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("UNKNOWN_FIELD"));
     }
 

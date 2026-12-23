@@ -1,7 +1,5 @@
 package com.carepath.review;
 
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -41,10 +39,6 @@ public class DisputeReportService {
     static final int DEFAULT_SIZE = 25;
     static final int MAX_SIZE = 100;
 
-    /** Before every report, so the first page is the page after it. */
-    private static final KeysetCursor START =
-            new KeysetCursor(OffsetDateTime.of(9999, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC), Long.MAX_VALUE);
-
     private final VisitReviewRepository reviews;
     private final VisitRepository visits;
     private final VoidedVisitRepository voids;
@@ -76,7 +70,7 @@ public class DisputeReportService {
         }
         KeysetCursor after = KeysetCursor.decode(cursorToken);
         if (after == null) {
-            after = START;
+            after = KeysetCursor.START;
         }
         Pageable limit = PageRequest.of(0, pageSize + 1);
         List<VisitReview> found = unanswered

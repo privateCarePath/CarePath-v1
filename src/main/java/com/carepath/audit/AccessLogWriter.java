@@ -1,6 +1,7 @@
 package com.carepath.audit;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -53,16 +54,18 @@ public class AccessLogWriter {
         if (distinct.isEmpty()) {
             return;
         }
-        Map<Long, Long> personByPatient = accessLogs.personIdsOfPatients(actor.facilityId(), distinct).stream()
-                .collect(Collectors.toMap(row -> ((Number) row[0]).longValue(), row -> ((Number) row[1]).longValue()));
+        // Not toMap, which refuses a null: a file without an ID names no person.
+        Map<Long, Long> personByPatient = new HashMap<>();
+        for (Object[] row : accessLogs.personIdsOfPatients(actor.facilityId(), distinct)) {
+            personByPatient.put(((Number) row[0]).longValue(), row[1] == null ? null : ((Number) row[1]).longValue());
+        }
         String actorStaffTypes = actor.staffTypes().stream().map(Enum::name).sorted().collect(Collectors.joining(","));
         for (Long patientId : distinct) {
-            Long personId = personByPatient.get(patientId);
-            if (personId == null) {
+            if (!personByPatient.containsKey(patientId)) {
                 throw new IllegalStateException("An audited patient is not registered at the actor's clinic");
             }
             accessLogs.save(AccessLog.staffAccess(actor.facilityId(), actor.userId(), actorStaffTypes,
-                    patientId, personId, action));
+                    patientId, personByPatient.get(patientId), action));
         }
     }
 
