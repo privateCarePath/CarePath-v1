@@ -11,7 +11,9 @@ import org.springframework.data.repository.query.Param;
 /** Portal accounts, one per person. Not tenant-scoped: an account belongs to no clinic. */
 public interface PatientAccountRepository extends JpaRepository<PatientAccount, Long> {
 
-    Optional<PatientAccount> findByPersonId(Long personId);
+    /** Only the id, so nothing stale is cached before {@link #lock}. */
+    @Query("SELECT a.id FROM PatientAccount a WHERE a.personId = :personId")
+    Optional<Long> findIdByPersonId(@Param("personId") Long personId);
 
     /** By (lower-case) email. */
     Optional<PatientAccount> findByEmail(String email);
@@ -30,7 +32,7 @@ public interface PatientAccountRepository extends JpaRepository<PatientAccount, 
      * Makes everything that changes one account run one at a time: giving and removing
      * access, setup, and session refreshes. A transaction-scoped advisory lock, released at
      * commit or rollback; ids past the int range fold onto a shared key, which only
-     * serialises. Read the account again after taking it.
+     * serialises. Read the account after taking it, not before.
      */
     @Query(value = "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext('patient_account'), CAST(:id % 2147483647 AS integer))) l",
             nativeQuery = true)

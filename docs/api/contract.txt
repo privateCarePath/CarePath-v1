@@ -59,6 +59,13 @@ GET /api/v1/patients/{id}/access-log
   query cursor string
   query size integer
   response AccessLogPage
+GET /api/v1/patients/{id}/portal-access
+  path id integer
+  response PortalAccessResponse
+POST /api/v1/patients/{id}/portal-access
+  path id integer
+  request GivePortalAccessRequest
+  response GivePortalAccessResponse
 GET /api/v1/patients/{patientId}/visits
   path patientId integer
   response list<VisitResponse>
@@ -200,6 +207,14 @@ FacilitySearchResult
   type string
   address string
   verification_status string
+GivePortalAccessRequest
+  national_id string required
+  account_choice AccountChoice
+GivePortalAccessResponse
+  outcome string
+  setup_link string
+  expires_at datetime
+  masked_email string
 InviteLinkResponse
   invite_url string
   expires_at datetime
@@ -288,6 +303,12 @@ PlatformSessionResponse
   token string
   expires_in integer
   email string
+PortalAccessResponse
+  identity_verified boolean
+  identity_verified_at datetime
+  identity_verified_clinic string
+  access string
+  setup_link_expires_at datetime
 RecordVisitRequest
   visit_datetime datetime
   diagnosis string
@@ -382,6 +403,7 @@ VoidedVisitResponse
   live_correction_ids list<integer>
 
 ## enums
+AccountChoice: LINK_EXISTING, NEW_SETUP_LINK
 FacilityType: CLINIC, HOSPITAL
 FacilityVerificationStatus: PENDING, VERIFIED, REJECTED, SUSPENDED
 FirstAdminStatus: INVITED, INVITE_EXPIRED, JOINED, NONE
@@ -430,6 +452,7 @@ PATIENT_LOOKUP_RATE_LIMITED 429
 PATIENT_NOT_FOUND 404
 PAYLOAD_TOO_LARGE 413
 PERSON_NOT_FOUND 404
+PORTAL_NEEDS_NATIONAL_ID 409
 POSSIBLE_DUPLICATE 409
 RATE_LIMITED 429
 RATE_LIMIT_UNAVAILABLE 503

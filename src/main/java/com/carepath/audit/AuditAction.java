@@ -25,5 +25,9 @@ public enum AuditAction {
     /** A correction of one of the patient's visits was recorded. */
     AMEND_VISIT,
     /** One of the patient's visits was voided. */
-    VOID_VISIT
+    VOID_VISIT,
+    /** The patient's file was joined to their portal account, or a portal setup link was given for it. */
+    LINK_PATIENT_ACCOUNT,
+    /** The clinic removed the patient's portal access to its file. */
+    UNLINK_PATIENT_ACCOUNT
 }

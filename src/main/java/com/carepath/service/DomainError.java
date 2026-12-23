@@ -73,7 +73,10 @@ public enum DomainError {
     /** The token says DOCTOR but the grant is no longer ACTIVE at this clinic. */
     DOCTOR_GRANT_REQUIRED(HttpStatus.FORBIDDEN, "Only an active doctor at this clinic can do this"),
     VISIT_ALREADY_VOIDED(HttpStatus.CONFLICT, "This visit is already voided"),
-    VISIT_VOIDED(HttpStatus.CONFLICT, "A voided visit cannot be corrected");
+    VISIT_VOIDED(HttpStatus.CONFLICT, "A voided visit cannot be corrected"),
+    /** The card check would attach a national ID to them (D17), which a passport file does not carry. */
+    PORTAL_NEEDS_NATIONAL_ID(HttpStatus.CONFLICT,
+            "Portal access needs a patient registered with a national ID");
 
     private final HttpStatus status;
     private final String message;
