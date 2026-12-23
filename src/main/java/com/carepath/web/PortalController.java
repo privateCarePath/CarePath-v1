@@ -3,15 +3,23 @@ package com.carepath.web;
 import java.util.List;
 
 import com.carepath.portal.PortalProfileService;
+import com.carepath.portal.PortalReviewService;
 import com.carepath.portal.PortalVisitService;
 import com.carepath.security.PatientPrincipal;
+import com.carepath.web.dto.DisputeVisitRequest;
 import com.carepath.web.dto.PortalProfileResponse;
+import com.carepath.web.dto.PortalReview;
 import com.carepath.web.dto.PortalVisitResponse;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** The signed-in patient's own pages. The account always comes from the token, never from the request. */
@@ -22,9 +30,12 @@ public class PortalController {
     private final PortalProfileService profile;
     private final PortalVisitService visits;
 
-    public PortalController(PortalProfileService profile, PortalVisitService visits) {
+    private final PortalReviewService reviews;
+
+    public PortalController(PortalProfileService profile, PortalVisitService visits, PortalReviewService reviews) {
         this.profile = profile;
         this.visits = visits;
+        this.reviews = reviews;
     }
 
     @GetMapping("/me")
@@ -45,5 +56,22 @@ public class PortalController {
     @PreAuthorize("hasRole('PATIENT')")
     public PortalVisitResponse visit(@AuthenticationPrincipal PatientPrincipal patient, @PathVariable("id") long id) {
         return visits.visit(patient.patientAccountId(), id);
+    }
+
+    /** The patient says the visit is right. Once per version of a visit. */
+    @PostMapping("/visits/{id}/confirm")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('PATIENT')")
+    public PortalReview confirm(@AuthenticationPrincipal PatientPrincipal patient, @PathVariable("id") long id) {
+        return reviews.confirm(patient.patientAccountId(), id);
+    }
+
+    /** The patient reports the visit as wrong. Once per version of a visit. */
+    @PostMapping("/visits/{id}/dispute")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('PATIENT')")
+    public PortalReview dispute(@AuthenticationPrincipal PatientPrincipal patient, @PathVariable("id") long id,
+                                @Valid @RequestBody DisputeVisitRequest request) {
+        return reviews.dispute(patient.patientAccountId(), id, request);
     }
 }

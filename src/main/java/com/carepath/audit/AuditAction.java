@@ -33,5 +33,9 @@ public enum AuditAction {
     /** The patient read their visit list in the portal (one row per linked file). */
     PORTAL_VIEW_HISTORY,
     /** The patient opened one of their visits in the portal. */
-    PORTAL_VIEW_VISIT
+    PORTAL_VIEW_VISIT,
+    /** The patient confirmed one of their visits in the portal. */
+    PATIENT_REVIEW_CONFIRMED,
+    /** The patient reported one of their visits in the portal. */
+    PATIENT_REVIEW_DISPUTED
 }

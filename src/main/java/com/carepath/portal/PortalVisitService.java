@@ -37,7 +37,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class PortalVisitService {
 
-    private static final VisitNesting.Shape<PortalVisitRow> SHAPE = new VisitNesting.Shape<>(
+    static final VisitNesting.Shape<PortalVisitRow> SHAPE = new VisitNesting.Shape<>(
             PortalVisitRow::getId, PortalVisitRow::getAmendsVisitId, row -> utc(row.getCreatedAt()));
 
     private final PortalVisitRepository visits;
@@ -99,7 +99,8 @@ public class PortalVisitService {
                 .orElseThrow(() -> new DomainException(DomainError.VISIT_NOT_FOUND));
     }
 
-    private void spendOneRead(long accountId) {
+    /** Reviewing spends from the same allowance as reading. */
+    void spendOneRead(long accountId) {
         if (!readLimiter.tryConsume("account:" + accountId)) {
             throw new DomainException(DomainError.PORTAL_VISITS_RATE_LIMITED);
         }
