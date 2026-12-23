@@ -122,6 +122,8 @@ POST /api/v1/portal/auth/refresh
 POST /api/v1/portal/auth/setup
   request PortalSetupRequest
   response PortalAuthResponse
+GET /api/v1/portal/me
+  response PortalProfileResponse
 GET /api/v1/staff/{staffRoleId}/profile
   path staffRoleId integer
   response StaffProfileResponse
@@ -331,6 +333,16 @@ PortalAuthResponse
 PortalLoginRequest
   email string required
   password string required
+PortalProfileResponse
+  full_name string
+  email string
+  identity_verified boolean
+  identity_verified_at datetime
+  identity_verified_clinic string
+  clinics list<PortalProfileResponse.LinkedClinic>
+PortalProfileResponse.LinkedClinic
+  id integer
+  name string
 PortalSetupRequest
   token string required
   email string required
