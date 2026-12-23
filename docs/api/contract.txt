@@ -360,6 +360,7 @@ PortalCorrection
   notes string
   reason string
   created_at datetime
+  review PortalReview
 PortalLinkRequest
   token string required
   email string required
@@ -400,6 +401,8 @@ PortalVisitResponse
   correction_reason string
   created_at datetime
   corrections list<PortalCorrection>
+  review PortalReview
+  withdrawn boolean
 RecordVisitRequest
   visit_datetime datetime
   diagnosis string

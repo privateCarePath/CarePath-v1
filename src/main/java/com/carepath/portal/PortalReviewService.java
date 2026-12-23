@@ -81,10 +81,13 @@ public class PortalReviewService {
     /**
      * The row with this id, if it can be reviewed. A visit and its corrections are versions of one
      * visit, and only the current one can be reviewed; a correction that lands in the same instant
-     * is not locked against.
+     * is not locked against. A withdrawn version is no longer one of them.
      */
     private PortalVisitRow reviewable(long accountId, long visitId) {
-        return VisitNesting.nest(visits.findVisible(accountId), PortalVisitService.SHAPE, Versions::new).stream()
+        List<PortalVisitRow> standing = visits.findVisible(accountId).stream()
+                .filter(row -> !row.isWithdrawn())
+                .toList();
+        return VisitNesting.nest(standing, PortalVisitService.SHAPE, Versions::new).stream()
                 .filter(versions -> versions.contains(visitId))
                 .findFirst()
                 .map(versions -> {

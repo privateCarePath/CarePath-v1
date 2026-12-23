@@ -3,13 +3,18 @@ package com.carepath.portal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.carepath.audit.AccessLogWriter;
 import com.carepath.audit.AuditAction;
 import com.carepath.audit.ClinicFile;
 import com.carepath.config.RateLimitConfig;
 import com.carepath.repository.PatientAccountLinkRepository;
+import com.carepath.repository.PortalReviewRepository;
 import com.carepath.repository.PortalVisitRepository;
 import com.carepath.security.CarePathSecurityProperties;
 import com.carepath.security.RateLimiter;
@@ -17,7 +22,9 @@ import com.carepath.security.RedisRateLimiter.FailMode;
 import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
 import com.carepath.visit.VisitNesting;
+import com.carepath.web.dto.PortalAnswer;
 import com.carepath.web.dto.PortalCorrection;
+import com.carepath.web.dto.PortalReview;
 import com.carepath.web.dto.PortalVisitResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -40,39 +47,46 @@ public class PortalVisitService {
     static final VisitNesting.Shape<PortalVisitRow> SHAPE = new VisitNesting.Shape<>(
             PortalVisitRow::getId, PortalVisitRow::getAmendsVisitId, row -> utc(row.getCreatedAt()));
 
+    /** The order the query gives the rows in. */
+    private static final Comparator<Entry> NEWEST_FIRST = Comparator
+            .comparing((Entry entry) -> entry.row().getVisitDatetime())
+            .thenComparing(entry -> entry.row().getId())
+            .reversed();
+
     private final PortalVisitRepository visits;
+    private final PortalReviewRepository reviews;
     private final PatientAccountLinkRepository links;
     private final AccessLogWriter accessLog;
     private final RateLimiter readLimiter;
-    private final TransactionTemplate transaction;
     private final TransactionTemplate snapshot;
 
-    public PortalVisitService(PortalVisitRepository visits, PatientAccountLinkRepository links,
+    public PortalVisitService(PortalVisitRepository visits, PortalReviewRepository reviews,
+                              PatientAccountLinkRepository links,
                               AccessLogWriter accessLog, RateLimitConfig rateLimits,
                               CarePathSecurityProperties properties, PlatformTransactionManager transactionManager) {
         this.visits = visits;
+        this.reviews = reviews;
         this.links = links;
         this.accessLog = accessLog;
         CarePathSecurityProperties.RateLimit.Bucket bucket = properties.getRateLimit().getPortalVisitsAccount();
         // Open: with Redis down, patients still read their own history.
         this.readLimiter = rateLimits.limiter("portal-visits-account", bucket.getCapacity(), bucket.getWindow(),
                 FailMode.OPEN);
-        this.transaction = new TransactionTemplate(transactionManager);
         this.snapshot = new TransactionTemplate(transactionManager);
         this.snapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
     }
 
     /**
      * Every visit, newest first, without notes. One log row per linked file, one with no visits included.
-     * Both reads see one snapshot, so a clinic linked in between can't show visits without a row.
+     * All reads see one snapshot, so a clinic linked in between can't show visits without a row.
      */
     @PreAuthorize("hasRole('PATIENT')")
     public List<PortalVisitResponse> list(long accountId) {
         spendOneRead(accountId);
         return snapshot.execute(tx -> {
             accessLog.recordPatientAccess(AuditAction.PORTAL_VIEW_HISTORY, accountId, links.findActiveFiles(accountId));
-            return VisitNesting.nest(visits.findVisible(accountId), SHAPE,
-                    (row, corrections) -> view(row, corrections, false));
+            Map<Long, PortalReview> reviewed = reviews(accountId);
+            return nested(accountId).stream().map(entry -> view(entry, reviewed, false)).toList();
         });
     }
 
@@ -83,20 +97,44 @@ public class PortalVisitService {
     @PreAuthorize("hasRole('PATIENT')")
     public PortalVisitResponse visit(long accountId, long visitId) {
         spendOneRead(accountId);
-        return transaction.execute(tx -> read(accountId, visitId));
+        return snapshot.execute(tx -> read(accountId, visitId));
     }
 
     private PortalVisitResponse read(long accountId, long visitId) {
-        return VisitNesting.nest(visits.findVisible(accountId), SHAPE, Opened::new).stream()
-                .filter(opened -> opened.row().getId() == visitId)
+        return nested(accountId).stream()
+                .filter(entry -> entry.row().getId() == visitId)
                 .findFirst()
-                .map(opened -> {
-                    PortalVisitRow row = opened.row();
+                .map(entry -> {
+                    PortalVisitRow row = entry.row();
                     accessLog.recordPatientAccess(AuditAction.PORTAL_VIEW_VISIT, accountId,
                             List.of(new ClinicFile(row.getFacilityId(), row.getPatientId(), row.getPersonId())));
-                    return view(row, opened.corrections(), true);
+                    return view(entry, reviews(accountId), true);
                 })
                 .orElseThrow(() -> new DomainException(DomainError.VISIT_NOT_FOUND));
+    }
+
+    /**
+     * The visits with their corrections, newest first. Withdrawn versions nest only among themselves, so
+     * none hides under a visit that stands, or holds one.
+     */
+    private List<Entry> nested(long accountId) {
+        Map<Boolean, List<PortalVisitRow>> rows = visits.findVisible(accountId).stream()
+                .collect(Collectors.partitioningBy(PortalVisitRow::isWithdrawn));
+        return Stream.of(rows.get(false), rows.get(true))
+                .flatMap(set -> VisitNesting.nest(set, SHAPE, Entry::new).stream())
+                .sorted(NEWEST_FIRST)
+                .toList();
+    }
+
+    /** Each reviewed version's review with its answers, by the version's id. */
+    private Map<Long, PortalReview> reviews(long accountId) {
+        Map<Long, List<PortalAnswer>> answers = reviews.findAnswers(accountId).stream()
+                .collect(Collectors.groupingBy(PortalAnswerRow::getVisitId, Collectors.mapping(
+                        a -> new PortalAnswer(a.getKind(), a.getBody(), utc(a.getCreatedAt())), Collectors.toList())));
+        return reviews.findReviews(accountId).stream()
+                .collect(Collectors.toMap(PortalReviewRow::getVisitId, r -> new PortalReview(r.getState(),
+                        r.getReason(), r.getDetail(), utc(r.getReviewedAt()),
+                        answers.getOrDefault(r.getVisitId(), List.of()))));
     }
 
     /** Reviewing spends from the same allowance as reading. */
@@ -106,19 +144,22 @@ public class PortalVisitService {
         }
     }
 
-    private record Opened(PortalVisitRow row, List<PortalVisitRow> corrections) {
+    private record Entry(PortalVisitRow row, List<PortalVisitRow> corrections) {
     }
 
-    private static PortalVisitResponse view(PortalVisitRow v, List<PortalVisitRow> corrections, boolean withNotes) {
+    private static PortalVisitResponse view(Entry entry, Map<Long, PortalReview> reviewed, boolean withNotes) {
+        PortalVisitRow v = entry.row();
         return new PortalVisitResponse(v.getId(), v.getClinic(), v.getDoctorName(), v.getDoctorSpecialty(),
                 v.getDepartmentName(), utc(v.getVisitDatetime()), v.getDiagnosis(), v.getNotes() != null,
                 withNotes ? v.getNotes() : null, v.getAmendmentReason(), utc(v.getCreatedAt()),
-                corrections.stream().map(c -> correction(c, withNotes)).toList());
+                entry.corrections().stream().map(c -> correction(c, reviewed.get(c.getId()), withNotes)).toList(),
+                reviewed.get(v.getId()), v.isWithdrawn());
     }
 
-    private static PortalCorrection correction(PortalVisitRow c, boolean withNotes) {
+    private static PortalCorrection correction(PortalVisitRow c, PortalReview review, boolean withNotes) {
         return new PortalCorrection(c.getId(), c.getDoctorName(), c.getDoctorSpecialty(), c.getDiagnosis(),
-                c.getNotes() != null, withNotes ? c.getNotes() : null, c.getAmendmentReason(), utc(c.getCreatedAt()));
+                c.getNotes() != null, withNotes ? c.getNotes() : null, c.getAmendmentReason(), utc(c.getCreatedAt()),
+                review);
     }
 
     private static OffsetDateTime utc(Instant instant) {

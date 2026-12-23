@@ -1,8 +1,11 @@
 package com.carepath.repository;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import com.carepath.portal.PatientAccountLink;
+import com.carepath.portal.PortalAnswerRow;
+import com.carepath.portal.PortalReviewRow;
 
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
@@ -11,9 +14,31 @@ import org.springframework.data.repository.query.Param;
 
 /**
  * A patient's reviews of their visits. Native, and off the link like {@link PortalVisitRepository},
- * because the portal binds no tenant: the caller has already found the visit among the account's own.
+ * because the portal binds no tenant: the reads start from the account's active links, and for the
+ * insert the caller has already found the visit among the account's own.
  */
 public interface PortalReviewRepository extends Repository<PatientAccountLink, Long> {
+
+    /** The reviews of the visits the account can read. */
+    @NativeQuery("""
+            SELECT r.visit_id AS "visitId", r.state AS "state", r.dispute_reason AS "reason",
+                   r.dispute_detail AS "detail", r.created_at AS "reviewedAt"
+            FROM patient_account_link l
+            JOIN visit v ON v.patient_id = l.patient_id AND v.facility_id = l.facility_id
+            JOIN visit_review r ON r.visit_id = v.id AND r.facility_id = v.facility_id
+            WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL AND v.patient_visible""")
+    List<PortalReviewRow> findReviews(@Param("accountId") long accountId);
+
+    /** The clinic's answers to those reviews, oldest first, without who wrote them. */
+    @NativeQuery("""
+            SELECT r.visit_id AS "visitId", a.kind AS "kind", a.body AS "body", a.created_at AS "createdAt"
+            FROM patient_account_link l
+            JOIN visit v ON v.patient_id = l.patient_id AND v.facility_id = l.facility_id
+            JOIN visit_review r ON r.visit_id = v.id AND r.facility_id = v.facility_id
+            JOIN visit_review_response a ON a.visit_review_id = r.id AND a.facility_id = r.facility_id
+            WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL AND v.patient_visible
+            ORDER BY a.created_at, a.id""")
+    List<PortalAnswerRow> findAnswers(@Param("accountId") long accountId);
 
     /** One review per visit: returns 0, and writes nothing, when the visit already has one. */
     @Modifying

@@ -272,6 +272,18 @@ class PortalReviewIT extends IntegrationTest {
         assertThat(patientRows()).containsExactly("PATIENT_REVIEW_CONFIRMED", "PATIENT_REVIEW_CONFIRMED");
     }
 
+    /** The patient still reads it, as withdrawn, but there is nothing left to review. */
+    @Test
+    void aReportedAndVoidedVisit_is404_atItsOwnId() throws Exception {
+        long visit = visits.record(doctor.auth(), patient, "Flu");
+        dispute(visit, "I_DID_NOT_ATTEND", null).andExpect(status().isCreated());
+        voidVisit(visit);
+        mockMvc.perform(get(VISITS + visit).header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+
+        assertThat(notFound(visit)).isEqualTo(notFound(999_999_999L));
+        assertThat(reviews(visit)).isOne();
+    }
+
     @Test
     void aReview_spendsTheReadAllowance() throws Exception {
         long visit = visits.record(doctor.auth(), patient, "Flu");
