@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { portalApi } from '../../api/portal';
-import { backend, json, requestsTo } from '../../test-backend';
+import { backend as answers, json, requestsTo, type Handler } from '../../test-backend';
 import { renderAt } from '../../test-utils';
 
 const SETUP = '/api/v1/portal/auth/setup';
@@ -12,6 +12,8 @@ const REFRESH = '/api/v1/portal/auth/refresh';
 const LOGOUT = '/api/v1/portal/auth/logout';
 const ME = '/api/v1/portal/me';
 const PASSWORD = 'Patient-Pass-42';
+/** The home also asks for the visits; these tests are about the session, so there are none. */
+const backend = (handlers: Record<string, Handler>) => answers({ '/api/v1/portal/visits': () => json(200, []), ...handlers });
 
 const PROFILE = {
   full_name: 'منى علي',
@@ -284,7 +286,7 @@ describe('portal home', () => {
       'Your identity was verified on 20 December 2026 at عيادة النيل.',
     );
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Alexandria Clinic', 'عيادة النيل']);
-    expect(screen.getByText('Your visits will appear here.')).toBeInTheDocument();
+    expect(screen.getByText('No visits to show yet.')).toBeInTheDocument();
   });
 
   it('without a session it opens the sign-in', async () => {
@@ -398,7 +400,7 @@ describe('the portal in Arabic', () => {
   it('reads in Arabic on every page', async () => {
     backend({ [REFRESH]: ISSUED, [ME]: () => json(200, PROFILE) });
     const home = renderAt('/portal', { live: true });
-    expect(await screen.findByText('زياراتك هتظهر هنا.')).toBeInTheDocument();
+    expect(await screen.findByText('لسه مفيش زيارات تتعرض.')).toBeInTheDocument();
     expect(document.querySelector('.portal-identity')).toHaveTextContent('هويتك اتأكدت يوم 20 ديسمبر 2026 في عيادة النيل.');
     home.unmount();
     portalApi.signOut();

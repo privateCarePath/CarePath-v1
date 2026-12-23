@@ -94,4 +94,53 @@ describe('portalApi', () => {
     await expect(portalApi.logout()).rejects.toMatchObject({ code: 'NETWORK' });
     expect(portalApi.hasSession()).toBe(false);
   });
+
+  it('reads the visits, and one visit with its notes', async () => {
+    const row = {
+      id: 8,
+      clinic: 'Nile',
+      doctor_name: 'Dr Hany',
+      visit_datetime: '2026-12-20T09:00:00Z',
+      has_notes: true,
+      created_at: '2026-12-20T09:05:00Z',
+      corrections: [{ id: 9, doctor_name: 'Dr Hany', diagnosis: 'Flu', has_notes: false, reason: 'Typo', created_at: '2026-12-21T09:00:00Z' }],
+    };
+    fetchMock
+      .mockResolvedValueOnce(respond(200, ISSUED))
+      .mockResolvedValueOnce(respond(200, [row]))
+      .mockResolvedValueOnce(respond(200, { ...row, notes: 'Rest', department_name: 'Heart unit', diagnosis: 'Cold' }));
+    await portalApi.login('mona@x.test', 'pw-12345');
+    expect(await portalApi.visits()).toEqual([
+      {
+        id: 8,
+        clinic: 'Nile',
+        doctorName: 'Dr Hany',
+        doctorSpecialty: null,
+        departmentName: null,
+        visitDatetime: '2026-12-20T09:00:00Z',
+        diagnosis: null,
+        hasNotes: true,
+        notes: null,
+        correctionReason: null,
+        createdAt: '2026-12-20T09:05:00Z',
+        corrections: [
+          {
+            id: 9,
+            doctorName: 'Dr Hany',
+            doctorSpecialty: null,
+            diagnosis: 'Flu',
+            hasNotes: false,
+            notes: null,
+            reason: 'Typo',
+            createdAt: '2026-12-21T09:00:00Z',
+          },
+        ],
+      },
+    ]);
+    expect(await portalApi.visit(8)).toMatchObject({ notes: 'Rest', departmentName: 'Heart unit', diagnosis: 'Cold' });
+    expect(calls().slice(1).map((c) => [c.url, c.auth])).toEqual([
+      ['/api/v1/portal/visits', 'Bearer pt-1'],
+      ['/api/v1/portal/visits/8', 'Bearer pt-1'],
+    ]);
+  });
 });

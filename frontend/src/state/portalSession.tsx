@@ -41,7 +41,9 @@ interface PortalSessionValue {
   setUp(linkToken: string, email: string, password: string, turnstile: string | undefined): Promise<void>;
   /** Signs in from a desk's link, which adds that clinic and keeps the others. */
   addClinic(linkToken: string, email: string, password: string, turnstile: string | undefined): Promise<void>;
-  /** Loads the profile; a 401 that a refresh could not fix signs the patient out. */
+  /** Runs a request; a 401 that a refresh could not fix signs the patient out, and is rethrown. */
+  guard<T>(call: () => Promise<T>): Promise<T>;
+  /** Loads the profile, guarded. */
   loadProfile(): Promise<void>;
   signOut(): void;
 }
@@ -123,20 +125,25 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
     [opened],
   );
 
-  const loadProfile = useCallback(async () => {
-    try {
-      setProfile(await portalApi.me());
-    } catch (err) {
-      // No token left means the refresh was refused: the session is over. With one, the refresh only
-      // failed for a moment, and the page offers a retry.
-      if (err instanceof ApiError && err.status === 401 && !portalApi.hasSession()) settle(false);
-      throw err;
-    }
-  }, [settle]);
+  const guard = useCallback(
+    async <T,>(call: () => Promise<T>): Promise<T> => {
+      try {
+        return await call();
+      } catch (err) {
+        // No token left means the refresh was refused: the session is over. With one, the refresh only
+        // failed for a moment, and the page offers a retry.
+        if (err instanceof ApiError && err.status === 401 && !portalApi.hasSession()) settle(false);
+        throw err;
+      }
+    },
+    [settle],
+  );
+
+  const loadProfile = useCallback(async () => setProfile(await guard(() => portalApi.me())), [guard]);
 
   const value = useMemo(
-    () => ({ signedIn, profile, restoring, signOutFailed, restore, signIn, setUp, addClinic, loadProfile, signOut }),
-    [signedIn, profile, restoring, signOutFailed, restore, signIn, setUp, addClinic, loadProfile, signOut],
+    () => ({ signedIn, profile, restoring, signOutFailed, restore, signIn, setUp, addClinic, guard, loadProfile, signOut }),
+    [signedIn, profile, restoring, signOutFailed, restore, signIn, setUp, addClinic, guard, loadProfile, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

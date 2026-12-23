@@ -17,6 +17,7 @@ import { PortalHome } from './screens/portal/PortalHome';
 import { PortalLayout } from './screens/portal/PortalLayout';
 import { PortalLogin } from './screens/portal/PortalLogin';
 import { PortalSetup } from './screens/portal/PortalSetup';
+import { PortalVisitPage } from './screens/portal/PortalVisitPage';
 import { AcceptInvite } from './screens/staff/AcceptInvite';
 import { StaffAdmin } from './screens/staff/StaffAdmin';
 import { CLINICAL, StaffGate } from './screens/staff/StaffGate';
@@ -46,6 +47,7 @@ export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
       <Route path="/portal/setup" element={<PortalSetup />} />
       <Route path="/portal/login" element={<PortalLogin />} />
       <Route path="/portal" element={<PortalLayout><PortalHome /></PortalLayout>} />
+      <Route path="/portal/visits/:id" element={<PortalLayout><PortalVisitPage /></PortalLayout>} />
 
       {!live && (
         <>
