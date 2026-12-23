@@ -43,6 +43,7 @@ public class JwtService {
     static final String CLAIM_FACILITY_ID = "facility_id";
     static final String CLAIM_PERSON_ID = "person_id";
     static final String CLAIM_STAFF_TYPES = "staff_types";
+    static final String CLAIM_CREDENTIAL_VERSION = "credential_version";
     static final String ISSUER = "carepath";
 
     /** A token realm: its subject type, key id and audience. */
@@ -106,9 +107,9 @@ public class JwtService {
         return base(Realm.PLATFORM_ADMIN, platformAdminId).compact();
     }
 
-    /** A patient token: the portal account and nothing about the person or any clinic. */
-    public String issuePatient(long patientAccountId) {
-        return base(Realm.PATIENT, patientAccountId).compact();
+    /** A patient token: the portal account and its credential version, nothing about the person or any clinic. */
+    public String issuePatient(long patientAccountId, int credentialVersion) {
+        return base(Realm.PATIENT, patientAccountId).claim(CLAIM_CREDENTIAL_VERSION, credentialVersion).compact();
     }
 
     private io.jsonwebtoken.JwtBuilder base(Realm realm, long subject) {
@@ -160,7 +161,8 @@ public class JwtService {
         long subject = Long.parseLong(claims.getSubject());
         return switch (realm) {
             case PLATFORM_ADMIN -> new ParsedToken.Platform(new PlatformAdminPrincipal(subject));
-            case PATIENT -> new ParsedToken.Patient(new PatientPrincipal(subject));
+            case PATIENT -> new ParsedToken.Patient(new PatientPrincipal(subject,
+                    Math.toIntExact(requiredLong(claims, CLAIM_CREDENTIAL_VERSION))));
             case STAFF -> new ParsedToken.Staff(new AuthenticatedUser(subject,
                     requiredLong(claims, CLAIM_FACILITY_ID), requiredLong(claims, CLAIM_PERSON_ID), staffTypes(claims)));
         };

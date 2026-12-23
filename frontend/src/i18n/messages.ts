@@ -570,6 +570,10 @@ const ar = {
   'portal.home.noClinics': "مفيش عيادة مربوطة بحسابك دلوقتي. اطلب من استقبال عيادتك تربطه.",
   'portal.home.visits': "زياراتك",
   'portal.home.visitsSoon': "زياراتك هتظهر هنا.",
+  'portal.home.welcome': "أهلًا",
+  'portal.home.identityOnly': "هويتك متأكدة.",
+  'portal.signOut.unfinished': "الخروج ماكملش. اللي هيستخدم الجهاز ده بعدك ممكن يفتح حسابك.",
+  'portal.signOut.again': "اخرج تاني",
 } as const;
 
 export type MessageKey = keyof typeof ar;
@@ -1141,6 +1145,10 @@ const en: Messages = {
   'portal.home.noClinics': "No clinic is linked to your account now. Ask at your clinic desk to link it.",
   'portal.home.visits': "Your visits",
   'portal.home.visitsSoon': "Your visits will appear here.",
+  'portal.home.welcome': "Welcome",
+  'portal.home.identityOnly': "Your identity has been verified.",
+  'portal.signOut.unfinished': "Sign-out didn't finish. The next person on this device could open your account.",
+  'portal.signOut.again': "Sign out again",
 };
 
 export const messages: Record<'ar' | 'en', Messages> = { ar, en };

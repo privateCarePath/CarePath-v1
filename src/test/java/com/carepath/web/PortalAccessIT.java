@@ -358,6 +358,22 @@ class PortalAccessIT extends IntegrationTest {
         assertThat(portal.activeLinks(atA)).isEqualTo(1);
     }
 
+    /** Registering a number is not a card check, so it must not tell a desk who else treats the patient. */
+    @Test
+    void status_doesNotNameAnotherClinicThatCheckedTheCard() throws Exception {
+        portal.setupToken(deskA, atA, card, null);
+        String clinic = jdbc.queryForObject("SELECT name FROM facility WHERE id = ?", String.class, deskA.facilityId());
+        Member stranger = staff.active(staff.verifiedClinic(), StaffType.RECEPTIONIST);
+        jdbc.update("UPDATE facility SET name = ? WHERE id = ?", "Elsewhere " + UUID.randomUUID(), stranger.facilityId());
+        long there = patients.register(stranger.auth(), card, "Mona Ali", "01001234560");
+        String body = portal.status(stranger, there)
+                .andExpect(jsonPath("$.identity_verified").value(true))
+                .andExpect(jsonPath("$.identity_verified_at").doesNotExist())
+                .andExpect(jsonPath("$.identity_verified_clinic").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain(clinic);
+    }
+
     @Test
     void neitherTheCardNorTheLinkIsLogged(CapturedOutput output) throws Exception {
         String raw = portal.setupToken(deskA, atA, card, null);

@@ -11,7 +11,7 @@ import { usePortalSession } from '../../state/portalSession';
 export function PortalLogin() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { signedIn, signIn, restoring, restore } = usePortalSession();
+  const { signedIn, signIn, signOut, signOutFailed, restoring, restore } = usePortalSession();
   const turnstile = useTurnstile('portal-login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,6 +51,14 @@ export function PortalLogin() {
       <BrandBar />
       <Title k="portal.login.title" login />
       <p className="auth-p">{t('portal.login.intro')}</p>
+      {signOutFailed && (
+        <Alert>
+          {t('portal.signOut.unfinished')}{' '}
+          <button type="button" className="auth-linkbtn" onClick={signOut}>
+            {t('portal.signOut.again')}
+          </button>
+        </Alert>
+      )}
       <form onSubmit={submit} noValidate className="auth-form">
         {(failure || turnstile.failed) && <Alert>{failure ?? t('auth.error.turnstile')}</Alert>}
         <Field

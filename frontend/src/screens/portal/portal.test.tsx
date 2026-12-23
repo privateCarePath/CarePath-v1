@@ -182,6 +182,75 @@ describe('portal home', () => {
     expect(screen.queryByText(/منى علي/)).not.toBeInTheDocument();
   });
 
+  // The cookie outlives a failed sign-out, so on a shared phone the next visitor must not walk in.
+  it('a sign-out the server never got says so, and a reload does not sign back in', async () => {
+    let down = true;
+    const fetchMock = backend({
+      [REFRESH]: ISSUED,
+      [ME]: () => json(200, PROFILE),
+      [LOGOUT]: () => (down ? refusal(503, 'UNAVAILABLE') : json(200, { status: 'ok' })),
+    });
+    const view = renderAt('/portal', { live: true, locale: 'en' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(view.path()).toBe('/portal/login'));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Sign-out didn't finish.");
+    view.unmount();
+
+    const again = renderAt('/portal', { live: true, locale: 'en' });
+    await waitFor(() => expect(again.path()).toBe('/portal/login'));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Sign-out didn't finish.");
+    expect(requestsTo(fetchMock, REFRESH)).toHaveLength(1);
+
+    down = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out again' }));
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(requestsTo(fetchMock, LOGOUT)).toHaveLength(3);
+  });
+
+  it('signing in after an unfinished sign-out starts clean', async () => {
+    localStorage.setItem('carepath.portal.signingOut', '1');
+    backend({
+      [LOGOUT]: () => refusal(503, 'UNAVAILABLE'),
+      [LOGIN]: ISSUED,
+      [REFRESH]: ISSUED,
+      [ME]: () => json(200, PROFILE),
+    });
+    const view = renderAt('/portal/login', { live: true, locale: 'en' });
+    await userEvent.type(await screen.findByLabelText('Email'), 'mona@x.test');
+    await userEvent.type(screen.getByLabelText('Password'), PASSWORD);
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(view.path()).toBe('/portal'));
+    view.unmount();
+    portalApi.signOut();
+    const reload = renderAt('/portal', { live: true, locale: 'en' });
+    expect(await screen.findByText('Alexandria Clinic')).toBeInTheDocument();
+    expect(reload.path()).toBe('/portal');
+  });
+
+  it('a refresh that fails for a moment offers a retry and keeps the session', async () => {
+    let refreshes = 0;
+    const fetchMock = backend({
+      [REFRESH]: () => (++refreshes === 2 ? refusal(503, 'UNAVAILABLE') : ISSUED()),
+      [ME]: () => (refreshes < 3 ? refusal(401, 'UNAUTHENTICATED') : json(200, PROFILE)),
+    });
+    const view = renderAt('/portal', { live: true, locale: 'en' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Alexandria Clinic')).toBeInTheDocument();
+    expect(view.path()).toBe('/portal');
+    expect(requestsTo(fetchMock, LOGOUT)).toHaveLength(0);
+  });
+
+  it('says the identity is verified without naming a clinic that is not linked', async () => {
+    backend({
+      [REFRESH]: ISSUED,
+      [ME]: () => json(200, { ...PROFILE, full_name: null, identity_verified_at: null, identity_verified_clinic: null, clinics: [] }),
+    });
+    renderAt('/portal', { live: true, locale: 'en' });
+    expect(await screen.findByText('Your identity has been verified.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument();
+  });
+
   it('a session ended elsewhere returns to the sign-in', async () => {
     let refreshed = 0;
     backend({

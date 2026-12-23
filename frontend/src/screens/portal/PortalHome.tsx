@@ -35,12 +35,14 @@ export function PortalHome() {
 
   return (
     <>
-      <PageHead title={withName('portal.home.title', profile.fullName)} />
-      {profile.identityVerified && profile.identityVerifiedAt && profile.identityVerifiedClinic && (
+      <PageHead title={profile.fullName ? withName('portal.home.title', profile.fullName) : t('portal.home.welcome')} />
+      {profile.identityVerified && (
         <p className="portal-identity">
-          {withName('portal.home.identity', profile.identityVerifiedClinic, {
-            date: formatDate(profile.identityVerifiedAt, locale),
-          })}
+          {profile.identityVerifiedAt && profile.identityVerifiedClinic
+            ? withName('portal.home.identity', profile.identityVerifiedClinic, {
+                date: formatDate(profile.identityVerifiedAt, locale),
+              })
+            : t('portal.home.identityOnly')}
         </p>
       )}
       <div className="portal-home">

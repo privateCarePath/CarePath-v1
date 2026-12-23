@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component;
  *   <li>Staff: the credential still exists in the token's facility and is active,
  *       and every type the token names is still an ACTIVE grant there.</li>
  *   <li>Platform: the admin still exists and is active.</li>
- *   <li>Patient: the portal account still exists and is set up.</li>
+ *   <li>Patient: the portal account is set up, and no setup has finished since the token was issued.</li>
  * </ul>
  *
  * <p>The answer is cached in Redis for a few seconds, keyed by subject; writes
@@ -38,6 +38,7 @@ import org.springframework.stereotype.Component;
 public class SessionRevalidator {
 
     static final String STAFF_ACTIVE = "ACTIVE:";
+    static final String PATIENT_VERSION = "PATIENT:";
     static final String VALID = "VALID";
     static final String REFUSED = "REFUSED";
 
@@ -76,10 +77,12 @@ public class SessionRevalidator {
                             .map(admin -> VALID).orElse(REFUSED)));
         }
         if (principal instanceof PatientPrincipal patient) {
-            return VALID.equals(cached(SessionStateCache.patientAccountKey(patient.patientAccountId()),
-                    () -> patientAccounts.findById(patient.patientAccountId())
-                            .filter(PatientAccount::isActive)
-                            .map(account -> VALID).orElse(REFUSED)));
+            return (PATIENT_VERSION + patient.credentialVersion())
+                    .equals(cached(SessionStateCache.patientAccountKey(patient.patientAccountId()),
+                            () -> patientAccounts.findById(patient.patientAccountId())
+                                    .filter(PatientAccount::isActive)
+                                    .map(account -> PATIENT_VERSION + account.getCredentialVersion())
+                                    .orElse(REFUSED)));
         }
         return false;
     }

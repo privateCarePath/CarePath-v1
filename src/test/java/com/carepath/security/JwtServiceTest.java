@@ -49,12 +49,12 @@ class JwtServiceTest {
 
     @Test
     void aPatientToken_parsesToItsAccount() {
-        String token = jwtService.issuePatient(5L);
+        String token = jwtService.issuePatient(5L, 2);
 
-        assertThat(jwtService.parse(token)).isEqualTo(new ParsedToken.Patient(new PatientPrincipal(5L)));
+        assertThat(jwtService.parse(token)).isEqualTo(new ParsedToken.Patient(new PatientPrincipal(5L, 2)));
         assertThat(header(token)).contains("\"kid\":\"patient-1\"");
         assertThat(payload(token)).contains("carepath-patient").contains("\"subject_type\":\"PATIENT\"");
-        assertThat(new PatientPrincipal(5L).authorities()).containsExactly("ROLE_PATIENT");
+        assertThat(new PatientPrincipal(5L, 2).authorities()).containsExactly("ROLE_PATIENT");
     }
 
     @Test

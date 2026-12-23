@@ -13,7 +13,8 @@ export interface LinkedClinic {
 }
 
 export interface PortalProfile {
-  fullName: string;
+  /** From the newest linked clinic; null when none is linked. */
+  fullName: string | null;
   email: string;
   identityVerified: boolean;
   identityVerifiedAt: string | null;
@@ -66,20 +67,19 @@ export const portalApi = {
     token = (await request<Issued>('POST', '/portal/auth/login', { body: { email, password }, turnstile })).token;
   },
 
-  /** Ends the session on the server too; the in-memory token is dropped whatever happens. */
+  /**
+   * Drops the in-memory token, then ends the session on the server. Rejects when the server was not
+   * reached: the cookie is then still good, and the caller must not call the patient signed out.
+   */
   async logout(): Promise<void> {
     token = null;
-    try {
-      await request('POST', '/portal/auth/logout');
-    } catch {
-      /* the cookie expires on its own; here the patient is signed out either way */
-    }
+    await request('POST', '/portal/auth/logout');
   },
 
   async me(): Promise<PortalProfile> {
     const r = await request<Record<string, unknown>>('GET', '/portal/me', auth);
     return {
-      fullName: r.full_name as string,
+      fullName: (r.full_name as string | null) ?? null,
       email: r.email as string,
       identityVerified: r.identity_verified === true,
       identityVerifiedAt: (r.identity_verified_at as string | null) ?? null,

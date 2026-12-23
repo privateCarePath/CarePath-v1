@@ -20,6 +20,27 @@ every other clinic. Three changes close it:
 3. **A clinic sees only its own state:** no access, link given, or linked. It learns that
    an account exists elsewhere only after the card check.
 
+## After the fresh review, 2026-12-23
+
+Changed in PR 1, following point 3 above (the owner has been told):
+
+- **Another clinic's card check has no name or date.** The desk sees "ID verified" only; the
+  clinic and date appear only for a check done at this clinic. In the portal they appear only
+  when that clinic is linked. Which clinic treats a person can itself be health information.
+- **The patient's name in the portal** comes from the newest linked clinic's file, not from
+  `person.full_name`, which another clinic may have typed.
+- **Finishing setup ends access tokens at once**, not after up to 15 minutes. The token
+  carries the account's `credential_version`.
+- **A sign-out that didn't reach the server says so**, and a reload doesn't sign back in.
+
+Open, for the owner:
+
+- **"Yes, link it" (point 2) isn't proof.** Emails aren't verified and the desk sees the masked
+  one first, so a dishonest desk can set up the account with a look-alike email and have
+  another clinic link it. Must be settled before PR 1 merges.
+- **A receptionist could open a setup link themselves** and, once PR 2 ships, read visits that
+  only doctors may read. Must be settled before PR 2.
+
 ## Why
 
 Patients should see their own visits, from every clinic that treats them, without
@@ -89,7 +110,8 @@ Two pull requests, each one branch and one plan:
 
 A **Portal access** section on the patient file, next to the existing details:
 
-- The badge: "ID verified · <clinic> · <date>" or "Not verified". Never digits.
+- The badge: "ID verified · <clinic> · <date>", "ID verified" when another clinic checked the
+  card, or "Not verified". Never digits.
 - This clinic's state: "No portal access", "Setup link given, not used yet (expires
   <time>)", or "Portal access active".
 - **Give portal access** (RECEPTIONIST, ADMIN). It opens a dialog: "Type the number
@@ -199,7 +221,7 @@ PR 1:
   - Public, rate-limited per IP, with Turnstile.
   - Returns the access token plus the refresh cookie.
 - `POST /api/v1/portal/auth/login`, `/refresh`, `/logout`: as the platform realm.
-- `GET /api/v1/portal/me`: the name (person), email, the verification line, and the
+- `GET /api/v1/portal/me`: the name (newest linked file), email, the verification line, and the
   linked clinics (id, name).
 
 PR 2:
@@ -219,7 +241,7 @@ regenerated with each PR. New `DomainError` codes are added to the contract with
 - **Session length.** The idle window is 14 days and the cap is 30 days, both
   configurable. Patients sign in rarely, so a short window would sign them out every
   time.
-- The patient's name comes from `person.full_name`.
+- The patient's name comes from the newest linked clinic's file (changed after the review).
 - **Visit rows.** A row shows the diagnosis; the notes are on the detail page only.
 - `SUSPENDED` and self-registration are left out (above).
 

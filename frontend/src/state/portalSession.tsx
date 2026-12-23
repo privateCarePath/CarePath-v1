@@ -6,12 +6,35 @@ import { portalApi, type PortalProfile } from '../api/portal';
 // Nothing is stored in script-readable storage; a reload restores the session through the HttpOnly
 // refresh cookie, once, when a portal page asks for it.
 
+// Set while a sign-out has not reached the server. The cookie is still good then, so nothing may use
+// it to sign back in: on a shared phone the next visitor would be the patient. Holds no secret.
+const SIGNING_OUT = 'carepath.portal.signingOut';
+
+function markSigningOut(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(SIGNING_OUT, '1');
+    else localStorage.removeItem(SIGNING_OUT);
+  } catch {
+    /* storage blocked: this page still remembers */
+  }
+}
+
+function wasSigningOut(): boolean {
+  try {
+    return localStorage.getItem(SIGNING_OUT) !== null;
+  } catch {
+    return false;
+  }
+}
+
 interface PortalSessionValue {
   signedIn: boolean;
   profile: PortalProfile | null;
   /** True until the refresh cookie has been tried, when there was no token at mount. */
   restoring: boolean;
-  /** Tries the refresh cookie once; later calls do nothing. */
+  /** True when the last sign-out did not reach the server; {@link signOut} tries again. */
+  signOutFailed: boolean;
+  /** Tries the refresh cookie once, or finishes an earlier sign-out; later calls do nothing. */
   restore(): void;
   signIn(email: string, password: string, turnstile: string | undefined): Promise<void>;
   /** Uses a desk's setup link, which also signs the patient in. */
@@ -29,6 +52,8 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
   const [restoring, setRestoring] = useState(() => !portalApi.hasSession());
   const [tried, setTried] = useState(portalApi.hasSession);
 
+  const [signOutFailed, setSignOutFailed] = useState(false);
+
   const settle = useCallback((open: boolean) => {
     // Whoever used this browser before is gone, and so is what was loaded for them.
     setProfile(null);
@@ -37,45 +62,71 @@ export function PortalSessionProvider({ children }: { children: ReactNode }) {
     setRestoring(false);
   }, []);
 
+  const signOut = useCallback(() => {
+    markSigningOut(true);
+    setProfile(null);
+    setSignedIn(false);
+    setTried(true);
+    setRestoring(true); // until the server answers, so no sign-in can race the cookie being cleared
+    void portalApi
+      .logout()
+      .then(
+        () => {
+          markSigningOut(false);
+          setSignOutFailed(false);
+        },
+        () => setSignOutFailed(true),
+      )
+      .then(() => settle(false));
+  }, [settle]);
+
   const restore = useCallback(() => {
     if (tried) return;
+    if (wasSigningOut()) {
+      signOut();
+      return;
+    }
     setTried(true);
     portalApi.refresh().then(settle, () => settle(false)); // offline: the sign-in opens, as without a cookie
-  }, [tried, settle]);
+  }, [tried, settle, signOut]);
+
+  /** A new session replaced the old cookie, so an unfinished sign-out is over too. */
+  const opened = useCallback(() => {
+    markSigningOut(false);
+    setSignOutFailed(false);
+    settle(true);
+  }, [settle]);
 
   const signIn = useCallback(
     async (email: string, password: string, turnstile: string | undefined) => {
       await portalApi.login(email, password, turnstile);
-      settle(true);
+      opened();
     },
-    [settle],
+    [opened],
   );
 
   const setUp = useCallback(
     async (linkToken: string, email: string, password: string, turnstile: string | undefined) => {
       await portalApi.setup(linkToken, email, password, turnstile);
-      settle(true);
+      opened();
     },
-    [settle],
+    [opened],
   );
-
-  const signOut = useCallback(() => {
-    void portalApi.logout();
-    settle(false);
-  }, [settle]);
 
   const loadProfile = useCallback(async () => {
     try {
       setProfile(await portalApi.me());
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) signOut();
+      // No token left means the refresh was refused: the session is over. With one, the refresh only
+      // failed for a moment, and the page offers a retry.
+      if (err instanceof ApiError && err.status === 401 && !portalApi.hasSession()) settle(false);
       throw err;
     }
-  }, [signOut]);
+  }, [settle]);
 
   const value = useMemo(
-    () => ({ signedIn, profile, restoring, restore, signIn, setUp, loadProfile, signOut }),
-    [signedIn, profile, restoring, restore, signIn, setUp, loadProfile, signOut],
+    () => ({ signedIn, profile, restoring, signOutFailed, restore, signIn, setUp, loadProfile, signOut }),
+    [signedIn, profile, restoring, signOutFailed, restore, signIn, setUp, loadProfile, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

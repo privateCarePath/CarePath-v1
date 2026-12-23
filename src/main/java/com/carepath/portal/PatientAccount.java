@@ -33,6 +33,10 @@ public class PatientAccount {
     @Column(name = "password_hash", length = 100)
     private String passwordHash;
 
+    /** Goes up with every finished setup, so access tokens from before it stop working at once. */
+    @Column(name = "credential_version", nullable = false)
+    private int credentialVersion;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private PatientAccountStatus status;
@@ -43,10 +47,11 @@ public class PatientAccount {
     protected PatientAccount() {
     }
 
-    /** Sets the email (already lower-cased) and password; the first time also activates the account. */
+    /** Sets the email (already lower-cased) and password and ends earlier access tokens; the first time also activates the account. */
     public void completeSetup(String normalizedEmail, String newPasswordHash, OffsetDateTime now) {
         this.email = normalizedEmail;
         this.passwordHash = newPasswordHash;
+        this.credentialVersion++;
         this.status = PatientAccountStatus.ACTIVE;
         if (this.activatedAt == null) {
             this.activatedAt = now;
@@ -71,6 +76,10 @@ public class PatientAccount {
 
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    public int getCredentialVersion() {
+        return credentialVersion;
     }
 
     public PatientAccountStatus getStatus() {

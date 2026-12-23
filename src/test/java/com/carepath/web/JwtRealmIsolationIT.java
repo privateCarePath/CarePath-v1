@@ -67,7 +67,7 @@ class JwtRealmIsolationIT extends IntegrationTest {
 
     @Test
     void aPatientTokenOnStaffAndPlatformRoutes_is401() throws Exception {
-        String patient = bearer(jwtService.issuePatient(1L));
+        String patient = bearer(jwtService.issuePatient(1L, 0));
         for (String path : List.of("/api/v1/clinic/staff", "/api/v1/patients/1", "/api/v1/patients/1/portal-access",
                 "/api/v1/platform/facilities")) {
             mockMvc.perform(get(path).header("Authorization", patient)).andExpect(status().isUnauthorized());
@@ -90,7 +90,7 @@ class JwtRealmIsolationIT extends IntegrationTest {
         long pending = jdbc.queryForObject("INSERT INTO patient_account (person_id) VALUES (?) RETURNING id",
                 Long.class, person);
         for (long account : new long[] {pending, 9_999_999_999L}) {
-            mockMvc.perform(get("/api/v1/portal/me").header("Authorization", bearer(jwtService.issuePatient(account))))
+            mockMvc.perform(get("/api/v1/portal/me").header("Authorization", bearer(jwtService.issuePatient(account, 0))))
                     .andExpect(status().isUnauthorized());
         }
     }

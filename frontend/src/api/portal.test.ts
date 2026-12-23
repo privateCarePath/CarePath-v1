@@ -88,10 +88,10 @@ describe('portalApi', () => {
     }
   });
 
-  it('logout drops the token even when the server cannot be reached', async () => {
+  it('logout drops the token and reports that the server was not reached', async () => {
     fetchMock.mockResolvedValueOnce(respond(200, ISSUED)).mockRejectedValueOnce(new TypeError('offline'));
     await portalApi.login('mona@x.test', 'pw-12345');
-    await portalApi.logout();
+    await expect(portalApi.logout()).rejects.toMatchObject({ code: 'NETWORK' });
     expect(portalApi.hasSession()).toBe(false);
   });
 });

@@ -80,13 +80,16 @@ public class PortalAccessService {
     private PortalAccessResponse view(Patient patient) {
         long patientId = patient.getId();
         VerificationStatus verified = identity.status(patient.getPersonId());
-        String clinic = verified.facilityId() == null ? null
-                : facilities.findById(verified.facilityId()).map(Facility::getName).orElse(null);
+        // Where else a person is treated can itself be health information: another clinic's check
+        // shows as "verified", without its name or date.
+        boolean checkedHere = Objects.equals(verified.facilityId(), CurrentStaff.clinicId());
+        String clinic = checkedHere
+                ? facilities.findById(verified.facilityId()).map(Facility::getName).orElse(null) : null;
         OffsetDateTime linkExpiry = setupTokens.findByPatientIdAndUsedAtIsNullAndSupersededAtIsNull(patientId)
                 .map(PatientSetupToken::getExpiresAt).orElse(null);
         String access = links.findByPatientIdAndUnlinkedAtIsNull(patientId).isPresent() ? "LINKED"
                 : linkExpiry != null ? "SETUP_LINK_GIVEN" : "NONE";
-        return new PortalAccessResponse(verified.verified(), verified.at(), clinic, access, linkExpiry);
+        return new PortalAccessResponse(verified.verified(), checkedHere ? verified.at() : null, clinic, access, linkExpiry);
     }
 
     /**

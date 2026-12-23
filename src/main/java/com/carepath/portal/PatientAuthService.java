@@ -11,6 +11,7 @@ import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
 import com.carepath.service.LoginAttemptService;
 import com.carepath.service.PersonIdentityService;
+import com.carepath.service.SessionStates;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,24 +25,26 @@ public class PatientAuthService {
     private final PatientAccountLinkRepository links;
     private final PatientSetupTokenRepository setupTokens;
     private final PatientSessionService sessions;
+    private final SessionStates sessionStates;
     private final LoginAttemptService loginAttempts;
     private final PasswordEncoder passwordEncoder;
     private final String dummyHash;
 
     public PatientAuthService(PatientAccountRepository accounts, PatientAccountLinkRepository links,
                               PatientSetupTokenRepository setupTokens, PatientSessionService sessions,
-                              LoginAttemptService loginAttempts, PasswordEncoder passwordEncoder) {
+                              SessionStates sessionStates, LoginAttemptService loginAttempts, PasswordEncoder passwordEncoder) {
         this.accounts = accounts;
         this.links = links;
         this.setupTokens = setupTokens;
         this.sessions = sessions;
+        this.sessionStates = sessionStates;
         this.loginAttempts = loginAttempts;
         this.passwordEncoder = passwordEncoder;
         this.dummyHash = passwordEncoder.encode("no-such-patient-" + UUID.randomUUID());
     }
 
     /**
-     * Uses a desk link: sets the email and password, ends every earlier session, and leaves the
+     * Uses a desk link: sets the email and password, ends every earlier session at once, and leaves the
      * account linked to the clinic that gave the link and to no other. That last part is the
      * security of the whole flow: whoever a desk hands a link to sees that clinic's visits only,
      * until each other clinic links the account again.
@@ -78,6 +81,7 @@ public class PatientAuthService {
         }
 
         sessions.revokeAll(accountId, "password set from a desk link");
+        sessionStates.evictPatientAfterCommit(accountId);
         links.unlinkAllExcept(accountId, token.getPatientId(), "new setup link from another clinic", now);
         if (links.findByPatientIdAndUnlinkedAtIsNull(token.getPatientId()).isEmpty()) {
             links.save(new PatientAccountLink(accountId, token.getPatientId(), token.getFacilityId(),
@@ -85,7 +89,7 @@ public class PatientAuthService {
         }
         // The desk link is this realm's forgot-password: the failed tries that led to it are over.
         loginAttempts.recordSuccess(loginAttempts.patientKey(email));
-        return sessions.issue(accountId, now);
+        return sessions.issue(account, now);
     }
 
     /**

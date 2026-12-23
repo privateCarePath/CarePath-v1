@@ -2,6 +2,7 @@ package com.carepath.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -224,6 +225,16 @@ class PortalAuthIT extends IntegrationTest {
         setup(link, email, PASSWORD).andExpect(status().isOk());
     }
 
+    /** Otherwise whoever held the account a minute ago sees the clinic this setup just linked. */
+    @Test
+    void setup_again_refusesAccessTokensFromBefore_atOnce() throws Exception {
+        String before = token(setup(portal.setupToken(deskA, atA, card, null), email, PASSWORD));
+        me(before).andExpect(status().isOk());
+        String after = token(setup(portal.setupToken(deskA, atA, card, null), email, "Another-Pass-43"));
+        me(before).andExpect(status().isUnauthorized());
+        me(after).andExpect(status().isOk());
+    }
+
     @Test
     void setup_endsALockout_soAForgottenPasswordIsReallyFixed() throws Exception {
         finishSetup(deskA, atA, card, email, PASSWORD);
@@ -334,6 +345,14 @@ class PortalAuthIT extends IntegrationTest {
 
     private ResultActions setup(String token, String mail, String password) throws Exception {
         return send("setup", Map.of("token", token, "email", mail, "password", password));
+    }
+
+    private String token(ResultActions result) throws Exception {
+        return portal.json(result.andExpect(status().isOk())).path("token").asText();
+    }
+
+    private ResultActions me(String token) throws Exception {
+        return mockMvc.perform(get("/api/v1/portal/me").header("Authorization", "Bearer " + token));
     }
 
     private ResultActions login(String mail, String password) throws Exception {

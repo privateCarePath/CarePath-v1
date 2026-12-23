@@ -103,8 +103,25 @@ class PortalProfileIT extends IntegrationTest {
         String token = setUpAccount();
         jdbc.update("UPDATE patient_account_link SET unlinked_at = now(), unlink_reason = 'x' WHERE patient_id = ?", atA);
         me(token).andExpect(status().isOk())
-                .andExpect(jsonPath("$.full_name").value("Mona Ali"))
+                .andExpect(jsonPath("$.full_name").doesNotExist())
+                .andExpect(jsonPath("$.identity_verified_clinic").doesNotExist())
                 .andExpect(jsonPath("$.clinics").isArray()).andExpect(jsonPath("$.clinics").isEmpty());
+    }
+
+    /** What a clinic treats can itself be health information, so an account learns only of clinics linked to it. */
+    @Test
+    void me_doesNotNameAClinicThatIsNotLinked_norItsNameForThePatient() throws Exception {
+        long atB = patients.register(deskB.auth(), card, "M. Aly", "01001234560");
+        String token = token(send("setup", Map.of("token", portal.setupToken(deskB, atB, card, null),
+                "email", email, "password", PASSWORD)));
+        portal.give(deskA, atA, card, null).andExpect(jsonPath("$.outcome").value("CONFIRM_ACCOUNT"));
+
+        String body = me(token).andExpect(status().isOk())
+                .andExpect(jsonPath("$.full_name").value("M. Aly"))
+                .andExpect(jsonPath("$.identity_verified").value(true))
+                .andExpect(jsonPath("$.identity_verified_at").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("Zamalek").doesNotContain("Mona Ali");
     }
 
     /** POR-12: a suspended clinic's history stays the patient's. */

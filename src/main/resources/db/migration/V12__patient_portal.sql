@@ -2,6 +2,8 @@
 -- after checking the national-ID card (D19); nobody registers themselves.
 --
 --   POR-1  one account per person. No national ID here: the person holds the fingerprint.
+--          credential_version goes up with every finished setup; an access token carries
+--          the one it was issued under and is refused once they differ.
 --   POR-3  patient_account_link joins an account to one clinic's patient file. One active
 --          link per file; unlinking is soft and always says why. unlinked_by_staff_role_id
 --          is null when a setup finished from another clinic's link did the unlinking.
@@ -18,6 +20,7 @@ CREATE TABLE patient_account (
     person_id     BIGINT       NOT NULL REFERENCES person (id),
     email         VARCHAR(255),
     password_hash VARCHAR(100),
+    credential_version INTEGER   NOT NULL DEFAULT 0,
     status        VARCHAR(20)  NOT NULL DEFAULT 'PENDING_SETUP',
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
     activated_at  TIMESTAMPTZ,

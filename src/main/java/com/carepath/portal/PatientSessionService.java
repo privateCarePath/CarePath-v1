@@ -51,24 +51,25 @@ public class PatientSessionService {
     @Transactional
     public IssuedPatientSession open(long accountId, String checkedHash) {
         accounts.lock(accountId);
-        accounts.findById(accountId)
+        PatientAccount open = accounts.findById(accountId)
                 .filter(account -> account.isActive() && account.getPasswordHash().equals(checkedHash))
                 .orElseThrow(() -> new DomainException(DomainError.INVALID_CREDENTIALS));
-        return issue(accountId, OffsetDateTime.now());
+        return issue(open, OffsetDateTime.now());
     }
 
     /** Issues tokens for a session that started at {@code sessionStartedAt}. The caller holds the account's lock. */
     @Transactional
-    public IssuedPatientSession issue(long accountId, OffsetDateTime sessionStartedAt) {
+    public IssuedPatientSession issue(PatientAccount account, OffsetDateTime sessionStartedAt) {
         OffsetDateTime now = OffsetDateTime.now();
         // The idle window starts when this session's access token lapses, as on the platform realm.
         OffsetDateTime idle = now.plus(jwtService.ttl()).plus(properties.getPatient().getRefreshIdle());
         OffsetDateTime cap = sessionStartedAt.plus(properties.getPatient().getSessionMax());
         OffsetDateTime expiresAt = idle.isBefore(cap) ? idle : cap;
         String raw = Tokens.newOpaqueToken();
-        tokens.save(new PatientRefreshToken(accountId, Tokens.sha256Hex(raw), sessionStartedAt, now, expiresAt));
+        tokens.save(new PatientRefreshToken(account.getId(), Tokens.sha256Hex(raw), sessionStartedAt, now, expiresAt));
         return new IssuedPatientSession(
-                new PortalAuthResponse(jwtService.issuePatient(accountId), jwtService.ttl().toSeconds()), raw, expiresAt);
+                new PortalAuthResponse(jwtService.issuePatient(account.getId(), account.getCredentialVersion()),
+                        jwtService.ttl().toSeconds()), raw, expiresAt);
     }
 
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
@@ -89,8 +90,9 @@ public class PatientSessionService {
         if (!existing.isUsable(now) || tokens.claim(existing.getId(), now) != 1) {
             throw new InvalidRefreshTokenException();
         }
-        accounts.findById(accountId).filter(PatientAccount::isActive).orElseThrow(InvalidRefreshTokenException::new);
-        return issue(accountId, existing.getSessionStartedAt());
+        PatientAccount account = accounts.findById(accountId).filter(PatientAccount::isActive)
+                .orElseThrow(InvalidRefreshTokenException::new);
+        return issue(account, existing.getSessionStartedAt());
     }
 
     /** Sign-out: revokes this token if it is open, and never says whether it was. */

@@ -24,7 +24,7 @@ export function PortalLayout({ children }: { children: ReactNode }) {
       <AppHeader
         brandSub={t('portal.brandSub')}
         nav={[{ to: '/portal', label: t('portal.nav.home'), icon: <IconBuilding />, end: true }]}
-        person={profile ? { name: profile.fullName, detail: profile.email } : null}
+        person={profile ? { name: profile.fullName ?? profile.email, detail: profile.fullName ? profile.email : '' } : null}
         onSignOut={signOut}
       />
       <main className="admin-main">{children}</main>
