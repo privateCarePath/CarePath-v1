@@ -45,6 +45,7 @@ const rawVisit = {
   patient_visible: true,
   created_at: '2026-12-19T21:31:00Z',
   amendments: [rawAmendment],
+  from_file: { id: 61, file_no: 30 },
 };
 
 const visit = {
@@ -61,6 +62,7 @@ const visit = {
   createdAt: '2026-12-19T21:31:00Z',
   review: null,
   voided: null,
+  fromFile: { id: 61, fileNo: 30 },
   amendments: [
     {
       id: 12,

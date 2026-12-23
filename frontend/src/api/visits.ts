@@ -4,6 +4,7 @@
 // stays on its own day.
 
 import { request } from './http';
+import { toFileRef, type FileRef } from './patients';
 import { staffAuth } from './staff';
 
 export type DisputeReason = 'I_DID_NOT_ATTEND' | 'ATTENDED_BUT_CONTENT_WRONG' | 'NOT_THIS_DOCTOR' | 'OTHER';
@@ -60,6 +61,8 @@ export interface Visit {
   amendments: Amendment[];
   review: VisitReview | null;
   voided: VisitVoid | null;
+  /** The emergency file it was recorded in, when a doctor linked that one to this patient's file. */
+  fromFile: FileRef | null;
 }
 
 export interface NewVisit {
@@ -137,6 +140,7 @@ function toVisit(r: Raw): Visit {
     amendments: Array.isArray(r.amendments) ? (r.amendments as Raw[]).map(toAmendment) : [],
     review: toReview(nullable<Raw>(r.review)),
     voided: toVoid(nullable<Raw>(r.voided)),
+    fromFile: r.from_file ? toFileRef(r.from_file as Raw) : null,
   };
 }
 

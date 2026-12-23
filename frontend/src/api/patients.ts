@@ -144,7 +144,7 @@ function toSummary(r: Raw): PatientSummary {
   };
 }
 
-const toFileRef = (r: Raw): FileRef => ({ id: r.id as number, fileNo: r.file_no as number });
+export const toFileRef = (r: Raw): FileRef => ({ id: r.id as number, fileNo: r.file_no as number });
 
 function toWaiting(r: Raw): WaitingPatient {
   return {
@@ -220,6 +220,17 @@ export const patientsApi = {
     return toPatient(
       await request<Raw>('POST', `/patients/${encodeURIComponent(id)}/identity`, { ...auth, body: toWire(input) }),
     );
+  },
+
+  /** Says that a file opened without an ID is the same person as `mainPatientId`. Doctors only. */
+  async link(id: number, mainPatientId: number): Promise<Patient> {
+    return toPatient(
+      await request<Raw>('POST', `/patients/${encodeURIComponent(id)}/link`, { ...auth, body: { main_patient_id: mainPatientId } }),
+    );
+  },
+
+  async unlink(id: number): Promise<Patient> {
+    return toPatient(await request<Raw>('POST', `/patients/${encodeURIComponent(id)}/unlink`, auth));
   },
 
   async lookup(nationalId: string): Promise<PatientSummary> {

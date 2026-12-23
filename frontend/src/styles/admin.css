@@ -235,6 +235,9 @@ textarea.input { min-height: 84px; resize: vertical; }
 .file-notes { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-100); color: var(--color-accent-900); font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 .file-notes p { margin: 0; }
 .file-notice { margin: var(--space-3) 0 0; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.notice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.link-dialog p { margin: 0 0 var(--space-3); }
+.link-question { font-weight: 700; }
 .no-id-intro p { margin: 0 0 var(--space-1); }
 .name-tag { margin-inline-start: var(--space-2); }
 .waiting-list { margin-top: var(--space-6); }
