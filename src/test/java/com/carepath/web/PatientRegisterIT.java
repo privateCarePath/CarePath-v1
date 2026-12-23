@@ -16,6 +16,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 import com.carepath.domain.StaffType;
@@ -457,14 +458,20 @@ public class PatientRegisterIT extends IntegrationTest {
         return body;
     }
 
-    /** A valid, random 14-digit national ID for the given birth date, governorate and sex. */
+    /** Counts through the 50,000 numbers one birth date, governorate and sex can have, from a random start. */
+    private static final AtomicInteger NEXT_ID = new AtomicInteger(ThreadLocalRandom.current().nextInt(50_000));
+
+    /**
+     * A valid 14-digit national ID for the given birth date, governorate and sex, new in this run:
+     * the tests share one database, where a repeated number is the same person.
+     */
     public static String nationalId(LocalDate born, String governorate, boolean male) {
         int century = born.getYear() >= 2000 ? 3 : 2;
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        int serial = random.nextInt(1000);
-        int sex = random.nextInt(5) * 2 + (male ? 1 : 0);
+        int next = Math.floorMod(NEXT_ID.getAndIncrement(), 50_000);
+        int serial = next % 1000;
+        int sex = next / 1000 % 5 * 2 + (male ? 1 : 0);
         return String.format("%d%02d%02d%02d%s%03d%d%d", century, born.getYear() % 100, born.getMonthValue(),
-                born.getDayOfMonth(), governorate, serial, sex, random.nextInt(10));
+                born.getDayOfMonth(), governorate, serial, sex, next / 5000);
     }
 
     public static String toArabicDigits(String digits) {
