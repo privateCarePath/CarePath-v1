@@ -228,25 +228,35 @@ class PatientAddIdentityIT extends IntegrationTest {
         }
     }
 
-    /** Two files, or a file and a registration, for one person at the same moment: one of them gets the person. */
+    /**
+     * Two files, or a file and a registration, for one person at the same moment: one of them gets the
+     * person. Only the clinic's lock decides when the person is known already, or comes by passport.
+     */
     @Test
     void twoAtOnce_oneWins() throws Exception {
-        for (int round = 0; round < 10; round++) {
+        Member elsewhere = staff.active(staff.verifiedClinic(), StaffType.RECEPTIONIST);
+        for (int round = 0; round < 12; round++) {
             String number = PatientFixtures.nationalId(1982);
-            Map<String, Object> request = PatientRegisterIT.byNationalId(number, "Round " + round, "01001234567");
+            String passport = "RACE" + clinic + "R" + round;
+            boolean byPassport = round % 3 == 2;
+            if (round % 3 == 1) {
+                patients.register(elsewhere.auth(), number, "Round " + round, "01001234567");
+            }
+            Map<String, Object> request = byPassport
+                    ? PatientRegisterIT.byPassport(passport, "Round " + round, "01001234567", true)
+                    : PatientRegisterIT.byNationalId(number, "Round " + round, "01001234567");
             long first = patients.openWithoutId(nurse.auth(), Map.of());
             long second = patients.openWithoutId(nurse.auth(), Map.of());
-            boolean registering = round % 2 == 1;
+            boolean registering = round >= 6;
 
-            List<Integer> statuses = atOnce(
-                    () -> add(desk, first, request).andReturn().getResponse().getStatus(),
-                    () -> (registering ? send("/api/v1/patients", nurse, request) : add(nurse, second, request))
-                            .andReturn().getResponse().getStatus());
+            List<String> answers = atOnce(
+                    () -> outcome(add(desk, first, request)),
+                    () -> outcome(registering ? send("/api/v1/patients", nurse, request)
+                            : add(nurse, second, request)));
 
-            assertThat(statuses).as("round " + round).hasSize(2).contains(409)
-                    .anyMatch(code -> code == 200 || code == 201);
-            assertThat(jdbc.queryForObject("SELECT count(*) FROM patient t JOIN person p ON p.id = t.person_id "
-                    + "WHERE p.national_id_hash = ?", Integer.class, patients.hash(number))).isEqualTo(1);
+            assertThat(answers).as("round " + round).hasSize(2).contains("PATIENT_EXISTS").contains("done");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM patient WHERE facility_id = ? AND full_name = ?",
+                    Integer.class, clinic, "Round " + round)).as("round " + round).isEqualTo(1);
         }
     }
 
@@ -309,23 +319,29 @@ class PatientAddIdentityIT extends IntegrationTest {
         return jdbc.queryForObject("SELECT person_id FROM patient WHERE id = ?", Long.class, patientId);
     }
 
-    private static List<Integer> atOnce(Callable<Integer> one, Callable<Integer> two) throws Exception {
+    /** The refusal's code, or "done". */
+    private String outcome(ResultActions result) throws Exception {
+        return result.andReturn().getResponse().getStatus() < 300 ? "done"
+                : mapper.readTree(body(result)).path("code").asText();
+    }
+
+    private static List<String> atOnce(Callable<String> one, Callable<String> two) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            List<Future<Integer>> calls = new ArrayList<>();
-            for (Callable<Integer> call : List.of(one, two)) {
+            List<Future<String>> calls = new ArrayList<>();
+            for (Callable<String> call : List.of(one, two)) {
                 calls.add(pool.submit(() -> {
                     start.await();
                     return call.call();
                 }));
             }
             start.countDown();
-            List<Integer> statuses = new ArrayList<>();
-            for (Future<Integer> call : calls) {
-                statuses.add(call.get(30, TimeUnit.SECONDS));
+            List<String> answers = new ArrayList<>();
+            for (Future<String> call : calls) {
+                answers.add(call.get(30, TimeUnit.SECONDS));
             }
-            return statuses;
+            return answers;
         } finally {
             pool.shutdownNow();
         }
