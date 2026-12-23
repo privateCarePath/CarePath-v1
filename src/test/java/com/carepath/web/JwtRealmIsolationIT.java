@@ -46,7 +46,7 @@ class JwtRealmIsolationIT extends IntegrationTest {
 
     @Test
     void aPlatformTokenReachesAPlatformRoute() throws Exception {
-        mockMvc.perform(get("/api/v1/platform/facilities")
+        mockMvc.perform(get("/api/v1/platform/facilities").param("status", "REJECTED")
                         .header("Authorization", bearer(jwtService.issuePlatformAdmin(PlatformFixtures.seededAdminId(jdbc)))))
                 .andExpect(status().isOk());
     }

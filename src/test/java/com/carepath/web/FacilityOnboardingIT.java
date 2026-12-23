@@ -333,6 +333,7 @@ class FacilityOnboardingIT extends IntegrationTest {
 
     @Test
     void list_showsFirstAdminStatus() throws Exception {
+        PlatformFixtures.clearFacilities(jdbc);
         JsonNode body = json(onboard("Status", uniqueEmail()).andExpect(status().isCreated()));
         long facilityId = body.get("facility_id").asLong();
         long bare = PlatformFixtures.facility(jdbc, "VERIFIED");
