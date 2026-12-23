@@ -12,7 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * A person's one portal account (POR-1). Created at a clinic desk without email or
+ * A person's one portal account (POR-1). Created when a doctor gives the first link, without email or
  * password, by {@code PatientAccountRepository.insertIfAbsent}; the patient adds both
  * from a setup link. Not tenant-scoped: it belongs to the person.
  */

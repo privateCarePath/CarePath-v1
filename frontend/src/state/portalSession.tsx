@@ -37,9 +37,9 @@ interface PortalSessionValue {
   /** Tries the refresh cookie once, or finishes an earlier sign-out; later calls do nothing. */
   restore(): void;
   signIn(email: string, password: string, turnstile: string | undefined): Promise<void>;
-  /** Uses a desk's setup link, which also signs the patient in. */
+  /** Uses a doctor's setup link, which also signs the patient in. */
   setUp(linkToken: string, email: string, password: string, turnstile: string | undefined): Promise<void>;
-  /** Signs in from a desk's link, which adds that clinic and keeps the others. */
+  /** Signs in from a doctor's link, which adds that clinic and keeps the others. */
   addClinic(linkToken: string, email: string, password: string, turnstile: string | undefined): Promise<void>;
   /** Runs a request; a 401 that a refresh could not fix signs the patient out, and is rethrown. */
   guard<T>(call: () => Promise<T>): Promise<T>;

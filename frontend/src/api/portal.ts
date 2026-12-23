@@ -1,4 +1,4 @@
-// The patient's client: setup from a desk link, sign-in, and the portal home.
+// The patient's client: setup from a doctor's link, sign-in, and the portal home.
 //
 // The access token is held in memory only. The rotating refresh token lives in an HttpOnly cookie
 // scoped to /api/v1/portal/auth, so a reload restores the session (at most 14 days after the last
@@ -127,7 +127,7 @@ export const portalApi = {
     token = (await request<Issued>('POST', '/portal/auth/setup', { body, turnstile })).token;
   },
 
-  /** Signs in to the account the patient already has, from a desk link, and adds that clinic. */
+  /** Signs in to the account the patient already has, from a doctor's link, and adds that clinic. */
   async addClinic(linkToken: string, email: string, password: string, turnstile?: string): Promise<void> {
     const body = { token: linkToken, email, password };
     token = (await request<Issued>('POST', '/portal/auth/link', { body, turnstile })).token;

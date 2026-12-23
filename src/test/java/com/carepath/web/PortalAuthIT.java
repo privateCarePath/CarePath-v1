@@ -44,7 +44,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** The patient realm: setup from a desk link, sign-in, refresh and sign-out (POR-4 to POR-7). */
+/** The patient realm: setup from a doctor's link, sign-in, refresh and sign-out (POR-4 to POR-7). */
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
 class PortalAuthIT extends IntegrationTest {
@@ -209,7 +209,7 @@ class PortalAuthIT extends IntegrationTest {
         assertThat(ended.get("unlink_reason")).isEqualTo("new setup link from another clinic");
     }
 
-    // ---- signing in from a desk link, to add the clinic --------------
+    // ---- signing in from a doctor's link, to add the clinic --------------
 
     @Test
     void link_addsTheClinic_keepsTheOthers_andUsesTheLinkUp() throws Exception {
@@ -485,7 +485,7 @@ class PortalAuthIT extends IntegrationTest {
         return mockMvc.perform(get("/api/v1/portal/me").header("Authorization", "Bearer " + token));
     }
 
-    /** Signs in to an existing account from a desk link, which adds that desk's clinic. */
+    /** Signs in to an existing account from a doctor's link, which adds that doctor's clinic. */
     private ResultActions signInFrom(String link, String mail, String password) throws Exception {
         return send("link", Map.of("token", link, "email", mail, "password", password));
     }

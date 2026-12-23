@@ -396,9 +396,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
                         // Public portal auth endpoints, named one at a time.
-                        // Setup admits whoever holds a one-time link a clinic desk gave after
-                        // checking the patient's card; there is no self-registration (D19), and
-                        // a new desk link stands in for forgot-password.
+                        // Setup admits whoever holds a one-time link a doctor gave after the
+                        // desk checked the patient's card; there is no self-registration (D19), and
+                        // a new link stands in for forgot-password.
                         .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/setup").permitAll()
                         // The same link, for a patient who signs in to add the clinic.
                         .requestMatchers(HttpMethod.POST, "/api/v1/portal/auth/link").permitAll()
