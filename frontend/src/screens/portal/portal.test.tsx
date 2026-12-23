@@ -1,0 +1,226 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { portalApi } from '../../api/portal';
+import { backend, json, requestsTo } from '../../test-backend';
+import { renderAt } from '../../test-utils';
+
+const SETUP = '/api/v1/portal/auth/setup';
+const LOGIN = '/api/v1/portal/auth/login';
+const REFRESH = '/api/v1/portal/auth/refresh';
+const LOGOUT = '/api/v1/portal/auth/logout';
+const ME = '/api/v1/portal/me';
+const PASSWORD = 'Patient-Pass-42';
+
+const PROFILE = {
+  full_name: 'منى علي',
+  email: 'mona@x.test',
+  identity_verified: true,
+  identity_verified_at: '2026-12-20T09:00:00Z',
+  identity_verified_clinic: 'عيادة النيل',
+  clinics: [
+    { id: 4, name: 'Alexandria Clinic' },
+    { id: 3, name: 'عيادة النيل' },
+  ],
+};
+const ISSUED = () => json(200, { token: 'pt-1', expires_in: 900 });
+const refusal = (status: number, code: string, extra: Record<string, unknown> = {}) =>
+  json(status, { status, error: 'x', message: 'x', code, ...extra });
+const NO_SESSION = { [REFRESH]: () => refusal(401, 'INVALID_REFRESH_TOKEN') };
+
+beforeEach(() => {
+  localStorage.clear();
+  portalApi.signOut();
+});
+afterEach(() => vi.restoreAllMocks());
+
+async function fillSetup(email: string, password: string, again = password) {
+  await userEvent.type(screen.getByLabelText('Email'), email);
+  await userEvent.type(screen.getByLabelText('New password'), password);
+  await userEvent.type(screen.getByLabelText('Type it again'), again);
+  await userEvent.click(screen.getByRole('button', { name: 'Set up my account' }));
+}
+
+describe('portal setup', () => {
+  it('reads the token from the fragment, clears the address bar, and lands on the home signed in', async () => {
+    const fetchMock = backend({ [SETUP]: ISSUED, [ME]: () => json(200, PROFILE) });
+    const view = renderAt('/portal/setup#token=one-time', { live: true, locale: 'en' });
+    expect(screen.getByRole('heading', { name: 'Set up your CarePath account' })).toBeInTheDocument();
+    expect(view.hash()).toBe('');
+    expect(view.path()).toBe('/portal/setup');
+
+    await fillSetup('mona@x.test', PASSWORD);
+    await waitFor(() => expect(view.path()).toBe('/portal'));
+    expect(await screen.findByText('Alexandria Clinic')).toBeInTheDocument();
+    expect(requestsTo(fetchMock, SETUP).map((r) => JSON.parse(r.body as string))).toEqual([
+      { token: 'one-time', email: 'mona@x.test', password: PASSWORD },
+    ]);
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('one-time');
+  });
+
+  it('checks the form before sending anything', async () => {
+    const fetchMock = backend({});
+    renderAt('/portal/setup#token=t', { live: true, locale: 'en' });
+    await fillSetup('mona@x.test', PASSWORD, 'Patient-Pass-43');
+    expect(screen.getByText("The two passwords don't match.")).toBeInTheDocument();
+
+    await userEvent.clear(screen.getByLabelText('Email'));
+    await userEvent.type(screen.getByLabelText('Email'), 'mona');
+    await userEvent.click(screen.getByRole('button', { name: 'Set up my account' }));
+    expect(screen.getByText('Enter a full email address, like name@example.com.')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a link that no longer works says to ask the desk, and drops the form', async () => {
+    backend({ [SETUP]: () => refusal(400, 'PORTAL_SETUP_INVALID') });
+    renderAt('/portal/setup#token=used', { live: true, locale: 'en' });
+    await fillSetup('mona@x.test', PASSWORD);
+    expect(await screen.findByText('This link no longer works. Ask the clinic desk for a new one.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/portal/login');
+  });
+
+  it('a page opened without a token says the same', () => {
+    renderAt('/portal/setup', { live: true, locale: 'en' });
+    expect(screen.getByText('This link no longer works. Ask the clinic desk for a new one.')).toBeInTheDocument();
+  });
+
+  it('a taken email shows its message and keeps the form for another try', async () => {
+    let tries = 0;
+    backend({ [SETUP]: () => (++tries === 1 ? refusal(409, 'PORTAL_EMAIL_TAKEN') : ISSUED()), [ME]: () => json(200, PROFILE) });
+    const view = renderAt('/portal/setup#token=t', { live: true, locale: 'en' });
+    await fillSetup('taken@x.test', PASSWORD);
+    expect(await screen.findByText('Another account already uses this email. Use a different one.')).toBeInTheDocument();
+
+    const email = screen.getByLabelText('Email');
+    expect(email).toHaveValue('taken@x.test');
+    expect(screen.getByLabelText('New password')).toHaveValue(PASSWORD);
+    await userEvent.clear(email);
+    await userEvent.type(email, 'mona@x.test');
+    await userEvent.click(screen.getByRole('button', { name: 'Set up my account' }));
+    await waitFor(() => expect(view.path()).toBe('/portal'));
+  });
+
+  it('replaces the session of whoever used this browser before', async () => {
+    let who = 'Huda Said';
+    backend({
+      [LOGIN]: ISSUED,
+      [REFRESH]: () => refusal(401, 'INVALID_REFRESH_TOKEN'),
+      [ME]: () => json(200, { ...PROFILE, full_name: who }),
+      [SETUP]: () => {
+        who = 'Mona Ali';
+        return json(200, { token: 'pt-2', expires_in: 900 });
+      },
+    });
+    await portalApi.login('huda@x.test', PASSWORD);
+    renderAt('/portal/setup#token=t', { live: true, locale: 'en' });
+    await fillSetup('mona@x.test', PASSWORD);
+    expect(await screen.findByRole('heading', { name: /Mona Ali/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Huda Said/)).not.toBeInTheDocument();
+  });
+});
+
+describe('portal sign-in', () => {
+  it('opens the portal', async () => {
+    const fetchMock = backend({ ...NO_SESSION, [LOGIN]: ISSUED, [ME]: () => json(200, PROFILE) });
+    const view = renderAt('/portal/login', { live: true, locale: 'en' });
+    await userEvent.type(await screen.findByLabelText('Email'), 'mona@x.test');
+    await userEvent.type(screen.getByLabelText('Password'), PASSWORD);
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(view.path()).toBe('/portal'));
+    expect(requestsTo(fetchMock, LOGIN).map((r) => JSON.parse(r.body as string))).toEqual([
+      { email: 'mona@x.test', password: PASSWORD },
+    ]);
+  });
+
+  it('shows one message for a refused sign-in, and how to replace a forgotten password', async () => {
+    backend({ ...NO_SESSION, [LOGIN]: () => refusal(401, 'INVALID_CREDENTIALS') });
+    renderAt('/portal/login', { live: true, locale: 'en' });
+    await userEvent.type(await screen.findByLabelText('Email'), 'mona@x.test');
+    await userEvent.type(screen.getByLabelText('Password'), 'wrong');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The email or password is incorrect. Check them and try again.');
+    expect(screen.getByLabelText('Password')).toHaveValue('');
+    expect(screen.getByText('Forgot your password? Ask at your clinic desk for a new setup link.')).toBeInTheDocument();
+  });
+
+  it('says to wait after too many attempts', async () => {
+    backend({ ...NO_SESSION, [LOGIN]: () => refusal(429, 'ACCOUNT_LOCKED') });
+    renderAt('/portal/login', { live: true, locale: 'en' });
+    await userEvent.type(await screen.findByLabelText('Email'), 'mona@x.test');
+    await userEvent.type(screen.getByLabelText('Password'), 'wrong');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts. Wait a few minutes and try again.');
+  });
+});
+
+describe('portal home', () => {
+  it('a reload with a valid cookie stays, and shows the identity line and the clinics', async () => {
+    backend({ [REFRESH]: ISSUED, [ME]: () => json(200, PROFILE) });
+    const view = renderAt('/portal', { live: true, locale: 'en' });
+    expect(await screen.findByRole('heading', { name: 'Welcome, منى علي' })).toBeInTheDocument();
+    expect(view.path()).toBe('/portal');
+    expect(document.querySelector('.portal-identity')).toHaveTextContent(
+      'Your identity was verified on 20 December 2026 at عيادة النيل.',
+    );
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Alexandria Clinic', 'عيادة النيل']);
+    expect(screen.getByText('Your visits will appear here.')).toBeInTheDocument();
+  });
+
+  it('without a session it opens the sign-in', async () => {
+    backend(NO_SESSION);
+    const view = renderAt('/portal', { live: true, locale: 'en' });
+    await waitFor(() => expect(view.path()).toBe('/portal/login'));
+  });
+
+  it('signing out ends the session and returns to the sign-in', async () => {
+    const fetchMock = backend({ [REFRESH]: ISSUED, [ME]: () => json(200, PROFILE), [LOGOUT]: () => json(200, { status: 'ok' }) });
+    const view = renderAt('/portal', { live: true, locale: 'en' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(view.path()).toBe('/portal/login'));
+    expect(requestsTo(fetchMock, LOGOUT)).toHaveLength(1);
+    expect(screen.queryByText(/منى علي/)).not.toBeInTheDocument();
+  });
+
+  it('a session ended elsewhere returns to the sign-in', async () => {
+    let refreshed = 0;
+    backend({
+      [REFRESH]: () => (++refreshed === 1 ? ISSUED() : refusal(401, 'INVALID_REFRESH_TOKEN')),
+      [ME]: () => refusal(401, 'UNAUTHENTICATED'),
+      [LOGOUT]: () => json(200, { status: 'ok' }),
+    });
+    const view = renderAt('/portal', { live: true, locale: 'en' });
+    await waitFor(() => expect(view.path()).toBe('/portal/login'));
+  });
+
+  it('explains when no clinic is linked, and offers a retry when loading fails', async () => {
+    let calls = 0;
+    backend({
+      [REFRESH]: ISSUED,
+      [ME]: () => (++calls === 1 ? refusal(500, 'INTERNAL_ERROR') : json(200, { ...PROFILE, clinics: [] })),
+    });
+    renderAt('/portal', { live: true, locale: 'en' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('No clinic is linked to your account now. Ask at your clinic desk to link it.')).toBeInTheDocument();
+  });
+});
+
+describe('the portal in Arabic', () => {
+  it('reads in Arabic on every page', async () => {
+    backend({ [REFRESH]: ISSUED, [ME]: () => json(200, PROFILE) });
+    const home = renderAt('/portal', { live: true });
+    expect(await screen.findByText('زياراتك هتظهر هنا.')).toBeInTheDocument();
+    expect(document.querySelector('.portal-identity')).toHaveTextContent('هويتك اتأكدت يوم 20 ديسمبر 2026 في عيادة النيل.');
+    home.unmount();
+    portalApi.signOut();
+    vi.restoreAllMocks();
+
+    backend(NO_SESSION);
+    const login = renderAt('/portal/login', { live: true });
+    expect(await screen.findByRole('heading', { name: 'دخول المرضى' })).toBeInTheDocument();
+    login.unmount();
+
+    renderAt('/portal/setup#token=t', { live: true });
+    expect(screen.getByRole('heading', { name: 'جهّز حسابك على CarePath' })).toBeInTheDocument();
+  });
+});

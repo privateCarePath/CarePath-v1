@@ -1,0 +1,21 @@
+import type { MessageKey } from '../../i18n/messages';
+import { codeOf } from '../../lib/apiErrors';
+
+/** The patient's line for a refused sign-in or setup. Never the backend's own message. */
+export function portalErrorKey(err: unknown): MessageKey {
+  switch (codeOf(err)) {
+    case 'INVALID_CREDENTIALS':
+    case 'VALIDATION_ERROR':
+      return 'portal.login.invalid';
+    case 'ACCOUNT_LOCKED':
+    case 'RATE_LIMITED':
+      return 'portal.error.wait';
+    case 'CHALLENGE_FAILED':
+    case 'CHALLENGE_UNAVAILABLE':
+      return 'auth.error.turnstile';
+    case 'NETWORK':
+      return 'auth.error.network';
+    default:
+      return 'admin.error.generic';
+  }
+}

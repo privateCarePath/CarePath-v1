@@ -5,6 +5,7 @@ import { Alert, AuthFrame, BRAND, BrandBar, ButtonLink, PasswordField, PrimaryBu
 import { useTurnstile } from '../../components/Turnstile';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
+import { passwordTooLong, readLinkToken } from '../../lib/linkToken';
 import { checkPassword } from '../../lib/normalize';
 
 /*
@@ -19,14 +20,6 @@ import { checkPassword } from '../../lib/normalize';
  * The backend answers with a session, but the page does not sign in: staff sign-in is
  * facility-scoped, and the sign-in page is where the clinic is chosen (as in the legacy app).
  */
-
-export function readInviteToken(hash: string): string | null {
-  const token = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash).get('token')?.trim();
-  return token ? token : null;
-}
-
-/** bcrypt reads at most 72 bytes; the backend refuses longer (BcryptPassword). */
-const MAX_PASSWORD_BYTES = 72;
 
 type Failure = 'invalid' | 'notVerified' | 'rateLimited' | 'challenge' | 'network' | 'server' | null;
 
@@ -68,7 +61,7 @@ export function AcceptInvite() {
   const turnstile = useTurnstile('accept-invite');
 
   // Read once, at first render: the effect below empties the fragment.
-  const [token] = useState(() => readInviteToken(location.hash));
+  const [token] = useState(() => readLinkToken(location.hash));
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<{ password?: string; confirm?: string }>({});
@@ -88,7 +81,7 @@ export function AcceptInvite() {
     const next = {
       password: short
         ? t(`signup.err.${short}`)
-        : new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES
+        : passwordTooLong(password)
           ? t('staff.invite.tooLong')
           : undefined,
       confirm: undefined as string | undefined,

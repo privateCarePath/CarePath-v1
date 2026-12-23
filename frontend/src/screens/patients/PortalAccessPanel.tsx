@@ -25,6 +25,8 @@ export function PortalAccessPanel({ patientId }: { patientId: number }) {
   const isAdmin = staffTypes.includes('ADMIN');
   const canGive = isAdmin || staffTypes.includes('RECEPTIONIST');
 
+  const giveLabel = (s: PortalAccessStatus) => t(s.access === 'NONE' ? 'patients.portal.give' : 'patients.portal.newLink');
+
   const fetchStatus = useCallback(async () => {
     setLoad({ state: 'loading' });
     try {
@@ -83,7 +85,7 @@ export function PortalAccessPanel({ patientId }: { patientId: number }) {
           <div className="portal-actions">
             {canGive && (
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setGiving(true)}>
-                {s.access === 'NONE' ? t('patients.portal.give') : t('patients.portal.newLink')}
+                {giveLabel(s)}
               </button>
             )}
             {isAdmin && s.access !== 'NONE' && (
@@ -107,6 +109,7 @@ export function PortalAccessPanel({ patientId }: { patientId: number }) {
       {giving && load.state === 'ready' && (
         <GiveAccessDialog
           patientId={patientId}
+          title={giveLabel(load.status)}
           linkedHere={load.status.access === 'LINKED'}
           onClose={(changed) => {
             setGiving(false);

@@ -29,10 +29,13 @@ function errorKey(err: unknown): MessageKey {
  */
 export function GiveAccessDialog({
   patientId,
+  title,
   linkedHere,
   onClose,
 }: {
   patientId: number;
+  /** The words on the button that opened it. */
+  title: string;
   /** Already linked here, so a new link is for a forgotten password and ends the other clinics' links. */
   linkedHere: boolean;
   onClose: (changed: boolean) => void;
@@ -195,7 +198,7 @@ export function GiveAccessDialog({
       open
       busy={busy}
       onClose={() => !busy && onClose(tried)}
-      title={linkedHere ? t('patients.portal.newLink') : t('patients.portal.give')}
+      title={title}
     >
       {body}
     </Dialog>

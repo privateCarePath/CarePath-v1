@@ -7,7 +7,9 @@ import { loadTurnstile, turnstileSiteKey } from '../lib/turnstile';
  * (SiteverifyTurnstileVerifier), so the staff forms use the A2 backend's names:
  * `staff-login` and `accept-invite` (TurnstileFilter.ACTIONS). The others are Track B's.
  */
-export type TurnstileAction = 'login' | 'recovery' | 'signup' | 'staff-login' | 'accept-invite' | 'platform-login';
+export type TurnstileAction = 'login' | 'recovery' | 'signup' | 'staff-login' | 'accept-invite' | 'platform-login'
+  | 'portal-login'
+  | 'portal-setup';
 
 export interface TurnstileState {
   /** False when the build has no site key: no widget, no token, nothing gates the form. */

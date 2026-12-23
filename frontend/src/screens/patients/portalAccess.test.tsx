@@ -209,6 +209,12 @@ describe('portal access on the patient file', () => {
     expect(region.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('names the dialog after the button that opened it', async () => {
+    openFile(['RECEPTIONIST'], { [ACCESS]: () => json(200, state('SETUP_LINK_GIVEN', { setup_link_expires_at: '2099-12-26T09:00:00Z' })) });
+    await userEvent.click(await within(await panel()).findByRole('button', { name: 'New setup link' }));
+    expect(screen.getByRole('dialog', { name: 'New setup link' })).toBeInTheDocument();
+  });
+
   it('says when a setup link has expired', async () => {
     openFile(['NURSE'], { [ACCESS]: () => json(200, state('SETUP_LINK_GIVEN', { setup_link_expires_at: '2026-12-01T09:00:00Z' })) });
     await panel();
