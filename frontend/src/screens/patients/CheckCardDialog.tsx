@@ -1,11 +1,9 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
-import { portalAccessApi, type GivenAccess } from '../../api/portalAccess';
+import { useId, useState, type FormEvent } from 'react';
+import { portalAccessApi } from '../../api/portalAccess';
 import { Dialog } from '../../components/admin/Dialog';
-import { IconLink } from '../../components/admin/Icons';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf, genericErrorKey } from '../../lib/apiErrors';
-import { formatDate } from '../../lib/dates';
 import { checkNationalId, normalizeDigitsField } from '../../lib/normalize';
 import { useAuthLost } from './shared';
 
@@ -23,30 +21,19 @@ function errorKey(err: unknown): MessageKey {
 }
 
 /**
- * The desk types the number on the card in front of them, and the dialog shows a one-time link for
- * the patient. It is the same whether or not they already have an account: they add the clinic
- * themselves by signing in, so the desk is never asked whose account it is. The number and the link live only in this dialog: closing it drops both.
+ * The desk's step: the number on the card in front of them. It ends with whether the card matched,
+ * never with a link, because reception may not read what the link opens. The number lives only in
+ * this dialog: closing it, or a match, drops it.
  */
-export function GiveAccessDialog({
-  patientId,
-  title,
-  onClose,
-}: {
-  patientId: number;
-  /** The words on the button that opened it. */
-  title: string;
-  onClose: (changed: boolean) => void;
-}) {
-  const { t, locale } = useI18n();
+export function CheckCardDialog({ patientId, onClose }: { patientId: number; onClose: (changed: boolean) => void }) {
+  const { t } = useI18n();
   const onAuthLost = useAuthLost();
   const field = useId();
-  const linkInput = useRef<HTMLInputElement>(null);
   const [nid, setNid] = useState('');
-  const [given, setGiven] = useState<GivenAccess | null>(null);
+  const [matches, setMatches] = useState(false);
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
-  const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle');
 
   async function send() {
     if (busy) return;
@@ -59,7 +46,8 @@ export function GiveAccessDialog({
     setBusy(true);
     setTried(true);
     try {
-      setGiven(await portalAccessApi.give(patientId, number));
+      await portalAccessApi.checkCard(patientId, number);
+      setMatches(true);
       setNid('');
     } catch (err) {
       if (onAuthLost(err)) return;
@@ -69,51 +57,22 @@ export function GiveAccessDialog({
     }
   }
 
-  async function copyLink(link: string) {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopy('done');
-    } catch {
-      setCopy('failed');
-      linkInput.current?.select();
-    }
-  }
-
   const alert = failure && (
     <p className="form-error" role="alert">
       {t(failure)}
     </p>
   );
-  const done = (
-    <div className="dialog-actions">
-      <button type="button" className="btn btn-primary" onClick={() => onClose(true)}>
-        {t('admin.invite.done')}
-      </button>
-    </div>
-  );
 
   let body;
-  if (given) {
-    const link = given.setupLink;
+  if (matches) {
     body = (
       <div className="portal-dialog">
-        <p>{t('patients.portal.linkOnce')}</p>
-        <p className="notice notice-warn">{t('patients.portal.linkHow')}</p>
-        <label className="field">
-          <span className="field-label">{t('patients.portal.linkLabel')}</span>
-          <input ref={linkInput} className="input invite-url num" dir="ltr" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
-        </label>
-        <p className="invite-validity">{t('patients.portal.linkUntil', { date: formatDate(given.expiresAt, locale) })}</p>
-        <div className="invite-actions">
-          <button type="button" className="btn btn-secondary" onClick={() => void copyLink(link)}>
-            <IconLink />
-            {t('admin.invite.copy')}
+        <p role="status">{t('patients.portal.cardMatches')}</p>
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-primary" onClick={() => onClose(true)}>
+            {t('admin.invite.done')}
           </button>
         </div>
-        <p role="status" className="invite-status">
-          {copy === 'done' ? t('admin.invite.copied') : copy === 'failed' ? t('admin.invite.copyFailed') : ''}
-        </p>
-        {done}
       </div>
     );
   } else {
@@ -158,12 +117,7 @@ export function GiveAccessDialog({
   }
 
   return (
-    <Dialog
-      open
-      busy={busy}
-      onClose={() => !busy && onClose(tried)}
-      title={title}
-    >
+    <Dialog open busy={busy} onClose={() => !busy && onClose(tried)} title={t('patients.portal.checkCard')}>
       {body}
     </Dialog>
   );

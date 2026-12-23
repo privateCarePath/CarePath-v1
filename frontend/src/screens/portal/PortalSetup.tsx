@@ -19,7 +19,7 @@ interface Errors {
 type Way = 'signIn' | 'setUp';
 
 /**
- * The page behind a clinic desk's link. It asks first whether the patient already signs in: if so
+ * The page behind the link a doctor gives. It asks first whether the patient already signs in: if so
  * they sign in and the clinic is added; if not, or if they can't, they set up a password, which
  * disconnects their other clinics.
  *

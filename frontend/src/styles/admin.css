@@ -241,14 +241,17 @@ textarea.input { min-height: 84px; resize: vertical; }
 
 /* Portal access: beside the details, above the visits. */
 .file-side { display: grid; gap: var(--space-4); min-width: 0; }
-.portal-badge, .portal-state { margin: 0 0 var(--space-2); font-size: 14px; }
+.portal-badge, .portal-state, .portal-card { margin: 0 0 var(--space-2); font-size: 14px; }
 .portal-badge .tag-status { white-space: normal; }
 .portal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
 .portal-dialog { display: flex; flex-direction: column; gap: var(--space-3); }
 .portal-dialog > p { margin: 0; }
 .portal-identity { margin: var(--space-3) 0 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-100); color: var(--color-accent-900); font-size: 14px; }
-.portal-home { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--space-4); padding-top: var(--space-4); align-items: start; }
-.portal-home .text-muted { margin: 0; }
+.portal-home { display: grid; gap: var(--space-4); padding-top: var(--space-4); }
+.portal-visit { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
+.portal-visit > .visit-reason, .portal-visit > .visit-correction { margin-top: 0; }
+.portal-visit-label { margin: 0; font-size: 14px; font-weight: 600; color: var(--color-neutral-700); }
+.portal-home .panel > .text-muted { margin: 0; }
 .portal-clinics { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
 
 /* Visits in the patient file: newest first, each correction indented under its visit. */
@@ -256,6 +259,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 .visit { border-top: 1px solid var(--color-neutral-200); padding-top: var(--space-3); }
 .visit-list > li:first-child .visit { border-top: 0; padding-top: 0; }
 .visit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.visit-head > .btn { flex: none; white-space: nowrap; }
 .visit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); font-size: 14px; min-width: 0; }
 .visit-when { font-weight: 600; }
 .visit-diagnosis, .visit-notes, .visit-reason { margin: var(--space-2) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,9 +1,8 @@
 # Patient portal (A7): design
 
 Date: 2026-12-19. Status: approved by the owner on 2026-12-19 ("sounds right, desk gives
-access"); the amendments below were approved on 2026-12-23, except "The doctor hands over
-the link", whose details wait for the owner's approval. Roadmap row A7, PORT-CHECKLIST §9 (and the portal rows of §1 and §6 moved here
-by D16).
+access"); the amendments below were approved on 2026-12-23. Roadmap row A7, PORT-CHECKLIST
+§9 (and the portal rows of §1 and §6 moved here by D16).
 
 ## Amendment, 2026-12-23: one clinic's desk can't open another clinic's visits
 
@@ -101,8 +100,9 @@ Details, each my call and open to change:
   patient who forgot theirs has to go through a doctor.
 - **Access given the old way ends when PR 2 is released.** Those links were on a desk's screen,
   and an account made from one would start to show visits. `V13` cancels every unused link and
-  disconnects every clinic. Accounts and passwords stay: the patient signs in from a doctor's
-  link and the clinic is back.
+  disconnects every clinic. It also signs every patient out: a session left open in the desk's
+  browser would show the visits as soon as the patient used a doctor's link. Accounts and
+  passwords stay: the patient signs in from a doctor's link and the clinic is back.
 - **Who is recorded.** The desk's check stays in `identity_verification` with who did it. The
   `LINK_PATIENT_ACCOUNT` row now names the doctor.
 
@@ -288,8 +288,8 @@ PR 2, `V13__portal_visits.sql`:
 
 - `access_log.patient_account_id` (nullable), and a CHECK that PATIENT rows carry it and STAFF
   rows don't.
-- Cancels every open setup link and ends every active link given the old way (see "The doctor
-  hands over the link").
+- Cancels every open setup link, and ends every active link given the old way and every portal
+  session (see "The doctor hands over the link").
 - No new table, so no new grants.
 
 ## Endpoints

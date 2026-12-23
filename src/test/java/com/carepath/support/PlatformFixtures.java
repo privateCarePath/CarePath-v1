@@ -15,6 +15,14 @@ public final class PlatformFixtures {
         return jdbc.queryForObject("SELECT id FROM platform_admin WHERE email = ?", Long.class, SEEDED_ADMIN_EMAIL);
     }
 
+    /**
+     * Removes every clinic and what belongs to it. The platform list refuses more than 500 clinics, and
+     * all test classes share one database, so a test that reads the whole list first makes room for its own.
+     */
+    public static void clearFacilities(JdbcTemplate jdbc) {
+        jdbc.execute("TRUNCATE facility CASCADE");
+    }
+
     public static long facility(JdbcTemplate jdbc, String status) {
         if ("REJECTED".equals(status)) {
             return jdbc.queryForObject("INSERT INTO facility (type, name, verification_status, rejection_reason) "

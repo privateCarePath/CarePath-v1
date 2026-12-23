@@ -23,7 +23,7 @@ class TenantFailClosedIT extends IntegrationTest {
     @BeforeEach
     void clean() {
         TenantContext.clear();
-        jdbc.execute("TRUNCATE tenant_probe, facility RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE tenant_probe, facility CASCADE");
     }
 
     @AfterEach

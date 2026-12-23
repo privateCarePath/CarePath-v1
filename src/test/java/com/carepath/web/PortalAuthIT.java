@@ -183,10 +183,11 @@ class PortalAuthIT extends IntegrationTest {
         String link = portal.setupToken(deskA, atA, card);
         assertThat(portal.activeLinks(atA)).isZero();
         setup(link, email, PASSWORD).andExpect(status().isOk());
-        assertThat(jdbc.queryForMap("SELECT linked_by_staff_role_id, facility_id FROM patient_account_link "
-                + "WHERE patient_id = ? AND unlinked_at IS NULL", atA))
-                .containsEntry("linked_by_staff_role_id", deskA.grantId())
-                .containsEntry("facility_id", deskA.facilityId());
+        assertThat(jdbc.queryForMap("SELECT l.facility_id, r.staff_type, r.clinic_id FROM patient_account_link l "
+                + "JOIN staff_role r ON r.id = l.linked_by_staff_role_id "
+                + "WHERE l.patient_id = ? AND l.unlinked_at IS NULL", atA))
+                .containsEntry("facility_id", deskA.facilityId())
+                .containsEntry("clinic_id", deskA.facilityId()).containsEntry("staff_type", "DOCTOR");
         portal.status(deskA, atA).andExpect(jsonPath("$.access").value("LINKED"))
                 .andExpect(jsonPath("$.setup_link_expires_at").doesNotExist());
     }
@@ -221,10 +222,11 @@ class PortalAuthIT extends IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.token").isNotEmpty()).andReturn();
 
         assertThat(portal.activeLinks(atA)).isEqualTo(1);
-        assertThat(jdbc.queryForMap("SELECT linked_by_staff_role_id, facility_id FROM patient_account_link "
-                + "WHERE patient_id = ? AND unlinked_at IS NULL", atB))
-                .containsEntry("linked_by_staff_role_id", deskB.grantId())
-                .containsEntry("facility_id", deskB.facilityId());
+        assertThat(jdbc.queryForMap("SELECT l.facility_id, r.staff_type, r.clinic_id FROM patient_account_link l "
+                + "JOIN staff_role r ON r.id = l.linked_by_staff_role_id "
+                + "WHERE l.patient_id = ? AND l.unlinked_at IS NULL", atB))
+                .containsEntry("facility_id", deskB.facilityId())
+                .containsEntry("clinic_id", deskB.facilityId()).containsEntry("staff_type", "DOCTOR");
         assertThat(maxAge(done.getResponse().getHeader(HttpHeaders.SET_COOKIE))).isPositive();
         me(before).andExpect(status().isOk()).andExpect(jsonPath("$.clinics.length()").value(2));
         refresh(cookie(first)).andExpect(status().isOk());

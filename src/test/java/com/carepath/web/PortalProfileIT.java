@@ -113,7 +113,7 @@ class PortalProfileIT extends IntegrationTest {
         long atB = patients.register(deskB.auth(), card, "M. Aly", "01001234560");
         String token = token(send("setup", Map.of("token", portal.setupToken(deskB, atB, card),
                 "email", email, "password", PASSWORD)));
-        portal.give(deskA, atA, card).andExpect(status().isOk());
+        portal.setupToken(deskA, atA, card);
 
         String body = me(token).andExpect(status().isOk())
                 .andExpect(jsonPath("$.full_name").value("M. Aly"))

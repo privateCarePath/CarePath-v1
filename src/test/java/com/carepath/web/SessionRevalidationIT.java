@@ -101,7 +101,7 @@ class SessionRevalidationIT extends IntegrationTest {
                         .header("Authorization", "Bearer " + jwtService.issuePlatformAdmin(operator)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
-        mockMvc.perform(get("/api/v1/platform/facilities")
+        mockMvc.perform(get("/api/v1/platform/facilities").param("status", "REJECTED")
                         .header("Authorization", "Bearer " + jwtService.issuePlatformAdmin(PlatformFixtures.seededAdminId(jdbc))))
                 .andExpect(status().isOk());
     }

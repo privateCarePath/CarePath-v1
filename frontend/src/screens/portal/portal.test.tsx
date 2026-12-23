@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { portalApi } from '../../api/portal';
-import { backend, json, requestsTo } from '../../test-backend';
+import { backend as answers, json, requestsTo, type Handler } from '../../test-backend';
 import { renderAt } from '../../test-utils';
 
 const SETUP = '/api/v1/portal/auth/setup';
@@ -12,6 +12,8 @@ const REFRESH = '/api/v1/portal/auth/refresh';
 const LOGOUT = '/api/v1/portal/auth/logout';
 const ME = '/api/v1/portal/me';
 const PASSWORD = 'Patient-Pass-42';
+/** The home also asks for the visits; these tests are about the session, so there are none. */
+const backend = (handlers: Record<string, Handler>) => answers({ '/api/v1/portal/visits': () => json(200, []), ...handlers });
 
 const PROFILE = {
   full_name: 'منى علي',
@@ -77,12 +79,12 @@ describe('portal setup', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('a link that no longer works says to ask the desk, and drops the form', async () => {
+  it('a link that no longer works says to ask the clinic, and drops the form', async () => {
     backend({ [SETUP]: () => refusal(400, 'PORTAL_SETUP_INVALID') });
     renderAt('/portal/setup#token=used', { live: true, locale: 'en' });
     await chooseSetup();
     await fillSetup('mona@x.test', PASSWORD);
-    expect(await screen.findByText('This link no longer works. If you already used it, sign in. If not, ask the clinic desk for a new one.')).toBeInTheDocument();
+    expect(await screen.findByText('This link no longer works. If you already used it, sign in. If not, ask your clinic for a new one.')).toBeInTheDocument();
     expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/portal/login');
   });
@@ -190,12 +192,12 @@ describe('adding a clinic from its link', () => {
     expect(screen.getByRole('heading', { name: 'Sign in to add this clinic' })).toBeInTheDocument();
   });
 
-  it('a link that no longer works says to ask the desk', async () => {
+  it('a link that no longer works says to ask the clinic', async () => {
     backend({ [LINK]: () => refusal(400, 'PORTAL_SETUP_INVALID') });
     renderAt('/portal/setup#token=used', { live: true, locale: 'en' });
     await chooseSignIn();
     await fill('mona@x.test', PASSWORD);
-    expect(await screen.findByText('This link no longer works. If you already used it, sign in. If not, ask the clinic desk for a new one.')).toBeInTheDocument();
+    expect(await screen.findByText('This link no longer works. If you already used it, sign in. If not, ask your clinic for a new one.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: "This link can't be used" })).toHaveFocus();
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
   });
@@ -261,7 +263,7 @@ describe('portal sign-in', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The email or password is incorrect. Check them and try again.');
     expect(screen.getByLabelText('Password')).toHaveValue('');
-    expect(screen.getByText('Forgot your password? Ask at your clinic desk for a new setup link.')).toBeInTheDocument();
+    expect(screen.getByText('Forgot your password? Ask your clinic for a new setup link, and bring your ID card.')).toBeInTheDocument();
   });
 
   it('says to wait after too many attempts', async () => {
@@ -284,7 +286,7 @@ describe('portal home', () => {
       'Your identity was verified on 20 December 2026 at عيادة النيل.',
     );
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Alexandria Clinic', 'عيادة النيل']);
-    expect(screen.getByText('Your visits will appear here.')).toBeInTheDocument();
+    expect(screen.getByText('No visits to show yet.')).toBeInTheDocument();
   });
 
   it('without a session it opens the sign-in', async () => {
@@ -390,7 +392,7 @@ describe('portal home', () => {
     });
     renderAt('/portal', { live: true, locale: 'en' });
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('No clinic is linked to your account now. Ask at your clinic desk for a link.')).toBeInTheDocument();
+    expect(await screen.findByText('No clinic is linked to your account now. Ask your clinic for a link.')).toBeInTheDocument();
   });
 });
 
@@ -398,7 +400,7 @@ describe('the portal in Arabic', () => {
   it('reads in Arabic on every page', async () => {
     backend({ [REFRESH]: ISSUED, [ME]: () => json(200, PROFILE) });
     const home = renderAt('/portal', { live: true });
-    expect(await screen.findByText('زياراتك هتظهر هنا.')).toBeInTheDocument();
+    expect(await screen.findByText('لسه مفيش زيارات تتعرض.')).toBeInTheDocument();
     expect(document.querySelector('.portal-identity')).toHaveTextContent('هويتك اتأكدت يوم 20 ديسمبر 2026 في عيادة النيل.');
     home.unmount();
     portalApi.signOut();

@@ -17,6 +17,24 @@ export function formatDate(iso: string, locale: Locale): string {
   return formatters[locale]!.format(date);
 }
 
+const timed: Partial<Record<Locale, Intl.DateTimeFormat>> = {};
+
+/** The day and the Cairo time, on a 24-hour clock, for when the hour matters. */
+export function formatDateTime(iso: string, locale: Locale): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  timed[locale] ??= new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'Africa/Cairo',
+  });
+  return timed[locale]!.format(date);
+}
+
 /** Whole hours left until `iso`, rounded up; 0 once it has passed. */
 export function hoursLeft(iso: string, now: number = Date.now()): number {
   const at = new Date(iso).getTime();

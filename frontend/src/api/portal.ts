@@ -22,6 +22,70 @@ export interface PortalProfile {
   clinics: LinkedClinic[];
 }
 
+/** A correction, shown under the visit it corrects. */
+export interface PortalCorrection {
+  id: number;
+  doctorName: string;
+  doctorSpecialty: string | null;
+  diagnosis: string | null;
+  hasNotes: boolean;
+  /** Only on the visit's own page; the list says {@link hasNotes}. */
+  notes: string | null;
+  reason: string;
+  createdAt: string;
+}
+
+export interface PortalVisit {
+  id: number;
+  clinic: string;
+  doctorName: string;
+  doctorSpecialty: string | null;
+  departmentName: string | null;
+  visitDatetime: string;
+  diagnosis: string | null;
+  hasNotes: boolean;
+  /** Only on the visit's own page; the list says {@link hasNotes}. */
+  notes: string | null;
+  /** Set when this corrects a visit that was voided, so it stands on its own. */
+  correctionReason: string | null;
+  createdAt: string;
+  corrections: PortalCorrection[];
+}
+
+type Raw = Record<string, unknown>;
+
+const text = (value: unknown): string | null => (value as string | null | undefined) ?? null;
+
+function toCorrection(r: Raw): PortalCorrection {
+  return {
+    id: r.id as number,
+    doctorName: r.doctor_name as string,
+    doctorSpecialty: text(r.doctor_specialty),
+    diagnosis: text(r.diagnosis),
+    hasNotes: r.has_notes === true,
+    notes: text(r.notes),
+    reason: r.reason as string,
+    createdAt: r.created_at as string,
+  };
+}
+
+function toVisit(r: Raw): PortalVisit {
+  return {
+    id: r.id as number,
+    clinic: r.clinic as string,
+    doctorName: r.doctor_name as string,
+    doctorSpecialty: text(r.doctor_specialty),
+    departmentName: text(r.department_name),
+    visitDatetime: r.visit_datetime as string,
+    diagnosis: text(r.diagnosis),
+    hasNotes: r.has_notes === true,
+    notes: text(r.notes),
+    correctionReason: text(r.correction_reason),
+    createdAt: r.created_at as string,
+    corrections: ((r.corrections as Raw[] | undefined) ?? []).map(toCorrection),
+  };
+}
+
 interface Issued {
   token: string;
 }
@@ -92,5 +156,15 @@ export const portalApi = {
       identityVerifiedClinic: (r.identity_verified_clinic as string | null) ?? null,
       clinics: (r.clinics as LinkedClinic[] | undefined) ?? [],
     };
+  },
+
+  /** Every visit the patient may read, newest first, without notes. */
+  async visits(): Promise<PortalVisit[]> {
+    return (await request<Raw[]>('GET', '/portal/visits', auth)).map(toVisit);
+  },
+
+  /** One visit with its notes; a 404 for any visit the patient may not read. */
+  async visit(id: number): Promise<PortalVisit> {
+    return toVisit(await request<Raw>('GET', `/portal/visits/${id}`, auth));
   },
 };

@@ -29,5 +29,9 @@ public enum AuditAction {
     /** The patient's file was joined to their portal account, or a portal setup link was given for it. */
     LINK_PATIENT_ACCOUNT,
     /** The clinic removed the patient's portal access to its file. */
-    UNLINK_PATIENT_ACCOUNT
+    UNLINK_PATIENT_ACCOUNT,
+    /** The patient read their visit list in the portal (one row per linked file). */
+    PORTAL_VIEW_HISTORY,
+    /** The patient opened one of their visits in the portal. */
+    PORTAL_VIEW_VISIT
 }

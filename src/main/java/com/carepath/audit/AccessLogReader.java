@@ -59,7 +59,7 @@ public class AccessLogReader {
         for (int i = 0; i < Math.min(rows.size(), pageSize); i++) {
             Object[] row = rows.get(i);
             OffsetDateTime at = toOffsetDateTime(row[1]);
-            items.add(new AccessLogEntry(at, (String) row[2], (String) row[3], (String) row[4]));
+            items.add(new AccessLogEntry(at, (String) row[5], (String) row[2], (String) row[3], (String) row[4]));
             last = new AccessLogCursor(at, ((Number) row[0]).longValue());
         }
         return new AccessLogPage(items, more && last != null ? last.encode() : null);

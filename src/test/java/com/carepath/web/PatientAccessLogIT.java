@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -173,6 +174,25 @@ class PatientAccessLogIT extends IntegrationTest {
 
         page(null, null).andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].action").value("VIEW_PROFILE"));
+    }
+
+    /** The administrator sees that the patient looked, and nothing about where else they are treated. */
+    @Test
+    void accessLog_marksThePatientsOwnReads_andShowsOnlyThisClinics() throws Exception {
+        row(doctor, "DOCTOR", "VIEW_VISIT_HISTORY", base);
+        String own = "INSERT INTO access_log (facility_id, actor_type, patient_account_id, patient_id, person_id, "
+                + "action, \"timestamp\") SELECT ?, 'PATIENT', 9, id, person_id, ?, ? FROM patient WHERE id = ?";
+        jdbc.update(own, clinic, "PORTAL_VIEW_HISTORY", base.plusSeconds(60).atOffset(ZoneOffset.UTC), patient);
+        jdbc.update(own, staff.verifiedClinic(), "PORTAL_VIEW_VISIT", base.plusSeconds(90).atOffset(ZoneOffset.UTC), patient);
+
+        page(null, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].action").value("PORTAL_VIEW_HISTORY"))
+                .andExpect(jsonPath("$.items[0].actor_type").value("PATIENT"))
+                .andExpect(jsonPath("$.items[0].actor_name").doesNotExist())
+                .andExpect(jsonPath("$.items[0].actor_staff_types").doesNotExist())
+                .andExpect(jsonPath("$.items[1].actor_type").value("STAFF"))
+                .andExpect(jsonPath("$.items[1].actor_name").value("Dr Hany"));
     }
 
     @Test

@@ -1,5 +1,6 @@
-// Portal access, from the patient file: the desk checks the ID card, then gives the patient a
-// one-time link. Only the patient adds the clinic, by signing in or setting up from it. The card number travels only in a body.
+// Portal access, from the patient file: the desk checks the ID card, then a doctor gives the patient
+// a one-time link. Only the patient adds the clinic, by signing in or setting up from it. The card
+// number travels only in a body.
 
 import { request } from './http';
 import { staffAuth } from './staff';
@@ -13,6 +14,8 @@ export interface PortalAccessStatus {
   identityVerifiedClinic: string | null;
   access: PortalAccess;
   setupLinkExpiresAt: string | null;
+  /** Until when a doctor here may give a link after the last card check; null when it isn't good. */
+  cardCheckedUntil: string | null;
 }
 
 export interface GivenAccess {
@@ -34,6 +37,7 @@ function toStatus(r: Raw): PortalAccessStatus {
     identityVerifiedClinic: text(r.identity_verified_clinic),
     access: r.access as PortalAccess,
     setupLinkExpiresAt: text(r.setup_link_expires_at),
+    cardCheckedUntil: text(r.card_checked_until),
   };
 }
 
@@ -42,8 +46,12 @@ export const portalAccessApi = {
     return toStatus(await request<Raw>('GET', path(patientId), auth));
   },
 
-  async give(patientId: number, nationalId: string): Promise<GivenAccess> {
-    const r = await request<Raw>('POST', path(patientId), { ...auth, body: { national_id: nationalId } });
+  async checkCard(patientId: number, nationalId: string): Promise<PortalAccessStatus> {
+    return toStatus(await request<Raw>('POST', `${path(patientId)}/card-check`, { ...auth, body: { national_id: nationalId } }));
+  },
+
+  async giveLink(patientId: number): Promise<GivenAccess> {
+    const r = await request<Raw>('POST', `${path(patientId)}/setup-link`, auth);
     return { setupLink: r.setup_link as string, expiresAt: r.expires_at as string };
   },
 

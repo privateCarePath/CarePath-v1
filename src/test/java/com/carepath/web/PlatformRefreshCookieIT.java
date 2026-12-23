@@ -99,7 +99,8 @@ class PlatformRefreshCookieIT extends IntegrationTest {
         JsonNode body = objectMapper.readTree(refreshed.getResponse().getContentAsString());
         assertThat(body.get("email").asText()).isEqualTo(email);
         assertThat(body.get("expires_in").asLong()).isEqualTo(900);
-        mockMvc.perform(get("/api/v1/platform/facilities").header("Authorization", "Bearer " + body.get("token").asText()))
+        mockMvc.perform(get("/api/v1/platform/facilities").param("status", "REJECTED")
+                        .header("Authorization", "Bearer " + body.get("token").asText()))
                 .andExpect(status().isOk());
     }
 

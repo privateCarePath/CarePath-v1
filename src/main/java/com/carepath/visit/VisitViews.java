@@ -11,6 +11,9 @@ import com.carepath.web.dto.VisitResponse;
 /** Turns visit rows into API views, with the doctor and department names joined in. */
 final class VisitViews {
 
+    static final VisitNesting.Shape<Visit> SHAPE =
+            new VisitNesting.Shape<>(Visit::getId, Visit::getAmendsVisitId, Visit::getCreatedAt);
+
     private VisitViews() {
     }
 

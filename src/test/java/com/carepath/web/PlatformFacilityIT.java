@@ -29,6 +29,7 @@ class PlatformFacilityIT extends IntegrationTest {
 
     @Test
     void list_returnsFacilities_filteredByStatus() throws Exception {
+        PlatformFixtures.clearFacilities(jdbc);
         long admin = PlatformFixtures.seededAdminId(jdbc);
         long pending = PlatformFixtures.facility(jdbc, "PENDING");
         long verified = PlatformFixtures.facility(jdbc, "VERIFIED");

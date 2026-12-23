@@ -89,7 +89,7 @@ class AuthorizationCoverageTest {
             // returns data without it.
             "POST /api/v1/platform/auth/refresh",
             "POST /api/v1/platform/auth/logout",
-            // A7: portal setup and adding a clinic (the one-time desk link in the body is needed), sign-in,
+            // A7: portal setup and adding a clinic (the one-time link in the body is needed), sign-in,
             // and refresh and sign-out, which read the patient's refresh cookie.
             "POST /api/v1/portal/auth/setup",
             "POST /api/v1/portal/auth/link",

@@ -60,7 +60,8 @@ class PlatformAdminLoginIT extends IntegrationTest {
                 .andExpect(jsonPath("$.expires_in").value(900))
                 .andReturn().getResponse().getContentAsString());
 
-        mockMvc.perform(get("/api/v1/platform/facilities").header("Authorization", "Bearer " + body.get("token").asText()))
+        mockMvc.perform(get("/api/v1/platform/facilities").param("status", "REJECTED")
+                        .header("Authorization", "Bearer " + body.get("token").asText()))
                 .andExpect(status().isOk());
         assertThat(audits()).containsExactly(Map.of("action", "LOGIN_SUCCEEDED", "reason", "-"));
     }

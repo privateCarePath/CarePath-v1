@@ -5,8 +5,9 @@ import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { formatDate } from '../../lib/dates';
 import { usePortalSession } from '../../state/portalSession';
+import { PortalVisits } from './PortalVisits';
 
-/** What the patient sees first: who they are, their identity check, and the clinics linked to them. */
+/** What the patient sees first: who they are, their identity check, the clinics linked to them, and their visits. */
 export function PortalHome() {
   const { t, locale } = useI18n();
   const { profile, loadProfile } = usePortalSession();
@@ -66,7 +67,7 @@ export function PortalHome() {
           <h2 id="portal-visits" className="panel-title">
             {t('portal.home.visits')}
           </h2>
-          <p className="text-muted">{t('portal.home.visitsSoon')}</p>
+          <PortalVisits />
         </section>
       </div>
     </>

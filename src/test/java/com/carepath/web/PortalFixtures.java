@@ -4,6 +4,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import com.carepath.domain.StaffType;
+import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,11 +33,18 @@ final class PortalFixtures {
                 .with(caller.auth()));
     }
 
-    ResultActions give(Member caller, long patientId, String nationalId) throws Exception {
+    /** The desk's step: checks the card. The answer never holds a link. */
+    ResultActions checkCard(Member caller, long patientId, String nationalId) throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("national_id", nationalId);
-        return mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/patients/{id}/portal-access", patientId)
+        return mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/patients/{id}/portal-access/card-check", patientId)
                 .with(caller.auth()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)));
+    }
+
+    /** The doctor's step: a one-time link, while the desk's check is good. */
+    ResultActions giveLink(Member caller, long patientId) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/patients/{id}/portal-access/setup-link", patientId)
+                .with(caller.auth()));
     }
 
     ResultActions remove(Member caller, long patientId, String reason) throws Exception {
@@ -45,9 +54,13 @@ final class PortalFixtures {
                 .with(caller.auth()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)));
     }
 
-    /** Gives access and returns the raw token from the one-time setup link. */
-    String setupToken(Member caller, long patientId, String nationalId) throws Exception {
-        JsonNode json = json(give(caller, patientId, nationalId));
+    /** Both steps, with a new doctor of the desk's clinic. Returns the raw token from the one-time link. */
+    String setupToken(Member desk, long patientId, String nationalId) throws Exception {
+        JsonNode check = json(checkCard(desk, patientId, nationalId));
+        if (!check.path("identity_verified").asBoolean()) {
+            throw new IllegalStateException("The card check was refused: " + check.path("code"));
+        }
+        JsonNode json = json(giveLink(new StaffFixtures(jdbc).active(desk.facilityId(), StaffType.DOCTOR), patientId));
         String link = json.path("setup_link").asText("");
         if (!link.contains("#token=")) {
             throw new IllegalStateException("No setup link was given: " + json.path("code"));

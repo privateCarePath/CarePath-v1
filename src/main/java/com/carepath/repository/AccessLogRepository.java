@@ -26,11 +26,11 @@ public interface AccessLogRepository extends JpaRepository<AccessLog, Long> {
                                        @Param("patientIds") Collection<Long> patientIds);
 
     /**
-     * {@code [id, timestamp, action, actor name, actor staff types]} of the clinic's rows for one
-     * patient, newest first. The actor's name is joined within the same clinic only.
+     * {@code [id, timestamp, action, actor name, actor staff types, actor type]} of the clinic's
+     * rows for one patient, newest first. The actor's name is joined within the same clinic only.
      */
     @NativeQuery("""
-            SELECT a.id, a."timestamp", a.action, u.full_name, a.actor_staff_types
+            SELECT a.id, a."timestamp", a.action, u.full_name, a.actor_staff_types, a.actor_type
             FROM access_log a
             LEFT JOIN app_user u ON u.id = a.user_id AND u.facility_id = a.facility_id
             WHERE a.facility_id = :facilityId AND a.patient_id = :patientId
@@ -41,7 +41,7 @@ public interface AccessLogRepository extends JpaRepository<AccessLog, Long> {
 
     /** As {@link #firstPage}, strictly after the row at {@code (at, id)} in that order. */
     @NativeQuery("""
-            SELECT a.id, a."timestamp", a.action, u.full_name, a.actor_staff_types
+            SELECT a.id, a."timestamp", a.action, u.full_name, a.actor_staff_types, a.actor_type
             FROM access_log a
             LEFT JOIN app_user u ON u.id = a.user_id AND u.facility_id = a.facility_id
             WHERE a.facility_id = :facilityId AND a.patient_id = :patientId

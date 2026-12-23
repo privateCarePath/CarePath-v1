@@ -128,7 +128,9 @@ public class VisitService {
     public List<VisitResponse> history(long patientId) {
         requirePatient(patientId);
         List<Visit> rows = visits.findVisitHistory(patientId);
-        return VisitNesting.nest(rows, names(rows));
+        VisitViews.Names names = names(rows);
+        return VisitNesting.nest(rows, VisitViews.SHAPE, (visit, corrections) -> VisitViews.response(visit,
+                corrections.stream().map(v -> VisitViews.amendment(v, names)).toList(), names));
     }
 
     /**
