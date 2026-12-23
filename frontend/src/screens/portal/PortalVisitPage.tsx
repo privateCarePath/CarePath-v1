@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/http';
-import { portalApi, type PortalVisit } from '../../api/portal';
+import { portalApi, type PortalCorrection, type PortalReview, type PortalVisit } from '../../api/portal';
 import { IconArrowBack } from '../../components/admin/Icons';
 import { PageHead } from '../../components/admin/PageHead';
 import { ErrorRetry, Skeleton } from '../../components/admin/StateViews';
@@ -9,8 +9,9 @@ import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { formatDateTime } from '../../lib/dates';
 import { usePortalSession } from '../../state/portalSession';
-import { readErrorKey } from './shared';
-import { Byline, Corrections, Reason, Written } from './visitParts';
+import { ReviewVisit, type Stale } from './ReviewVisit';
+import { newestVersion, readErrorKey } from './shared';
+import { Byline, Corrections, Reason, underVersion, Withdrawn, Written } from './visitParts';
 
 type Load =
   | { state: 'loading' }
@@ -23,13 +24,31 @@ function visitId(param: string | undefined): number | null {
   return param && /^[1-9]\d{0,14}$/.test(param) ? Number(param) : null;
 }
 
+/** The visit with a just-saved review on the version it was made for. */
+function withReview(visit: PortalVisit, versionId: number, review: PortalReview): PortalVisit {
+  const add = <T extends PortalVisit | PortalCorrection>(version: T): T =>
+    version.id === versionId ? { ...version, review } : version;
+  return { ...add(visit), corrections: visit.corrections.map(add) };
+}
+
 /** One visit with its notes and corrections. A visit the patient can't read looks like one that never was. */
 export function PortalVisitPage() {
+  const id = visitId(useParams().id);
+  // Keyed, so nothing said about one visit carries over to another.
+  return <VisitPage key={id} id={id} />;
+}
+
+function VisitPage({ id }: { id: number | null }) {
   const { t, locale } = useI18n();
   const { guard } = usePortalSession();
-  const id = visitId(useParams().id);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  /** The doctor corrected the visit while the patient was checking it; said until the next saved check. */
+  const [corrected, setCorrected] = useState(false);
+  /** Set when a dialog is over and its button may be gone: the focus then needs somewhere to go. */
+  const [land, setLand] = useState<Stale | null>(null);
+  const notice = useRef<HTMLParagraphElement>(null);
+  const page = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (id === null) {
@@ -49,6 +68,31 @@ export function PortalVisitPage() {
     };
   }, [guard, id, attempt]);
 
+  useEffect(() => {
+    if (!land || (load.state !== 'ready' && load.state !== 'missing')) return;
+    let target: HTMLElement | null = null;
+    if (land === 'changed') target = notice.current;
+    else if (land === 'reviewed' && load.state === 'ready') {
+      target = document.getElementById(`visit-review-${newestVersion(load.visit).id}`);
+    }
+    (target ?? page.current)?.focus();
+    setLand(null);
+  }, [land, load]);
+
+  function reviewed(versionId: number, review: PortalReview) {
+    setCorrected(false);
+    setLoad((now) => (now.state === 'ready' ? { state: 'ready', visit: withReview(now.visit, versionId, review) } : now));
+    setLand('reviewed');
+  }
+
+  /** The visit isn't as the patient saw it: load it again. */
+  function stale(why: Stale) {
+    setCorrected(why === 'changed');
+    setLand(why);
+    setLoad({ state: 'loading' });
+    setAttempt((n) => n + 1);
+  }
+
   const back = (
     <Link to="/portal" className="back-link">
       <IconArrowBack />
@@ -56,7 +100,13 @@ export function PortalVisitPage() {
     </Link>
   );
 
-  if (load.state === 'missing') return <PageHead above={back} title={t('portal.visits.missing')} />;
+  if (load.state === 'missing') {
+    return (
+      <div ref={page} tabIndex={-1}>
+        <PageHead above={back} title={t('portal.visits.missing')} />
+      </div>
+    );
+  }
   if (load.state !== 'ready') {
     return (
       <>
@@ -71,15 +121,36 @@ export function PortalVisitPage() {
   }
 
   const v = load.visit;
+  const when = formatDateTime(v.visitDatetime, locale);
+  if (v.withdrawn) {
+    return (
+      <>
+        <PageHead above={back} title={when} intro={<Byline parts={[v.clinic]} />} />
+        <div className="panel portal-visit" ref={page} tabIndex={-1}>
+          <Withdrawn version={v} />
+          <Corrections of={v.corrections} withdrawn />
+        </div>
+      </>
+    );
+  }
+
+  const under = underVersion(newestVersion(v).id, (versionId) => (
+    <ReviewVisit key={versionId} versionId={versionId} onReviewed={reviewed} onStale={stale} />
+  ));
   return (
     <>
       <PageHead
         above={back}
-        title={formatDateTime(v.visitDatetime, locale)}
+        title={when}
         intro={<Byline parts={[v.clinic, v.doctorName, v.doctorSpecialty]} />}
         meta={v.correctionReason && <span className="tag tag-accent">{t('patients.visits.correctionLabel')}</span>}
       />
-      <div className="panel portal-visit">
+      {corrected && (
+        <p ref={notice} className="notice notice-accent review-notice" role="alert" tabIndex={-1}>
+          {t('portal.review.changed')}
+        </p>
+      )}
+      <div className="panel portal-visit" ref={page} tabIndex={-1}>
         {v.departmentName && (
           <p className="visit-reason">
             {t('portal.visits.department')}: <bdi>{v.departmentName}</bdi>
@@ -102,7 +173,8 @@ export function PortalVisitPage() {
           </section>
         )}
         {v.correctionReason && <Reason value={v.correctionReason} />}
-        <Corrections of={v.corrections} />
+        {under(v)}
+        <Corrections of={v.corrections} under={under} />
       </div>
     </>
   );
