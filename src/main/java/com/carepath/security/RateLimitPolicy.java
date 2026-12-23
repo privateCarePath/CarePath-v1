@@ -5,6 +5,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.carepath.config.RateLimitConfig;
 import com.carepath.security.RedisRateLimiter.FailMode;
@@ -29,6 +32,10 @@ import org.springframework.stereotype.Component;
  *   <tr><td>{@code POST /api/v1/auth/accept-invite}</td><td>IP 10/10min</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/auth/refresh}</td><td>IP 60/min</td><td>open</td></tr>
  *   <tr><td>{@code POST /api/v1/platform/auth/refresh} and {@code /logout} (#6)</td><td>IP 60/min each</td><td>open</td></tr>
+ *   <tr><td>{@code POST /api/v1/portal/auth/login} (A7)</td><td>same budget as the other sign-ins, separate
+ *       buckets</td><td>closed</td></tr>
+ *   <tr><td>{@code POST /api/v1/portal/auth/setup} (A7)</td><td>IP 10/10min</td><td>closed</td></tr>
+ *   <tr><td>{@code POST /api/v1/portal/auth/refresh} and {@code /logout} (A7)</td><td>IP 60/min each</td><td>open</td></tr>
  *   <tr><td>{@code POST /api/v1/facilities/search}</td><td>IP 30/min</td><td>open</td></tr>
  *   <tr><td>National-ID card check ({@code IdentityVerificationService}, D17)</td>
  *       <td>staff role 30/hour ({@code identity-check-staff})</td><td>closed</td></tr>
@@ -50,7 +57,7 @@ public class RateLimitPolicy {
     }
 
     /** How a bucket is keyed. */
-    enum KeyKind { IP, STAFF_ACCOUNT, PLATFORM_ACCOUNT }
+    enum KeyKind { IP, STAFF_ACCOUNT, PLATFORM_ACCOUNT, PATIENT_ACCOUNT }
 
     record Limit(String name, RateLimiter limiter, Duration window, KeyKind keyKind) {
     }
@@ -77,25 +84,40 @@ public class RateLimitPolicy {
         this.keys = keys;
         this.objectMapper = objectMapper;
         this.enabled = config.isEnabled();
-        this.routes = Map.of(
-                "/api/v1/auth/login", new Route("/api/v1/auth/login", List.of(
+        this.routes = Stream.of(
+                route("/api/v1/auth/login",
                         limit(factory, "staff-login-ip", config.getLoginIp(), FailMode.CLOSED, KeyKind.IP),
                         limit(factory, "staff-login-account", config.getLoginAccount(), FailMode.CLOSED,
-                                KeyKind.STAFF_ACCOUNT))),
-                "/api/v1/platform/auth/login", new Route("/api/v1/platform/auth/login", List.of(
+                                KeyKind.STAFF_ACCOUNT)),
+                route("/api/v1/platform/auth/login",
                         limit(factory, "platform-login-ip", config.getLoginIp(), FailMode.CLOSED, KeyKind.IP),
                         limit(factory, "platform-login-account", config.getLoginAccount(), FailMode.CLOSED,
-                                KeyKind.PLATFORM_ACCOUNT))),
-                "/api/v1/auth/accept-invite", new Route("/api/v1/auth/accept-invite", List.of(
-                        limit(factory, "accept-invite-ip", config.getAcceptInviteIp(), FailMode.CLOSED, KeyKind.IP))),
-                "/api/v1/auth/refresh", new Route("/api/v1/auth/refresh", List.of(
-                        limit(factory, "refresh-ip", config.getRefreshIp(), FailMode.OPEN, KeyKind.IP))),
-                "/api/v1/platform/auth/refresh", new Route("/api/v1/platform/auth/refresh", List.of(
-                        limit(factory, "platform-refresh-ip", config.getRefreshIp(), FailMode.OPEN, KeyKind.IP))),
-                "/api/v1/platform/auth/logout", new Route("/api/v1/platform/auth/logout", List.of(
-                        limit(factory, "platform-logout-ip", config.getRefreshIp(), FailMode.OPEN, KeyKind.IP))),
-                "/api/v1/facilities/search", new Route("/api/v1/facilities/search", List.of(
-                        limit(factory, "facility-search-ip", config.getFacilitySearchIp(), FailMode.OPEN, KeyKind.IP))));
+                                KeyKind.PLATFORM_ACCOUNT)),
+                route("/api/v1/portal/auth/login",
+                        limit(factory, "portal-login-ip", config.getLoginIp(), FailMode.CLOSED, KeyKind.IP),
+                        limit(factory, "portal-login-account", config.getLoginAccount(), FailMode.CLOSED,
+                                KeyKind.PATIENT_ACCOUNT)),
+                route("/api/v1/auth/accept-invite",
+                        limit(factory, "accept-invite-ip", config.getAcceptInviteIp(), FailMode.CLOSED, KeyKind.IP)),
+                route("/api/v1/portal/auth/setup",
+                        limit(factory, "portal-setup-ip", config.getAcceptInviteIp(), FailMode.CLOSED, KeyKind.IP)),
+                route("/api/v1/auth/refresh",
+                        limit(factory, "refresh-ip", config.getRefreshIp(), FailMode.OPEN, KeyKind.IP)),
+                route("/api/v1/platform/auth/refresh",
+                        limit(factory, "platform-refresh-ip", config.getRefreshIp(), FailMode.OPEN, KeyKind.IP)),
+                route("/api/v1/platform/auth/logout",
+                        limit(factory, "platform-logout-ip", config.getRefreshIp(), FailMode.OPEN, KeyKind.IP)),
+                route("/api/v1/portal/auth/refresh",
+                        limit(factory, "portal-refresh-ip", config.getRefreshIp(), FailMode.OPEN, KeyKind.IP)),
+                route("/api/v1/portal/auth/logout",
+                        limit(factory, "portal-logout-ip", config.getRefreshIp(), FailMode.OPEN, KeyKind.IP)),
+                route("/api/v1/facilities/search",
+                        limit(factory, "facility-search-ip", config.getFacilitySearchIp(), FailMode.OPEN, KeyKind.IP)))
+                .collect(Collectors.toUnmodifiableMap(Route::path, Function.identity()));
+    }
+
+    private static Route route(String path, Limit... limits) {
+        return new Route(path, List.of(limits));
     }
 
     private static Limit limit(LimiterFactory factory, String name, CarePathSecurityProperties.RateLimit.Bucket bucket,
@@ -147,6 +169,10 @@ public class RateLimitPolicy {
             case PLATFORM_ACCOUNT -> {
                 String email = text(json, "email");
                 yield email == null ? null : keys.account(RateLimitKeys.Realm.PLATFORM, email);
+            }
+            case PATIENT_ACCOUNT -> {
+                String email = text(json, "email");
+                yield email == null ? null : keys.account(RateLimitKeys.Realm.PATIENT, email);
             }
         };
     }

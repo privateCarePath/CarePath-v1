@@ -31,6 +31,8 @@ public class CarePathSecurityProperties {
 
     private final Platform platform = new Platform();
 
+    private final Patient patient = new Patient();
+
     /** How long an invite link stays valid ({@code INVITE_TTL}, D14: 72 hours). */
     private Duration inviteTtl = Duration.ofHours(72);
 
@@ -93,6 +95,37 @@ public class CarePathSecurityProperties {
         private Duration refreshIdle = Duration.ofMinutes(30);
 
         private Duration sessionMax = Duration.ofHours(8);
+
+        public Duration getRefreshIdle() {
+            return refreshIdle;
+        }
+
+        public void setRefreshIdle(Duration refreshIdle) {
+            this.refreshIdle = refreshIdle;
+        }
+
+        public Duration getSessionMax() {
+            return sessionMax;
+        }
+
+        public void setSessionMax(Duration sessionMax) {
+            this.sessionMax = sessionMax;
+        }
+    }
+
+    public Patient getPatient() {
+        return patient;
+    }
+
+    /**
+     * The patient's portal session (POR-7): a refresh token lives at most
+     * {@code refreshIdle} past its issue and never past {@code sessionMax} from sign-in.
+     */
+    public static class Patient {
+
+        private Duration refreshIdle = Duration.ofDays(14);
+
+        private Duration sessionMax = Duration.ofDays(30);
 
         public Duration getRefreshIdle() {
             return refreshIdle;

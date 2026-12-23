@@ -11,6 +11,8 @@ import com.carepath.domain.AppUser;
 import com.carepath.domain.PlatformAdmin;
 import com.carepath.domain.StaffType;
 import com.carepath.repository.AppUserRepository;
+import com.carepath.portal.PatientAccount;
+import com.carepath.repository.PatientAccountRepository;
 import com.carepath.repository.PlatformAdminRepository;
 import com.carepath.service.StaffAuthorityService;
 import com.carepath.tenant.TenantScope;
@@ -25,6 +27,7 @@ import org.springframework.stereotype.Component;
  *   <li>Staff: the credential still exists in the token's facility and is active,
  *       and every type the token names is still an ACTIVE grant there.</li>
  *   <li>Platform: the admin still exists and is active.</li>
+ *   <li>Patient: the portal account still exists and is set up.</li>
  * </ul>
  *
  * <p>The answer is cached in Redis for a few seconds, keyed by subject; writes
@@ -41,13 +44,16 @@ public class SessionRevalidator {
     private final SessionStateCache cache;
     private final AppUserRepository users;
     private final PlatformAdminRepository platformAdmins;
+    private final PatientAccountRepository patientAccounts;
     private final StaffAuthorityService staffAuthority;
 
     public SessionRevalidator(SessionStateCache cache, AppUserRepository users,
-                              PlatformAdminRepository platformAdmins, StaffAuthorityService staffAuthority) {
+                              PlatformAdminRepository platformAdmins, PatientAccountRepository patientAccounts,
+                              StaffAuthorityService staffAuthority) {
         this.cache = cache;
         this.users = users;
         this.platformAdmins = platformAdmins;
+        this.patientAccounts = patientAccounts;
         this.staffAuthority = staffAuthority;
     }
 
@@ -68,6 +74,12 @@ public class SessionRevalidator {
                     () -> platformAdmins.findById(operator.platformAdminId())
                             .filter(PlatformAdmin::isActive)
                             .map(admin -> VALID).orElse(REFUSED)));
+        }
+        if (principal instanceof PatientPrincipal patient) {
+            return VALID.equals(cached(SessionStateCache.patientAccountKey(patient.patientAccountId()),
+                    () -> patientAccounts.findById(patient.patientAccountId())
+                            .filter(PatientAccount::isActive)
+                            .map(account -> VALID).orElse(REFUSED)));
         }
         return false;
     }

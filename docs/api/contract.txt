@@ -110,6 +110,18 @@ POST /api/v1/platform/facilities/{id}/verify
   path id integer
   request VerifyFacilityRequest
   response FacilityReviewSummary
+POST /api/v1/portal/auth/login
+  request PortalLoginRequest
+  response PortalAuthResponse
+POST /api/v1/portal/auth/logout
+  cookie carepath_portal_refresh
+  response map<string,string>
+POST /api/v1/portal/auth/refresh
+  cookie carepath_portal_refresh
+  response PortalAuthResponse
+POST /api/v1/portal/auth/setup
+  request PortalSetupRequest
+  response PortalAuthResponse
 GET /api/v1/staff/{staffRoleId}/profile
   path staffRoleId integer
   response StaffProfileResponse
@@ -313,6 +325,16 @@ PortalAccessResponse
   identity_verified_clinic string
   access string
   setup_link_expires_at datetime
+PortalAuthResponse
+  token string
+  expires_in integer
+PortalLoginRequest
+  email string required
+  password string required
+PortalSetupRequest
+  token string required
+  email string required
+  password string required
 RecordVisitRequest
   visit_datetime datetime
   diagnosis string
@@ -458,8 +480,10 @@ PATIENT_LOOKUP_RATE_LIMITED 429
 PATIENT_NOT_FOUND 404
 PAYLOAD_TOO_LARGE 413
 PERSON_NOT_FOUND 404
+PORTAL_EMAIL_TAKEN 409
 PORTAL_NEEDS_NATIONAL_ID 409
 PORTAL_NOT_LINKED 404
+PORTAL_SETUP_INVALID 400
 POSSIBLE_DUPLICATE 409
 RATE_LIMITED 429
 RATE_LIMIT_UNAVAILABLE 503

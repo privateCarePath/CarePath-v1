@@ -23,4 +23,12 @@ public sealed interface ParsedToken {
             return JwtService.Realm.PLATFORM_ADMIN;
         }
     }
+
+    /** A patient-portal token. */
+    record Patient(PatientPrincipal patient) implements ParsedToken {
+        @Override
+        public JwtService.Realm realm() {
+            return JwtService.Realm.PATIENT;
+        }
+    }
 }

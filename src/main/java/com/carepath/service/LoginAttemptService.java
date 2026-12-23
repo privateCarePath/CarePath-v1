@@ -94,6 +94,11 @@ public class LoginAttemptService {
         return hmac("lockout:PLATFORM:" + normalise(email));
     }
 
+    /** Patient emails are unique across the portal. */
+    public String patientKey(String email) {
+        return hmac("lockout:PATIENT:" + normalise(email));
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public void assertNotLocked(String identityKey) {
         List<OffsetDateTime> until = jdbc.queryForList(LOCKED_UNTIL, Map.of("key", identityKey), OffsetDateTime.class);

@@ -109,6 +109,11 @@ carepath:
       refresh-idle: ${PLATFORM_REFRESH_IDLE:PT30M}
       # ...and never past this long after sign-in (disadvantage #6).
       session-max: ${PLATFORM_SESSION_MAX:PT8H}
+    patient:
+      # The patient's portal refresh cookie: at most this long without use...
+      refresh-idle: ${PATIENT_REFRESH_IDLE:P14D}
+      # ...and never past this long after sign-in (POR-7).
+      session-max: ${PATIENT_SESSION_MAX:P30D}
     national-id-pepper: ${NATIONAL_ID_PEPPER:}
     rate-limit:
       # Keys the rate-limit buckets (HMAC). Secret: no working default.

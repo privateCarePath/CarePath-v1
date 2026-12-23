@@ -51,6 +51,29 @@ class LoginFailureUniformityIT extends IntegrationTest {
         assertIdentical(responses);
     }
 
+    /** POR-6. An account not set up yet has no email, unless one was typed into the database by hand. */
+    @Test
+    void portalLogin_unknownEmail_wrongPassword_andUnfinishedSetup_lookTheSame() throws Exception {
+        String active = PortalFixtures.email();
+        String pending = PortalFixtures.email();
+        jdbc.update("INSERT INTO patient_account (person_id, status, email, password_hash, activated_at) "
+                + "VALUES (?, 'ACTIVE', ?, ?, now())", person(), active, passwordEncoder.encode("Correct-Horse-9"));
+        jdbc.update("INSERT INTO patient_account (person_id, email) VALUES (?, ?)", person(), pending);
+
+        List<MockHttpServletResponse> responses = new ArrayList<>();
+        for (String email : List.of(PortalFixtures.email(), active, pending)) {
+            responses.add(mockMvc.perform(post("/api/v1/portal/auth/login").contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("email", email, "password", "Wrong-Password-1"))))
+                    .andReturn().getResponse());
+        }
+        assertIdentical(responses);
+        assertThat(responses.get(0).getContentAsString()).contains("INVALID_CREDENTIALS");
+    }
+
+    private long person() {
+        return jdbc.queryForObject("INSERT INTO person (full_name) VALUES ('Mona Ali') RETURNING id", Long.class);
+    }
+
     private MockHttpServletResponse login(String email, String password, long facilityId) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(

@@ -58,6 +58,10 @@ public class PatientRefreshToken {
         this.expiresAt = expiresAt;
     }
 
+    public boolean isRevoked() {
+        return revokedAt != null;
+    }
+
     public boolean isUsed() {
         return usedAt != null;
     }

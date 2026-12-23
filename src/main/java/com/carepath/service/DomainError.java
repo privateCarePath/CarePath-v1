@@ -77,7 +77,10 @@ public enum DomainError {
     /** The card check would attach a national ID to them (D17), which a passport file does not carry. */
     PORTAL_NEEDS_NATIONAL_ID(HttpStatus.CONFLICT,
             "Portal access needs a patient registered with a national ID"),
-    PORTAL_NOT_LINKED(HttpStatus.NOT_FOUND, "This patient has no portal access at this clinic");
+    PORTAL_NOT_LINKED(HttpStatus.NOT_FOUND, "This patient has no portal access at this clinic"),
+    /** Unknown, used, replaced or expired: the page says to ask the desk for a new one. */
+    PORTAL_SETUP_INVALID(HttpStatus.BAD_REQUEST, "This setup link is invalid or has expired"),
+    PORTAL_EMAIL_TAKEN(HttpStatus.CONFLICT, "This email is already used by another portal account");
 
     private final HttpStatus status;
     private final String message;

@@ -14,6 +14,10 @@ public interface PatientSetupTokenRepository extends JpaRepository<PatientSetupT
 
     Optional<PatientSetupToken> findByTokenHash(String tokenHash);
 
+    /** Only the account, so nothing stale is cached before its lock is taken. */
+    @Query("SELECT t.patientAccountId FROM PatientSetupToken t WHERE t.tokenHash = :hash")
+    Optional<Long> findAccountIdByTokenHash(@Param("hash") String hash);
+
     /** The open (unused, not superseded) link given for one clinic file. It may have expired. */
     Optional<PatientSetupToken> findByPatientIdAndUsedAtIsNullAndSupersededAtIsNull(Long patientId);
 

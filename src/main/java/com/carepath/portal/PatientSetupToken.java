@@ -59,6 +59,11 @@ public class PatientSetupToken {
         this.expiresAt = expiresAt;
     }
 
+    /** Not used, not replaced and not expired. */
+    public boolean isOpen(OffsetDateTime now) {
+        return usedAt == null && supersededAt == null && expiresAt.isAfter(now);
+    }
+
     public Long getId() {
         return id;
     }

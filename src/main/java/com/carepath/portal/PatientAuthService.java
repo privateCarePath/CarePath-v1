@@ -1,0 +1,113 @@
+package com.carepath.portal;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+import com.carepath.repository.PatientAccountLinkRepository;
+import com.carepath.repository.PatientAccountRepository;
+import com.carepath.repository.PatientSetupTokenRepository;
+import com.carepath.security.Tokens;
+import com.carepath.service.DomainError;
+import com.carepath.service.DomainException;
+import com.carepath.service.LoginAttemptService;
+import com.carepath.service.PersonIdentityService;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Portal setup from a desk link, and sign-in (POR-5, POR-6). */
+@Service
+public class PatientAuthService {
+
+    private final PatientAccountRepository accounts;
+    private final PatientAccountLinkRepository links;
+    private final PatientSetupTokenRepository setupTokens;
+    private final PatientSessionService sessions;
+    private final LoginAttemptService loginAttempts;
+    private final PasswordEncoder passwordEncoder;
+    private final String dummyHash;
+
+    public PatientAuthService(PatientAccountRepository accounts, PatientAccountLinkRepository links,
+                              PatientSetupTokenRepository setupTokens, PatientSessionService sessions,
+                              LoginAttemptService loginAttempts, PasswordEncoder passwordEncoder) {
+        this.accounts = accounts;
+        this.links = links;
+        this.setupTokens = setupTokens;
+        this.sessions = sessions;
+        this.loginAttempts = loginAttempts;
+        this.passwordEncoder = passwordEncoder;
+        this.dummyHash = passwordEncoder.encode("no-such-patient-" + UUID.randomUUID());
+    }
+
+    /**
+     * Uses a desk link: sets the email and password, ends every earlier session, and leaves the
+     * account linked to the clinic that gave the link and to no other. That last part is the
+     * security of the whole flow: whoever a desk hands a link to sees that clinic's visits only,
+     * until each other clinic links the account again.
+     */
+    @Transactional
+    public IssuedPatientSession setup(String rawToken, String rawEmail, String password) {
+        String hash = Tokens.sha256Hex(rawToken);
+        long accountId = setupTokens.findAccountIdByTokenHash(hash).orElseThrow(PatientAuthService::invalidLink);
+        accounts.lock(accountId);
+
+        OffsetDateTime now = OffsetDateTime.now();
+        PatientSetupToken token = setupTokens.findByTokenHash(hash).filter(t -> t.isOpen(now))
+                .orElseThrow(PatientAuthService::invalidLink);
+        // Only once the link is known to be good, so a dead one cannot ask who has an account;
+        // and before the claim, so the patient can try another email with the same link.
+        String email = PersonIdentityService.normalizeEmail(rawEmail);
+        if (accounts.findByEmail(email).filter(other -> other.getId() != accountId).isPresent()) {
+            throw new DomainException(DomainError.PORTAL_EMAIL_TAKEN);
+        }
+        if (setupTokens.claim(token.getId(), now) != 1) {
+            throw invalidLink();
+        }
+
+        PatientAccount account = accounts.findById(accountId).orElseThrow(PatientAuthService::invalidLink);
+        account.completeSetup(email, passwordEncoder.encode(password), now);
+        try {
+            accounts.saveAndFlush(account);
+        } catch (DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains("ux_patient_account_email")) {
+                // Another account took the email since the check. The claim rolls back with this.
+                throw new DomainException(DomainError.PORTAL_EMAIL_TAKEN);
+            }
+            throw e;
+        }
+
+        sessions.revokeAll(accountId, "password set from a desk link");
+        links.unlinkAllExcept(accountId, token.getPatientId(), "new setup link from another clinic", now);
+        if (links.findByPatientIdAndUnlinkedAtIsNull(token.getPatientId()).isEmpty()) {
+            links.save(new PatientAccountLink(accountId, token.getPatientId(), token.getFacilityId(),
+                    token.getCreatedByStaffRoleId()));
+        }
+        // The desk link is this realm's forgot-password: the failed tries that led to it are over.
+        loginAttempts.recordSuccess(loginAttempts.patientKey(email));
+        return sessions.issue(accountId, now);
+    }
+
+    /**
+     * Lockout first, then one BCrypt whatever the account's state, then one uniform 401: an
+     * unknown email, a wrong password and an account not set up yet look the same (POR-6).
+     */
+    public IssuedPatientSession login(String rawEmail, String password) {
+        String email = PersonIdentityService.normalizeEmail(rawEmail);
+        String lockoutKey = loginAttempts.patientKey(email);
+        loginAttempts.assertNotLocked(lockoutKey);
+
+        PatientAccount account = accounts.findByEmail(email).filter(PatientAccount::isActive).orElse(null);
+        boolean matches = passwordEncoder.matches(password, account == null ? dummyHash : account.getPasswordHash());
+        if (account == null || !matches) {
+            loginAttempts.recordFailure(lockoutKey);
+            throw new DomainException(DomainError.INVALID_CREDENTIALS);
+        }
+        loginAttempts.recordSuccess(lockoutKey);
+        return sessions.open(account.getId(), account.getPasswordHash());
+    }
+
+    private static DomainException invalidLink() {
+        return new DomainException(DomainError.PORTAL_SETUP_INVALID);
+    }
+}

@@ -15,6 +15,10 @@ public interface PatientRefreshTokenRepository extends JpaRepository<PatientRefr
 
     Optional<PatientRefreshToken> findByTokenHash(String tokenHash);
 
+    /** Only the account, so nothing stale is cached before its lock is taken. */
+    @Query("SELECT t.patientAccountId FROM PatientRefreshToken t WHERE t.tokenHash = :hash")
+    Optional<Long> findAccountIdByTokenHash(@Param("hash") String hash);
+
     /** Consumes a token exactly once: of two concurrent refreshes only one changes the row. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE PatientRefreshToken t SET t.usedAt = :now WHERE t.id = :id AND t.usedAt IS NULL "

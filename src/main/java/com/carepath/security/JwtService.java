@@ -33,7 +33,7 @@ import io.jsonwebtoken.security.Keys;
  * parser checks that the key, the {@code subject_type} claim and the audience all
  * agree. Holding one realm's key mints nothing for another.
  *
- * <p>Changes from legacy: the patient realm arrives with the portal (D16); the
+ * <p>Changes from legacy: a patient token carries only the portal account's id (POR-7); the
  * single {@code role} claim and its fallback are gone (A1 R3), so a staff token
  * without {@code staff_types} or {@code person_id} is invalid.
  */
@@ -48,7 +48,8 @@ public class JwtService {
     /** A token realm: its subject type, key id and audience. */
     public enum Realm {
         STAFF("STAFF", "staff-1", "carepath-staff"),
-        PLATFORM_ADMIN("PLATFORM_ADMIN", "platform-1", "carepath-platform");
+        PLATFORM_ADMIN("PLATFORM_ADMIN", "platform-1", "carepath-platform"),
+        PATIENT("PATIENT", "patient-1", "carepath-patient");
 
         final String subjectType;
         final String keyId;
@@ -105,6 +106,11 @@ public class JwtService {
         return base(Realm.PLATFORM_ADMIN, platformAdminId).compact();
     }
 
+    /** A patient token: the portal account and nothing about the person or any clinic. */
+    public String issuePatient(long patientAccountId) {
+        return base(Realm.PATIENT, patientAccountId).compact();
+    }
+
     private io.jsonwebtoken.JwtBuilder base(Realm realm, long subject) {
         Instant now = Instant.now();
         return Jwts.builder()
@@ -152,12 +158,12 @@ public class JwtService {
             throw new IllegalArgumentException("Token audience does not match its realm");
         }
         long subject = Long.parseLong(claims.getSubject());
-        if (realm == Realm.PLATFORM_ADMIN) {
-            return new ParsedToken.Platform(new PlatformAdminPrincipal(subject));
-        }
-        long facilityId = requiredLong(claims, CLAIM_FACILITY_ID);
-        long personId = requiredLong(claims, CLAIM_PERSON_ID);
-        return new ParsedToken.Staff(new AuthenticatedUser(subject, facilityId, personId, staffTypes(claims)));
+        return switch (realm) {
+            case PLATFORM_ADMIN -> new ParsedToken.Platform(new PlatformAdminPrincipal(subject));
+            case PATIENT -> new ParsedToken.Patient(new PatientPrincipal(subject));
+            case STAFF -> new ParsedToken.Staff(new AuthenticatedUser(subject,
+                    requiredLong(claims, CLAIM_FACILITY_ID), requiredLong(claims, CLAIM_PERSON_ID), staffTypes(claims)));
+        };
     }
 
     private static long requiredLong(Claims claims, String name) {

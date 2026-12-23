@@ -74,6 +74,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 principal = platform.admin();
                 authorities = platform.admin().authorities();
             }
+            case ParsedToken.Patient patient -> {
+                principal = patient.patient();
+                authorities = patient.patient().authorities();
+            }
         }
         var authentication = new BearerTokenAuthentication(principal,
                 authorities.stream().map(SimpleGrantedAuthority::new).toList());
