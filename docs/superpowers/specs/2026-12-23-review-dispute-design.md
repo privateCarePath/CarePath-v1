@@ -158,3 +158,13 @@ reason, `OTHER` has words. `person_id` isn't ported: the account names the perso
   patient needs to see what they reported.
 - A doctor can correct a visit in the same second an administrator withdraws it. The correction then
   stands, the patient sees it, and can report it. Not locked against.
+
+## Calls made for PR 2
+
+- **A correction still counts as an answer.** A small correction therefore takes a report out of
+  Unanswered. It stays under All with the correction's reason, tagged "Correction", and the patient can
+  report the new version.
+- **Withdrawing starts from a version that still stands.** If the reported version was voided through
+  the API while a correction of it stands, the page offers Reply only. No screen can make that state.
+- **File number, no name.** The name isn't needed to judge a report.
+- **The number is read on each page change**, not live. Notices are deferred (D15).

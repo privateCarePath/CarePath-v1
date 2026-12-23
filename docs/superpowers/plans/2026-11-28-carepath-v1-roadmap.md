@@ -43,7 +43,7 @@ Each phase is its own plan file. A phase is done when every `[ ]` row for its ar
 | A4 Identity | §4 (minus the `person` table and national-ID crypto, which moved to A1 by D9) + SEC-R11 PHI log masking | A2, A3 | Unknown #16: `EMERGENCY_UNIDENTIFIED`. Unknown #2: clinical facts (allergies). |
 | A5 Visits | §7. **Plan: `2026-12-19-visits.md`** (done 2026-12-19) | A4 | none (Unknown #17 closed by D18) |
 | A7 Portal | §9, before A6 (the owner's choice, 2026-12-19). PR 1 of 2: access and sign-in, **plan: `2026-12-19-portal-access.md`** (done 2026-12-23). PR 2: the doctor hands over the link, and patients read their visits, **plan: `2026-12-23-portal-visits.md`** (done 2026-12-23) | A5 | none (Unknown #12 closed by D19) |
-| A6 Review / dispute | §8. PR 1 of 2: the patient's side, and the doctor's view and reply, **plan: `2026-12-23-review-dispute.md`** (done 2026-12-23). PR 2: the administrator's page, **plan: `2026-12-23-reports-page.md`** | A5, A7 | none (Unknown #11 closed by D20) |
+| A6 Review / dispute | §8. PR 1 of 2: the patient's side, and the doctor's view and reply, **plan: `2026-12-23-review-dispute.md`** (done 2026-12-23). PR 2: the administrator's page, **plan: `2026-12-23-reports-page.md`** (done 2026-12-23) | A5, A7 | none (Unknown #11 closed by D20) |
 | A8 Patient PDF | §10 | A7 | Unknown #10: PDFBox with an Arabic font (new dependency). |
 | A9 Frontend port | §x.7 rows + PR #119–#121 | A2… | Mock mode must be impossible in a production build (PR #121). |
 | A10 Doctor-credential gate | PR #117, `CredentialCleanupService` (with `@SchedulerLock`) | A1, A4 | Unknown #6: no grace period, and no `enabled` switch in prod. |
