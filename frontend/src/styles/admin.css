@@ -234,6 +234,14 @@ textarea.input { min-height: 84px; resize: vertical; }
 .candidates { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .file-notes { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-accent-100); color: var(--color-accent-900); font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 .file-notes p { margin: 0; }
+.file-notice { margin: var(--space-3) 0 0; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.notice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.link-dialog p { margin: 0 0 var(--space-3); }
+.link-question { font-weight: 700; }
+.no-id-intro p { margin: 0 0 var(--space-1); }
+.name-tag { margin-inline-start: var(--space-2); }
+.waiting-list { margin-top: var(--space-6); }
+.waiting-list > .btn { margin-top: var(--space-3); }
 .file-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: var(--space-6); padding-top: var(--space-6); align-items: start; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
 .panel-head .panel-title { margin: 0; }

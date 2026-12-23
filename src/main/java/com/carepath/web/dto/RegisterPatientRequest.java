@@ -1,6 +1,7 @@
 package com.carepath.web.dto;
 
 import com.carepath.patient.PatientInput;
+import com.carepath.web.validation.NoLongNumber;
 
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
@@ -22,7 +23,7 @@ public record RegisterPatientRequest(
         String nationalId,
         @Pattern(regexp = "[A-Z0-9]{5,20}", message = "Must be 5 to 20 letters and digits")
         String passportNumber,
-        @NotBlank @Size(min = 2, max = 200)
+        @NotBlank @Size(min = 2, max = 200) @NoLongNumber
         String fullName,
         @NotBlank @Pattern(regexp = "01[0125][0-9]{8}", message = "Must be an Egyptian mobile number")
         String phone,

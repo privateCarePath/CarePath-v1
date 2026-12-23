@@ -49,6 +49,18 @@ final class PatientFixtures {
         return mapper.readTree(json).path("id").asLong();
     }
 
+    /** Opens a file without an ID through the API and returns the patient id. */
+    long openWithoutId(RequestPostProcessor auth, Map<String, Object> known) throws Exception {
+        String json = mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/patients/without-id").with(auth)
+                        .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(known)))
+                .andReturn().getResponse().getContentAsString();
+        long id = mapper.readTree(json).path("id").asLong();
+        if (id == 0) {
+            throw new IllegalStateException("Opening a file failed: " + json);
+        }
+        return id;
+    }
+
     /** Inserts a passport patient directly; for bulk rows the search cap needs. */
     long insert(long facilityId, long fileNo, String name, String phone, String gender) {
         long person = jdbc.queryForObject("INSERT INTO person (full_name) VALUES (?) RETURNING id", Long.class, name);

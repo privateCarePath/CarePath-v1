@@ -41,5 +41,11 @@ public enum AuditAction {
     /** A doctor or an administrator replied to the patient's report. */
     CLINIC_ANSWERED_DISPUTE,
     /** An administrator read a list of reports with one of the patient's (one row per patient shown). */
-    DISPUTE_LIST_VIEWED
+    DISPUTE_LIST_VIEWED,
+    /** The ID was added to a file that was opened without one. */
+    PATIENT_ID_ADDED,
+    /** A doctor linked a file without an ID to the patient's main file (one row on each). */
+    PATIENT_FILES_LINKED,
+    /** A doctor undid such a link (one row on each file). */
+    PATIENT_FILES_UNLINKED
 }

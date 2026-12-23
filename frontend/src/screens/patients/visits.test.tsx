@@ -328,6 +328,16 @@ describe('reports in the patient file', () => {
     expect(within(item).getByRole('button', { name: /^Reply/ })).toBeInTheDocument();
   });
 
+  it('a report from before a link was undone says whose it is, and takes no reply', async () => {
+    openFile(['DOCTOR'], {
+      [VISITS]: () => json(200, [visit(12, 'Influenza', { review: { ...report(), link_undone: true } })]),
+    });
+
+    expect(await screen.findByText('From another patient, before the link was undone')).toBeInTheDocument();
+    expect(screen.queryByText('Patient reported a problem')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Reply/ })).not.toBeInTheDocument();
+  });
+
   it('a confirmed visit says so', async () => {
     openFile(['DOCTOR'], {
       [VISITS]: () =>

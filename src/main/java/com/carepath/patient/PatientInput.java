@@ -49,6 +49,11 @@ public final class PatientInput {
         return cleaned.isEmpty() ? null : cleaned;
     }
 
+    /** Ten or more digits, in any script: an ID or phone number, which belongs in its own field. */
+    public static boolean holdsLongNumber(String value) {
+        return value.codePoints().filter(Character::isDigit).count() >= 10;
+    }
+
     /** Trimmed, inner runs of whitespace collapsed to one space; null when blank. */
     public static String text(String value) {
         if (value == null) {

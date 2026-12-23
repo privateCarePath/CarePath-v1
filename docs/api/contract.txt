@@ -54,6 +54,13 @@ GET /api/v1/patients/search
   query gender string
   query file_no string
   response PatientSearchResponse
+GET /api/v1/patients/without-id
+  query cursor string
+  query size integer
+  response WaitingPatientPage
+POST /api/v1/patients/without-id
+  request OpenWithoutIdRequest
+  response PatientResponse
 GET /api/v1/patients/{id}
   path id integer
   response PatientResponse
@@ -66,6 +73,14 @@ GET /api/v1/patients/{id}/access-log
   query cursor string
   query size integer
   response AccessLogPage
+POST /api/v1/patients/{id}/identity
+  path id integer
+  request AddIdentityRequest
+  response PatientResponse
+POST /api/v1/patients/{id}/link
+  path id integer
+  request LinkPatientRequest
+  response PatientResponse
 GET /api/v1/patients/{id}/portal-access
   path id integer
   response PortalAccessResponse
@@ -80,6 +95,9 @@ POST /api/v1/patients/{id}/portal-access/unlink
   path id integer
   request RemovePortalAccessRequest
   response PortalAccessResponse
+POST /api/v1/patients/{id}/unlink
+  path id integer
+  response PatientResponse
 GET /api/v1/patients/{patientId}/visits
   path patientId integer
   response list<VisitResponse>
@@ -191,6 +209,15 @@ AccessLogEntry
 AccessLogPage
   items list<AccessLogEntry>
   next_cursor string
+AddIdentityRequest
+  identifier_type string required
+  national_id string
+  passport_number string
+  full_name string required
+  phone string required
+  adult_attested boolean
+  acknowledge_duplicate_warning boolean
+  identifier_consistent boolean
 AmendVisitRequest
   diagnosis string
   notes string
@@ -232,6 +259,7 @@ DisputePage
   items list<DisputeReport>
   next_cursor string
 DisputeReport
+  id integer
   visit_id integer
   file_no integer
   visit_datetime datetime
@@ -243,6 +271,7 @@ DisputeReport
   answered boolean
   withdrawn_at datetime
   answers list<DisputeAnswerView>
+  link_undone boolean
 DisputeVisitRequest
   reason DisputeReason required
   detail string
@@ -304,6 +333,8 @@ InviteResponse
   staff_role_id integer
   invite_url string
   expires_at datetime
+LinkPatientRequest
+  main_patient_id integer required
 LoginRequest
   email string required
   password string required
@@ -328,6 +359,15 @@ OnboardFacilityResponse
   verification_status string
   invite_url string
   expires_at datetime
+OpenWithoutIdRequest
+  full_name string
+  phone string
+  gender string
+  description string
+  acknowledge_duplicate_warning boolean
+PatientFileRef
+  id integer
+  file_no integer
 PatientResponse
   id integer
   file_no integer
@@ -347,7 +387,10 @@ PatientResponse
   emergency_contact_phone string
   emergency_contact_relation string
   blood_type string
+  description string
   created_at datetime
+  linked_to PatientFileRef
+  linked_files list<PatientFileRef>
 PatientSearchResponse
   items list<PatientSummary>
   truncated boolean
@@ -358,6 +401,7 @@ PatientSummary
   age integer
   gender string
   phone_last4 string
+  identifier_type string
 PendingStaffInvite
   staff_role_id integer
   user_id integer
@@ -505,6 +549,8 @@ UpdatePatientRequest
   emergency_contact_phone string
   emergency_contact_relation string
   blood_type string
+  gender string
+  description string
   identifier_type string
   passport_number string
   national_id string
@@ -536,12 +582,14 @@ VisitResponse
   amendments list<Amendment>
   review VisitReviewView
   voided VisitVoidView
+  from_file PatientFileRef
 VisitReviewView
   state ReviewState
   reason DisputeReason
   detail string
   reviewed_at datetime
   answers list<DisputeAnswerView>
+  link_undone boolean
 VisitVoidView
   reason string
   voided_at datetime
@@ -554,6 +602,17 @@ VoidedVisitResponse
   voided_by integer
   voided_at datetime
   live_correction_ids list<integer>
+WaitingPatient
+  id integer
+  file_no integer
+  full_name string
+  gender string
+  description string
+  created_at datetime
+WaitingPatientPage
+  items list<WaitingPatient>
+  total integer
+  next_cursor string
 
 ## enums
 AnswerKind: REPLY, CORRECTION, WITHDRAWAL
@@ -606,8 +665,12 @@ NOT_ACCEPTABLE 406
 NOT_FOUND 404
 OWN_REPORT 409
 PATIENT_EXISTS 409
+PATIENT_FILE_LINKED 409
+PATIENT_HAS_ID 409
+PATIENT_LINK_NEEDS_ID 409
 PATIENT_LOOKUP_RATE_LIMITED 429
 PATIENT_NOT_FOUND 404
+PATIENT_NOT_LINKED 409
 PAYLOAD_TOO_LARGE 413
 PERSON_NOT_FOUND 404
 PORTAL_CARD_CHECK_NEEDED 409

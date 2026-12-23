@@ -1,30 +1,48 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { patientsApi, type Patient } from '../../api/patients';
+import { patientsApi, type FileRef, type IdentifierType, type Patient, type PatientSummary } from '../../api/patients';
 import { IconArrowBack } from '../../components/admin/Icons';
 import { PageHead } from '../../components/admin/PageHead';
 import { ErrorRetry, Skeleton } from '../../components/admin/StateViews';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf } from '../../lib/apiErrors';
+import { useStaffSession } from '../../state/staffSession';
+import { AddIdDialog } from './AddIdDialog';
 import { EditDetailsDialog } from './EditDetailsDialog';
-import { PortalAccessPanel } from './PortalAccessPanel';
+import { LinkFileDialog } from './LinkFileDialog';
+import { PatientName } from './PatientName';
+import { PortalAccessPanel, PortalAwaitsId } from './PortalAccessPanel';
 import { sexKey, useAuthLost } from './shared';
+import { UndoLinkDialog } from './UndoLinkDialog';
 import { VisitsPanel } from './VisitsPanel';
+
+const TAGS: Record<IdentifierType, MessageKey> = {
+  NATIONAL_ID: 'patients.file.tagNationalId',
+  PASSPORT: 'patients.file.tagPassport',
+  NONE: 'patients.noId.tag',
+};
 
 type Load = { state: 'loading' } | { state: 'notFound' } | { state: 'failed' } | { state: 'ready'; patient: Patient };
 
 /**
  * One patient's file at this clinic: who they are, the two notes the design asks for (only this
  * clinic's records show; opening the file is logged under your name), Details with Edit, and the
- * Visits area. A national-ID patient shows the tag, never the number.
+ * Visits area. A national-ID patient shows the tag, never the number. A file opened without an ID says
+ * so and takes the ID here, or a doctor links it to the patient's own file; each of the two files then
+ * leads to the other.
  */
 export function PatientFile() {
   const { t } = useI18n();
   const { id } = useParams();
+  const isDoctor = useStaffSession().staffTypes.includes('DOCTOR');
   const onAuthLost = useAuthLost();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
-  const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState<'edit' | 'addId' | 'link' | 'undo' | null>(null);
+  /** The patient that adding the ID ran into, for the link question. */
+  const [match, setMatch] = useState<PatientSummary | null>(null);
+  /** Why the file was read again under someone's hands. */
+  const [stale, setStale] = useState<MessageKey | null>(null);
 
   const fetchPatient = useCallback(async () => {
     const patientId = Number(id);
@@ -42,8 +60,24 @@ export function PatientFile() {
   }, [id, onAuthLost]);
 
   useEffect(() => {
+    setStale(null);
     void fetchPatient();
   }, [fetchPatient]);
+
+  const saved = (patient: Patient) => {
+    setOpen(null);
+    setStale(null);
+    setLoad({ state: 'ready', patient });
+  };
+  const askSamePerson = (found: PatientSummary | null) => {
+    setMatch(found);
+    setOpen('link');
+  };
+  const readAgain = (reason: MessageKey) => {
+    setOpen(null);
+    setStale(reason);
+    void fetchPatient();
+  };
 
   const back = (
     <Link to="/staff/patients" className="back-link">
@@ -81,6 +115,7 @@ export function PatientFile() {
   }
 
   const p = load.patient;
+  const withoutId = p.identifierType === 'NONE';
   const sex = sexKey(p.gender);
   const summary = [
     sex ? t(sex) : null,
@@ -88,10 +123,16 @@ export function PatientFile() {
     t('patients.file.fileNo', { fileNo: p.fileNo }),
   ].filter(Boolean);
   const none = t('patients.file.none');
+  const fileLink = (file: FileRef) => (
+    <Link className="row-link" to={`/staff/patients/${file.id}`}>
+      {t('patients.link.openMain', { fileNo: file.fileNo })}
+    </Link>
+  );
   /** Free text the staff typed: isolated, so a Latin address reads right on an Arabic page. */
   const text = (v: string | null) => (v ? <bdi>{v}</bdi> : none);
   const marital = p.maritalStatus ? t(`patients.marital.${p.maritalStatus}` as MessageKey) : none;
   const details: [MessageKey, ReactNode][] = [
+    ...(withoutId ? ([['patients.field.description', text(p.description)]] as [MessageKey, ReactNode][]) : []),
     ['patients.field.phone', p.phone ? <bdi dir="ltr">{p.phone}</bdi> : none],
     ...(p.identifierType === 'PASSPORT'
       ? ([['patients.field.passport', p.passportNumber ? <bdi dir="ltr">{p.passportNumber}</bdi> : none]] as [MessageKey, ReactNode][])
@@ -111,11 +152,9 @@ export function PatientFile() {
     <>
       <PageHead
         above={back}
-        title={p.fullName}
+        title={<PatientName name={p.fullName} />}
         meta={
-          <span className="tag tag-neutral">
-            {p.identifierType === 'NATIONAL_ID' ? t('patients.file.tagNationalId') : t('patients.file.tagPassport')}
-          </span>
+          p.linkedTo === null && <span className="tag tag-neutral">{t(TAGS[p.identifierType])}</span>
         }
         intro={
           <>
@@ -130,6 +169,45 @@ export function PatientFile() {
         }
       />
 
+      {stale && (
+        <p className="notice notice-warn file-notice" role="alert">
+          {t(stale)}
+        </p>
+      )}
+      {withoutId && p.linkedTo === null && (
+        <div className="notice notice-warn file-notice">
+          <p>{t('patients.noId.notice')}</p>
+          <div className="notice-actions">
+            {isDoctor && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => askSamePerson(null)}>
+                {t('patients.link.start')}
+              </button>
+            )}
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen('addId')}>
+              {t('patients.noId.add')}
+            </button>
+          </div>
+        </div>
+      )}
+      {p.linkedTo && (
+        <div className="notice notice-accent file-notice">
+          <p>{t('patients.link.linkedTo', { fileNo: p.linkedTo.fileNo })}</p>
+          <div className="notice-actions">
+            {fileLink(p.linkedTo)}
+            {isDoctor && (
+              <button type="button" className="btn-text-danger" onClick={() => setOpen('undo')}>
+                {t('patients.link.undo')}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {p.linkedFiles.map((file) => (
+        <div key={file.id} className="notice notice-accent file-notice">
+          <p>{t('patients.link.linkedFile', { fileNo: file.fileNo })}</p>
+          {fileLink(file)}
+        </div>
+      ))}
       <div className="file-notes">
         <p>{t('patients.file.clinicOnly')}</p>
         <p>{t('patients.file.logged')}</p>
@@ -141,7 +219,7 @@ export function PatientFile() {
             <h2 id="patient-details-title" className="panel-title">
               {t('patients.file.details')}
             </h2>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen('edit')}>
               {t('patients.file.edit')}
             </button>
           </div>
@@ -156,20 +234,17 @@ export function PatientFile() {
         </section>
 
         <div className="file-side">
-          <PortalAccessPanel patientId={p.id} hasIdCard={p.identifierType === 'NATIONAL_ID'} />
-          <VisitsPanel patientId={p.id} />
+          {p.linkedTo === null && withoutId && <PortalAwaitsId />}
+          {!withoutId && <PortalAccessPanel patientId={p.id} hasIdCard={p.identifierType === 'NATIONAL_ID'} />}
+          <VisitsPanel patientId={p.id} closed={p.linkedTo !== null} />
         </div>
       </div>
 
-      {editing && (
-        <EditDetailsDialog
-          patient={p}
-          onClose={() => setEditing(false)}
-          onSaved={(saved) => {
-            setLoad({ state: 'ready', patient: saved });
-            setEditing(false);
-          }}
-        />
+      {open === 'edit' && <EditDetailsDialog patient={p} onClose={() => setOpen(null)} onSaved={saved} />}
+      {open === 'addId' && <AddIdDialog file={p} onClose={() => setOpen(null)} onAdded={saved} onStale={readAgain} onSamePerson={isDoctor ? askSamePerson : undefined} />}
+      {open === 'link' && <LinkFileDialog file={p} match={match} onClose={() => setOpen(null)} onLinked={saved} onStale={readAgain} />}
+      {open === 'undo' && p.linkedTo && (
+        <UndoLinkDialog file={p} main={p.linkedTo} onClose={() => setOpen(null)} onUndone={saved} onStale={readAgain} />
       )}
     </>
   );

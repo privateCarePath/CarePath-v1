@@ -2,7 +2,6 @@ package com.carepath.portal;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -10,7 +9,6 @@ import com.carepath.audit.AuditAction;
 import com.carepath.audit.AuditPatientAccess;
 import com.carepath.config.AppProperties;
 import com.carepath.domain.Facility;
-import com.carepath.domain.StaffRole;
 import com.carepath.domain.StaffType;
 import com.carepath.patient.Patient;
 import com.carepath.repository.FacilityRepository;
@@ -18,14 +16,13 @@ import com.carepath.repository.PatientAccountLinkRepository;
 import com.carepath.repository.PatientAccountRepository;
 import com.carepath.repository.PatientRepository;
 import com.carepath.repository.PatientSetupTokenRepository;
-import com.carepath.repository.StaffRoleRepository;
-import com.carepath.security.AuthenticatedUser;
 import com.carepath.security.CarePathSecurityProperties;
 import com.carepath.security.Tokens;
 import com.carepath.service.CurrentStaff;
 import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
 import com.carepath.service.IdentityVerificationService;
+import com.carepath.service.StaffGrants;
 import com.carepath.service.VerificationStatus;
 import com.carepath.web.dto.PortalAccessResponse;
 import com.carepath.web.dto.SetupLinkResponse;
@@ -53,7 +50,7 @@ public class PortalAccessService {
     private final PatientAccountRepository accounts;
     private final PatientAccountLinkRepository links;
     private final PatientSetupTokenRepository setupTokens;
-    private final StaffRoleRepository grants;
+    private final StaffGrants grants;
     private final FacilityRepository facilities;
     private final IdentityVerificationService identity;
     private final CarePathSecurityProperties security;
@@ -61,7 +58,7 @@ public class PortalAccessService {
 
     public PortalAccessService(PatientRepository patients, PatientAccountRepository accounts,
                                PatientAccountLinkRepository links, PatientSetupTokenRepository setupTokens,
-                               StaffRoleRepository grants, FacilityRepository facilities,
+                               StaffGrants grants, FacilityRepository facilities,
                                IdentityVerificationService identity, CarePathSecurityProperties security,
                                AppProperties app) {
         this.patients = patients;
@@ -84,6 +81,10 @@ public class PortalAccessService {
 
     private PortalAccessResponse view(Patient patient) {
         long patientId = patient.getId();
+        if (patient.isWithoutId()) {
+            // No person to have checked, and no access before there is one (EMG-6).
+            return new PortalAccessResponse(false, null, null, "NONE", null, null);
+        }
         VerificationStatus verified = identity.status(patient.getPersonId());
         // Where else a person is treated can itself be health information: another clinic's check
         // shows as "verified", without its name or date.
@@ -107,7 +108,7 @@ public class PortalAccessService {
     public PortalAccessResponse checkCard(long patientId, String nationalId) {
         Patient patient = requireNationalIdPatient(patientId);
         long clinicId = CurrentStaff.clinicId();
-        long staffRoleId = activeGrant(clinicId, StaffType.RECEPTIONIST, StaffType.ADMIN)
+        long staffRoleId = grants.active(StaffType.RECEPTIONIST, StaffType.ADMIN)
                 .orElseThrow(() -> new DomainException(DomainError.IDENTITY_CHECK_NOT_ALLOWED));
         identity.verifyAtClinic(patient.getPersonId(), nationalId, clinicId, staffRoleId);
         return view(patient);
@@ -126,7 +127,7 @@ public class PortalAccessService {
         Patient patient = requireNationalIdPatient(patientId);
         long clinicId = CurrentStaff.clinicId();
         long personId = patient.getPersonId();
-        long staffRoleId = activeGrant(clinicId, StaffType.DOCTOR)
+        long staffRoleId = grants.active(StaffType.DOCTOR)
                 .orElseThrow(() -> new DomainException(DomainError.DOCTOR_GRANT_REQUIRED));
         if (cardCheckedUntil(personId, clinicId).isEmpty()) {
             throw new DomainException(DomainError.PORTAL_CARD_CHECK_NEEDED);
@@ -152,7 +153,7 @@ public class PortalAccessService {
     @AuditPatientAccess(action = AuditAction.UNLINK_PATIENT_ACCOUNT, patient = "#patientId")
     public PortalAccessResponse remove(long patientId, String reason) {
         Patient patient = requirePatient(patientId);
-        long staffRoleId = activeGrant(CurrentStaff.clinicId(), StaffType.ADMIN)
+        long staffRoleId = grants.active(StaffType.ADMIN)
                 .orElseThrow(() -> new AccessDeniedException("Not an active administrator at this clinic"));
         long accountId = accounts.findIdByPersonId(patient.getPersonId())
                 .orElseThrow(() -> new DomainException(DomainError.PORTAL_NOT_LINKED));
@@ -193,14 +194,5 @@ public class PortalAccessService {
             throw new DomainException(DomainError.PORTAL_NEEDS_NATIONAL_ID);
         }
         return patient;
-    }
-
-    /** The caller's own grant of one of these types, still ACTIVE at this clinic (the token alone is not enough). */
-    private Optional<Long> activeGrant(long clinicId, StaffType... types) {
-        AuthenticatedUser caller = CurrentStaff.caller();
-        return grants.findByPersonAndClinicAndStatus(caller.personId(), clinicId, "ACTIVE").stream()
-                .filter(r -> List.of(types).contains(r.type()) && Objects.equals(r.getAppUserId(), caller.userId()))
-                .map(StaffRole::getId)
-                .findFirst();
     }
 }

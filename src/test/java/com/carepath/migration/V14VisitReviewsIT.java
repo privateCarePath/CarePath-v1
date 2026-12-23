@@ -48,11 +48,11 @@ class V14VisitReviewsIT extends IntegrationTest {
     }
 
     @Test
-    void aVisitIsReviewedOnce() {
+    void aVisitIsReviewedOnce_perPatient() {
         assertThat(review("CONFIRMED", null, null)).isPositive();
         assertThatThrownBy(() -> review("DISPUTED", "I_DID_NOT_ATTEND", null))
                 .isInstanceOf(DuplicateKeyException.class)
-                .hasMessageContaining("ux_visit_review_visit");
+                .hasMessageContaining("ux_visit_review_visit_account");
     }
 
     @Test

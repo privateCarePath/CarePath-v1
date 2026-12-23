@@ -18,7 +18,8 @@ import org.springframework.data.repository.query.Param;
 public interface AccessLogRepository extends JpaRepository<AccessLog, Long> {
 
     /**
-     * {@code [patient id, person id]} for each given patient registered at the clinic.
+     * {@code [patient id, person id]} for each given patient registered at the clinic; the person is null
+     * on a file without an ID.
      * A patient of another clinic is simply absent, which the writer treats as a failure.
      */
     @NativeQuery("SELECT id, person_id FROM patient WHERE facility_id = :facilityId AND id IN (:patientIds)")

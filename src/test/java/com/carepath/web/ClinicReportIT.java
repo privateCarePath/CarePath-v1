@@ -84,8 +84,9 @@ class ClinicReportIT extends IntegrationTest {
         assertThat(page.fieldNames()).toIterable().containsExactly("items");
         assertThat(ids(page)).containsExactly(second, first);
         JsonNode newest = page.path("items").get(0);
-        assertThat(newest.fieldNames()).toIterable().containsExactlyInAnyOrder("visit_id", "file_no",
-                "visit_datetime", "doctor_name", "reason", "detail", "reported_at", "answered", "answers");
+        assertThat(newest.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "visit_id", "file_no",
+                "visit_datetime", "doctor_name", "reason", "detail", "reported_at", "answered", "answers",
+                "link_undone");
         assertThat(newest.path("file_no").asLong()).isEqualTo(
                 jdbc.queryForObject("SELECT file_no FROM patient WHERE id = ?", Long.class, patient));
         assertThat(OffsetDateTime.parse(newest.path("visit_datetime").asText()).toInstant()).isEqualTo(

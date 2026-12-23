@@ -8,11 +8,15 @@ import java.util.Base64;
 
 /**
  * Opaque keyset cursor over rows ordered by a time and then {@code id}, newest first (the
- * access log, patients' reports): the position of the last row shown. Encoded as base64url of
+ * access log, patients' reports, files that wait for an ID): the position of the last row shown. Encoded as base64url of
  * {@code v1:<epochSecond>:<nanoOfSecond>:<id>}, which keeps Postgres's microseconds
  * exactly. A token that does not decode is {@code INVALID_PAGINATION}, never a 500.
  */
 public record KeysetCursor(OffsetDateTime at, long id) {
+
+    /** Before every row, so the first page is the page after it. */
+    public static final KeysetCursor START =
+            new KeysetCursor(OffsetDateTime.of(9999, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC), Long.MAX_VALUE);
 
     private static final String VERSION = "v1";
     /** The year 9999: far past any row, and still a date Postgres holds. */

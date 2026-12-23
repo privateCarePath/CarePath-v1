@@ -4,6 +4,7 @@
 // stays on its own day.
 
 import { request } from './http';
+import { toFileRef, type FileRef } from './patients';
 import { staffAuth } from './staff';
 
 export type DisputeReason = 'I_DID_NOT_ATTEND' | 'ATTENDED_BUT_CONTENT_WRONG' | 'NOT_THIS_DOCTOR' | 'OTHER';
@@ -23,6 +24,8 @@ export interface VisitReview {
   detail: string | null;
   reviewedAt: string;
   answers: DisputeAnswer[];
+  /** Another patient wrote it, while the file was linked to theirs by mistake. */
+  linkUndone: boolean;
 }
 
 export interface VisitVoid {
@@ -60,6 +63,8 @@ export interface Visit {
   amendments: Amendment[];
   review: VisitReview | null;
   voided: VisitVoid | null;
+  /** The emergency file it was recorded in, when a doctor linked that one to this patient's file. */
+  fromFile: FileRef | null;
 }
 
 export interface NewVisit {
@@ -99,6 +104,7 @@ function toReview(r: Raw | null): VisitReview | null {
     detail: nullable<string>(r.detail),
     reviewedAt: r.reviewed_at as string,
     answers: Array.isArray(r.answers) ? (r.answers as Raw[]).map(toAnswer) : [],
+    linkUndone: r.link_undone === true,
   };
 }
 
@@ -137,6 +143,7 @@ function toVisit(r: Raw): Visit {
     amendments: Array.isArray(r.amendments) ? (r.amendments as Raw[]).map(toAmendment) : [],
     review: toReview(nullable<Raw>(r.review)),
     voided: toVoid(nullable<Raw>(r.voided)),
+    fromFile: r.from_file ? toFileRef(r.from_file as Raw) : null,
   };
 }
 

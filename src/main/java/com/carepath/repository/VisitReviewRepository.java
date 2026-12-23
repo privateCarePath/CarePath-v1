@@ -4,8 +4,8 @@ import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
-import com.carepath.review.ReviewState;
 import com.carepath.review.VisitReview;
 
 import org.springframework.data.domain.Pageable;
@@ -26,17 +26,43 @@ public interface VisitReviewRepository extends TenantScopedRepository<VisitRevie
             + "and (a.kind <> com.carepath.review.AnswerKind.CORRECTION "
             + "or not exists (select 1 from VoidedVisit w where w.visitId = a.correctionVisitId)))";
 
+    /**
+     * Written by the patient the visit belongs to now. After a wrong link is undone (EMG-4) the visit is no
+     * longer the writer's: their report stays for the record, but nobody answers it or acts on it.
+     */
+    String CURRENT = "exists (select 1 from Visit v join Patient h on h.id = v.patientId "
+            + "left join Patient m on m.id = h.mainPatientId "
+            + "join PatientAccount c on c.personId = coalesce(m.personId, h.personId) "
+            + "where v.id = r.visitId and c.id = r.createdByAccountId)";
+
     String AFTER = "and (r.createdAt, r.id) < (:at, :id) order by r.createdAt desc, r.id desc";
 
-    Optional<VisitReview> findByVisitIdAndState(Long visitId, ReviewState state);
+    /** The report on this version by the patient it belongs to, if they made one. */
+    @Query("select r from VisitReview r where r.visitId = :visitId and " + REPORTED + " and " + CURRENT)
+    Optional<VisitReview> findReport(@Param("visitId") long visitId);
+
+    /** Whether this person, as a patient, reported one of these versions, whoever they belong to now. */
+    @Query("select count(r) > 0 from VisitReview r join PatientAccount c on c.id = r.createdByAccountId "
+            + "where r.visitId in :visitIds and " + REPORTED + " and c.personId = :personId")
+    boolean existsReportBy(@Param("personId") Long personId, @Param("visitIds") Collection<Long> visitIds);
 
     List<VisitReview> findByVisitIdIn(Collection<Long> visitIds);
 
-    /** The unanswered reports on these visit versions. */
-    @Query("select r from VisitReview r where r.visitId in :visitIds and " + REPORTED + " and " + UNANSWERED)
-    List<VisitReview> findUnanswered(@Param("visitIds") Collection<Long> visitIds);
+    /** Which of the reviews of these versions are by the patient the visit belongs to, by id. */
+    @Query("select r.id from VisitReview r where r.visitId in :visitIds and " + CURRENT)
+    Set<Long> findCurrentIds(@Param("visitIds") Collection<Long> visitIds);
 
-    @Query("select count(r) from VisitReview r where " + REPORTED + " and " + UNANSWERED)
+    /** The reports on these visit versions that nobody answered, by id. */
+    @Query("select r.id from VisitReview r where r.visitId in :visitIds and " + REPORTED + " and " + UNANSWERED)
+    Set<Long> findUnansweredIds(@Param("visitIds") Collection<Long> visitIds);
+
+    /** The reports on these visit versions that wait for an answer. */
+    @Query("select r from VisitReview r where r.visitId in :visitIds and " + REPORTED + " and " + UNANSWERED
+            + " and " + CURRENT)
+    List<VisitReview> findWaiting(@Param("visitIds") Collection<Long> visitIds);
+
+    /** How many reports wait for an answer. */
+    @Query("select count(r) from VisitReview r where " + REPORTED + " and " + UNANSWERED + " and " + CURRENT)
     long countUnanswered();
 
     /** The reports that come after {@code (at, id)}, newest first. */
@@ -44,9 +70,10 @@ public interface VisitReviewRepository extends TenantScopedRepository<VisitRevie
     List<VisitReview> findReportsAfter(@Param("at") OffsetDateTime at, @Param("id") long id, Pageable limit);
 
     /**
-     * The same, only the unanswered ones. A query of its own: with an "all or unanswered" parameter
+     * The same, only those that wait for an answer. A query of its own: with an "all or unanswered" parameter
      * Postgres reads every clinic's answers.
      */
-    @Query("select r from VisitReview r where " + REPORTED + " and " + UNANSWERED + " " + AFTER)
+    @Query("select r from VisitReview r where " + REPORTED + " and " + UNANSWERED + " and " + CURRENT
+            + " " + AFTER)
     List<VisitReview> findUnansweredAfter(@Param("at") OffsetDateTime at, @Param("id") long id, Pageable limit);
 }

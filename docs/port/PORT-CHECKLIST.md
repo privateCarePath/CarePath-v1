@@ -343,7 +343,7 @@ Cloudflare (IP ranges + Turnstile، `deploy/cloudflare/*.tf`)، Redis (session c
 
 | ✓ | Method | Legacy path | الجديد | مين | Ownership / tenant check — فين بالظبط | Frontend |
 |---|---|---|---|---|---|---|
-| [x] | POST | `/api/v1/patients` | نفسه | DOCTOR، NURSE، RECEPTIONIST (`EMERGENCY_UNIDENTIFIED` = DOCTOR/NURSE بس) | `facility_id` بيتختم من الـ context (`TenantScopedEntity`)؛ duplicate check per-facility (`PatientService.findExactDuplicate`) | `staff/AddPatient.tsx` — ✔ A4: `PatientRegisterIT` (23); `EMERGENCY_UNIDENTIFIED` not in A4 |
+| [x] | POST | `/api/v1/patients` | نفسه | DOCTOR، NURSE، RECEPTIONIST (`EMERGENCY_UNIDENTIFIED` = DOCTOR/NURSE بس) | `facility_id` بيتختم من الـ context (`TenantScopedEntity`)؛ duplicate check per-facility (`PatientService.findExactDuplicate`) | `staff/AddPatient.tsx` — ✔ A4: `PatientRegisterIT` (23). `EMERGENCY_UNIDENTIFIED` is its own endpoint here, `POST /patients/without-id` (DOCTOR/NURSE): see the note under 4.2 |
 | [x] | POST | `/api/v1/patients/lookup` | نفسه | DOCTOR، NURSE، RECEPTIONIST (+rate limit 10/min، +bulkhead) | hash → person → `PatientRepository` (tenant-filtered)؛ miss = 404 واحد | `components/FindPatient.tsx` — ✔ A4: 10/min per staff role, fail closed; `PatientFindIT.lookup_*` |
 | [x] | GET | `/api/v1/patients/search` | نفسه | DOCTOR، NURSE، RECEPTIONIST | `PatientRepository.searchLimited` tenant-filtered | `components/PatientSearchBox.tsx` — ✔ A4: `PatientFindIT.search_*`; screen `screens/patients/PatientsPage.tsx` |
 | [x] | GET | `/api/v1/patients/{id}` | نفسه | DOCTOR، NURSE، RECEPTIONIST | `PatientRepository.findById` (tenant) → 404 | `staff/PatientProfile.tsx`، `staff/LogVisit.tsx`، `staff/PrintSummary.tsx` — ✔ A4: `PatientFindIT.profile_*`; screen `screens/patients/PatientFile.tsx` |
@@ -379,7 +379,13 @@ Cloudflare (IP ranges + Turnstile، `deploy/cloudflare/*.tf`)، Redis (session c
 | [ ] | ID-R21 | Capacity: full ⇔ override=RESTORED، أو (مفيش override و السن ≥ 21)؛ INTERDICTED = لأ؛ مفيش birth date = "unknown" | `CapacityService.isFullCapacity/isCapacityUnknown` | `CapacityServiceTest` (29) | ✅ — not in A3/A4: patients under 21 are refused instead (`422 MINOR_NOT_SUPPORTED_IN_BETA`) |
 | [ ] | ID-R22 | تسجيل قاصر / INTERDICTED محتاج guardianship block | `PatientService.register` + `ValidPatientRegistration` | `GuardianshipIT` (برّه الـ scope) | 🔀 **dependency برّه الـ scope** — قرار مطلوب — not in A3/A4: minors refused in Beta (`register_under21_is422Minor`); guardianship later |
 
-`EMERGENCY_UNIDENTIFIED` (placeholder identity، `pending_completion`) موجود في نفس الـ endpoint — شوف Unknowns.
+`EMERGENCY_UNIDENTIFIED` (placeholder identity، `pending_completion`) was in the same endpoint in the old system. ✔ Ported (2026-12-23) as **files without an ID**, spec `2026-12-23-emergency-patients-design.md`:
+
+- `POST /patients/without-id` opens the file (DOCTOR/NURSE), `GET /patients/without-id` lists the ones that wait: `PatientWithoutIdIT`.
+- `POST /patients/{id}/identity` adds the ID to the same file: `PatientAddIdentityIT`.
+- `POST /patients/{id}/link` and `/unlink` (DOCTOR): the visits show in the patient's own file and their portal: `PatientLinkIT`, `PortalLinkedFileIT`.
+- What differs: no invented "Unidentified Patient" person and no random ID, the file has no person until the ID is added (`V16`); visits are never moved or copied.
+- Not ported: the guardian block (ID-R22), because patients under 21 are refused in Beta.
 
 ### 4.3 Tests
 
@@ -999,7 +1005,7 @@ Email (`notifyDuplicateRegistration`، `notifyPasswordReset` — stub). SMS (`Sm
 13. ✅ **Closed by D11 (A1):** no approve/reject in Beta; the pending list is unaccepted invites. **Staff pending queue:** بيعرض كل grants الـ PENDING، ومن ضمنهم grants الـ invites اللي لسه ما اتقبلتش. الـ admin يقدر يعمل approve لـ invite grant قبل الـ accept (والـ `app_user` لسه inactive). مش واضح إذا كان مقصود. ومن غير public signup، هل الـ approve/reject محتاجين أصلاً؟
 14. ✅ **Closed by D12 for A1's tables** (`patient.*`, `visit.*`, `access_log.*` stay open for their phases). **الأعمدة المربوطة بحاجات برّه الـ scope في الـ V1 الجديد:** `patient.insurance_provider/insurance_number`، `facility.type` (LAB/RADIOLOGY_CENTER)، `staff_role.id_document_id`، `staff_role.syndicate_number`، `app_user.role` (legacy single role)، `app_user.license_number`، `access_log.via_guardianship_id`، `person.capacity_override`، `visit.companion_*`، `patient.mrn` (مفيش كود بيكتبه)، و `staff_type` (LAB_TECHNICIAN/RADIOLOGIST/BILLING_OFFICER). نشيلهم ولا نسيبهم؟
 15. ✅ **Closed by D9 (A1):** HMAC-SHA256, `NATIONAL_ID_PEPPER` min 32. **National-ID hash:** `SHA-256(pepper ‖ id)` مش HMAC-SHA256. لو الـ V1 جديد ومفيش data، ده وقت التغيير — بس ده بيغير كل الـ hashes، فمحتاج قرار.
-16. **`EMERGENCY_UNIDENTIFIED` registration** (placeholder patient، `pending_completion`، national-ID worklist): جزء من "تسجيل patient"؟ الـ worklist بتاعه برّه الـ scope.
+16. ✅ **Closed (2026-12-23):** yes, as files without an ID, with the list of the ones that wait on the Patients page; guardians stay open (ID-R22). **`EMERGENCY_UNIDENTIFIED` registration** (placeholder patient، `pending_completion`، national-ID worklist): جزء من "تسجيل patient"؟ الـ worklist بتاعه برّه الـ scope.
 17. **Idempotency layer:** ينتقل؟ الـ frontend مش بيبعت `Idempotency-Key`، والـ mode `LOG_ONLY`.
 18. **Redis:** الـ Beta فيه Redis؟ الـ lookup cache والـ session cache الاتنين fail-open، فممكن نأجلهم. ولو هنحل الـ in-memory rate limiter بـ Redis، يبقى لازم.
 19. **ترتيب الـ audit commit:** الـ `AccessLogWriter` بيكتب في `REQUIRES_NEW` من `@AfterReturning`. مش متأكد من الترتيب بين الـ aspect والـ `@Transactional` proxy: لو الـ outer tx فشلت في الـ commit بعد ما الـ audit اتكتب، هيفضل audit row لـ visit مش موجودة. محتاج test عشان أتأكد.

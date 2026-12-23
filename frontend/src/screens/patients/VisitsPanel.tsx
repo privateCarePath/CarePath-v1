@@ -15,9 +15,10 @@ type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; visit
 /**
  * The Visits area of a patient's file. Only doctors read visits: anyone else sees one line and no
  * request is made. Each correction shows under the visit it corrects, with its reason. What the
- * patient said about a version shows under that version.
+ * patient said about a version shows under that version. A visit from a linked emergency file names
+ * that file; the linked file itself takes no new visits (`closed`).
  */
-export function VisitsPanel({ patientId }: { patientId: number }) {
+export function VisitsPanel({ patientId, closed = false }: { patientId: number; closed?: boolean }) {
   const { t, locale } = useI18n();
   const { staffTypes } = useStaffSession();
   const onAuthLost = useAuthLost();
@@ -84,7 +85,7 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
   if (!isDoctor) body = <p className="text-muted">{t('patients.visits.doctorsOnly')}</p>;
   else if (load.state === 'loading') body = <Skeleton rows={2} />;
   else if (load.state === 'failed') body = <ErrorRetry onRetry={() => void fetchVisits()} />;
-  else if (load.visits.length === 0) body = <Empty title={t('patients.file.visitsEmpty')} body={t('patients.file.visitsBody')} />;
+  else if (load.visits.length === 0) body = <Empty title={t('patients.file.visitsEmpty')} body={closed ? undefined : t('patients.file.visitsBody')} />;
   else
     body = (
       <ol className="visit-list">
@@ -99,6 +100,7 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
                   {byline(v)}
                   {v.amendmentReason !== null && <span className="tag tag-accent">{t('patients.visits.correctionLabel')}</span>}
                   {!v.patientVisible && <span className="tag tag-neutral">{t('patients.visits.hiddenTag')}</span>}
+                  {v.fromFile && <span className="tag tag-neutral">{t('patients.link.from', { fileNo: v.fromFile.fileNo })}</span>}
                   {voidedTag(v)}
                 </div>
                 {standing(v) && (
@@ -139,7 +141,7 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
         <h2 id="patient-visits-title" className="panel-title">
           {t('patients.file.visits')}
         </h2>
-        {isDoctor && (
+        {isDoctor && !closed && (
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setRecording(true)}>
             {t('patients.visits.record')}
           </button>

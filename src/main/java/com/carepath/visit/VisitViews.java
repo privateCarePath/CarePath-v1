@@ -6,6 +6,7 @@ import java.util.Map;
 import com.carepath.domain.AppUser;
 import com.carepath.domain.Department;
 import com.carepath.web.dto.Amendment;
+import com.carepath.web.dto.PatientFileRef;
 import com.carepath.web.dto.VisitResponse;
 import com.carepath.web.dto.VisitReviewView;
 import com.carepath.web.dto.VisitVoidView;
@@ -33,11 +34,15 @@ final class VisitViews {
         }
     }
 
-    /** The patient's reviews and the voids of the rows, by visit id. */
-    record Marks(Map<Long, VisitReviewView> reviews, Map<Long, VisitVoidView> voids) {
+    /**
+     * The patient's reviews and the voids of the rows, by visit id, and the linked files that some of the
+     * rows come from, by patient id.
+     */
+    record Marks(Map<Long, VisitReviewView> reviews, Map<Long, VisitVoidView> voids,
+                 Map<Long, PatientFileRef> linkedFiles) {
 
-        /** For a row just written, which has neither. */
-        static final Marks NONE = new Marks(Map.of(), Map.of());
+        /** For a row just written, which has none. */
+        static final Marks NONE = new Marks(Map.of(), Map.of(), Map.of());
     }
 
     static VisitResponse response(Visit v, List<Amendment> amendments, Names names) {
@@ -49,7 +54,7 @@ final class VisitViews {
                 v.getDoctorSpecialtySnapshot(), v.getDepartmentId(), names.department(v.getDepartmentId()),
                 v.getVisitDatetime(), v.getDiagnosis(), v.getNotes(), v.getAmendsVisitId(), v.getAmendmentReason(),
                 v.isPatientVisible(), v.getCreatedAt(), amendments, marks.reviews().get(v.getId()),
-                marks.voids().get(v.getId()));
+                marks.voids().get(v.getId()), marks.linkedFiles().get(v.getPatientId()));
     }
 
     static Amendment amendment(Visit v, Names names) {

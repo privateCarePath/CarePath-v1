@@ -99,6 +99,8 @@ class PatientUpdateIT extends IntegrationTest {
                 .andExpect(jsonPath("$.field_errors.full_name").exists());
         update(patient, Map.of("phone", "")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.field_errors.phone").exists());
+        update(patient, Map.of("emergency_contact_name", "Omar ٠١٠٠١٢٣٤٥٦٧")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field_errors.emergency_contact_name").exists());
         update(patient, Map.of("blood_type", "Z+")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.field_errors.blood_type").exists());
         assertThat(actions()).containsExactly("REGISTER_PATIENT");
@@ -163,7 +165,7 @@ class PatientUpdateIT extends IntegrationTest {
     void update_unknownField_is400() throws Exception {
         update(patient, Map.of("birth_date", "1990-01-01")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("UNKNOWN_FIELD"));
-        update(patient, Map.of("gender", "F")).andExpect(status().isBadRequest())
+        update(patient, Map.of("birth_governorate", "01")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("UNKNOWN_FIELD"));
     }
 
