@@ -1,7 +1,9 @@
 name: CI
 
+# Once per change: a pull request checks its own pushes, and main is checked after a merge.
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
