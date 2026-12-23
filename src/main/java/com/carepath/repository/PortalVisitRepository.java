@@ -16,22 +16,30 @@ import org.springframework.data.repository.query.Param;
  */
 public interface PortalVisitRepository extends Repository<PatientAccountLink, Long> {
 
-    /** Newest first; voided visits and visits the doctor kept from the patient are left out. */
+    /**
+     * Newest first; visits the doctor kept from the patient are left out. A voided version is left out too,
+     * unless the patient reported it: then it comes back as withdrawn, without its clinical text.
+     */
     @NativeQuery("""
             SELECT v.id AS "id", v.facility_id AS "facilityId", v.patient_id AS "patientId",
                    p.person_id AS "personId", f.name AS "clinic", u.full_name AS "doctorName",
                    v.doctor_specialty_snapshot AS "doctorSpecialty", d.name AS "departmentName",
-                   v.visit_datetime AS "visitDatetime", v.diagnosis AS "diagnosis", v.notes AS "notes",
-                   v.amends_visit_id AS "amendsVisitId", v.amendment_reason AS "amendmentReason",
-                   v.created_at AS "createdAt"
+                   v.visit_datetime AS "visitDatetime",
+                   CASE WHEN w.visit_id IS NULL THEN v.diagnosis END AS "diagnosis",
+                   CASE WHEN w.visit_id IS NULL THEN v.notes END AS "notes",
+                   v.amends_visit_id AS "amendsVisitId",
+                   CASE WHEN w.visit_id IS NULL THEN v.amendment_reason END AS "amendmentReason",
+                   v.created_at AS "createdAt", w.visit_id IS NOT NULL AS "withdrawn"
             FROM patient_account_link l
             JOIN patient p ON p.id = l.patient_id AND p.facility_id = l.facility_id
             JOIN visit v ON v.patient_id = p.id AND v.facility_id = p.facility_id
             JOIN facility f ON f.id = v.facility_id
             JOIN app_user u ON u.id = v.doctor_id
             LEFT JOIN department d ON d.id = v.department_id
+            LEFT JOIN voided_visit w ON w.visit_id = v.id
             WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL AND v.patient_visible
-              AND NOT EXISTS (SELECT 1 FROM voided_visit w WHERE w.visit_id = v.id)
+              AND (w.visit_id IS NULL
+                   OR EXISTS (SELECT 1 FROM visit_review r WHERE r.visit_id = v.id AND r.state = 'DISPUTED'))
             ORDER BY v.visit_datetime DESC, v.id DESC""")
     List<PortalVisitRow> findVisible(@Param("accountId") long accountId);
 }

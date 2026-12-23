@@ -83,7 +83,15 @@ public enum DomainError {
     /** Unknown, used, replaced or expired: the page says to ask the clinic for a new one. */
     PORTAL_SETUP_INVALID(HttpStatus.BAD_REQUEST, "This setup link is invalid or has expired"),
     PORTAL_EMAIL_TAKEN(HttpStatus.CONFLICT, "This email is already used by another portal account"),
-    PORTAL_VISITS_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many visit reads; please wait and try again");
+    PORTAL_VISITS_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many visit reads; please wait and try again"),
+    VISIT_ALREADY_REVIEWED(HttpStatus.CONFLICT, "This visit has already been reviewed"),
+    /** The version being reviewed has since been corrected. */
+    VISIT_CHANGED(HttpStatus.CONFLICT, "This visit has been corrected; reload to see it"),
+    DISPUTE_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "Say what is wrong to report this visit for another reason"),
+    /** No report to answer: an unknown visit, another clinic's, and one nobody reported alike. */
+    DISPUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "No such report"),
+    /** REV-6: a staff member who is the patient that reported it. */
+    OWN_REPORT(HttpStatus.CONFLICT, "You reported this visit as its patient; someone else has to handle it");
 
     private final HttpStatus status;
     private final String message;

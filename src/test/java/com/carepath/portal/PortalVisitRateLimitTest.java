@@ -14,6 +14,7 @@ import java.time.Duration;
 import com.carepath.audit.AccessLogWriter;
 import com.carepath.config.RateLimitConfig;
 import com.carepath.repository.PatientAccountLinkRepository;
+import com.carepath.repository.PortalReviewRepository;
 import com.carepath.repository.PortalVisitRepository;
 import com.carepath.security.CarePathSecurityProperties;
 import com.carepath.security.RateLimiter;
@@ -26,6 +27,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 class PortalVisitRateLimitTest {
 
     private final PortalVisitRepository visits = mock(PortalVisitRepository.class);
+    private final PortalReviewRepository reviews = mock(PortalReviewRepository.class);
     private final PatientAccountLinkRepository links = mock(PatientAccountLinkRepository.class);
     private final AccessLogWriter accessLog = mock(AccessLogWriter.class);
     private final RateLimitConfig rateLimits = mock(RateLimitConfig.class);
@@ -35,14 +37,14 @@ class PortalVisitRateLimitTest {
     @Test
     void aRefusedRead_readsNothingAndLogsNothing_andRedisDownLetsPatientsRead() {
         when(rateLimits.limiter(anyString(), anyInt(), any(), any())).thenReturn(limiter);
-        PortalVisitService service =
-                new PortalVisitService(visits, links, accessLog, rateLimits, new CarePathSecurityProperties(), transactions);
+        PortalVisitService service = new PortalVisitService(visits, reviews, links, accessLog, rateLimits,
+                new CarePathSecurityProperties(), transactions);
         verify(rateLimits).limiter("portal-visits-account", 30, Duration.ofMinutes(1), FailMode.OPEN);
 
         when(limiter.tryConsume("account:9")).thenReturn(false);
         assertThatThrownBy(() -> service.list(9)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> service.visit(9, 4)).isInstanceOf(DomainException.class);
 
-        verifyNoInteractions(visits, links, accessLog, transactions);
+        verifyNoInteractions(visits, reviews, links, accessLog, transactions);
     }
 }

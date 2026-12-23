@@ -14,9 +14,14 @@ import org.springframework.data.repository.query.Param;
  */
 public interface VisitRepository extends TenantScopedRepository<Visit, Long> {
 
-    /** A patient's visits and corrections, newest first, leaving out voided ones (VIS-R10). */
+    /**
+     * A patient's visits and corrections, newest first, leaving out voided ones (VIS-R10) unless the
+     * patient reported them (REV-8).
+     */
     @Query("select v from Visit v where v.patientId = :patientId "
-            + "and not exists (select 1 from VoidedVisit w where w.visitId = v.id) "
+            + "and (not exists (select 1 from VoidedVisit w where w.visitId = v.id) "
+            + "or exists (select 1 from VisitReview r where r.visitId = v.id "
+            + "and r.state = com.carepath.review.ReviewState.DISPUTED)) "
             + "order by v.visitDatetime desc, v.id desc")
     List<Visit> findVisitHistory(@Param("patientId") long patientId);
 

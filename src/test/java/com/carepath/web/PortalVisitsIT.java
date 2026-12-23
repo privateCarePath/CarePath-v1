@@ -2,6 +2,7 @@ package com.carepath.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,8 +23,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -273,6 +277,293 @@ class PortalVisitsIT extends IntegrationTest {
         assertThat(inTransaction).containsExactly(false, false);
     }
 
+    @Test
+    void aReview_showsUnderTheVersionItBelongsTo_withItsAnswers() throws Exception {
+        long unreviewed = record(doctorA, atA, Map.of("diagnosis", "Sprain", "visit_datetime", "2026-11-01T09:00:00Z"));
+        long visit = record(doctorA, atA, Map.of("diagnosis", "Flu", "visit_datetime", "2026-11-20T09:00:00Z"));
+        dispute(visit, "OTHER", "Wrong dose");
+        long correction = amend(visit, "Bronchitis", "X-ray came back");
+        confirm(correction);
+        Member admin = staff.active(doctorA.facilityId(), StaffType.ADMIN);
+        jdbc.update("UPDATE app_user SET full_name = 'Nadia Admin' WHERE id = ?", admin.userId());
+        // The correction has written its own answer. This one is written after it and dated before it,
+        // so the order comes from their time and not from their id.
+        answer(visit, admin, "ADMIN", "REPLY", "We are checking", null, "2026-12-01T10:00:00Z");
+
+        String listBody = read(LIST).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String visitBody = read(LIST + "/" + visit).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        JsonNode list = mapper.readTree(listBody);
+        assertThat(ids(list)).containsExactly(visit, unreviewed);
+        assertThat(list.get(1).has("review")).isFalse();
+        for (JsonNode entry : List.of(list.get(0), mapper.readTree(visitBody))) {
+            assertThat(entry.path("withdrawn").asBoolean()).isFalse();
+            JsonNode review = entry.path("review");
+            assertThat(review.path("state").asText()).isEqualTo("DISPUTED");
+            assertThat(review.path("reason").asText()).isEqualTo("OTHER");
+            assertThat(review.path("detail").asText()).isEqualTo("Wrong dose");
+            assertThat(review.path("reviewed_at").asText()).endsWith("Z");
+            JsonNode answers = review.path("answers");
+            assertThat(answers).hasSize(2);
+            assertThat(answers.get(0).path("kind").asText()).isEqualTo("REPLY");
+            assertThat(answers.get(0).path("body").asText()).isEqualTo("We are checking");
+            assertThat(answers.get(0).path("created_at").asText()).isEqualTo("2026-12-01T10:00:00Z");
+            assertThat(answers.get(1).path("kind").asText()).isEqualTo("CORRECTION");
+            assertThat(answers.get(1).path("body").asText()).isEqualTo("X-ray came back");
+            assertThat(answers.get(1).path("created_at").asText()).endsWith("Z");
+            answers.forEach(a -> assertThat(a.fieldNames()).toIterable()
+                    .containsExactlyInAnyOrder("kind", "body", "created_at"));
+            JsonNode corrected = entry.path("corrections").get(0).path("review");
+            assertThat(corrected.path("state").asText()).isEqualTo("CONFIRMED");
+            assertThat(corrected.path("answers")).isEmpty();
+        }
+        assertThat(listBody + visitBody).doesNotContain("Nadia").doesNotContain("responding")
+                .doesNotContain("responded");
+    }
+
+    @Test
+    void aReportedAndVoidedVisit_leavesAWithdrawnLine_withoutClinicalText() throws Exception {
+        long older = record(doctorA, atA, Map.of("diagnosis", "Sprain", "visit_datetime", "2026-11-01T09:00:00Z"));
+        long withdrawn = record(doctorA, atA, Map.of("diagnosis", "Hypertension", "notes", "Less salt",
+                "visit_datetime", "2026-11-10T09:00:00Z"));
+        long newer = record(doctorA, atA, Map.of("diagnosis", "Eczema", "visit_datetime", "2026-11-20T09:00:00Z"));
+        dispute(withdrawn, "I_DID_NOT_ATTEND", null);
+        voidVisit(withdrawn, "Entered for another person");
+
+        String listBody = read(LIST).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String visitBody = read(LIST + "/" + withdrawn).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        JsonNode list = mapper.readTree(listBody);
+        assertThat(ids(list)).containsExactly(newer, withdrawn, older);
+        for (JsonNode entry : List.of(list.get(1), mapper.readTree(visitBody))) {
+            assertThat(entry.path("withdrawn").asBoolean()).isTrue();
+            assertThat(entry.path("clinic").asText()).isEqualTo("Zamalek Clinic");
+            assertThat(entry.path("visit_datetime").asText()).isEqualTo("2026-11-10T09:00:00Z");
+            assertThat(entry.has("diagnosis")).isFalse();
+            assertThat(entry.has("notes")).isFalse();
+            assertThat(entry.path("has_notes").asBoolean()).isFalse();
+            assertThat(entry.path("review").path("reason").asText()).isEqualTo("I_DID_NOT_ATTEND");
+            assertThat(entry.path("review").path("answers").get(0).path("body").asText())
+                    .isEqualTo("Entered for another person");
+        }
+        assertThat(listBody + visitBody).doesNotContain("Hypertension").doesNotContain("Less salt");
+        assertThat(patientRows(atA)).endsWith("PORTAL_VIEW_HISTORY", "PORTAL_VIEW_VISIT");
+    }
+
+    /** Withdrawn versions nest among themselves, and none of them shows what was written. */
+    @Test
+    void aWithdrawnCorrection_nestsUnderItsWithdrawnVisit_withoutItsReason() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        dispute(visit, "NOT_THIS_DOCTOR", null);
+        long correction = amend(visit, "Bronchitis", "X-ray came back");
+        dispute(correction, "ATTENDED_BUT_CONTENT_WRONG", null);
+        voidVisit(visit);
+        voidVisit(correction);
+
+        for (String path : List.of(LIST, LIST + "/" + visit)) {
+            String body = read(path).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            JsonNode entry = mapper.readTree(body);
+            entry = entry.isArray() ? entry.get(0) : entry;
+            JsonNode nested = entry.path("corrections").get(0);
+            assertThat(nested.path("id").asLong()).isEqualTo(correction);
+            assertThat(nested.path("has_notes").asBoolean()).isFalse();
+            assertThat(nested.path("review").path("reason").asText()).isEqualTo("ATTENDED_BUT_CONTENT_WRONG");
+            assertThat(body).doesNotContain("Flu").doesNotContain("Bronchitis").doesNotContain("Rest for a week")
+                    .doesNotContain("X-ray came back");
+        }
+    }
+
+    /** A correction's reason is what was written, so a withdrawn version leaves that answer out. */
+    @Test
+    void aWithdrawnVisit_leavesOutACorrectionsAnswer_andKeepsTheOthers() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        dispute(visit, "ATTENDED_BUT_CONTENT_WRONG", null);
+        // Its own reason differs from the answer's: the correction still stands, so its reason shows.
+        long correction = jdbc.queryForObject("""
+                INSERT INTO visit (facility_id, patient_id, doctor_id, visit_datetime, diagnosis, amends_visit_id,
+                                   amendment_reason)
+                SELECT facility_id, patient_id, doctor_id, visit_datetime, 'Bronchitis', id, 'Typo'
+                FROM visit WHERE id = ? RETURNING id""", Long.class, visit);
+        answer(visit, doctorA, "DOCTOR", "CORRECTION", "X-ray came back", correction, "2026-12-01T10:00:00Z");
+        answer(visit, doctorA, "DOCTOR", "REPLY", "We are checking", null, "2026-12-02T10:00:00Z");
+        voidVisit(visit, "Entered for another person");
+
+        for (String path : List.of(LIST, LIST + "/" + visit)) {
+            String body = read(path).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            JsonNode entry = mapper.readTree(body);
+            entry = entry.isArray() ? entry(entry, visit) : entry;
+            JsonNode answers = entry.path("review").path("answers");
+            assertThat(answers).extracting(a -> a.path("kind").asText()).containsExactly("REPLY", "WITHDRAWAL");
+            assertThat(body).doesNotContain("X-ray came back");
+        }
+    }
+
+    /** REV-9: with the correction gone, its reason is gone too, and the next correction answers the report. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aVoidedCorrection_takesItsAnswerAway_andTheNextOneAnswers(boolean correctionReported) throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        dispute(visit, "ATTENDED_BUT_CONTENT_WRONG", null);
+        long first = amend(visit, "Bronchitis", "X-ray came back");
+        assertThat(answersRead(visit)).containsExactly("CORRECTION: X-ray came back");
+        if (correctionReported) {
+            dispute(first, "ATTENDED_BUT_CONTENT_WRONG", null);
+        }
+        voidVisit(first);
+
+        assertThat(answersRead(visit)).isEmpty();
+        for (String path : List.of(LIST, LIST + "/" + visit)) {
+            assertThat(read(path).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                    .doesNotContain("X-ray came back");
+        }
+
+        amend(visit, "Pneumonia", "Second X-ray");
+
+        assertThat(answersRead(visit)).containsExactly("CORRECTION: Second X-ray");
+    }
+
+    @Test
+    void aVoidedCorrection_leavesTheRepliesToTheReport() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        dispute(visit, "ATTENDED_BUT_CONTENT_WRONG", null);
+        long correction = amend(visit, "Bronchitis", "X-ray came back");
+        answer(visit, doctorA, "DOCTOR", "REPLY", "We are checking", null, "2026-12-02T10:00:00Z");
+        voidVisit(correction);
+
+        assertThat(answersRead(visit)).containsExactly("REPLY: We are checking");
+    }
+
+    @Test
+    void aVoidedVisitNobodyReported_staysOut() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        voidVisit(visit);
+
+        assertThat(portal.json(read(LIST).andExpect(status().isOk()))).isEmpty();
+        read(LIST + "/" + visit).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aConfirmedAndVoidedVisit_staysOut() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        confirm(visit);
+        voidVisit(visit);
+
+        assertThat(portal.json(read(LIST).andExpect(status().isOk()))).isEmpty();
+        read(LIST + "/" + visit).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aReportedCorrectionIsVoided_theOriginalStandsAgain() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        long correction = amend(visit, "Bronchitis", "X-ray came back");
+        dispute(correction, "ATTENDED_BUT_CONTENT_WRONG", null);
+        voidVisit(correction);
+
+        String body = read(LIST).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        JsonNode list = mapper.readTree(body);
+        assertThat(ids(list)).containsExactlyInAnyOrder(visit, correction);
+        JsonNode original = entry(list, visit);
+        assertThat(original.path("withdrawn").asBoolean()).isFalse();
+        assertThat(original.path("corrections")).isEmpty();
+        assertThat(original.path("diagnosis").asText()).isEqualTo("Flu");
+        JsonNode gone = entry(list, correction);
+        assertThat(gone.path("withdrawn").asBoolean()).isTrue();
+        assertThat(gone.has("correction_reason")).isFalse();
+        assertThat(body).doesNotContain("Bronchitis").doesNotContain("X-ray came back");
+        assertThat(gone.path("version_only").asBoolean()).isTrue();
+        assertThat(original.path("version_only").asBoolean()).isFalse();
+        confirm(visit);
+    }
+
+    /** The line then says that a version was withdrawn, not the visit. */
+    @Test
+    void aReportedOriginalIsVoided_andItsCorrectionStands_onlyTheVersionIsWithdrawn() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        dispute(visit, "ATTENDED_BUT_CONTENT_WRONG", null);
+        long correction = amend(visit, "Bronchitis", "X-ray came back");
+        voidVisit(visit);
+
+        JsonNode list = portal.json(read(LIST).andExpect(status().isOk()));
+
+        assertThat(entry(list, visit).path("version_only").asBoolean()).isTrue();
+        assertThat(entry(list, correction).path("withdrawn").asBoolean()).isFalse();
+        assertThat(portal.json(read(LIST + "/" + visit).andExpect(status().isOk())).path("version_only").asBoolean())
+                .isTrue();
+    }
+
+    @Test
+    void everyVersionIsVoided_andOnlyTheCorrectionWasReported_theVisitIsWithdrawn() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        long correction = amend(visit, "Bronchitis", "X-ray came back");
+        dispute(correction, "I_DID_NOT_ATTEND", null);
+        voidVisit(correction);
+        voidVisit(visit);
+        // Another visit that stands says nothing about this one.
+        visits.record(doctorA.auth(), atA, "Cough");
+
+        JsonNode list = portal.json(read(LIST).andExpect(status().isOk()));
+
+        assertThat(entry(list, correction).path("withdrawn").asBoolean()).isTrue();
+        assertThat(entry(list, correction).path("version_only").asBoolean()).isFalse();
+    }
+
+    /** REV-1's exception: a middle version voided on its own leaves two visits, and each can be reviewed. */
+    @Test
+    void aMiddleVersionVoidedUnreported_leavesTwoVisits_andEachCanBeConfirmed() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        long middle = amend(visit, "Bronchitis", "X-ray came back");
+        long last = amend(middle, "Pneumonia", "Second X-ray");
+        voidVisit(middle);
+
+        JsonNode list = portal.json(read(LIST).andExpect(status().isOk()));
+
+        assertThat(ids(list)).containsExactlyInAnyOrder(visit, last);
+        list.forEach(entry -> assertThat(entry.path("corrections")).isEmpty());
+        confirm(visit);
+        confirm(last);
+    }
+
+    @Test
+    void aMiddleVersionReportedAndVoided_isItsOwnWithdrawnLine() throws Exception {
+        long visit = visits.record(doctorA.auth(), atA, "Flu");
+        long middle = amend(visit, "Bronchitis", "X-ray came back");
+        dispute(middle, "ATTENDED_BUT_CONTENT_WRONG", null);
+        long last = amend(middle, "Pneumonia", "Second X-ray");
+        voidVisit(middle);
+
+        JsonNode list = portal.json(read(LIST).andExpect(status().isOk()));
+
+        assertThat(ids(list)).containsExactlyInAnyOrder(visit, middle, last);
+        list.forEach(entry -> {
+            assertThat(entry.path("corrections")).isEmpty();
+            assertThat(entry.path("withdrawn").asBoolean()).isEqualTo(entry.path("id").asLong() == middle);
+            assertThat(entry.path("version_only").asBoolean()).isEqualTo(entry.path("id").asLong() == middle);
+        });
+    }
+
+    @Test
+    void aRemovedClinic_takesItsReviewsAndWithdrawnVisitsAway() throws Exception {
+        portal.link(account, atB, doctorB);
+        long kept = visits.record(doctorB.auth(), atB, "Eczema");
+        long reported = visits.record(doctorA.auth(), atA, "Flu");
+        dispute(reported, "OTHER", "Never happened");
+        long withdrawn = visits.record(doctorA.auth(), atA, "Cough");
+        dispute(withdrawn, "I_DID_NOT_ATTEND", null);
+        voidVisit(withdrawn, "Entered for another person");
+        portal.remove(staff.active(doctorA.facilityId(), StaffType.ADMIN), atA, "Asked to leave")
+                .andExpect(status().isOk());
+
+        String body = read(LIST).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(ids(mapper.readTree(body))).containsExactly(kept);
+        assertThat(body).doesNotContain("Never happened").doesNotContain("Entered for another person");
+        read(LIST + "/" + reported).andExpect(status().isNotFound());
+        read(LIST + "/" + withdrawn).andExpect(status().isNotFound());
+    }
+
     // ------------------------------------------------------------------
 
     private Member doctor(String clinicName, String name, String specialty) {
@@ -301,8 +592,56 @@ class PortalVisitsIT extends IntegrationTest {
     }
 
     private void voidVisit(long visit) throws Exception {
+        voidVisit(visit, "Wrong file");
+    }
+
+    private void voidVisit(long visit, String reason) throws Exception {
         visits.post(staff.active(doctorA.facilityId(), StaffType.ADMIN).auth(), "/api/v1/visits/" + visit + "/void",
-                Map.of("reason", "Wrong file")).andExpect(status().is2xxSuccessful());
+                Map.of("reason", reason)).andExpect(status().is2xxSuccessful());
+    }
+
+    private void confirm(long visit) throws Exception {
+        mockMvc.perform(post(LIST + "/" + visit + "/confirm").header("Authorization", "Bearer " + token))
+                .andExpect(status().isCreated());
+    }
+
+    private void dispute(long visit, String reason, String detail) throws Exception {
+        var body = mapper.createObjectNode().put("reason", reason).put("detail", detail);
+        mockMvc.perform(post(LIST + "/" + visit + "/dispute").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)))
+                .andExpect(status().isCreated());
+    }
+
+    /** An answer written straight to the table, so its kind and time can be chosen. */
+    private void answer(long visit, Member by, String as, String kind, String body, Long correction, String at) {
+        jdbc.update("INSERT INTO visit_review_response (facility_id, visit_review_id, responding_staff_id, "
+                + "responded_as, kind, body, correction_visit_id, created_at) "
+                + "SELECT facility_id, id, ?, ?, ?, ?, ?, ?::timestamptz "
+                + "FROM visit_review WHERE visit_id = ?", by.userId(), as, kind, body, correction, at, visit);
+    }
+
+    /** The answers the patient reads under this visit's report, the same in the list and on its page. */
+    private List<String> answersRead(long visit) throws Exception {
+        List<String> inList = answersOf(entry(portal.json(read(LIST).andExpect(status().isOk())), visit));
+        assertThat(answersOf(portal.json(read(LIST + "/" + visit).andExpect(status().isOk())))).isEqualTo(inList);
+        return inList;
+    }
+
+    private static List<String> answersOf(JsonNode visit) {
+        List<String> answers = new ArrayList<>();
+        assertThat(visit.path("review").path("state").asText()).isEqualTo("DISPUTED");
+        visit.path("review").path("answers")
+                .forEach(a -> answers.add(a.path("kind").asText() + ": " + a.path("body").asText()));
+        return answers;
+    }
+
+    private static JsonNode entry(JsonNode list, long id) {
+        for (JsonNode visit : list) {
+            if (visit.path("id").asLong() == id) {
+                return visit;
+            }
+        }
+        throw new AssertionError("no visit " + id);
     }
 
     private ResultActions read(String path) throws Exception {

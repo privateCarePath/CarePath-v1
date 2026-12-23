@@ -59,6 +59,8 @@ const visit = {
   amendmentReason: null,
   patientVisible: true,
   createdAt: '2026-12-19T21:31:00Z',
+  review: null,
+  voided: null,
   amendments: [
     {
       id: 12,
@@ -69,6 +71,8 @@ const visit = {
       notes: null,
       amendmentReason: 'Typo in diagnosis',
       createdAt: '2026-12-19T22:00:00Z',
+      review: null,
+      voided: null,
     },
   ],
 };
@@ -128,5 +132,58 @@ describe('visitsApi', () => {
     expect(out.id).toBe(12);
     expect(out.amendsVisitId).toBe(11);
     expect(out.amendmentReason).toBe('Typo');
+  });
+
+  it('list maps a report, its answers and a void, on the visit and on a correction', async () => {
+    const review = {
+      state: 'DISPUTED',
+      reason: 'OTHER',
+      detail: 'Not my file',
+      reviewed_at: '2026-12-20T08:00:00Z',
+      answers: [{ id: 3, kind: 'REPLY', body: 'We are checking', author_name: 'Dr. Mona', created_at: '2026-12-20T09:00:00Z' }],
+    };
+    fetchMock.mockResolvedValue(
+      respond(200, [
+        {
+          ...rawVisit,
+          voided: { reason: 'Wrong file', voided_at: '2026-12-21T09:00:00Z' },
+          // Null fields are left out of the JSON.
+          amendments: [{ ...rawAmendment, review: { state: 'CONFIRMED', reviewed_at: '2026-12-20T08:00:00Z', answers: [] } }],
+          review,
+        },
+      ]),
+    );
+
+    const [out] = await visitsApi.list(41);
+
+    expect(out.voided).toEqual({ reason: 'Wrong file', voidedAt: '2026-12-21T09:00:00Z' });
+    expect(out.review).toEqual({
+      state: 'DISPUTED',
+      reason: 'OTHER',
+      detail: 'Not my file',
+      reviewedAt: '2026-12-20T08:00:00Z',
+      answers: [{ id: 3, kind: 'REPLY', body: 'We are checking', authorName: 'Dr. Mona', createdAt: '2026-12-20T09:00:00Z' }],
+    });
+    expect(out.amendments[0].review).toEqual({
+      state: 'CONFIRMED',
+      reason: null,
+      detail: null,
+      reviewedAt: '2026-12-20T08:00:00Z',
+      answers: [],
+    });
+    expect(out.amendments[0].voided).toBeNull();
+  });
+
+  it('answer posts the reply to the reported version', async () => {
+    fetchMock.mockResolvedValue(
+      respond(201, { id: 4, kind: 'REPLY', body: 'We are checking', author_name: 'Dr. Mona', created_at: '2026-12-20T09:00:00Z' }),
+    );
+
+    const out = await visitsApi.answer(12, 'We are checking');
+
+    expect(call().url).toBe('/api/v1/visits/12/dispute/responses');
+    expect(call().init.method).toBe('POST');
+    expect(call().body).toEqual({ body: 'We are checking' });
+    expect(out).toEqual({ id: 4, kind: 'REPLY', body: 'We are checking', authorName: 'Dr. Mona', createdAt: '2026-12-20T09:00:00Z' });
   });
 });

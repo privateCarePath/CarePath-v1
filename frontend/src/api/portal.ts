@@ -22,6 +22,24 @@ export interface PortalProfile {
   clinics: LinkedClinic[];
 }
 
+export type DisputeReason = 'I_DID_NOT_ATTEND' | 'ATTENDED_BUT_CONTENT_WRONG' | 'NOT_THIS_DOCTOR' | 'OTHER';
+
+/** What the clinic said about a report. It never names a staff member. */
+export interface PortalAnswer {
+  kind: 'REPLY' | 'CORRECTION' | 'WITHDRAWAL';
+  body: string;
+  createdAt: string;
+}
+
+/** The patient's one check of one version: confirmed, or reported with a reason and maybe some words. */
+export interface PortalReview {
+  state: 'CONFIRMED' | 'DISPUTED';
+  reason: DisputeReason | null;
+  detail: string | null;
+  reviewedAt: string;
+  answers: PortalAnswer[];
+}
+
 /** A correction, shown under the visit it corrects. */
 export interface PortalCorrection {
   id: number;
@@ -31,8 +49,10 @@ export interface PortalCorrection {
   hasNotes: boolean;
   /** Only on the visit's own page; the list says {@link hasNotes}. */
   notes: string | null;
-  reason: string;
+  /** Null when the clinic withdrew this version. */
+  reason: string | null;
   createdAt: string;
+  review: PortalReview | null;
 }
 
 export interface PortalVisit {
@@ -50,11 +70,32 @@ export interface PortalVisit {
   correctionReason: string | null;
   createdAt: string;
   corrections: PortalCorrection[];
+  review: PortalReview | null;
+  /** The patient reported it and the clinic took it back: no clinical text is left to show. */
+  withdrawn: boolean;
+  /** Withdrawn, while another version of the same visit still stands. */
+  versionOnly: boolean;
 }
 
 type Raw = Record<string, unknown>;
 
 const text = (value: unknown): string | null => (value as string | null | undefined) ?? null;
+
+function toReview(r: Raw): PortalReview {
+  return {
+    state: r.state as PortalReview['state'],
+    reason: text(r.reason) as DisputeReason | null,
+    detail: text(r.detail),
+    reviewedAt: r.reviewed_at as string,
+    answers: ((r.answers as Raw[] | undefined) ?? []).map((a) => ({
+      kind: a.kind as PortalAnswer['kind'],
+      body: a.body as string,
+      createdAt: a.created_at as string,
+    })),
+  };
+}
+
+const review = (value: unknown): PortalReview | null => (value ? toReview(value as Raw) : null);
 
 function toCorrection(r: Raw): PortalCorrection {
   return {
@@ -64,8 +105,9 @@ function toCorrection(r: Raw): PortalCorrection {
     diagnosis: text(r.diagnosis),
     hasNotes: r.has_notes === true,
     notes: text(r.notes),
-    reason: r.reason as string,
+    reason: text(r.reason),
     createdAt: r.created_at as string,
+    review: review(r.review),
   };
 }
 
@@ -83,6 +125,9 @@ function toVisit(r: Raw): PortalVisit {
     correctionReason: text(r.correction_reason),
     createdAt: r.created_at as string,
     corrections: ((r.corrections as Raw[] | undefined) ?? []).map(toCorrection),
+    review: review(r.review),
+    withdrawn: r.withdrawn === true,
+    versionOnly: r.version_only === true,
   };
 }
 
@@ -166,5 +211,14 @@ export const portalApi = {
   /** One visit with its notes; a 404 for any visit the patient may not read. */
   async visit(id: number): Promise<PortalVisit> {
     return toVisit(await request<Raw>('GET', `/portal/visits/${id}`, auth));
+  },
+
+  /** The patient's check of one version, by that version's own id. It can't be changed later. */
+  async confirm(id: number): Promise<PortalReview> {
+    return toReview(await request<Raw>('POST', `/portal/visits/${id}/confirm`, auth));
+  },
+
+  async dispute(id: number, body: { reason: DisputeReason; detail?: string }): Promise<PortalReview> {
+    return toReview(await request<Raw>('POST', `/portal/visits/${id}/dispute`, { ...auth, body }));
   },
 };

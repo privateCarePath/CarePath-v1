@@ -12,6 +12,8 @@ import java.util.List;
  * correction is a new row from {@code POST /api/v1/visits/{id}/amend}, carrying
  * {@code amends_visit_id} and {@code amendment_reason}. {@code doctor_specialty}
  * is the snapshot taken when the row was written, not the doctor's current one.
+ * {@code review} is the patient's, and {@code voided} is set only on a reported
+ * version that was voided; both are absent when there is none.
  */
 public record VisitResponse(
         long id,
@@ -28,7 +30,9 @@ public record VisitResponse(
         String amendmentReason,
         boolean patientVisible,
         OffsetDateTime createdAt,
-        List<Amendment> amendments) {
+        List<Amendment> amendments,
+        VisitReviewView review,
+        VisitVoidView voided) {
 
     @Override
     public String toString() {

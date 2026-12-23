@@ -32,4 +32,7 @@ public interface PortalVisitRow {
     String getAmendmentReason();
 
     Instant getCreatedAt();
+
+    /** Voided after the patient reported it. Such a row has no diagnosis, notes or correction reason. */
+    boolean isWithdrawn();
 }

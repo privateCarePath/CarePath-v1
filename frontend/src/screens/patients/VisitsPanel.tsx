@@ -5,13 +5,17 @@ import { useI18n } from '../../i18n/I18n';
 import { useStaffSession } from '../../state/staffSession';
 import { CorrectVisitDialog } from './CorrectVisitDialog';
 import { RecordVisitDialog } from './RecordVisitDialog';
+import { ReplyDialog } from './ReplyDialog';
 import { useAuthLost } from './shared';
+import { VisitReport } from './VisitReport';
+import { standing } from './visitShared';
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; visits: Visit[] };
 
 /**
  * The Visits area of a patient's file. Only doctors read visits: anyone else sees one line and no
- * request is made. Each correction shows under the visit it corrects, with its reason.
+ * request is made. Each correction shows under the visit it corrects, with its reason. What the
+ * patient said about a version shows under that version.
  */
 export function VisitsPanel({ patientId }: { patientId: number }) {
   const { t, locale } = useI18n();
@@ -21,6 +25,8 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [recording, setRecording] = useState(false);
   const [correcting, setCorrecting] = useState<Visit | null>(null);
+  /** The reported version being replied to. */
+  const [replying, setReplying] = useState<Visit | Amendment | null>(null);
 
   const fetchVisits = useCallback(async () => {
     setLoad({ state: 'loading' });
@@ -68,6 +74,12 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
     </p>
   );
 
+  const voidedTag = (v: Visit | Amendment) =>
+    v.voided && <span className="tag tag-outline">{t('patients.visits.review.voided')}</span>;
+
+  const report = (v: Visit | Amendment) =>
+    v.review && <VisitReport versionId={v.id} review={v.review} when={when} onReply={() => setReplying(v)} />;
+
   let body;
   if (!isDoctor) body = <p className="text-muted">{t('patients.visits.doctorsOnly')}</p>;
   else if (load.state === 'loading') body = <Skeleton rows={2} />;
@@ -81,32 +93,38 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
             <article className="visit">
               <div className="visit-head">
                 <div className="visit-meta">
-                  <time dateTime={v.visitDatetime} className="visit-when">
+                  <time id={`visit-when-${v.id}`} dateTime={v.visitDatetime} className="visit-when">
                     {when.format(new Date(v.visitDatetime))}
                   </time>
                   {byline(v)}
                   {v.amendmentReason !== null && <span className="tag tag-accent">{t('patients.visits.correctionLabel')}</span>}
                   {!v.patientVisible && <span className="tag tag-neutral">{t('patients.visits.hiddenTag')}</span>}
+                  {voidedTag(v)}
                 </div>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCorrecting(v)}>
-                  {t('patients.visits.correct')}
-                </button>
+                {standing(v) && (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCorrecting(v)}>
+                    {t('patients.visits.correct')}
+                  </button>
+                )}
               </div>
               {text(v.diagnosis, 'visit-diagnosis')}
               {text(v.notes, 'visit-notes')}
               {v.amendmentReason !== null && reason(v.amendmentReason)}
+              {report(v)}
               {v.amendments.map((a) => (
                 <div key={a.id} role="group" aria-label={t('patients.visits.correctionLabel')} className="visit-correction">
                   <div className="visit-meta">
                     <span className="tag tag-accent">{t('patients.visits.correctionLabel')}</span>
-                    <time dateTime={a.createdAt} className="text-muted">
+                    <time id={`visit-when-${a.id}`} dateTime={a.createdAt} className="text-muted">
                       {when.format(new Date(a.createdAt))}
                     </time>
                     {byline(a)}
+                    {voidedTag(a)}
                   </div>
                   {text(a.diagnosis, 'visit-diagnosis')}
                   {text(a.notes, 'visit-notes')}
                   {reason(a.amendmentReason)}
+                  {report(a)}
                 </div>
               ))}
             </article>
@@ -135,6 +153,17 @@ export function VisitsPanel({ patientId }: { patientId: number }) {
           onClose={() => setRecording(false)}
           onSaved={() => {
             setRecording(false);
+            void fetchVisits();
+          }}
+        />
+      )}
+      {replying && (
+        <ReplyDialog
+          version={replying}
+          when={when}
+          onClose={() => setReplying(null)}
+          onSaved={() => {
+            setReplying(null);
             void fetchVisits();
           }}
         />

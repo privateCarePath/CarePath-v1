@@ -123,6 +123,9 @@ describe('portalApi', () => {
         notes: null,
         correctionReason: null,
         createdAt: '2026-12-20T09:05:00Z',
+        review: null,
+        withdrawn: false,
+        versionOnly: false,
         corrections: [
           {
             id: 9,
@@ -133,6 +136,7 @@ describe('portalApi', () => {
             notes: null,
             reason: 'Typo',
             createdAt: '2026-12-21T09:00:00Z',
+            review: null,
           },
         ],
       },
@@ -142,5 +146,64 @@ describe('portalApi', () => {
       ['/api/v1/portal/visits', 'Bearer pt-1'],
       ['/api/v1/portal/visits/8', 'Bearer pt-1'],
     ]);
+  });
+
+  it('reads a withdrawn visit, its report and the answers, and a correction without its reason', async () => {
+    const review = {
+      state: 'DISPUTED',
+      reason: 'OTHER',
+      detail: 'Not me',
+      reviewed_at: '2026-12-22T09:00:00Z',
+      answers: [{ kind: 'WITHDRAWAL', body: 'Wrong file', created_at: '2026-12-22T11:00:00Z' }],
+    };
+    const row = {
+      id: 8,
+      clinic: 'Nile',
+      doctor_name: 'Dr Hany',
+      visit_datetime: '2026-12-20T09:00:00Z',
+      has_notes: false,
+      created_at: '2026-12-20T09:05:00Z',
+      withdrawn: true,
+      version_only: true,
+      review,
+      corrections: [{ id: 9, doctor_name: 'Dr Hany', has_notes: false, created_at: '2026-12-21T09:00:00Z' }],
+    };
+    fetchMock.mockResolvedValueOnce(respond(200, ISSUED)).mockResolvedValueOnce(respond(200, [row]));
+    await portalApi.login('mona@x.test', 'pw-12345');
+    const [visit] = await portalApi.visits();
+    expect(visit.withdrawn).toBe(true);
+    expect(visit.versionOnly).toBe(true);
+    expect(visit.corrections[0]).toMatchObject({ reason: null, review: null });
+    expect(visit.review).toEqual({
+      state: 'DISPUTED',
+      reason: 'OTHER',
+      detail: 'Not me',
+      reviewedAt: '2026-12-22T09:00:00Z',
+      answers: [{ kind: 'WITHDRAWAL', body: 'Wrong file', createdAt: '2026-12-22T11:00:00Z' }],
+    });
+  });
+
+  it('confirms and reports a version by its own id, as the patient', async () => {
+    fetchMock
+      .mockResolvedValueOnce(respond(200, ISSUED))
+      .mockResolvedValueOnce(respond(200, { state: 'CONFIRMED', reviewed_at: '2026-12-22T09:00:00Z', answers: [] }))
+      .mockResolvedValueOnce(respond(200, { state: 'DISPUTED', reason: 'NOT_THIS_DOCTOR', reviewed_at: '2026-12-22T09:00:00Z' }))
+      .mockResolvedValueOnce(respond(200, { state: 'DISPUTED', reason: 'OTHER', detail: 'x', reviewed_at: '2026-12-22T09:00:00Z' }));
+    await portalApi.login('mona@x.test', 'pw-12345');
+    expect(await portalApi.confirm(9)).toEqual({
+      state: 'CONFIRMED',
+      reason: null,
+      detail: null,
+      reviewedAt: '2026-12-22T09:00:00Z',
+      answers: [],
+    });
+    expect((await portalApi.dispute(9, { reason: 'NOT_THIS_DOCTOR' })).answers).toEqual([]);
+    await portalApi.dispute(9, { reason: 'OTHER', detail: 'x' });
+    expect(calls().slice(1)).toEqual([
+      { url: '/api/v1/portal/visits/9/confirm', auth: 'Bearer pt-1', body: undefined },
+      { url: '/api/v1/portal/visits/9/dispute', auth: 'Bearer pt-1', body: { reason: 'NOT_THIS_DOCTOR' } },
+      { url: '/api/v1/portal/visits/9/dispute', auth: 'Bearer pt-1', body: { reason: 'OTHER', detail: 'x' } },
+    ]);
+    expect((fetchMock.mock.calls[1] as [string, RequestInit])[1].method).toBe('POST');
   });
 });

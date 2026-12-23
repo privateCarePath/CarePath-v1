@@ -14,7 +14,9 @@ public record Amendment(
         String diagnosis,
         String notes,
         String amendmentReason,
-        OffsetDateTime createdAt) {
+        OffsetDateTime createdAt,
+        VisitReviewView review,
+        VisitVoidView voided) {
 
     @Override
     public String toString() {

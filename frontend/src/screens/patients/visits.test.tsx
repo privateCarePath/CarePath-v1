@@ -5,6 +5,8 @@ import type { Locale } from '../../i18n/I18n';
 import { STAFF_FACILITY_KEY } from '../../state/staffSession';
 import { backend, json, requestsTo, type Handler } from '../../test-backend';
 import { renderAt } from '../../test-utils';
+import type { Visit } from '../../api/visits';
+import { standing } from './visitShared';
 
 vi.mock('qrcode', () => ({ default: { toCanvas: vi.fn(async () => undefined) }, toCanvas: vi.fn(async () => undefined) }));
 
@@ -280,5 +282,234 @@ describe('visits in the patient file', () => {
     expect(await screen.findByRole('button', { name: 'سجّل زيارة' })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('dir', 'rtl');
     expect(screen.getByRole('button', { name: 'صحّح' })).toBeInTheDocument();
+  });
+});
+
+const VOIDED = { reason: 'Wrong file', voided_at: '2026-12-20T09:00:00Z' };
+
+function report(extra: Record<string, unknown> = {}) {
+  return { state: 'DISPUTED', reason: 'I_DID_NOT_ATTEND', reviewed_at: '2026-12-19T08:00:00Z', answers: [], ...extra };
+}
+
+function answer(id: number, kind: string, body: string, author: string) {
+  return { id, kind, body, author_name: author, created_at: '2026-12-19T09:00:00Z' };
+}
+
+describe('reports in the patient file', () => {
+  it("a report shows its reason, the patient's words, and the answers with their author", async () => {
+    openFile(['DOCTOR'], {
+      [VISITS]: () =>
+        json(200, [
+          visit(12, 'Influenza', {
+            review: report({
+              detail: 'I was at work\nall day',
+              answers: [
+                answer(1, 'REPLY', 'We are checking', 'Dr. Mona Adel'),
+                answer(2, 'CORRECTION', 'Lab result came back', 'Dr. Sami Fouad'),
+              ],
+            }),
+          }),
+        ]),
+    });
+
+    const [item] = await screen.findAllByRole('article');
+    expect(within(item).getByText('Patient reported a problem')).toBeInTheDocument();
+    expect(within(item).getByText("Wasn't at the clinic that day")).toBeInTheDocument();
+    expect(within(item).getByText(/I was at work/).tagName).toBe('BDI');
+    const answers = Array.from(item.querySelectorAll('.visit-answer'));
+    expect(answers).toHaveLength(2);
+    expect(answers[0]).toHaveTextContent('Dr. Mona Adel');
+    expect(answers[0]).toHaveTextContent('19 Dec 2026');
+    expect(answers[0]).toHaveTextContent('We are checking');
+    expect(answers[1]).toHaveTextContent('Dr. Sami Fouad');
+    expect(answers[1]).toHaveTextContent('Lab result came back');
+    // Also after answers, another reply can be sent.
+    expect(within(item).getByRole('button', { name: /^Reply/ })).toBeInTheDocument();
+  });
+
+  it('a confirmed visit says so', async () => {
+    openFile(['DOCTOR'], {
+      [VISITS]: () =>
+        json(200, [visit(12, 'Influenza', { review: { state: 'CONFIRMED', reviewed_at: '2026-12-19T08:00:00Z', answers: [] } })]),
+    });
+
+    const [item] = await screen.findAllByRole('article');
+    expect(within(item).getByText('Patient confirmed')).toBeInTheDocument();
+    expect(within(item).queryByRole('button', { name: /^Reply/ })).not.toBeInTheDocument();
+    expect(within(item).queryByText('Voided')).not.toBeInTheDocument();
+  });
+
+  it('a voided and reported visit shows both tags, keeps its text, and says the void reason once', async () => {
+    openFile(['DOCTOR'], {
+      [VISITS]: () =>
+        json(200, [
+          visit(12, 'Influenza', {
+            voided: VOIDED,
+            review: report({ answers: [answer(1, 'WITHDRAWAL', 'Wrong file', 'Dr. Sami Fouad')] }),
+          }),
+        ]),
+    });
+
+    const [item] = await screen.findAllByRole('article');
+    expect(within(item).getByText('Voided')).toBeInTheDocument();
+    expect(within(item).getByText('Patient reported a problem')).toBeInTheDocument();
+    expect(within(item).getByText('Influenza')).toBeInTheDocument();
+    expect(within(item).getAllByText('Wrong file')).toHaveLength(1);
+    expect(within(item).getByRole('button', { name: /^Reply/ })).toBeInTheDocument();
+  });
+
+  it('Reply sends to the reported version, once, and reloads the list', async () => {
+    let lists = 0;
+    let release: () => void = () => undefined;
+    const reply = answer(1, 'REPLY', 'We are checking', 'Dr. Mona Adel');
+    const path = '/api/v1/visits/13/dispute/responses';
+    const { fetchMock } = openFile(['DOCTOR'], {
+      [VISITS]: () =>
+        json(200, [
+          visit(12, 'Influenza', {
+            review: report(),
+            amendments: [
+              {
+                ...CORRECTION,
+                review: report({ reason: 'OTHER', detail: 'Another name is on it', answers: ++lists === 1 ? [] : [reply] }),
+              },
+            ],
+          }),
+        ]),
+      [path]: () =>
+        new Promise<Response>((resolve) => {
+          release = () => resolve(json(201, reply));
+        }),
+    });
+
+    // One Reply for each report, told apart by the version's date.
+    const [original, correction] = await screen.findAllByRole('button', { name: /^Reply/ });
+    const minute = (iso: string) =>
+      new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+    expect(original).toHaveAccessibleName(`Reply ${minute('2026-12-18T10:00:00+02:00')}`);
+    expect(correction).toHaveAccessibleName(`Reply ${minute(CORRECTION.created_at)}`);
+    await userEvent.click(correction);
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Reply to the report' }));
+    const field = dialog.getByLabelText('Your reply');
+    // It says which report this answers, also by ear: a reply can't be taken back.
+    // The patient's "that day" is the visit's day, not the day the correction was written.
+    expect(field).toHaveAccessibleDescription(
+      `${minute(CORRECTION.visit_datetime)} Correction ${minute(CORRECTION.created_at)} Something else Another name is on it The patient reads this in the portal, and you can't change it later.`,
+    );
+    expect(dialog.getByText('Another name is on it').tagName).toBe('BDI');
+    expect(field).toHaveAttribute('maxlength', '1000');
+    const send = dialog.getByRole('button', { name: 'Send the reply' });
+    expect(send).toBeDisabled();
+    await userEvent.type(field, '  {Enter} ');
+    expect(send).toBeDisabled();
+    await userEvent.type(field, 'We are checking');
+    await userEvent.click(send);
+    await userEvent.click(send);
+
+    expect(send).toBeDisabled();
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(requestsTo(fetchMock, path)).toHaveLength(1);
+    expect(JSON.parse(requestsTo(fetchMock, path)[0].body as string)).toEqual({ body: 'We are checking' });
+
+    release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByText('We are checking')).toBeInTheDocument();
+    expect(requestsTo(fetchMock, VISITS)).toHaveLength(2);
+  });
+
+  it.each([
+    ['INTERNAL_ERROR', 500, 'Something went wrong. Try again in a moment.'],
+    ['OWN_REPORT', 409, 'You made this report as a patient, so a colleague has to answer it.'],
+  ])('a reply refused with %s keeps the text and shows its line', async (code, status, line) => {
+    openFile(['DOCTOR'], {
+      [VISITS]: () => json(200, [visit(12, 'Influenza', { review: report() })]),
+      '/api/v1/visits/12/dispute/responses': () => json(status, { status, code }),
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Reply/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Your reply'), 'We are checking');
+    await userEvent.click(dialog.getByRole('button', { name: 'Send the reply' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(line);
+    expect(dialog.getByLabelText('Your reply')).toHaveValue('We are checking');
+    expect(dialog.getByRole('button', { name: 'Send the reply' })).toBeEnabled();
+  });
+
+  it('shows a report and its reply dialog in Arabic', async () => {
+    openFile(['DOCTOR'], { [VISITS]: () => json(200, [visit(12, 'Influenza', { voided: VOIDED, review: report() })]) }, 'ar');
+
+    expect(await screen.findByText('المريض بلّغ عن مشكلة')).toBeInTheDocument();
+    expect(screen.getByText('مكانش في العيادة اليوم ده')).toBeInTheDocument();
+    expect(screen.getByText('اتلغت')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^رد/ }));
+    const dialog = within(screen.getByRole('dialog', { name: 'رد على البلاغ' }));
+    const day = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium', timeStyle: 'short' });
+    expect(dialog.getByLabelText('ردك')).toHaveAccessibleDescription(
+      `${day.format(new Date('2026-12-18T10:00:00+02:00'))} اتلغت مكانش في العيادة اليوم ده المريض هيقرا ده في البوابة، ومش هتقدر تغيّره بعدين.`,
+    );
+    expect(dialog.getByRole('button', { name: 'ابعت الرد' })).toBeDisabled();
+  });
+
+  it.each([
+    ['a voided original with a standing correction', { voided: VOIDED, amendments: [CORRECTION] }, 13, 'Influenza A'],
+    [
+      'a voided last correction',
+      { amendments: [CORRECTION, { ...CORRECTION, id: 14, diagnosis: 'Influenza B', voided: VOIDED }] },
+      12,
+      'Influenza A',
+    ],
+  ])('Correct works on the version that stands: %s', async (_name, extra, target, text) => {
+    const path = `/api/v1/visits/${target}/amend`;
+    const { fetchMock } = openFile(['DOCTOR'], {
+      [VISITS]: () => json(200, [visit(12, 'Influenza', extra)]),
+      [path]: () => json(201, visit(15, 'Cold', { amends_visit_id: target, amendment_reason: 'Typo' })),
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByLabelText('Diagnosis')).toHaveValue(text);
+    await userEvent.type(dialog.getByLabelText('Reason for the correction'), 'Typo');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(requestsTo(fetchMock, path)).toHaveLength(1);
+  });
+
+  it('has no Correct button when every version is voided', async () => {
+    openFile(['DOCTOR'], {
+      [VISITS]: () => json(200, [visit(12, 'Influenza', { voided: VOIDED, amendments: [{ ...CORRECTION, voided: VOIDED }] })]),
+    });
+
+    const [item] = await screen.findAllByRole('article');
+    expect(within(item).getAllByText('Voided')).toHaveLength(2);
+    expect(within(item).queryByRole('button', { name: 'Correct' })).not.toBeInTheDocument();
+  });
+});
+
+describe('standing', () => {
+  const voided = { reason: 'Wrong file', voidedAt: '2026-12-20T09:00:00Z' };
+  const version = (id: number, isVoided = false) => ({ id, voided: isVoided ? voided : null });
+  /** Only the ids and the voids matter here. */
+  const of = (original: boolean, ...amendments: ReturnType<typeof version>[]) =>
+    ({ ...version(12, original), amendments }) as unknown as Visit;
+
+  it.each([
+    ['a visit with no correction', of(false), 12, 12],
+    ['the newest correction', of(false, version(13), version(14)), 12, 14],
+    ['a voided last correction', of(false, version(13), version(14, true)), 12, 13],
+    ['every correction voided', of(false, version(13, true)), 12, 12],
+    ['a voided original with standing corrections', of(true, version(13), version(14)), 14, 14],
+    ['a voided original and a voided last correction', of(true, version(13), version(14, true)), 13, 13],
+  ])('%s', (_name, v, target, textOf) => {
+    expect(standing(v)).toMatchObject({ target, text: { id: textOf } });
+  });
+
+  it('is nothing when every version is voided', () => {
+    expect(standing(of(true))).toBeNull();
+    expect(standing(of(true, version(13, true)))).toBeNull();
   });
 });

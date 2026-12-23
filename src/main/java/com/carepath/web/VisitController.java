@@ -4,8 +4,11 @@ import java.util.List;
 
 import jakarta.validation.Valid;
 
+import com.carepath.review.VisitDisputeService;
 import com.carepath.visit.VisitService;
 import com.carepath.web.dto.AmendVisitRequest;
+import com.carepath.web.dto.AnswerDisputeRequest;
+import com.carepath.web.dto.DisputeAnswerView;
 import com.carepath.web.dto.RecordVisitRequest;
 import com.carepath.web.dto.VisitResponse;
 import com.carepath.web.dto.VoidVisitRequest;
@@ -35,8 +38,11 @@ public class VisitController {
 
     private final VisitService visitService;
 
-    public VisitController(VisitService visitService) {
+    private final VisitDisputeService disputeService;
+
+    public VisitController(VisitService visitService, VisitDisputeService disputeService) {
         this.visitService = visitService;
+        this.disputeService = disputeService;
     }
 
     /** Records a visit for a patient of the caller's clinic. */
@@ -47,7 +53,10 @@ public class VisitController {
         return ResponseEntity.status(HttpStatus.CREATED).body(visitService.create(patientId, request));
     }
 
-    /** A patient's visits, newest first, corrections nested, voided ones left out. Audited. */
+    /**
+     * A patient's visits, newest first, corrections nested, voided ones left out unless the patient
+     * reported them. Audited.
+     */
     @PreAuthorize("hasRole('DOCTOR')")
     @GetMapping("/patients/{patientId}/visits")
     public List<VisitResponse> history(@PathVariable("patientId") long patientId) {
@@ -70,5 +79,13 @@ public class VisitController {
     @PostMapping("/visits/{id}/void")
     public VoidedVisitResponse voidVisit(@PathVariable("id") long id, @Valid @RequestBody VoidVisitRequest request) {
         return visitService.voidVisit(id, request);
+    }
+
+    /** Replies to the patient's report of a visit; the patient reads the reply. */
+    @PreAuthorize("hasAnyRole('DOCTOR','ADMIN')")
+    @PostMapping("/visits/{id}/dispute/responses")
+    public ResponseEntity<DisputeAnswerView> reply(@PathVariable("id") long id,
+                                                   @Valid @RequestBody AnswerDisputeRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(disputeService.reply(id, request));
     }
 }
