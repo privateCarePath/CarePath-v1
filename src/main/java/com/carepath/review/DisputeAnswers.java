@@ -3,7 +3,6 @@ package com.carepath.review;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.carepath.domain.AppUser;
@@ -14,13 +13,11 @@ import com.carepath.repository.PatientRepository;
 import com.carepath.repository.VisitRepository;
 import com.carepath.repository.VisitReviewRepository;
 import com.carepath.repository.VisitReviewResponseRepository;
-import com.carepath.repository.VoidedVisitRepository;
 import com.carepath.service.CurrentStaff;
 import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
 import com.carepath.visit.Visit;
 import com.carepath.visit.VisitVersions;
-import com.carepath.visit.VoidedVisit;
 import com.carepath.web.dto.DisputeAnswerView;
 import com.carepath.web.dto.VisitReviewView;
 
@@ -39,17 +36,14 @@ public class DisputeAnswers {
     private final VisitReviewRepository reviews;
     private final VisitReviewResponseRepository responses;
     private final VisitRepository visits;
-    private final VoidedVisitRepository voids;
     private final PatientRepository patients;
     private final AppUserRepository users;
 
     public DisputeAnswers(VisitReviewRepository reviews, VisitReviewResponseRepository responses,
-                          VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
-                          AppUserRepository users) {
+                          VisitRepository visits, PatientRepository patients, AppUserRepository users) {
         this.reviews = reviews;
         this.responses = responses;
         this.visits = visits;
-        this.voids = voids;
         this.patients = patients;
         this.users = users;
     }
@@ -59,24 +53,7 @@ public class DisputeAnswers {
      * correction that was voided since doesn't count.
      */
     public void onCorrection(Visit original, Visit correction) {
-        List<VisitReview> reported = reviews.findByVisitIdIn(VisitVersions.family(visits, original)).stream()
-                .filter(review -> review.getState() == ReviewState.DISPUTED)
-                .toList();
-        List<VisitReviewResponse> answers = responses.findByVisitReviewIdInOrderByCreatedAtAscIdAsc(
-                reported.stream().map(VisitReview::getId).toList());
-        Set<Long> voided = voids.findByVisitIdIn(answers.stream()
-                        .filter(answer -> answer.getKind() == AnswerKind.CORRECTION)
-                        .map(VisitReviewResponse::getCorrectionVisitId)
-                        .toList()).stream()
-                .map(VoidedVisit::getVisitId)
-                .collect(Collectors.toSet());
-        Set<Long> answered = answers.stream()
-                .filter(answer -> answer.getKind() != AnswerKind.CORRECTION
-                        || !voided.contains(answer.getCorrectionVisitId()))
-                .map(VisitReviewResponse::getVisitReviewId)
-                .collect(Collectors.toSet());
-        reported.stream()
-                .filter(review -> !answered.contains(review.getId()))
+        reviews.findUnanswered(VisitVersions.family(visits, original))
                 .forEach(review -> add(review, correction.getDoctorId(), StaffType.DOCTOR, AnswerKind.CORRECTION,
                         correction.getAmendmentReason(), correction.getId()));
     }

@@ -1,4 +1,4 @@
-package com.carepath.audit;
+package com.carepath.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -7,23 +7,20 @@ import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 
-import com.carepath.service.DomainError;
-import com.carepath.service.DomainException;
-
 import org.junit.jupiter.api.Test;
 
-class AccessLogCursorTest {
+class KeysetCursorTest {
 
     @Test
     void roundTrip_keepsMicroseconds() {
-        AccessLogCursor cursor = new AccessLogCursor(OffsetDateTime.parse("2026-11-01T08:00:00.123456Z"), 42L);
-        assertThat(AccessLogCursor.decode(cursor.encode())).isEqualTo(cursor);
+        KeysetCursor cursor = new KeysetCursor(OffsetDateTime.parse("2026-11-01T08:00:00.123456Z"), 42L);
+        assertThat(KeysetCursor.decode(cursor.encode())).isEqualTo(cursor);
     }
 
     @Test
     void blank_isTheFirstPage() {
-        assertThat(AccessLogCursor.decode(null)).isNull();
-        assertThat(AccessLogCursor.decode(" ")).isNull();
+        assertThat(KeysetCursor.decode(null)).isNull();
+        assertThat(KeysetCursor.decode(" ")).isNull();
     }
 
     @Test
@@ -31,7 +28,18 @@ class AccessLogCursorTest {
         for (String token : new String[] {"***", encode("v2:1:2"), encode("v1:x:2"), encode("v1:1"),
                 encode("v1:1:-5:3"), encode("v1:1:2:3:4"),
                 encode("v1:1:1000000000:3"), encode("v1:1:2:0")}) {
-            assertThatThrownBy(() -> AccessLogCursor.decode(token))
+            assertThatThrownBy(() -> KeysetCursor.decode(token))
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).error())
+                    .isEqualTo(DomainError.INVALID_PAGINATION);
+        }
+    }
+
+    /** Postgres refuses such a date, which would answer 500. */
+    @Test
+    void aDateTheDatabaseCannotHold_isInvalidPagination() {
+        for (String token : new String[] {encode("v1:10000000000000:0:1"), encode("v1:-1:0:1")}) {
+            assertThatThrownBy(() -> KeysetCursor.decode(token))
                     .isInstanceOf(DomainException.class)
                     .extracting(e -> ((DomainException) e).error())
                     .isEqualTo(DomainError.INVALID_PAGINATION);
@@ -40,7 +48,7 @@ class AccessLogCursorTest {
 
     @Test
     void encoded_isOpaqueAndUrlSafe() {
-        String token = new AccessLogCursor(OffsetDateTime.parse("2026-11-01T08:00:00Z"), 7L).encode();
+        String token = new KeysetCursor(OffsetDateTime.parse("2026-11-01T08:00:00Z"), 7L).encode();
         assertThat(token).matches("[A-Za-z0-9_-]+");
     }
 

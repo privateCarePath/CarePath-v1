@@ -39,5 +39,7 @@ public enum AuditAction {
     /** The patient reported one of their visits in the portal. */
     PATIENT_REVIEW_DISPUTED,
     /** A doctor or an administrator replied to the patient's report. */
-    CLINIC_ANSWERED_DISPUTE
+    CLINIC_ANSWERED_DISPUTE,
+    /** An administrator read a list of reports with one of the patient's (one row per patient shown). */
+    DISPUTE_LIST_VIEWED
 }
