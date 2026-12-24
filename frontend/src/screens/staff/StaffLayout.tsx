@@ -65,7 +65,7 @@ export function StaffLayout({ children }: { children: ReactNode }) {
     <div className="admin-shell staff-shell">
       <AppHeader
         nav={nav}
-        person={{ name: displayName ?? session?.facility.name ?? '', detail: displayName ? detail : role }}
+        person={{ name: displayName ?? session?.facility.name ?? '', detail: displayName ? detail : role, to: '/staff/account' }}
         onSignOut={() => {
           void signOut().then(() => navigate('/staff/login', { replace: true }));
         }}

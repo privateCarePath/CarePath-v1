@@ -35,10 +35,22 @@ export function AppHeader({
 }: {
   brandSub?: string;
   nav: NavItem[];
-  person: { name: string; detail: string } | null;
+  /** With `to`, the name leads to that person's own page. */
+  person: { name: string; detail: string; to?: string } | null;
   onSignOut: () => void;
 }) {
   const { t, locale, setLocale } = useI18n();
+  const who = person && (
+    <>
+      <span className="avatar" aria-hidden="true">
+        {initials(person.name)}
+      </span>
+      <span className="app-person-text">
+        <span className="app-person-name">{person.name}</span>
+        <span className="app-person-detail">{person.detail}</span>
+      </span>
+    </>
+  );
   return (
     <header className="app-header">
       <div className="app-brand">
@@ -76,16 +88,14 @@ export function AppHeader({
             {t('admin.lang.en')}
           </button>
         </div>
-        {person && (
-          <>
-            <span className="avatar" aria-hidden="true">
-              {initials(person.name)}
-            </span>
-            <span className="app-person-text">
-              <span className="app-person-name">{person.name}</span>
-              <span className="app-person-detail">{person.detail}</span>
-            </span>
-          </>
+        {person?.to ? (
+          // On a phone only the initials show, so the link is around both and says where it leads.
+          <NavLink to={person.to} className="app-person-link">
+            {who}
+            <span className="visually-hidden">{t('account.title')}</span>
+          </NavLink>
+        ) : (
+          who
         )}
         <button type="button" className="btn btn-ghost app-signout" onClick={onSignOut}>
           <IconSignOut />

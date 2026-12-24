@@ -107,16 +107,18 @@ function Member({ personId }: { personId: number }) {
           )
         }
       />
-      <section className="panel" aria-label={member.fullName}>
-        <dl className="detail-grid">
-          {details.map(([label, value]) => (
-            <div key={label} className="detail-row">
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <div className="page-panels">
+        <section className="panel" aria-label={member.fullName}>
+          <dl className="detail-grid">
+            {details.map(([label, value]) => (
+              <div key={label} className="detail-row">
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
 
       {open === 'link' && (
         <NewPasswordLinkDialog
