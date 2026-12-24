@@ -48,7 +48,7 @@ class PortalVisitRateLimitTest {
         when(limiter.tryConsume("account:9")).thenReturn(false);
         assertThatThrownBy(() -> service.list(9)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> service.visit(9, 4)).isInstanceOf(DomainException.class);
-        assertThatThrownBy(() -> new PortalAccessLogService(opened, service).page(9, null, null))
+        assertThatThrownBy(() -> new PortalAccessLogService(opened, service, mock(PortalCursorCipher.class)).page(9, null, null))
                 .isInstanceOfSatisfying(DomainException.class,
                         e -> assertThat(e.error()).isEqualTo(DomainError.PORTAL_VISITS_RATE_LIMITED));
 

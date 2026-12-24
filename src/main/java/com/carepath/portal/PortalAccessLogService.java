@@ -29,10 +29,13 @@ public class PortalAccessLogService {
 
     private final PortalAccessLogRepository accessLog;
     private final PortalVisitService reads;
+    private final PortalCursorCipher cursors;
 
-    public PortalAccessLogService(PortalAccessLogRepository accessLog, PortalVisitService reads) {
+    public PortalAccessLogService(PortalAccessLogRepository accessLog, PortalVisitService reads,
+                                  PortalCursorCipher cursors) {
         this.accessLog = accessLog;
         this.reads = reads;
+        this.cursors = cursors;
     }
 
     @PreAuthorize("hasRole('PATIENT')")
@@ -41,7 +44,7 @@ public class PortalAccessLogService {
         if (pageSize < 1 || pageSize > MAX_SIZE) {
             throw new DomainException(DomainError.INVALID_PAGINATION);
         }
-        KeysetCursor given = KeysetCursor.decode(cursorToken);
+        KeysetCursor given = cursors.open(cursorToken, accountId);
         KeysetCursor after = given == null ? KeysetCursor.START : given;
         reads.spendOneRead(accountId);
 
@@ -52,8 +55,8 @@ public class PortalAccessLogService {
         }
         List<PortalAccessRow> shown = found.subList(0, pageSize);
         PortalAccessRow last = shown.getLast();
-        return new PortalAccessLogPage(entries(shown),
-                new KeysetCursor(last.getAt().atOffset(ZoneOffset.UTC), last.getId()).encode());
+        KeysetCursor next = new KeysetCursor(last.getAt().atOffset(ZoneOffset.UTC), last.getId());
+        return new PortalAccessLogPage(entries(shown), cursors.seal(next, accountId));
     }
 
     private static List<PortalAccessEntry> entries(List<PortalAccessRow> rows) {

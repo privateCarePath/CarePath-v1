@@ -7,10 +7,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -18,6 +20,7 @@ import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
 import com.carepath.security.JwtService;
 import com.carepath.security.NationalIdHasher;
+import com.carepath.service.KeysetCursor;
 import com.carepath.support.IntegrationTest;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
@@ -321,6 +324,25 @@ class PortalAccessLogIT extends IntegrationTest {
         page(null, null).andExpect(jsonPath("$.items.length()").value(25))
                 .andExpect(jsonPath("$.next_cursor").isString());
         page(null, 100).andExpect(jsonPath("$.items.length()").value(30));
+    }
+
+    /** The log row's id would show how busy the platform is, and hint at which lines were writes (PAL-5). */
+    @Test
+    void theCursorTellsThePatientNothing_andServesOnlyTheirAccount() throws Exception {
+        row(doctor, patient, "DOCTOR", "VIEW_PROFILE", base);
+        row(doctor, patient, "DOCTOR", "VIEW_PROFILE", base.plusSeconds(1));
+        String cursor = portal.json(page(null, 1).andExpect(status().isOk())).path("next_cursor").asText();
+
+        byte[] raw = Base64.getUrlDecoder().decode(cursor);
+        assertThat(new String(raw, StandardCharsets.ISO_8859_1)).doesNotContain("v1:", "" + base.getEpochSecond());
+        page(cursor, 1).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
+
+        String plain = new KeysetCursor(base.plusSeconds(1).atOffset(ZoneOffset.UTC), Long.MAX_VALUE).encode();
+        long stranger = patients.insert(clinic, 502, "Sara Omar", "01001234599", "F");
+        String other = jwt.issuePatient(portal.activeAccount(doctor, stranger, PortalFixtures.email(), "hash"), 0);
+        for (ResultActions answer : List.of(page(plain, 1), page(other, cursor, 1))) {
+            answer.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_PAGINATION"));
+        }
     }
 
     @Test

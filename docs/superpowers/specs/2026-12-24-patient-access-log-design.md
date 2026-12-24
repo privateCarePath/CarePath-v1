@@ -137,7 +137,8 @@ anything else is `INVALID_PAGINATION`, as is a broken cursor.
   (`ix_access_log_patient`), then merges them. A patient can fill their own file with portal reads,
   which the query has to step over, so I measure it with 100,000 such rows. If a page takes over 200 ms,
   a small index is added in a new migration.
-- **Paging** uses the cursor the administrator's log has.
+- **Paging** uses the cursor the administrator's log has, encrypted and tied to the account (the owner's
+  choice, 2026-12-24): the plain one holds the log row's id (PAL-5). The key comes from `JWT_SECRET`.
 - **One pull request,** backend and page together.
 
 ## Known limits
