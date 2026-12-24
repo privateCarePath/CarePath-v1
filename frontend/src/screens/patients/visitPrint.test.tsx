@@ -70,6 +70,8 @@ afterEach(() => {
 describe('printing one visit', () => {
   it('prints a visit from the patient file', async () => {
     const { view } = open([VISIT], '/staff/patients/41');
+    // In two steps: the first page of a file is slow to come up on a busy machine.
+    await screen.findByRole('region', { name: 'Visits' });
     await userEvent.click(await screen.findByRole('link', { name: /^Print/ }));
     expect(view.path()).toBe(PAGE);
 
