@@ -108,7 +108,9 @@ Job names use the words the staff screens already have.
   every patient it shows, and those lines would bury the real openings.
 - **PAL-8 One action, one line.** Some actions write a row on the main file and on its emergency file.
   The second is left out when the main file has a row with the same time, user and action. Both rows
-  come from one transaction, so their times are equal.
+  come from one transaction, so their times are equal. Linking and its undo come from the main file
+  only: an emergency file that was first linked to the wrong patient keeps the rows of that link, and
+  they aren't about this patient.
 - **PAL-9 Reading it isn't logged,** as for the administrator (AUD-R11).
 - **PAL-10 Honest failures.** A failed load shows an error with "try again", never the empty text. If
   "Show earlier" fails, the lines already shown stay.

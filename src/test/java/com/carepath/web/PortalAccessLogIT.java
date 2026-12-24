@@ -195,6 +195,21 @@ class PortalAccessLogIT extends IntegrationTest {
         assertThat(activities(mainToken)).containsExactly("FILES_LINKED", "VISITS", "FILES_LINKED", "REGISTERED");
     }
 
+    /** The first link and its undo were about the other patient's file, and say nothing to this one. */
+    @Test
+    void anEmergencyFileLinkedToTheWrongPatientFirst_showsOnlyTheRightLink() throws Exception {
+        long wrong = patients.register(doctor.auth(), PatientFixtures.nationalId(1975), "Sara Omar", "01001234599");
+        long main = patients.register(doctor.auth(), PatientFixtures.nationalId(1980), "Mona Ali", "01001234567");
+        String mainToken = jwt.issuePatient(portal.activeAccount(doctor, main, PortalFixtures.email(), "hash"), 0);
+        long emergency = patients.openWithoutId(doctor.auth(), Map.of());
+        String files = "/api/v1/patients/" + emergency;
+        visits.post(doctor.auth(), files + "/link", Map.of("main_patient_id", wrong)).andExpect(status().isOk());
+        visits.post(doctor.auth(), files + "/unlink", Map.of()).andExpect(status().isOk());
+        visits.post(doctor.auth(), files + "/link", Map.of("main_patient_id", main)).andExpect(status().isOk());
+
+        assertThat(activities(mainToken)).containsExactly("FILES_LINKED", "REGISTERED", "REGISTERED");
+    }
+
     @Test
     void searchesAndOwnReads_areLeftOut() throws Exception {
         long visit = visits.record(doctor.auth(), patient, "Flu");

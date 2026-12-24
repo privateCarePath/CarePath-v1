@@ -21,8 +21,9 @@ public interface PortalAccessLogRepository extends Repository<PatientAccountLink
     /**
      * Newest first, strictly after the row at {@code (at, id)}. {@code h} is the file a row is about: the
      * account's own ({@code p}), or an emergency file a doctor linked to it. An action that wrote a row on
-     * both, in one transaction and so at one time, comes back once (PAL-8). Each file gives its newest rows
-     * through {@code ix_access_log_patient}, so a long log isn't read whole.
+     * both, in one transaction and so at one time, comes back once (PAL-8). Linking files is read from the
+     * account's own file only: an emergency file may have been linked to another patient first. Each file
+     * gives its newest rows through {@code ix_access_log_patient}, so a long log isn't read whole.
      */
     @NativeQuery("""
             SELECT e.id AS "id", e.at AS "at", f.name AS "clinic", e.staff_types AS "staffTypes",
@@ -37,10 +38,11 @@ public interface PortalAccessLogRepository extends Repository<PatientAccountLink
                 WHERE a.patient_id = h.id AND a.facility_id = h.facility_id
                   AND a.actor_type = 'STAFF' AND a.action IN (:actions)
                   AND (a."timestamp", a.id) < (:at, :id)
-                  AND (h.id = p.id OR NOT EXISTS (
-                      SELECT 1 FROM access_log m
-                      WHERE m.patient_id = p.id AND m.facility_id = p.facility_id
-                        AND m."timestamp" = a."timestamp" AND m.user_id = a.user_id AND m.action = a.action))
+                  AND (h.id = p.id
+                      OR (a.action NOT IN ('PATIENT_FILES_LINKED', 'PATIENT_FILES_UNLINKED') AND NOT EXISTS (
+                          SELECT 1 FROM access_log m
+                          WHERE m.patient_id = p.id AND m.facility_id = p.facility_id
+                            AND m."timestamp" = a."timestamp" AND m.user_id = a.user_id AND m.action = a.action)))
                 ORDER BY a."timestamp" DESC, a.id DESC
                 LIMIT :limit) e
             WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL
