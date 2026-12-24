@@ -346,7 +346,7 @@ Cloudflare (IP ranges + Turnstile، `deploy/cloudflare/*.tf`)، Redis (session c
 | [x] | POST | `/api/v1/patients` | نفسه | DOCTOR، NURSE، RECEPTIONIST (`EMERGENCY_UNIDENTIFIED` = DOCTOR/NURSE بس) | `facility_id` بيتختم من الـ context (`TenantScopedEntity`)؛ duplicate check per-facility (`PatientService.findExactDuplicate`) | `staff/AddPatient.tsx` — ✔ A4: `PatientRegisterIT` (23). `EMERGENCY_UNIDENTIFIED` is its own endpoint here, `POST /patients/without-id` (DOCTOR/NURSE): see the note under 4.2 |
 | [x] | POST | `/api/v1/patients/lookup` | نفسه | DOCTOR، NURSE، RECEPTIONIST (+rate limit 10/min، +bulkhead) | hash → person → `PatientRepository` (tenant-filtered)؛ miss = 404 واحد | `components/FindPatient.tsx` — ✔ A4: 10/min per staff role, fail closed; `PatientFindIT.lookup_*` |
 | [x] | GET | `/api/v1/patients/search` | نفسه | DOCTOR، NURSE، RECEPTIONIST | `PatientRepository.searchLimited` tenant-filtered | `components/PatientSearchBox.tsx` — ✔ A4: `PatientFindIT.search_*`; screen `screens/patients/PatientsPage.tsx` |
-| [x] | GET | `/api/v1/patients/{id}` | نفسه | DOCTOR، NURSE، RECEPTIONIST | `PatientRepository.findById` (tenant) → 404 | `staff/PatientProfile.tsx`، `staff/LogVisit.tsx`، `staff/PrintSummary.tsx` — ✔ A4: `PatientFindIT.profile_*`; screen `screens/patients/PatientFile.tsx` |
+| [x] | GET | `/api/v1/patients/{id}` | نفسه | DOCTOR، NURSE، RECEPTIONIST | `PatientRepository.findById` (tenant) → 404 | `staff/PatientProfile.tsx`، `staff/LogVisit.tsx`، `staff/PrintSummary.tsx` — ✔ A4: `PatientFindIT.profile_*`; screens `screens/patients/PatientFile.tsx`, `VisitPrintPage.tsx` (A9) |
 | [x] | PATCH | `/api/v1/patients/{id}` | نفسه | DOCTOR، NURSE، RECEPTIONIST | نفسه + immutable fields | `staff/DetailsTab.tsx` — ✔ A4: `PatientUpdateIT` (9); `screens/patients/EditDetailsDialog.tsx` |
 | [—] | POST | `/api/v1/patients/{id}/reveal-identity` | نفسه | DOCTOR، NURSE، RECEPTIONIST (+rate limit مشترك مع self-reveal) | tenant filter على الـ patient؛ audit **قبل** الرد | `staff/PatientHeader.tsx` — not ported (D17): no number is stored to reveal (ID-R18) |
 | [—] | POST | `/api/v1/me/reveal-identity` | نفسه | `isAuthenticated()` | الـ person من الـ token | `staff/Account.tsx` — not ported (D17), as ID-R18 |
@@ -702,7 +702,7 @@ access_log                       (append-only: trg no_update/no_delete)
 | ✓ | Method | Legacy path | الجديد | مين | Ownership / tenant check — فين بالظبط | Frontend |
 |---|---|---|---|---|---|---|
 | [x] | POST | `/api/v1/patients/{patientId}/visits` | نفسه | DOCTOR (+gate PR #117) | `VisitService.requirePatient` → `PatientRepository.findById` (tenant) → 404؛ الـ doctor من الـ JWT (`currentDoctor`) | `staff/LogVisit.tsx`، `work/VisitWorkspace.tsx`؛ v1: `VisitRecordIT`; screen `RecordVisitDialog.tsx` |
-| [x] | GET | `/api/v1/patients/{patientId}/visits` | نفسه | DOCTOR | `requirePatient` (tenant) + `VisitRepository.findVisitHistory` (tenant) | `staff/PatientProfile.tsx` → `TimelineTab.tsx`، `staff/PrintSummary.tsx`، `work/VisitWorkspace.tsx`؛ v1: `VisitHistoryIT`; screen `VisitsPanel.tsx` |
+| [x] | GET | `/api/v1/patients/{patientId}/visits` | نفسه | DOCTOR | `requirePatient` (tenant) + `VisitRepository.findVisitHistory` (tenant) | `staff/PatientProfile.tsx` → `TimelineTab.tsx`، `staff/PrintSummary.tsx`، `work/VisitWorkspace.tsx`؛ v1: `VisitHistoryIT`; screens `VisitsPanel.tsx` and, for printing one visit, `VisitPrintPage.tsx` (A9, `visitPrint.test.tsx`) |
 | [x] | POST | `/api/v1/visits/{id}/amend` | نفسه | DOCTOR (+gate PR #117) | `VisitRepository.findById` (tenant) → 404 | **مفيش شاشة** (`visits.amend` معرّفة ومش مستخدمة)؛ v1: `VisitAmendIT`; screen `CorrectVisitDialog.tsx` |
 | [x] | POST | `/api/v1/visits/{id}/void` | نفسه | ADMIN | `VisitRepository.findById` (tenant) | `work/Worklists.tsx` بس (**worklists برّه الـ scope**)؛ v1: `VisitVoidIT`; API only, screen in A6 |
 
@@ -766,7 +766,7 @@ Email (`notifyVisitAwaitingReview` — stub). الـ pending list بيتحسب �
 - [ ] **ShedLock** — `IdempotencyCleanupService.scheduledCleanup` (`@Scheduled` 03:15) على كل instance (لو الـ idempotency هيتنقل).
 
 ### 7.7 Frontend
-`staff/LogVisit.tsx`، `staff/VisitLogged.tsx`، `staff/PatientProfile.tsx` + `staff/TimelineTab.tsx` (الـ markers؛ PR #118 بيخلي badge "Disputed by patient" للـ DISPUTED بس + `TimelineTab.test.tsx`)، `staff/PrintSummary.tsx`، `work/VisitWorkspace.tsx` (بيستخدم clinical facts كمان). **Amend مالوش UI.** **Void في `Worklists.tsx` بس.**
+`staff/LogVisit.tsx`، `staff/VisitLogged.tsx`، `staff/PatientProfile.tsx` + `staff/TimelineTab.tsx` (الـ markers؛ PR #118 بيخلي badge "Disputed by patient" للـ DISPUTED بس + `TimelineTab.test.tsx`)، `staff/PrintSummary.tsx` (✔ A9: `VisitPrintPage.tsx`, D24)، `work/VisitWorkspace.tsx` (بيستخدم clinical facts كمان). **Amend مالوش UI.** **Void في `Worklists.tsx` بس.**
 
 ---
 

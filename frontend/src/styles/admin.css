@@ -285,7 +285,8 @@ textarea.input { min-height: 84px; resize: vertical; }
 .visit:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
 .visit-list > li:first-child .visit { border-top: 0; padding-top: 0; }
 .visit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
-.visit-head > .btn { flex: none; white-space: nowrap; }
+.visit-head > .btn, .visit-actions { flex: none; white-space: nowrap; }
+.visit-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 .visit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); font-size: 14px; min-width: 0; }
 .visit-when { font-weight: 600; }
 .visit-diagnosis, .visit-notes, .visit-reason { margin: var(--space-2) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -295,3 +296,44 @@ textarea.input { min-height: 84px; resize: vertical; }
 .review-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .visit-review > .btn { margin-top: var(--space-2); }
 .visit-correction { margin-top: var(--space-3); padding-inline-start: var(--space-3); border-inline-start: 2px solid var(--color-accent-100); }
+
+/* One visit as a paper for the patient. On screen a preview; the print rules leave only the paper. */
+.print-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.visit-sheet { max-width: 760px; margin: var(--space-4) auto 0; padding: var(--space-8); box-sizing: border-box; border: 1px solid var(--color-divider); background: #fff; color: #000; }
+.visit-sheet table { width: 100%; border-collapse: collapse; }
+.visit-sheet td { padding: 0; text-align: start; vertical-align: top; }
+.visit-sheet tfoot { display: none; }
+.visit-sheet p { margin: 0; }
+.visit-sheet h1 { margin: 0; font-size: 18px; }
+.visit-sheet h2 { margin: var(--space-4) 0 4px; font-size: 14px; break-after: avoid; }
+.sheet-head { display: flex; justify-content: space-between; gap: var(--space-4); padding-bottom: var(--space-3); margin-bottom: var(--space-4); border-bottom: 2px solid #000; }
+.sheet-what { text-align: end; flex: none; }
+.sheet-clinic { font-size: 22px; font-weight: 600; }
+.sheet-patient strong { font-size: 18px; }
+/* Each line in its own direction: an Arabic dose under an English line must not read backwards. */
+.sheet-text { unicode-bidi: plaintext; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; orphans: 2; widows: 2; }
+.sheet-remark { padding-top: var(--space-4); font-size: 14px; break-inside: avoid; }
+.sheet-end { break-inside: avoid; }
+/* The line to sign on. */
+.sheet-signature { display: flex; align-items: flex-end; gap: var(--space-2); padding-top: 56px; }
+.sheet-signature::after { content: ""; flex: 0 1 260px; border-bottom: 1px solid #000; }
+.sheet-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--space-4); padding-top: 40px; font-size: 13px; }
+@media (max-width: 860px) {
+  .visit-sheet { padding: var(--space-4); }
+  .sheet-head { flex-direction: column; gap: var(--space-2); }
+  .sheet-what { text-align: start; }
+}
+
+/* No size: the clinic's printer decides, A4 or A5. */
+@page { margin: 16mm; }
+@media print {
+  /* Staff pages only: the portal's header has the patient's name. */
+  .staff-shell > .app-header, .staff-shell .pending-banner, .print-tools { display: none; }
+  .staff-shell { display: block; min-height: 0; background: none; }
+  .staff-shell > .admin-main { max-width: none; padding: 0; }
+  .visit-sheet { max-width: none; margin: 0; padding: 0; border: 0; }
+  .visit-sheet tfoot { display: table-footer-group; }
+  .visit-sheet tfoot td { padding-top: 6mm; font-size: 12px; }
+  .sheet-head { flex-direction: row; }
+  .sheet-what { text-align: end; }
+}

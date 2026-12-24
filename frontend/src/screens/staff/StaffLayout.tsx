@@ -63,7 +63,7 @@ export function StaffLayout({ children }: { children: ReactNode }) {
   const detail = [session?.facility.name, role].filter(Boolean).join(' · ');
 
   return (
-    <div className="admin-shell">
+    <div className="admin-shell staff-shell">
       <AppHeader
         nav={nav}
         person={{ name: displayName ?? session?.facility.name ?? '', detail: displayName ? detail : role }}

@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { visitsApi, type Amendment, type Visit } from '../../api/visits';
 import { Empty, ErrorRetry, Skeleton } from '../../components/admin/StateViews';
 import { useI18n } from '../../i18n/I18n';
@@ -8,7 +9,7 @@ import { RecordVisitDialog } from './RecordVisitDialog';
 import { ReplyDialog } from './ReplyDialog';
 import { useAuthLost } from './shared';
 import { VisitReport } from './VisitReport';
-import { reportedVersion, standing } from './visitShared';
+import { printable, reportedVersion, standing } from './visitShared';
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; visits: Visit[] };
 
@@ -16,7 +17,8 @@ type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; visit
  * The Visits area of a patient's file. Only doctors read visits: anyone else sees one line and no
  * request is made. Each correction shows under the visit it corrects, with its reason. What the
  * patient said about a version shows under that version. A visit from a linked emergency file names
- * that file; the linked file itself takes no new visits (`closed`).
+ * that file; the linked file itself takes no new visits (`closed`), and its visits print from the
+ * patient's own file, where the paper gets their name.
  */
 export function VisitsPanel({ patientId, closed = false }: { patientId: number; closed?: boolean }) {
   const { t, locale } = useI18n();
@@ -103,11 +105,23 @@ export function VisitsPanel({ patientId, closed = false }: { patientId: number; 
                   {v.fromFile && <span className="tag tag-neutral">{t('patients.link.from', { fileNo: v.fromFile.fileNo })}</span>}
                   {voidedTag(v)}
                 </div>
-                {standing(v) && (
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCorrecting(v)}>
-                    {t('patients.visits.correct')}
-                  </button>
-                )}
+                <div className="visit-actions">
+                  {!closed && printable(v) && (
+                    <Link
+                      id={`visit-print-${v.id}`}
+                      className="btn btn-secondary btn-sm"
+                      aria-labelledby={`visit-print-${v.id} visit-when-${v.id}`}
+                      to={`/staff/patients/${patientId}/visits/${v.id}/print`}
+                    >
+                      {t('patients.visits.print')}
+                    </Link>
+                  )}
+                  {standing(v) && (
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCorrecting(v)}>
+                      {t('patients.visits.correct')}
+                    </button>
+                  )}
+                </div>
               </div>
               {text(v.diagnosis, 'visit-diagnosis')}
               {text(v.notes, 'visit-notes')}
