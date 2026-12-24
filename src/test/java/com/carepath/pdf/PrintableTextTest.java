@@ -27,12 +27,39 @@ class PrintableTextTest {
         }
     }
 
-    /** "[?] Diabetes" would read as a suspected diagnosis. */
+    /** Word stores its bullets and boxes as numbers that only its own symbol fonts understand. */
     @Test
-    void bulletsAndArrowsTheFontsLack_printAsOnesTheyHave() {
-        assertThat(clean("● a\n▪ b\n■ c\n◦ d\n► e\n\uF0B7 f\n\uF0A7 g")).isEqualTo("• a\n• b\n• c\n• d\n• e\n• f\n• g");
-        assertThat(clean("a ⇒ b ➔ c ✔")).isEqualTo("a → b → c ✓");
-        assertThat(PrintableText.clean("● a", codePoint -> true)).as("the font has it").isEqualTo("● a");
+    void wordsOwnSigns_printAsWhatTheyShow() {
+        assertThat(clean("\uF0B7 a\n\uF0A7 b\n\uF0D8 c")).isEqualTo("• a\n• b\n• c");
+        assertThat(clean("\uF0A8 a \uF06F b \uF0FE c \uF0FD d")).isEqualTo("☐ a ☐ b ☑ c ☒ d");
+        assertThat(clean("\uF0FC \uF0FB \uF0E0")).isEqualTo("✔ ✘ →");
+        assertThat(clean("⬜ a ⬛ b ✅ c ❎ d")).isEqualTo("☐ a ■ b ✔ c ☒ d");
+    }
+
+    /** "1[?] tablet" would look like doubt about the dose. */
+    @Test
+    void phoneKeycapNumbers_printAsNumbers() {
+        assertThat(clean("1\uFE0F\u20E3 قرص")).isEqualTo("1 قرص");
+    }
+
+    /** The library measures a text without a space again for every line, which can take minutes. */
+    @Test
+    void endlessTextFromBothScripts_getsLineBreaks_andLosesNothing() {
+        for (String endless : new String[] {"اa".repeat(5_000), "نبض70".repeat(2_000), "ا٣".repeat(5_000)}) {
+            String clean = clean(endless);
+
+            assertThat(clean.replace("\n", "")).isEqualTo(endless);
+            assertThat(clean.split("\n")).allMatch(line -> line.length() <= 400);
+        }
+        assertThat(clean("نبض70".repeat(2_000)).split("\n")).as("words and numbers stay whole")
+                .allMatch(line -> line.matches("(70)?(نبض70)*(نبض)?"));
+    }
+
+    @Test
+    void ordinaryTextFromBothScripts_getsNoLineBreaks() {
+        String sentence = "ضغط120/80ونبض70،أخذParacetamol500mg(قرصين). ";
+        assertThat(clean(sentence.repeat(200))).isEqualTo(sentence.repeat(200));
+        assertThat(clean("W".repeat(10_000))).isEqualTo("W".repeat(10_000));
     }
 
     @Test
@@ -57,6 +84,6 @@ class PrintableTextTest {
     }
 
     private static String clean(String raw) {
-        return PrintableText.clean(raw, codePoint -> codePoint < 0x2000 || "•→✓❤≥".indexOf(codePoint) >= 0 || codePoint == 0xE000);
+        return PrintableText.clean(raw, codePoint -> codePoint < 0x2000 || "•→☐☑☒■✔✘❤≥".indexOf(codePoint) >= 0 || codePoint == 0xE000);
     }
 }

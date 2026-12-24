@@ -8,6 +8,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -23,6 +25,7 @@ import java.util.function.Supplier;
 
 import com.carepath.config.RateLimitConfig;
 import com.carepath.pdf.PdfPrinter;
+import com.carepath.pdf.PrintTooLongException;
 import com.carepath.security.CarePathSecurityProperties;
 import com.carepath.security.RateLimiter;
 import com.carepath.security.RedisRateLimiter.FailMode;
@@ -65,6 +68,7 @@ class PortalHistoryServiceTest {
 
             assertRefused(() -> service.pdf(3, PdfLanguage.AR), DomainError.PORTAL_PDF_BUSY);
             verify(visits, never()).history(3);
+            verify(limiter, never()).tryConsume("account:3");
 
             finish.countDown();
             for (Future<byte[]> file : first) {
@@ -75,6 +79,54 @@ class PortalHistoryServiceTest {
             finish.countDown();
             patients.shutdownNow();
         }
+    }
+
+    /** After a slow download a patient taps again, or has the portal open twice. */
+    @Test
+    void onePatient_takesOnePlace() throws Exception {
+        CountDownLatch printing = new CountDownLatch(1);
+        CountDownLatch finish = new CountDownLatch(1);
+        PortalHistoryService service = service(() -> {
+            printing.countDown();
+            await(finish);
+            return new byte[] {1};
+        });
+        ExecutorService patients = Executors.newFixedThreadPool(2);
+        try {
+            Future<byte[]> first = patients.submit(() -> service.pdf(1, PdfLanguage.AR));
+            assertThat(printing.await(10, TimeUnit.SECONDS)).isTrue();
+
+            assertRefused(() -> service.pdf(1, PdfLanguage.EN), DomainError.PORTAL_PDF_IN_PROGRESS);
+            verify(limiter, times(1)).tryConsume("account:1");
+            verify(visits, times(1)).history(1);
+            Future<byte[]> another = patients.submit(() -> service.pdf(2, PdfLanguage.AR));
+            verify(visits, timeout(10_000)).history(2);
+
+            finish.countDown();
+            assertThat(first.get(10, TimeUnit.SECONDS)).containsExactly(1);
+            assertThat(another.get(10, TimeUnit.SECONDS)).containsExactly(1);
+            assertThat(service.pdf(1, PdfLanguage.EN)).containsExactly(1);
+        } finally {
+            finish.countDown();
+            patients.shutdownNow();
+        }
+    }
+
+    /** The patient would wait for nothing: their browser has given up by then. */
+    @Test
+    void aPrintThatTakesTooLong_isRefused_andGivesThePlaceBack() {
+        int[] calls = {0};
+        PortalHistoryService service = service(() -> {
+            if (++calls[0] <= 2) {
+                throw new PrintTooLongException();
+            }
+            return new byte[] {1};
+        });
+
+        for (int i = 0; i < 2; i++) {
+            assertRefused(() -> service.pdf(1, PdfLanguage.AR), DomainError.PORTAL_HISTORY_TOO_LONG);
+        }
+        assertThat(service.pdf(1, PdfLanguage.AR)).containsExactly(1);
     }
 
     @Test
@@ -99,7 +151,9 @@ class PortalHistoryServiceTest {
         verify(rateLimits).limiter("portal-pdf-account", 5, Duration.ofMinutes(10), FailMode.OPEN);
         when(limiter.tryConsume("account:9")).thenReturn(false);
 
-        assertRefused(() -> service.pdf(9, PdfLanguage.AR), DomainError.PORTAL_PDF_RATE_LIMITED);
+        for (int i = 0; i < 3; i++) {
+            assertRefused(() -> service.pdf(9, PdfLanguage.AR), DomainError.PORTAL_PDF_RATE_LIMITED);
+        }
         verifyNoInteractions(visits);
     }
 

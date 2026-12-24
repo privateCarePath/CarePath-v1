@@ -17,8 +17,8 @@ public record PortalHistory(String patientName, LocalDate birthDate, int clinics
 
     private static final long MAX_CHARACTERS = 1_000_000;
     /**
-     * With a million characters: at most about 2,400 pages and 200 MB of memory. Ordinary notes take ten
-     * seconds; letters in turn from both scripts, without a space, can take minutes.
+     * With a million characters: at most about 2,400 pages and 200 MB of memory. Most take ten seconds or
+     * less. The printer's time limit stops whatever would take much longer.
      */
     private static final long MAX_PIECES = 100_000;
     private static final int LINE = 2;
@@ -66,31 +66,21 @@ public record PortalHistory(String patientName, LocalDate birthDate, int clinics
                 return;
             }
             characters += text.length();
-            Boolean arabic = null;
+            Boolean rightToLeft = null;
             for (int i = 0; i < text.length(); i++) {
                 char c = text.charAt(i);
                 if (PrintableText.isLineBreak(c)) {
                     pieces += LINE;
                     continue;
                 }
-                Boolean now = isArabic(c);
+                Boolean now = PrintableText.isRightToLeft(c);
                 if (now != null) {
-                    if (arabic != null && !now.equals(arabic)) {
+                    if (rightToLeft != null && !now.equals(rightToLeft)) {
                         pieces++;
                     }
-                    arabic = now;
+                    rightToLeft = now;
                 }
             }
-        }
-
-        /** Null for spaces and signs, which go with the text around them. */
-        private static Boolean isArabic(char c) {
-            return switch (Character.getDirectionality(c)) {
-                case Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> true;
-                case Character.DIRECTIONALITY_LEFT_TO_RIGHT, Character.DIRECTIONALITY_EUROPEAN_NUMBER,
-                        Character.DIRECTIONALITY_ARABIC_NUMBER -> false;
-                default -> null;
-            };
         }
     }
 

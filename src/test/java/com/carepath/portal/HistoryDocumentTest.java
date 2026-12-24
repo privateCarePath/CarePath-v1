@@ -112,7 +112,7 @@ class HistoryDocumentTest {
 
     @Test
     void clinicText_isTextOnly() {
-        String written = "<b>x</b> & <script>alert(1)</script> &amp; 😀";
+        String written = "<b>x</b> & <script>alert(1)</script> &amp; 👍";
         PortalHistory history = mona(visit(written, "Rest", null));
         Document page = page(history, PdfLanguage.EN);
 
@@ -183,11 +183,11 @@ class HistoryDocumentTest {
     /** The reader has never seen CarePath, and "?" also stands for "suspected". */
     @Test
     void theMarkForWhatCannotBePrinted_isExplained_onlyWhenItIsThere() {
-        assertThat(print(mona(visit("Flu 😀", "Rest", null)), PdfLanguage.EN))
+        assertThat(print(mona(visit("Flu 👍", "Rest", null)), PdfLanguage.EN))
                 .contains("[?] stands for a character that couldn't be printed.");
-        assertThat(print(mona(visit("Flu 😀", "Rest", null)), PdfLanguage.AR)).contains("مقدرناش نطبعه");
+        assertThat(print(mona(visit("Flu 👍", "Rest", null)), PdfLanguage.AR)).contains("مقدرناش نطبعه");
         assertThat(print(mona(visit("● Diabetes", "[?] typed by the doctor", null)), PdfLanguage.EN))
-                .contains("• Diabetes").doesNotContain("couldn't be printed");
+                .contains("● Diabetes").doesNotContain("couldn't be printed");
     }
 
     /** Whatever people type or paste, the file is made. */

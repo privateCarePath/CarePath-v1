@@ -14,6 +14,8 @@ function errorKey(err: unknown): MessageKey {
       return 'portal.pdf.rateLimited';
     case 'PORTAL_PDF_BUSY':
       return 'portal.pdf.serverBusy';
+    case 'PORTAL_PDF_IN_PROGRESS':
+      return 'portal.pdf.inProgress';
     case 'PORTAL_HISTORY_TOO_LONG':
       return 'portal.pdf.tooLong';
     case 'NETWORK':
