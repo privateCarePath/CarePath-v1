@@ -340,9 +340,11 @@ describe('adding the ID', () => {
   const UNDER_21 = "This ID is for someone under 21, so it can't be added during the Beta. The file and its visits stay.";
 
   it('under 21 is said before sending when the number shows it', async () => {
-    const { fetchMock } = await openForm({});
+    const { fetchMock } = await openForm({ '/api/v1/patients/61': () => json(200, { ...UNKNOWN, gender: 'F' }) });
     await fill(MINOR_NID);
     expect(dialog().getByText(UNDER_21)).toBeInTheDocument();
+    // This ID can't be added at all, so the other warning would only contradict it.
+    expect(dialog().queryByText(OTHER_SEX)).not.toBeInTheDocument();
     expect(dialog().getByRole('button', { name: 'Add ID' })).toBeDisabled();
     expect(requestsTo(fetchMock, IDENTITY)).toHaveLength(0);
   });

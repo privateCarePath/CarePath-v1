@@ -13,13 +13,21 @@
 
 server_tokens off;
 
+# The usual log line without what follows the "?": a patient search has the name and the mobile there.
+log_format without_query '$remote_addr [$time_local] "$request_method $uri" $status $body_bytes_sent '
+                         '$request_time "$http_user_agent" "$http_cf_connecting_ip"';
+
 server {
     listen 8080;
+    access_log /var/log/nginx/access.log without_query;
+    # An error line repeats the whole address, and no format changes that. A request that fails, such as a 502
+    # while the backend is down, is in the access log.
+    error_log /var/log/nginx/error.log crit;
     server_name _;
     root /usr/share/nginx/html;
 
-    # No uploads in v1; requests are small JSON. The longest is a visit: 12,000 characters, or 72 KB when each
-    # is escaped. All of what is allowed fits in memory, so a visit note is never written to this server's disk.
+    # No uploads in v1; requests are small JSON. The longest is a correction: 13,000 characters, or 78 KB when each
+    # is escaped. All of what is allowed fits in memory, so a note is never written to this server's disk.
     client_max_body_size 128k;
     client_body_buffer_size 128k;
 

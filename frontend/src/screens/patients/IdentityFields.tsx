@@ -49,7 +49,7 @@ export function IdentityFields({ person, sexOnFile = null }: { person: PersonSta
               <T k="patients.form.preview" vars={{ date: decoded.birthDate, sex: t(preview) }} />
             </span>
           )}
-          {preview && onFile && preview !== onFile && (
+          {!minor && preview && onFile && preview !== onFile && (
             <p className="notice notice-warn nid-notice" role="alert">
               {t(preview === 'patients.sex.M' ? 'patients.noId.idMaleFileFemale' : 'patients.noId.idFemaleFileMale')}
             </p>
