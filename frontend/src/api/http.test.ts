@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, request } from './http';
+import { ApiError, request, requestFile } from './http';
 
 function respond(status: number, body?: unknown) {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -72,5 +72,30 @@ describe('request', () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
     await expect(request('POST', '/x')).resolves.toBeUndefined();
+  });
+});
+
+describe('requestFile', () => {
+  it('gives a slow file a minute, its body included', async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation(async (_url: unknown, init: RequestInit) => {
+        const body = new ReadableStream({
+          start(controller) {
+            init.signal?.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')));
+          },
+        });
+        return new Response(body, { status: 200, headers: { 'Content-Type': 'application/pdf' } });
+      });
+      let failed: unknown;
+      const call = requestFile('/portal/history.pdf').catch((err: unknown) => (failed = err));
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(failed).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1_000);
+      await call;
+      expect(failed).toMatchObject({ status: 0, code: 'NETWORK' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

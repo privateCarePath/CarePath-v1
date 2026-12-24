@@ -7,6 +7,8 @@ import { TURNSTILE_HEADER } from '../lib/turnstile';
 
 const BASE = '/api/v1';
 const TIMEOUT_MS = 30_000;
+/** The server takes up to half a minute to print a long history, and a phone's network adds to that. */
+const FILE_TIMEOUT_MS = 60_000;
 
 /**
  * A refusal, by the backend's machine-readable `code` (roadmap D7). The `message` text is never
@@ -37,7 +39,8 @@ export interface RequestOptions {
 
 export type Method = 'GET' | 'POST' | 'PATCH';
 
-async function send(method: Method, path: string, opts: RequestOptions): Promise<Response> {
+/** {@code file}: a PDF is asked for, and its caller keeps the time. */
+async function send(method: Method, path: string, opts: RequestOptions, file?: AbortSignal): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const token = opts.token?.() ?? null;
@@ -45,9 +48,9 @@ async function send(method: Method, path: string, opts: RequestOptions): Promise
     return await fetch(BASE + path, {
       method,
       credentials: 'same-origin',
-      signal: controller.signal,
+      signal: file ?? controller.signal,
       headers: {
-        Accept: 'application/json',
+        Accept: file ? 'application/pdf, application/json' : 'application/json',
         ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(opts.turnstile ? { [TURNSTILE_HEADER]: opts.turnstile } : {}),
@@ -81,12 +84,34 @@ function refusal(res: Response, data: unknown): ApiError {
   return new ApiError(res.status, code, retryAfter, fieldErrors, data);
 }
 
+/** Sends once, and once more with a new token when the first one had run out. */
+async function sendSignedIn(method: Method, path: string, opts: RequestOptions, file?: AbortSignal): Promise<Response> {
+  const res = await send(method, path, opts, file);
+  if (res.status === 401 && opts.refresh && (await opts.refresh())) return send(method, path, opts, file);
+  return res;
+}
+
 export async function request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
-  let res = await send(method, path, opts);
-  if (res.status === 401 && opts.refresh && (await opts.refresh())) {
-    res = await send(method, path, opts);
-  }
+  const res = await sendSignedIn(method, path, opts);
   const data = await read(res);
   if (res.ok) return data as T;
   throw refusal(res, data);
+}
+
+/** A PDF, with the name the server gives it. The time limit covers the whole download. */
+export async function requestFile(path: string, opts: RequestOptions = {}): Promise<{ blob: Blob; name: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FILE_TIMEOUT_MS);
+  try {
+    const res = await sendSignedIn('GET', path, opts, controller.signal);
+    const isFile = res.ok && (res.headers.get('Content-Type') ?? '').startsWith('application/pdf');
+    if (!isFile) throw refusal(res, await read(res));
+    const blob = await res.blob().catch(() => {
+      throw new ApiError(0, 'NETWORK'); // cut off on the way
+    });
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1];
+    return { blob, name: name ?? 'carepath.pdf' };
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -4,7 +4,8 @@
 // scoped to /api/v1/portal/auth, so a reload restores the session (at most 14 days after the last
 // use and 30 days after sign-in; the server enforces both).
 
-import { ApiError, request } from './http';
+import { ApiError, request, requestFile } from './http';
+import type { Locale } from '../i18n/I18n';
 import { withTabLock } from '../lib/tabLock';
 
 export interface LinkedClinic {
@@ -211,6 +212,11 @@ export const portalApi = {
   /** One visit with its notes; a 404 for any visit the patient may not read. */
   async visit(id: number): Promise<PortalVisit> {
     return toVisit(await request<Raw>('GET', `/portal/visits/${id}`, auth));
+  },
+
+  /** Every visit that stands, with notes, as a PDF with labels in this language. */
+  historyPdf(locale: Locale): Promise<{ blob: Blob; name: string }> {
+    return requestFile(`/portal/history.pdf?lang=${locale.toUpperCase()}`, auth);
   },
 
   /** The patient's check of one version, by that version's own id. It can't be changed later. */

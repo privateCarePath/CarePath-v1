@@ -270,6 +270,10 @@ textarea.input { min-height: 84px; resize: vertical; }
 .portal-clinics { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
 
 /* Visits in the patient file: newest first, each correction indented under its visit. */
+.portal-pdf { display: grid; justify-items: start; gap: var(--space-2); margin-bottom: var(--space-4); }
+.portal-pdf > p { margin: 0; font-size: 14px; }
+/* Out of the layout while empty, but not hidden: a hidden one is not announced when it fills. */
+.portal-pdf > [role="status"]:empty { position: absolute; }
 .visit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .visit { border-top: 1px solid var(--color-neutral-200); padding-top: var(--space-3); }
 .visit:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
