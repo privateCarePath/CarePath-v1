@@ -1,8 +1,8 @@
 # Forgot password, by email: design
 
-The owner approved this on 2026-12-24, with email through Resend. One point changed while the plan was
-written, for safety, and waits for the owner's yes with the plan: an email is confirmed with a **code
-typed while signed in**, not with a link (see "Why a code").
+The owner approved this on 2026-12-24, with email through Resend, and then the plan. The plan changed one
+point, for safety: an email is confirmed with a **code typed while signed in**, not with a link (see "Why a
+code").
 
 ## Why
 
