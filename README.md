@@ -36,7 +36,11 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   made. The link works once, for 24 hours (`PASSWORD_LINK_TTL`, default `PT24H`), and
   signs that person out everywhere else when it is used.
 - `/staff/account`, from the name in the top bar: everyone's own details at the clinic,
-  and changing their password.
+  changing their password, and confirming their email with a 6-digit code.
+- `/staff/forgot-password` and `/reset-password`: staff whose email is confirmed get a
+  new-password link by email. It works once, for one hour. The answer is the same for an
+  email nobody has. Only when the server can send email: see "Email" in
+  [`deploy/server/README.md`](deploy/server/README.md).
 - `/staff/login`: choose the clinic, then email and password. The device
   remembers the last clinic used (its name and address, never the email), so the
   next sign-in opens with it picked and a Change button to pick another.
@@ -83,8 +87,8 @@ Next: visits, the patient portal. The plan and its decisions
 are in [`docs/superpowers/plans/2026-11-28-carepath-v1-roadmap.md`](docs/superpowers/plans/2026-11-28-carepath-v1-roadmap.md);
 what is left out of the first version on purpose is in [`docs/LATER.md`](docs/LATER.md).
 
-Known gap: no message is sent yet. Invite links are copied and sent by hand
-(WhatsApp, QR code or copy), until SMS and email sending are set up.
+Known gap: only the code and the link for a forgotten staff password are emailed. Invite links are
+still copied and sent by hand (WhatsApp, QR code or copy).
 
 ## Changing CarePath
 
