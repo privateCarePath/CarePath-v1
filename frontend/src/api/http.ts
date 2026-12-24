@@ -7,7 +7,7 @@ import { TURNSTILE_HEADER } from '../lib/turnstile';
 
 const BASE = '/api/v1';
 const TIMEOUT_MS = 30_000;
-/** The server takes up to half a minute to print a long history, and a phone's network adds to that. */
+/** The server can wait 10 seconds for a place and print for 40, and a phone's network adds to that. */
 const FILE_TIMEOUT_MS = 60_000;
 
 /**

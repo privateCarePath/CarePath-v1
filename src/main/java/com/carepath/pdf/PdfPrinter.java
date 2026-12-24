@@ -15,6 +15,6 @@ public interface PdfPrinter {
      */
     byte[] print(Document page, boolean rightToLeft);
 
-    /** Whether one of the fonts can show the character. */
+    /** Whether the fonts can show the character, in either direction. */
     boolean hasGlyph(int codePoint);
 }

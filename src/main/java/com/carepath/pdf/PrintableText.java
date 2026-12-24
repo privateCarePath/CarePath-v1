@@ -10,18 +10,22 @@ public final class PrintableText {
 
     /**
      * Signs the fonts lack, each followed by one they have that means the same: Word's own bullets, boxes,
-     * ticks and arrow, which only its symbol fonts understand, and the coloured signs of phones.
+     * ticks and arrow, which only its symbol fonts understand, the division slash, and the coloured signs of
+     * phones.
      */
     private static final String STAND_INS = "\uF0B7\u2022" + "\uF0A7\u2022" + "\uF0D8\u2022"
             + "\uF0A8\u2610" + "\uF06F\u2610" + "\uF0FE\u2611" + "\uF0FD\u2612"
             + "\uF0FC\u2714" + "\uF0FB\u2718" + "\uF0E0\u2192"
-            + "\u2B1C\u2610" + "\u2B1B\u25A0" + "\u2705\u2714" + "\u274E\u2612";
+            + "\u2215/" + "\u2B1C\u2610" + "\u2B1B\u25A0" + "\u2705\u2714" + "\u274E\u2612";
 
     /**
      * The library measures text without a space again for every line, once per stretch of one direction, so
      * a long one takes minutes. No ordinary text comes near this number of stretches without a space.
      */
     private static final int MAX_STRETCHES = 100;
+
+    /** The key that phones draw around a number, after the number itself. */
+    private static final int KEYCAP = 0x20E3;
 
     private PrintableText() {
     }
@@ -103,7 +107,7 @@ public final class PrintableText {
 
     private static boolean isInvisible(int codePoint) {
         int type = Character.getType(codePoint);
-        return type == Character.CONTROL || type == Character.FORMAT
+        return type == Character.CONTROL || type == Character.FORMAT || codePoint == KEYCAP
                 || codePoint >= 0xFE00 && codePoint <= 0xFE0F || codePoint >= 0xE0100 && codePoint <= 0xE01EF;
     }
 

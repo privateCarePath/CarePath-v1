@@ -11,6 +11,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -63,6 +65,25 @@ class OpenHtmlPdfPrinterTest {
             assertThat(signs.replace(" ", "").codePoints().filter(sign -> printed.indexOf(sign) < 0)
                     .mapToObj(Character::toString)).isEmpty();
         }
+    }
+
+    /**
+     * The library prints "#" for what it can't, and a doctor reads that as "fracture". In Arabic text it turns
+     * signs such as brackets around, and a font can have a sign without its mirror image.
+     */
+    @Test
+    void nothingPrintsAsAFracture() {
+        String everything = IntStream.rangeClosed(' ', 0x1FFFF).filter(sign -> sign != '#')
+                .mapToObj(Character::toString)
+                .filter(sign -> PrintableText.clean(sign, PRINTER::hasGlyph).equals(sign))
+                .collect(Collectors.joining(" ا "));
+
+        assertThat(everything.length()).isGreaterThan(10_000);
+        for (boolean rightToLeft : new boolean[] {false, true}) {
+            assertThat(PdfTexts.glyphs(print(everything, rightToLeft))).doesNotContain("#");
+        }
+        assertThat(PRINTER.hasGlyph('(')).isTrue();
+        assertThat(PrintableText.clean("5\u221510", PRINTER::hasGlyph)).isEqualTo("5/10");
     }
 
     /** Without the limit this one takes about fifteen seconds, and nine of them take minutes. */

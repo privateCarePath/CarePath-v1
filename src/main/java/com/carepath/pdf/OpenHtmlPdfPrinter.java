@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 
+import com.ibm.icu.lang.UCharacter;
 import com.openhtmltopdf.bidi.support.ICUBidiReorderer;
 import com.openhtmltopdf.bidi.support.ICUBidiSplitter;
 import com.openhtmltopdf.layout.UrlAwareLineBreakIterator;
@@ -90,8 +91,13 @@ public class OpenHtmlPdfPrinter implements PdfPrinter {
         return pdf.toByteArray();
     }
 
+    /** In Arabic text the library prints a sign's mirror image, so the fonts must have that as well. */
     @Override
     public boolean hasGlyph(int codePoint) {
+        return inAFont(codePoint) && inAFont(UCharacter.getMirror(codePoint));
+    }
+
+    private boolean inAFont(int codePoint) {
         return fonts.stream().filter(font -> font.weight() == REGULAR)
                 .anyMatch(font -> font.glyphs().getGlyphId(codePoint) != 0);
     }

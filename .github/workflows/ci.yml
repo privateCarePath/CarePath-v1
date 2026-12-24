@@ -61,7 +61,7 @@ jobs:
           docker run --rm --entrypoint cat carepath-web:ci /etc/nginx/conf.d/default.conf \
             | grep -q "Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'"
       - name: nginx keeps API answers off its disk
-        run: docker run --rm --entrypoint grep carepath-web:ci -q "proxy_max_temp_file_size 0;" /etc/nginx/conf.d/default.conf
+        run: docker run --rm --entrypoint grep carepath-web:ci -qE "^\s*proxy_max_temp_file_size 0;" /etc/nginx/conf.d/default.conf
       - name: The compose file is valid
         working-directory: deploy/server
         run: cp .env.example .env && ./gen-secrets.sh && docker compose config -q

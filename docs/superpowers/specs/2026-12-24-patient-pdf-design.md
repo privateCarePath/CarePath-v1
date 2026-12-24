@@ -144,7 +144,8 @@ production base image. It changed three things:
 - **A "busy" answer no longer uses up a download.** The place comes first, then the allowance.
 - **A fourth font, DejaVu Sans,** has the boxes, crosses, bullets and arrows the others lack, so these print as
   the doctor typed them. The stand-ins above stay for Word's own symbol characters. Its licence allows
-  embedding it (`DejaVu-LICENSE.txt`).
+  embedding it (`DejaVu-LICENSE.txt`). A few rare signs whose mirror image it lacks stay `[?]`, because in
+  Arabic text the library would print them as "#".
 - **The web server never writes an API answer to its disk.**
 
 ## First step, and when to stop

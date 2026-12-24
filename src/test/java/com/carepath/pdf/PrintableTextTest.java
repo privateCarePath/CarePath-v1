@@ -36,6 +36,12 @@ class PrintableTextTest {
         assertThat(clean("⬜ a ⬛ b ✅ c ❎ d")).isEqualTo("☐ a ■ b ✔ c ☒ d");
     }
 
+    /** "1[?] tablet" would look like doubt about the dose. */
+    @Test
+    void phoneKeycapNumbers_printAsNumbers() {
+        assertThat(clean("1\uFE0F\u20E3 قرص")).isEqualTo("1 قرص");
+    }
+
     /** The library measures a text without a space again for every line, which can take minutes. */
     @Test
     void endlessTextFromBothScripts_getsLineBreaks_andLosesNothing() {
