@@ -146,7 +146,10 @@ production base image. It changed three things:
   the doctor typed them. The stand-ins above stay for Word's own symbol characters. Its licence allows
   embedding it (`DejaVu-LICENSE.txt`). A few rare signs whose mirror image it lacks stay `[?]`, because in
   Arabic text the library would print them as "#".
-- **The web server never writes an API answer to its disk.**
+- **The web server never writes an API answer to its disk.** Since the small fixes, neither a request: a long
+  Arabic visit note was.
+- **Every page after the first has the patient's name and birth date at the top** (small fixes), so a loose
+  sheet says whose it is. The first page has them as its title.
 
 ## First step, and when to stop
 

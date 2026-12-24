@@ -63,10 +63,12 @@ final class HistoryDocument {
 
         Element body = add(html, "body", null);
         pageNumber(body);
+        // On every page after the first: a sheet that comes loose still says whose it is.
+        patient(body, "div", "whose", history);
         Element top = add(body, "div", "top");
         label(add(top, "span", "copy"), labels.copy() + SEPARATOR + labels.date(today));
         label(add(top, "span", "brand"), "CarePath");
-        patient(body, history);
+        patient(body, "h1", null, history);
         if (history.visits().isEmpty()) {
             label(add(body, "p", null), labels.nothing());
         } else {
@@ -88,12 +90,12 @@ final class HistoryDocument {
         add(foot, "span", "pages");
     }
 
-    private void patient(Element body, PortalHistory history) {
+    private void patient(Element body, String tag, String cssClass, PortalHistory history) {
         String name = readable(history.patientName());
         if (name == null && history.birthDate() == null) {
             return;
         }
-        Element line = add(body, "h1", null);
+        Element line = add(body, tag, cssClass);
         if (name != null) {
             written(line, "span", null, name);
         }

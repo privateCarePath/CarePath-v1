@@ -30,6 +30,9 @@ spring:
       keepalive-time: ${DB_POOL_KEEPALIVE_MS:120000}
       # 0 = off by default; set to a few thousand ms in prod to log connection leaks.
       leak-detection-threshold: ${DB_POOL_LEAK_DETECTION_MS:0}
+      data-source-properties:
+        # A database error names the constraint without the row's values, which would reach the log.
+        logServerErrorDetail: false
 
   jpa:
     hibernate:

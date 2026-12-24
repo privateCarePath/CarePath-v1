@@ -13,6 +13,8 @@ services:
   db:
     image: postgres:16
     restart: unless-stopped
+    # Terse: an error in the log names the constraint, without the values of the patient's row.
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_DB: carepath
       POSTGRES_USER: carepath_owner
@@ -100,7 +102,8 @@ services:
     restart: unless-stopped
     depends_on:
       backend: { condition: service_healthy }
-    mem_limit: 64m
+    # Room for about 1,200 requests at once whose bodies are held in memory (nginx.conf.template).
+    mem_limit: 192m
     networks:
       app:
         # Fixed, so the backend can trust X-Forwarded-For from this address alone.

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.IntStream;
@@ -20,6 +21,7 @@ import com.carepath.web.dto.PortalReview;
 import com.carepath.web.dto.PortalVisitResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -44,6 +46,27 @@ class HistoryDocumentTest {
                 "1 visit · 1 clinic", "23 December 2026, 01:30 · Nile Clinic · Dr Omar, Emergency", "Concussion",
                 "Notes: Rest", "Visits only. Allergies, medicines and test results are not listed here.",
                 "Page 1 of 1");
+    }
+
+    /** A sheet that comes loose still says whose it is. The first page has the name as its title. */
+    @ParameterizedTest
+    @EnumSource(PdfLanguage.class)
+    void everyLaterPage_saysWhoseItIs(PdfLanguage language) {
+        String born = language == PdfLanguage.EN ? "born 15 January 1990" : "1990";
+        List<PortalVisitResponse> visits = Collections.nCopies(40, visit("Concussion", "Rest", null));
+        byte[] pdf = PRINTER.print(page(new PortalHistory("Mona Ali", BORN, 1, visits), language), language.rightToLeft());
+
+        List<String> pages = PdfTexts.ofPages(pdf);
+
+        assertThat(pages).hasSizeGreaterThan(3).allSatisfy(page ->
+                assertThat(page).containsOnlyOnce("Mona Ali").containsOnlyOnce(born));
+    }
+
+    @Test
+    void aPatientWithoutANameOrBirthDate_hasLaterPagesToo() {
+        List<PortalVisitResponse> visits = Collections.nCopies(40, visit("Concussion", "Rest", null));
+
+        assertThat(print(new PortalHistory(null, null, 1, visits), PdfLanguage.EN)).contains("Page 3 of");
     }
 
     @Test

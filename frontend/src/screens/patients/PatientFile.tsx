@@ -240,7 +240,7 @@ export function PatientFile() {
         </div>
       </div>
 
-      {open === 'edit' && <EditDetailsDialog patient={p} onClose={() => setOpen(null)} onSaved={saved} />}
+      {open === 'edit' && <EditDetailsDialog patient={p} onClose={() => setOpen(null)} onSaved={saved} onStale={readAgain} />}
       {open === 'addId' && <AddIdDialog file={p} onClose={() => setOpen(null)} onAdded={saved} onStale={readAgain} onSamePerson={isDoctor ? askSamePerson : undefined} />}
       {open === 'link' && <LinkFileDialog file={p} match={match} onClose={() => setOpen(null)} onLinked={saved} onStale={readAgain} />}
       {open === 'undo' && p.linkedTo && (

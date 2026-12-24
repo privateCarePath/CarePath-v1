@@ -132,9 +132,13 @@ the database.
 - **`/actuator` never leaves the server.** nginx answers 404, and Cloudflare blocks it too.
 - **Least privilege in the database.** Flyway migrates as `carepath_owner`; the app
   runs as `carepath_app`, which the migrations grant SELECT/INSERT/UPDATE only.
+- **Patients' details stay out of the logs and nginx's disk.** A database error names the constraint, not the
+  row's values, in the backend's log and in Postgres's own. nginx logs an address without what follows the
+  `?`, where a search has the name and the mobile, and keeps requests and answers in memory. One exception:
+  Postgres logs a failed statement as it was typed, so SQL you type by hand is logged with its values.
 - **Redis keeps nothing on disk.** It holds rate-limit buckets and a session cache,
   both safe to lose on restart.
-- **Small memory limits** (backend 768 MB, nginx 64 MB) so a leak can't take the
+- **Small memory limits** (backend 768 MB, nginx 192 MB) so a leak can't take the
   whole server down.
 
 ## Not in this setup yet

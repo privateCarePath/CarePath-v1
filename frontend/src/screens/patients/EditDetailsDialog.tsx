@@ -60,10 +60,13 @@ export function EditDetailsDialog({
   patient,
   onClose,
   onSaved,
+  onStale,
 }: {
   patient: Patient;
   onClose: () => void;
   onSaved: (patient: Patient) => void;
+  /** The file changed since this page read it: say why, and read it again. */
+  onStale: (reason: MessageKey) => void;
 }) {
   const { t } = useI18n();
   const onAuthLost = useAuthLost();
@@ -106,7 +109,9 @@ export function EditDetailsDialog({
     } catch (err) {
       if (onAuthLost(err)) return;
       const code = codeOf(err);
-      if (code === 'IMMUTABLE_FIELD') setFailure('patients.edit.immutable');
+      // This form offers what an ID decides only for a file without one.
+      if (code === 'IMMUTABLE_FIELD' && patient.identifierType === 'NONE') onStale('patients.edit.hasId');
+      else if (code === 'IMMUTABLE_FIELD') setFailure('patients.edit.immutable');
       else if (code === 'VALIDATION_ERROR') {
         const mapped: Errors = {};
         for (const key of Object.keys(fieldErrorsOf(err))) {

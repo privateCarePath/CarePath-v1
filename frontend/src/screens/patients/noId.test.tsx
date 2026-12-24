@@ -224,6 +224,27 @@ describe('a file without an ID', () => {
     expect(patches.map(sent)).toEqual([{ gender: 'F', description: 'grey coat' }]);
   });
 
+  it('an ID added meanwhile is why the edit is refused, and the file is read again', async () => {
+    let refused = false;
+    openAs(['NURSE'], '/staff/patients/61', {
+      '/api/v1/patients/61': (_body, init) => {
+        if (init.method !== 'PATCH') return json(200, refused ? { ...MONA, id: 61, file_no: 30 } : UNKNOWN);
+        refused = true;
+        return json(400, { code: 'IMMUTABLE_FIELD' });
+      },
+      '/api/v1/patients/61/portal-access': () => json(200, NO_ACCESS),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await userEvent.selectOptions(dialog().getByLabelText('Sex'), 'F');
+    await userEvent.click(dialog().getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('heading', { name: 'Mona Ali' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "Someone added an ID to this file, so your changes weren't saved. Check the details and edit again.",
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it("the emergency contact's name takes no long number either", async () => {
     const { fetchMock } = openAs(['NURSE'], '/staff/patients/41');
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -292,12 +313,38 @@ describe('adding the ID', () => {
     expect(dialog().getByLabelText('Mobile')).toHaveValue('01112223334');
   });
 
+  const OTHER_SEX = /^The ID says/;
+
+  it('says when the ID and the file disagree on the sex, before it is sent', async () => {
+    const { fetchMock } = await openForm({ '/api/v1/patients/61': () => json(200, { ...UNKNOWN, gender: 'F' }) });
+    expect(dialog().queryByText(OTHER_SEX)).not.toBeInTheDocument();
+    await fill();
+    expect(dialog().getByRole('alert')).toHaveTextContent(
+      "The ID says male, but this file says female. Make sure it's this patient's ID: once added, it can't be removed.",
+    );
+    expect(requestsTo(fetchMock, IDENTITY)).toHaveLength(0);
+    // Staff may have guessed wrong, so it can still be added.
+    expect(dialog().getByRole('button', { name: 'Add ID' })).toBeEnabled();
+
+    await userEvent.click(dialog().getByLabelText('Passport'));
+    expect(dialog().queryByText(OTHER_SEX)).not.toBeInTheDocument();
+  });
+
+  it.each([['M'], [undefined]])('says nothing when the file has the same sex or none (%s)', async (gender) => {
+    await openForm({ '/api/v1/patients/61': () => json(200, { ...UNKNOWN, gender }) });
+    await fill();
+    expect(dialog().getByText(/^Born/)).toBeInTheDocument();
+    expect(dialog().queryByText(OTHER_SEX)).not.toBeInTheDocument();
+  });
+
   const UNDER_21 = "This ID is for someone under 21, so it can't be added during the Beta. The file and its visits stay.";
 
   it('under 21 is said before sending when the number shows it', async () => {
-    const { fetchMock } = await openForm({});
+    const { fetchMock } = await openForm({ '/api/v1/patients/61': () => json(200, { ...UNKNOWN, gender: 'F' }) });
     await fill(MINOR_NID);
     expect(dialog().getByText(UNDER_21)).toBeInTheDocument();
+    // This ID can't be added at all, so the other warning would only contradict it.
+    expect(dialog().queryByText(OTHER_SEX)).not.toBeInTheDocument();
     expect(dialog().getByRole('button', { name: 'Add ID' })).toBeDisabled();
     expect(requestsTo(fetchMock, IDENTITY)).toHaveLength(0);
   });

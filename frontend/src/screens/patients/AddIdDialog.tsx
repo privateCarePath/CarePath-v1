@@ -61,7 +61,7 @@ export function AddIdDialog({
             {t(failure)}
           </p>
         )}
-        <IdentityFields person={person} />
+        <IdentityFields person={person} sexOnFile={file.gender} />
         <DuplicateNotice
           duplicate={person.duplicate}
           different={person.different}
