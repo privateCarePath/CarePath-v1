@@ -46,17 +46,31 @@ public final class StaffFixtures {
                 facilityId, person, email, userActive ? "$2a$10$fixturefixturefixturefixturefixturefixturefixturefix" : null,
                 userActive);
         long grant = jdbc.queryForObject("INSERT INTO staff_role (person_id, clinic_id, app_user_id, staff_type, status, "
-                        + "specialty) VALUES (?, ?, ?, ?, ?, ?) RETURNING id", Long.class,
-                person, facilityId, user, type.name(), grantStatus, type == StaffType.DOCTOR ? "General Practice" : null);
+                        + "specialty, rejected_reason) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id", Long.class,
+                person, facilityId, user, type.name(), grantStatus, type == StaffType.DOCTOR ? "General Practice" : null, reason(grantStatus));
         return new Member(facilityId, person, user, grant, type);
     }
 
     /** Another grant for the same person and login, in the member's clinic. */
     public long grant(Member member, StaffType type, String grantStatus) {
         return jdbc.queryForObject("INSERT INTO staff_role (person_id, clinic_id, app_user_id, staff_type, status, "
-                        + "specialty) VALUES (?, ?, ?, ?, ?, ?) RETURNING id", Long.class,
+                        + "specialty, rejected_reason) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id", Long.class,
                 member.personId(), member.facilityId(), member.userId(), type.name(), grantStatus,
-                type == StaffType.DOCTOR ? "General Practice" : null);
+                type == StaffType.DOCTOR ? "General Practice" : null, reason(grantStatus));
+    }
+
+    /** A rejected grant always says why. */
+    private static String reason(String grantStatus) {
+        return "REJECTED".equals(grantStatus) ? "left the clinic" : null;
+    }
+
+    /** The same person with a login and an ACTIVE role in another clinic too. */
+    public Member alsoIn(long otherClinic, Member member, StaffType type) {
+        long user = jdbc.queryForObject("INSERT INTO app_user (facility_id, person_id, full_name, email, password_hash, "
+                        + "active) SELECT ?, person_id, full_name, email, password_hash, active FROM app_user WHERE id = ? "
+                        + "RETURNING id", Long.class, otherClinic, member.userId());
+        Member there = new Member(otherClinic, member.personId(), user, 0, type);
+        return new Member(otherClinic, member.personId(), user, grant(there, type, "ACTIVE"), type);
     }
 
     /** An open (unused, not superseded) invite link for the member's login, valid for a day. */

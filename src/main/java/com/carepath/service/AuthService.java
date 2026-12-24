@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 
 import com.carepath.domain.AppUser;
 import com.carepath.domain.InviteToken;
+import com.carepath.domain.LinkPurpose;
 import com.carepath.repository.InviteTokenRepository;
 import com.carepath.repository.StaffRoleRepository;
 import com.carepath.security.Tokens;
@@ -90,7 +91,7 @@ public class AuthService {
     }
 
     /**
-     * Accepts an invite (AUTH-R12…R15).
+     * Uses a one-time link: an invite (AUTH-R12…R15) or a password link (STP-5 to 9).
      *
      * <ol>
      *   <li>Find the invite by hash, lock its login, and use the invite with one
@@ -99,7 +100,8 @@ public class AuthService {
      *       first, as in a change of password, so the two can't wait for each other.</li>
      *   <li>Under the invite's facility: set the password, which ends every earlier
      *       session, activate the credential, and move its PENDING grants to ACTIVE
-     *       with one conditional UPDATE.</li>
+     *       with one conditional UPDATE. A password link sets the password of an
+     *       active credential and opens nothing.</li>
      *   <li>The facility must admit the activated grants ({@link FacilityAdmission}:
      *       VERIFIED, or PENDING for an admin), else 403 and the whole transaction,
      *       claim included, rolls back: the link still works once it does.</li>
@@ -112,19 +114,26 @@ public class AuthService {
         String hash = Tokens.sha256Hex(rawToken);
         OffsetDateTime now = OffsetDateTime.now();
         InviteToken invite = invites.findByTokenHash(hash).orElseThrow(() -> new DomainException(DomainError.INVITE_INVALID));
+        boolean passwordLink = invite.getPurpose() == LinkPurpose.PASSWORD;
         long facilityId = invite.getFacilityId();
         AppUser user;
         try (var scope = TenantScope.bind(facilityId)) {
             user = users.lockById(invite.getUserId()).orElseThrow(() -> new DomainException(DomainError.INVITE_INVALID));
-            if (invites.claim(hash, now) != 1) {
+            if (passwordLink && !user.isActive() || invites.claim(hash, now) != 1) {
                 throw new DomainException(DomainError.INVITE_INVALID);
             }
-            user.setPassword(passwordEncoder.encode(rawPassword), now, null);
+            // STP-7: a first password names nobody; one that replaced another names the link's maker.
+            Long linkBy = user.getPasswordHash() == null ? null : invite.getIssuedBy();
+            user.setPassword(passwordEncoder.encode(rawPassword), now, linkBy);
             user.setActive(true);
             user = users.save(user);
         }
         refreshTokens.endAll(user.getId(), "password set with a link");
-        staffRoles.activatePending(user.getId(), facilityId);
+        if (!passwordLink) {
+            staffRoles.activatePending(user.getId(), facilityId);
+        }
+        // STP-9: wrong tries before the link must not keep them out after it.
+        loginAttempts.recordSuccess(loginAttempts.staffKey(facilityId, user.getEmail()));
         sessionStates.evictStaffAfterCommit(user.getId());
         return session(user, DomainError.INVITE_INVALID);
     }

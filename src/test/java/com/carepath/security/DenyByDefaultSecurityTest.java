@@ -245,7 +245,7 @@ class DenyByDefaultSecurityTest {
             "/api/v1/clinic/staff",
             "/api/v1/clinic/staff/pending",
             "/api/v1/users/1",
-            "/api/v1/staff/1/profile",
+            "/api/v1/clinic/staff/people/1",
             "/api/v1/platform/facilities"})
     @DisplayName("every A1 read route refuses an anonymous caller")
     void a1ReadRoutesRefuseAnonymous(String path) throws Exception {
@@ -255,6 +255,7 @@ class DenyByDefaultSecurityTest {
     @ParameterizedTest(name = "anonymous POST {0} is 401")
     @ValueSource(strings = {
             "/api/v1/clinic/staff/1/revoke",
+            "/api/v1/clinic/staff/people/1/password-link",
             "/api/v1/platform/facilities",
             "/api/v1/platform/facilities/1/verify",
             "/api/v1/platform/facilities/1/reject",

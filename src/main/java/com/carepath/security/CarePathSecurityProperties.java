@@ -44,6 +44,17 @@ public class CarePathSecurityProperties {
         this.inviteTtl = inviteTtl;
     }
 
+    /** How long a staff password link stays valid ({@code PASSWORD_LINK_TTL}, STP-6: 24 hours). */
+    private Duration passwordLinkTtl = Duration.ofHours(24);
+
+    public Duration getPasswordLinkTtl() {
+        return passwordLinkTtl;
+    }
+
+    public void setPasswordLinkTtl(Duration passwordLinkTtl) {
+        this.passwordLinkTtl = passwordLinkTtl;
+    }
+
     public Lockout getLockout() {
         return lockout;
     }

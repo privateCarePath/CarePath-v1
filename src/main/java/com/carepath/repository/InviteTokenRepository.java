@@ -41,7 +41,8 @@ public interface InviteTokenRepository extends JpaRepository<InviteToken, Long> 
      * works again once the clinic is verified.
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE InviteToken t SET t.expiresAt = :until WHERE t.facilityId = :facilityId AND t.usedAt IS NULL "
+    @Query("UPDATE InviteToken t SET t.expiresAt = :until WHERE t.facilityId = :facilityId "
+            + "AND t.purpose = com.carepath.domain.LinkPurpose.INVITE AND t.usedAt IS NULL "
             + "AND t.supersededAt IS NULL AND t.expiresAt < :until")
     int extendOpen(@Param("facilityId") Long facilityId, @Param("until") OffsetDateTime until);
 }

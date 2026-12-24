@@ -86,7 +86,7 @@ public class UserService {
             }
         }
 
-        IssuedInvite invite = invites.issue(clinicId, user.getId());
+        IssuedInvite invite = invites.issue(clinicId, user.getId(), CurrentStaff.caller().userId());
         return new InviteResponse(user.getId(), firstGrantId, invite.inviteUrl(), invite.expiresAt());
     }
 
@@ -99,7 +99,7 @@ public class UserService {
         if (user.isActive()) {
             throw new DomainException(DomainError.USER_ALREADY_ACTIVE);
         }
-        IssuedInvite invite = invites.issue(clinicId, user.getId());
+        IssuedInvite invite = invites.issue(clinicId, user.getId(), CurrentStaff.caller().userId());
         return new InviteResponse(user.getId(), null, invite.inviteUrl(), invite.expiresAt());
     }
 }

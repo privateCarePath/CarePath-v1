@@ -31,6 +31,8 @@ public enum DomainError {
     INVITE_INVALID(HttpStatus.BAD_REQUEST, "This invite link is invalid or has expired"),
     EMAIL_TAKEN(HttpStatus.CONFLICT, "A user with this email already exists in this facility"),
     USER_ALREADY_ACTIVE(HttpStatus.CONFLICT, "This user has already accepted an invite"),
+    /** Whoever sits at a signed-in administrator's screen could take the account over with it. */
+    OWN_PASSWORD_LINK(HttpStatus.CONFLICT, "Change your own password in My account"),
     STAFF_ROLE_NOT_PENDING(HttpStatus.CONFLICT, "This staff role is not a pending invite"),
     DOCTOR_SPECIALTY_REQUIRED(HttpStatus.BAD_REQUEST, "A doctor needs a specialty"),
     FACILITY_LICENSE_EXISTS(HttpStatus.CONFLICT, "Another clinic already holds this licence number"),

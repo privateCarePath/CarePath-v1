@@ -21,6 +21,11 @@ public class LoggingEmailNotifier implements EmailNotifier {
     }
 
     @Override
+    public void sendPasswordLink(long userId, long facilityId, String url) {
+        log.info("Would email a password link to user #{} for clinic #{}", userId, facilityId);
+    }
+
+    @Override
     public void notifyStaffRoleRejected(Person person, Long clinicId, String reason) {
         log.info("Would email a staff-revocation notice to person #{} for clinic #{}", person.getId(), clinicId);
     }

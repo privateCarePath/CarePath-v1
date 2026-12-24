@@ -30,6 +30,12 @@ GET /api/v1/clinic/staff
   response list<StaffRosterEntry>
 GET /api/v1/clinic/staff/pending
   response list<PendingStaffInvite>
+GET /api/v1/clinic/staff/people/{personId}
+  path personId integer
+  response StaffMemberResponse
+POST /api/v1/clinic/staff/people/{personId}/password-link
+  path personId integer
+  response InviteLinkResponse
 POST /api/v1/clinic/staff/people/{personId}/remove
   path personId integer
   request RevokeStaffRequest
@@ -176,9 +182,6 @@ POST /api/v1/portal/visits/{id}/dispute
   path id integer
   request DisputeVisitRequest
   response PortalReview
-GET /api/v1/staff/{staffRoleId}/profile
-  path staffRoleId integer
-  response StaffProfileResponse
 POST /api/v1/users/invite
   request InviteRequest
   response InviteResponse
@@ -535,14 +538,17 @@ RevokeStaffRequest
 SetupLinkResponse
   setup_link string
   expires_at datetime
-StaffProfileResponse
-  staff_role_id integer
+StaffMemberResponse
   person_id integer
   full_name string
-  staff_type string
+  email string
+  self boolean
+  roles list<StaffMemberResponse.Role>
+  visits_recorded integer
+  last_visit_at datetime
+StaffMemberResponse.Role
+  staff_type StaffType
   specialty string
-  job_title string
-  status string
   joined_at datetime
 StaffRosterEntry
   staff_role_id integer
@@ -685,6 +691,7 @@ NATIONAL_ID_IN_USE 409
 NATIONAL_ID_MISMATCH 409
 NOT_ACCEPTABLE 406
 NOT_FOUND 404
+OWN_PASSWORD_LINK 409
 OWN_REPORT 409
 PATIENT_EXISTS 409
 PATIENT_FILE_LINKED 409

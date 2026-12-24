@@ -1,5 +1,6 @@
 package com.carepath.repository;
 
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -24,6 +25,21 @@ public interface VisitRepository extends TenantScopedRepository<Visit, Long> {
             + "and r.state = com.carepath.review.ReviewState.DISPUTED)) "
             + "order by v.visitDatetime desc, v.id desc")
     List<Visit> findVisitHistory(@Param("patientIds") Collection<Long> patientIds);
+
+    /**
+     * How many visits this login recorded at the bound clinic, and when the last one was (STP-4).
+     * A correction is not another visit, and a withdrawn visit is not counted.
+     */
+    @Query("select count(v) as total, max(v.visitDatetime) as lastAt from Visit v where v.doctorId = :userId "
+            + "and v.amendsVisitId is null and not exists (select 1 from VoidedVisit w where w.visitId = v.id)")
+    Recorded recordedBy(@Param("userId") Long userId);
+
+    interface Recorded {
+        long getTotal();
+
+        /** Null when there is none. */
+        OffsetDateTime getLastAt();
+    }
 
     /** The corrections that target any of these visits (one level of a correction chain). */
     List<Visit> findByAmendsVisitIdIn(Collection<Long> visitIds);
