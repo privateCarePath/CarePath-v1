@@ -13,6 +13,7 @@ import { PlatformLayout } from './screens/platform/PlatformLayout';
 import { PlatformLogin } from './screens/platform/PlatformLogin';
 import { PatientFile } from './screens/patients/PatientFile';
 import { PatientsPage } from './screens/patients/PatientsPage';
+import { PortalAccessLog } from './screens/portal/PortalAccessLog';
 import { PortalHome } from './screens/portal/PortalHome';
 import { PortalLayout } from './screens/portal/PortalLayout';
 import { PortalLogin } from './screens/portal/PortalLogin';
@@ -49,6 +50,7 @@ export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
       <Route path="/portal/setup" element={<PortalSetup />} />
       <Route path="/portal/login" element={<PortalLogin />} />
       <Route path="/portal" element={<PortalLayout><PortalHome /></PortalLayout>} />
+      <Route path="/portal/access" element={<PortalLayout><PortalAccessLog /></PortalLayout>} />
       <Route path="/portal/visits/:id" element={<PortalLayout><PortalVisitPage /></PortalLayout>} />
 
       {!live && (

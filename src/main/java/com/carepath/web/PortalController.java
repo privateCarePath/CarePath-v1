@@ -4,12 +4,14 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.carepath.portal.PdfLanguage;
+import com.carepath.portal.PortalAccessLogService;
 import com.carepath.portal.PortalHistoryService;
 import com.carepath.portal.PortalProfileService;
 import com.carepath.portal.PortalReviewService;
 import com.carepath.portal.PortalVisitService;
 import com.carepath.security.PatientPrincipal;
 import com.carepath.web.dto.DisputeVisitRequest;
+import com.carepath.web.dto.PortalAccessLogPage;
 import com.carepath.web.dto.PortalProfileResponse;
 import com.carepath.web.dto.PortalReview;
 import com.carepath.web.dto.PortalVisitResponse;
@@ -40,13 +42,15 @@ public class PortalController {
     private final PortalVisitService visits;
     private final PortalHistoryService histories;
     private final PortalReviewService reviews;
+    private final PortalAccessLogService accessLog;
 
     public PortalController(PortalProfileService profile, PortalVisitService visits, PortalHistoryService histories,
-                            PortalReviewService reviews) {
+                            PortalReviewService reviews, PortalAccessLogService accessLog) {
         this.profile = profile;
         this.visits = visits;
         this.histories = histories;
         this.reviews = reviews;
+        this.accessLog = accessLog;
     }
 
     @GetMapping("/me")
@@ -100,5 +104,14 @@ public class PortalController {
     public PortalReview dispute(@AuthenticationPrincipal PatientPrincipal patient, @PathVariable("id") long id,
                                 @Valid @RequestBody DisputeVisitRequest request) {
         return reviews.dispute(patient.patientAccountId(), id, request);
+    }
+
+    /** When clinic staff opened or changed the patient's record, newest first. */
+    @GetMapping("/access-log")
+    @PreAuthorize("hasRole('PATIENT')")
+    public PortalAccessLogPage accessLog(@AuthenticationPrincipal PatientPrincipal patient,
+                                         @RequestParam(name = "cursor", required = false) String cursor,
+                                         @RequestParam(name = "size", required = false) Integer size) {
+        return accessLog.page(patient.patientAccountId(), cursor, size);
     }
 }

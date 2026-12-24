@@ -637,7 +637,7 @@ Email (`EmailNotifier.notifyStaffRoleApproved/Rejected` — stub). مفيش stor
 | ✓ | Method | Legacy path | الجديد | مين | Ownership / tenant check | Frontend |
 |---|---|---|---|---|---|---|
 | [x] | GET | `/api/v1/patients/{id}/access-log` | نفسه | ADMIN | `AccessLogService.findForPatient` → `patients.existsById` (tenant) → 404 | — (`patients.accessLog` معرّفة في `api/patients.ts` بس مفيش شاشة بتناديها) — ✔ A3: `AccessLogReader` (keyset cursor), `PatientAccessLogIT` (10), `AccessLogCursorTest` (4); still no screen |
-| [ ] | GET | `/api/v1/portal/access-log` | نفسه | PATIENT (+rate limit) | الـ links الـ active + `person_id` بتاع الـ account (`PatientAccessLogService.forCurrentPatient`) | `portal/PortalAccessLog.tsx` — not in A3/A4: patient portal (A7) |
+| [x] | GET | `/api/v1/portal/access-log` | نفسه | PATIENT (+rate limit) | الـ links الـ active + `person_id` بتاع الـ account (`PatientAccessLogService.forCurrentPatient`) | `portal/PortalAccessLog.tsx` — not in A3/A4: patient portal (A7) — ✔ A9: `PortalAccessLogService`, `PortalAccessLogIT` (17), `PortalCursorCipherTest` (5), `accessLog.test.tsx` (16). Active links and the emergency files linked to them only, never `person_id`, which would name clinics that aren't linked |
 
 ### 6.2 Business rules / invariants
 
@@ -650,7 +650,7 @@ Email (`EmailNotifier.notifyStaffRoleApproved/Rejected` — stub). مفيش stor
 | [x] | AUD-R5 | `access_log` append-only: trigger بيرفض UPDATE/DELETE | `carepath_reject_access_log_mutation` (V29) | `AccessLogAppendOnlyIT` (4)، `AppendOnlyNegativeControlIT` (1) | ✅ — ✔ A3: V7 trigger + no UPDATE/DELETE grant; `V7PatientsAccessLogIT.accessLog_reject*`, `appRole_cannotUpdateOrDeleteAccessLog` |
 | [x] | AUD-R6 | Portal actions بـ `actor_type='PATIENT'` + `patient_account_id`، وبيختم الـ facility صريح (مفيش tenant) | `AccessLogWriter.recordPatientAccess` | `PatientPortalIT.portalRead_writesAPatientActorAuditRow` | ✅ — ✔ A7 PR 2: `AccessLogTransactionIT.aPatientRow_carriesTheAccountAndEachFilesClinic`, and the clinic's log marks them (`PatientAccessLogIT.accessLog_marksThePatientsOwnReads_andShowsOnlyThisClinics`) |
 | [x] | AUD-R7 | `actor_staff_types` display-only، مش للـ authz | `AccessLog` | `ActorStaffTypesIsDisplayOnlyTest` (3) | ✅ — ✔ A3: `ActorStaffTypesIsDisplayOnlyTest` (allow-list includes the reader) |
-| [ ] | AUD-R8 | Patient access log: keyset cursor (opaque)، size 1–100 (default 25)، `to ≥ from`، و actions معينة مستبعدة | `PatientAccessLogService.forCurrentPatient`، `AccessLogCursor`، `KeysetCursor` | `PatientAccessLogIT` (16)، `KeysetCursorTest` (6) | ✅ — A3 has the admin read only: opaque keyset cursor, size 1–100 (default 25); the patient's own log, from/to and excluded actions come with the portal (A7) |
+| [x] | AUD-R8 | Patient access log: keyset cursor (opaque)، size 1–100 (default 25)، `to ≥ from`، و actions معينة مستبعدة | `PatientAccessLogService.forCurrentPatient`، `AccessLogCursor`، `KeysetCursor` | `PatientAccessLogIT` (16)، `KeysetCursorTest` (6) | ✅ — A3 has the admin read only: opaque keyset cursor, size 1–100 (default 25); the patient's own log, from/to and excluded actions come with the portal (A7) — ✔ A9: same sizes, and the same cursor, encrypted (`PortalCursorCipher`). Actions go out as six groups (`PatientActivity`), so a hidden visit can't be told from reading the history; searches and the patient's own actions are left out (D22). No from/to: the page has no date filter |
 | [—] | AUD-R9 | Reveal بيتعمله audit **قبل** الرد (عكس الباقي) | `RevealIdentityService` | `RevealIdentityServiceTest` | ✅ — not ported (D17): no reveal |
 | [ ] | AUD-R10 | Staff actions (approve/reject/revoke) بـ `staff_role_id` + `subject_staff_role_id` | `AccessLogWriter.recordStaffAction` | `StaffJoinFlowIT.approval_…Audited…` | ✅ — not in A3/A4: staff approve/revoke still writes no row (STF-R6, A0 carry) |
 | [x] | AUD-R11 | قراية الـ admin للـ access log نفسها **مش** بتتعمل audit | `AccessLogService.findForPatient` (مفيش annotation) | — | ⚠️ — ✔ A3: unchanged: the admin's read is not audited |
@@ -691,7 +691,7 @@ access_log                       (append-only: trg no_update/no_delete)
 مفيش من الجدول.
 
 ### 6.7 Frontend
-`portal/PortalAccessLog.tsx` (+ `PortalAccessLog.test.tsx`). الـ admin access log مالوش شاشة.
+`portal/PortalAccessLog.tsx` (+ `PortalAccessLog.test.tsx`). الـ admin access log مالوش شاشة. — ✔ A9: the patient's page is at `/portal/access`; the administrator's log still has no screen.
 
 ---
 

@@ -38,6 +38,13 @@ export const IconBuilding = () => (
   </Svg>
 );
 
+export const IconEye = () => (
+  <Svg>
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+);
+
 export const IconUsers = () => (
   <Svg>
     <circle cx="9" cy="8" r="3.5" />

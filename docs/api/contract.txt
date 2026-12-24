@@ -138,6 +138,10 @@ POST /api/v1/platform/facilities/{id}/verify
   path id integer
   request VerifyFacilityRequest
   response FacilityReviewSummary
+GET /api/v1/portal/access-log
+  query cursor string
+  query size integer
+  response PortalAccessLogPage
 POST /api/v1/portal/auth/link
   request PortalLinkRequest
   response PortalAuthResponse
@@ -426,6 +430,14 @@ PlatformSessionResponse
   token string
   expires_in integer
   email string
+PortalAccessEntry
+  at datetime
+  clinic string
+  roles list<StaffType>
+  activity PatientActivity
+PortalAccessLogPage
+  items list<PortalAccessEntry>
+  next_cursor string
 PortalAccessResponse
   identity_verified boolean
   identity_verified_at datetime
@@ -623,6 +635,7 @@ DisputeReason: I_DID_NOT_ATTEND, ATTENDED_BUT_CONTENT_WRONG, NOT_THIS_DOCTOR, OT
 FacilityType: CLINIC, HOSPITAL
 FacilityVerificationStatus: PENDING, VERIFIED, REJECTED, SUSPENDED
 FirstAdminStatus: INVITED, INVITE_EXPIRED, JOINED, NONE
+PatientActivity: REGISTERED, FILE, DETAILS, VISITS, FILES_LINKED, PORTAL_ACCESS
 PdfLanguage: AR, EN
 ReviewState: CONFIRMED, DISPUTED
 StaffType: ADMIN, DOCTOR, NURSE, RECEPTIONIST

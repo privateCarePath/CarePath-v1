@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { AppHeader } from '../../components/admin/AppHeader';
-import { IconBuilding } from '../../components/admin/Icons';
+import { IconBuilding, IconEye } from '../../components/admin/Icons';
 import { Skeleton } from '../../components/admin/StateViews';
 import { useI18n } from '../../i18n/I18n';
 import { usePortalSession } from '../../state/portalSession';
@@ -23,7 +23,10 @@ export function PortalLayout({ children }: { children: ReactNode }) {
     <div className="admin-shell">
       <AppHeader
         brandSub={t('portal.brandSub')}
-        nav={[{ to: '/portal', label: t('portal.nav.home'), icon: <IconBuilding />, end: true }]}
+        nav={[
+          { to: '/portal', label: t('portal.nav.home'), icon: <IconBuilding />, end: true },
+          { to: '/portal/access', label: t('portal.access.title'), icon: <IconEye /> },
+        ]}
         person={profile ? { name: profile.fullName ?? profile.email, detail: profile.fullName ? profile.email : '' } : null}
         onSignOut={signOut}
       />

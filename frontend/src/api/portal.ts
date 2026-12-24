@@ -78,6 +78,15 @@ export interface PortalVisit {
   versionOnly: boolean;
 }
 
+/** One time clinic staff opened or changed the record. It never names who, or the exact action. */
+export interface PortalAccess {
+  at: string;
+  clinic: string;
+  /** The person's jobs then; empty when none was recorded. */
+  roles: string[];
+  activity: string;
+}
+
 type Raw = Record<string, unknown>;
 
 const text = (value: unknown): string | null => (value as string | null | undefined) ?? null;
@@ -212,6 +221,21 @@ export const portalApi = {
   /** One visit with its notes; a 404 for any visit the patient may not read. */
   async visit(id: number): Promise<PortalVisit> {
     return toVisit(await request<Raw>('GET', `/portal/visits/${id}`, auth));
+  },
+
+  /** A page of the staff who opened or changed the record, newest first; no `nextCursor` on the last one. */
+  async accessLog(cursor?: string): Promise<{ items: PortalAccess[]; nextCursor: string | null }> {
+    const after = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+    const page = await request<Raw>('GET', `/portal/access-log${after}`, auth);
+    return {
+      items: (page.items as Raw[]).map((r) => ({
+        at: r.at as string,
+        clinic: r.clinic as string,
+        roles: r.roles as string[],
+        activity: r.activity as string,
+      })),
+      nextCursor: text(page.next_cursor),
+    };
   },
 
   /** Every visit that stands, with notes, as a PDF with labels in this language. */
