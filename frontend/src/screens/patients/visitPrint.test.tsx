@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Locale } from '../../i18n/I18n';
 import { formatDate } from '../../lib/dates';
@@ -232,6 +233,93 @@ describe('printing one visit', () => {
     const { fetchMock, view } = openAs(['RECEPTIONIST'], PAGE);
     await waitFor(() => expect(view.path()).toBe('/staff/patients'));
     expect(requestsTo(fetchMock, VISITS)).toHaveLength(0);
+  });
+
+  it('prints a linked emergency file from the main one, with the patient name', async () => {
+    const { view } = openAs(['DOCTOR'], '/staff/patients/61/visits/900/print', {
+      '/api/v1/patients/61': () => json(200, { ...UNKNOWN, linked_to: { id: 41, file_no: 12 } }),
+      '/api/v1/patients/61/visits': () => json(200, [VISIT]),
+      [VISITS]: () => json(200, [{ ...VISIT, from_file: { id: 61, file_no: 30 } }]),
+    });
+    const paper = await sheet();
+    expect(paper).toHaveTextContent('Mona Ali');
+    expect(paper).toHaveTextContent('File no. 12');
+    expect(paper).not.toHaveTextContent('Name not known');
+    expect(view.path()).toBe(PAGE);
+  });
+
+  describe('when the page was left open', () => {
+    const openedAt = Date.now();
+    const later = (minutes: number) => vi.spyOn(Date, 'now').mockReturnValue(openedAt + minutes * 60_000);
+    const pressPrint = () => userEvent.click(screen.getByRole('button', { name: 'Print' }));
+
+    it('reads the visit again before it prints', async () => {
+      let visits: unknown[] = [VISIT];
+      const { fetchMock } = open([], PAGE, { [VISITS]: () => json(200, visits) });
+      await sheet();
+      visits = [{ ...VISIT, amendments: [FIRST] }];
+      const onPaper: (string | null)[] = [];
+      print.mockImplementation(() => void onPaper.push(document.querySelector('.visit-sheet')!.textContent));
+
+      later(5);
+      await pressPrint();
+      await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+      expect(onPaper[0]).toContain('Mild concussion');
+      expect(requestsTo(fetchMock, VISITS)).toHaveLength(2);
+    });
+
+    it('prints nothing when the visit was withdrawn meanwhile', async () => {
+      let visits: unknown[] = [VISIT];
+      open([], PAGE, { [VISITS]: () => json(200, visits) });
+      await sheet();
+      visits = [];
+      later(5);
+      await pressPrint();
+      expect(await screen.findByRole('heading', { name: "This visit can't be printed" })).toBeInTheDocument();
+      expect(print).not.toHaveBeenCalled();
+    });
+
+    it('does not print by itself after a failed read', async () => {
+      let calls = 0;
+      open([], PAGE, { [VISITS]: () => (++calls === 2 ? json(500, { code: 'INTERNAL_ERROR' }) : json(200, [VISIT])) });
+      await sheet();
+      later(5);
+      await pressPrint();
+      await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+      await sheet();
+      expect(print).not.toHaveBeenCalled();
+    });
+
+    it('does not read again within a minute, so the access log gets no extra lines', async () => {
+      const { fetchMock } = open([VISIT]);
+      await sheet();
+      await pressPrint();
+      expect(print).toHaveBeenCalledTimes(1);
+      expect(requestsTo(fetchMock, VISITS)).toHaveLength(1);
+    });
+  });
+
+  it('ends every printed page with the name, the file number and the date', async () => {
+    open([VISIT]);
+    // Browsers repeat a table's foot on every page.
+    expect((await sheet()).querySelector('tfoot')).toHaveTextContent('Mona Ali · File no. 12 · 23 December 2026 at 01:30');
+  });
+
+  // jsdom doesn't lay out or print, so these hold the rules that were checked on printed pages.
+  describe('the style sheet', () => {
+    const css = readFileSync('src/styles/admin.css', 'utf8');
+    const printRules = css.slice(css.indexOf('@media print'));
+
+    it('gives each line of a note its own direction', () => {
+      expect(css).toMatch(/\.sheet-text \{[^}]*unicode-bidi: plaintext/);
+    });
+    it('hides the header on staff pages only: on the portal it holds the patient name', () => {
+      expect(printRules).toContain('.staff-shell > .app-header');
+      expect(printRules).not.toMatch(/(^|[,{}]\s*)\.(app-header|admin-shell|admin-main)/m);
+    });
+    it('leaves the paper size to the clinic', () => {
+      expect(css).not.toMatch(/@page[^}]*size:/);
+    });
   });
 
   it('tries again after a failure', async () => {

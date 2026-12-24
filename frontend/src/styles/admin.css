@@ -310,7 +310,8 @@ textarea.input { min-height: 84px; resize: vertical; }
 .sheet-what { text-align: end; flex: none; }
 .sheet-clinic { font-size: 22px; font-weight: 600; }
 .sheet-patient strong { font-size: 18px; }
-.sheet-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; orphans: 2; widows: 2; }
+/* Each line in its own direction: an Arabic dose under an English line must not read backwards. */
+.sheet-text { unicode-bidi: plaintext; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; orphans: 2; widows: 2; }
 .sheet-remark { padding-top: var(--space-4); font-size: 14px; break-inside: avoid; }
 .sheet-end { break-inside: avoid; }
 /* The line to sign on. */
@@ -323,11 +324,13 @@ textarea.input { min-height: 84px; resize: vertical; }
   .sheet-what { text-align: start; }
 }
 
-@page { size: A4; margin: 16mm; }
+/* No size: the clinic's printer decides, A4 or A5. */
+@page { margin: 16mm; }
 @media print {
-  .app-header, .pending-banner, .print-tools { display: none; }
-  .admin-shell { display: block; min-height: 0; background: none; }
-  .admin-main { max-width: none; padding: 0; }
+  /* Staff pages only: the portal's header has the patient's name. */
+  .staff-shell > .app-header, .staff-shell .pending-banner, .print-tools { display: none; }
+  .staff-shell { display: block; min-height: 0; background: none; }
+  .staff-shell > .admin-main { max-width: none; padding: 0; }
   .visit-sheet { max-width: none; margin: 0; padding: 0; border: 0; }
   .visit-sheet tfoot { display: table-footer-group; }
   .visit-sheet tfoot td { padding-top: 6mm; font-size: 12px; }

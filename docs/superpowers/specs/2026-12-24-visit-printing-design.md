@@ -79,11 +79,14 @@ This visit only.              Printed 24 December 2026
 ## My calls
 
 - The address is `/staff/patients/{id}/visits/{visitId}/print`. It holds internal numbers only.
-- The page reads the file and the visits again, so it never prints wording that was corrected a minute ago.
-  That adds the usual two lines to the access log: the file was opened, and visits were read.
+- The page reads the file and the visits again when it opens, and once more on Print if it was open for over
+  a minute, so it doesn't print old wording. Each time adds the usual two lines to the access log: the file
+  was opened, and visits were read.
 - Every page of a long note ends with the patient's name, the file number and the visit's date, so a loose sheet
   says whose it is.
-- A linked emergency file has no Print button. Its visits print from the patient's own file, with their name.
+- A linked emergency file has no Print button. Its visits print from the patient's own file, with their name;
+  an old print address leads there.
+- Each line of a note has its own direction, so an Arabic dose under an English line reads in the right order.
 - The page header and the buttons don't print, on any staff page.
 - The visit's doctor stands under the patient's name. If the first version was withdrawn, it is the doctor
   of the version that stands.
@@ -92,6 +95,8 @@ This visit only.              Printed 24 December 2026
 
 ## Known limits
 
+- The printed pages were checked in Chromium only. In a browser that doesn't repeat a table's foot, only the
+  last page names the patient.
 - A doctor can still print the whole patient file page from the browser's menu, hidden visits included.
   Nothing on a page can prevent that.
 - The access log says that visits were read, not that one was printed.

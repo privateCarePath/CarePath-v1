@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { patientsApi, type Patient } from '../../api/patients';
 import { visitsApi, type Amendment, type Visit } from '../../api/visits';
 import { IconArrowBack } from '../../components/admin/Icons';
@@ -18,19 +18,25 @@ type Load =
   | { state: 'ready'; patient: Patient; visit: Visit; wording: Visit | Amendment };
 
 const ID = /^[1-9]\d{0,14}$/;
+/** A page older than this reads the visit again before it prints. */
+const FRESH_MS = 60_000;
 
 /**
  * One visit as a paper for the patient (doctors only). It reads the file and its visits again, so the
- * paper has the wording that stands now. The browser prints it: the print rules in admin.css leave out
+ * paper has the wording that stands now; a page left open reads them once more on Print. A linked
+ * emergency file's visit prints from the patient's own file, with their name. The browser prints it: the print rules in admin.css leave out
  * the header and the buttons. The page's title must never get the patient's name, because browsers
  * suggest the title as a file name.
  */
 export function VisitPrintPage() {
   const { t } = useI18n();
   const { id = '', visitId = '' } = useParams();
+  const navigate = useNavigate();
   const onAuthLost = useAuthLost();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const latestRead = useRef(0);
+  const readAt = useRef(0);
+  const printWhenRead = useRef(false);
 
   const fetchVisit = useCallback(async () => {
     const read = ++latestRead.current;
@@ -42,6 +48,12 @@ export function VisitPrintPage() {
     let next: Load;
     try {
       const [patient, visits] = await Promise.all([patientsApi.get(Number(id)), visitsApi.list(Number(id))]);
+      if (patient.linkedTo) {
+        if (read === latestRead.current) {
+          navigate(`/staff/patients/${patient.linkedTo.id}/visits/${visitId}/print`, { replace: true });
+        }
+        return;
+      }
       const visit = visits.find((v) => v.id === Number(visitId));
       const wording = visit && printable(visit);
       next = wording ? { state: 'ready', patient, visit, wording } : { state: 'cannot' };
@@ -49,13 +61,31 @@ export function VisitPrintPage() {
       if (read !== latestRead.current || onAuthLost(err)) return;
       next = { state: codeOf(err) === 'PATIENT_NOT_FOUND' ? 'cannot' : 'failed' };
     }
-    if (read === latestRead.current) setLoad(next);
-  }, [id, visitId, onAuthLost]);
+    if (read !== latestRead.current) return;
+    readAt.current = Date.now();
+    setLoad(next);
+  }, [id, visitId, navigate, onAuthLost]);
 
   useEffect(() => {
     void fetchVisit();
     return () => void latestRead.current++;
   }, [fetchVisit]);
+
+  useEffect(() => {
+    if (load.state === 'loading') return;
+    const print = printWhenRead.current && load.state === 'ready';
+    printWhenRead.current = false;
+    if (print) window.print();
+  }, [load]);
+
+  function onPrint() {
+    if (Date.now() - readAt.current < FRESH_MS) {
+      window.print();
+      return;
+    }
+    printWhenRead.current = true;
+    void fetchVisit();
+  }
 
   return (
     <>
@@ -65,7 +95,7 @@ export function VisitPrintPage() {
           <span>{t('visitPrint.back')}</span>
         </Link>
         {load.state === 'ready' && (
-          <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+          <button type="button" className="btn btn-primary" onClick={onPrint}>
             {t('patients.visits.print')}
           </button>
         )}
