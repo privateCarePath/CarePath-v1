@@ -29,6 +29,7 @@ class ActorStaffTypesIsDisplayOnlyTest {
             "audit/AccessLogWriter.java",
             "audit/AccessLogReader.java",
             "repository/AccessLogRepository.java",
+            "repository/PortalAccessLogRepository.java",
             "web/dto/AccessLogEntry.java");
 
     private static final List<String> AUTHORIZATION_CONSTRUCTS = List.of(

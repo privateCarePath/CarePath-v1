@@ -42,8 +42,9 @@ import org.springframework.stereotype.Component;
  *       <td>staff role 30/hour ({@code identity-check-staff})</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/patients/lookup} ({@code PatientService}, A4)</td>
  *       <td>staff member 10/min ({@code patient-lookup-staff})</td><td>closed</td></tr>
- *   <tr><td>{@code GET /api/v1/portal/visits} and {@code /{id}} ({@code PortalVisitService}, A7), and
- *       {@code POST /{id}/confirm} and {@code /{id}/dispute} ({@code PortalReviewService}, A6)</td>
+ *   <tr><td>{@code GET /api/v1/portal/visits} and {@code /{id}} ({@code PortalVisitService}, A7),
+ *       {@code POST /{id}/confirm} and {@code /{id}/dispute} ({@code PortalReviewService}, A6), and
+ *       {@code GET /api/v1/portal/access-log} ({@code PortalAccessLogService}, A9)</td>
  *       <td>portal account 30/min together ({@code portal-visits-account})</td><td>open</td></tr>
  *   <tr><td>{@code GET /api/v1/portal/history.pdf} ({@code PortalHistoryService}, A8)</td>
  *       <td>portal account 5/10min ({@code portal-pdf-account})</td><td>open</td></tr>

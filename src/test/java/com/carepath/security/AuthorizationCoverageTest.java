@@ -231,6 +231,8 @@ class AuthorizationCoverageTest {
                 .contains("POST /api/v1/portal/visits/{id}/confirm", "POST /api/v1/portal/visits/{id}/dispute")
                 // A8: the patient's PDF.
                 .contains("GET /api/v1/portal/history.pdf")
+                // A9: who opened the patient's record.
+                .contains("GET /api/v1/portal/access-log")
                 .contains("POST /api/v1/visits/{id}/dispute/responses",
                         "POST /api/v1/visits/{id}/dispute/withdraw")
                 .contains("GET /api/v1/clinic/disputes", "GET /api/v1/clinic/disputes/count")
