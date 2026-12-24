@@ -160,6 +160,10 @@ only.
 - **No migration.** The query uses the index the log has (`ix_access_log_patient`).
 - **Line shape unchanged:** `AccessLogEntry` stays as it is; the page around it gains the file numbers.
 - **One pull request,** backend and page together.
+- **Nine digits at most in the file number box** (found while building). A national ID or a mobile typed
+  there by mistake would otherwise land in the page's address.
+- **A half-typed day stops the search** with the browser's own message (found while building), rather
+  than showing all days as if none was asked for.
 
 ## Known limits
 

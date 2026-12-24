@@ -36,6 +36,8 @@ that nobody can edit or delete.
 - Sharing a file across clinics with the patient's SMS code (B6, needs SMS).
 - A screen for the admin's access-log view. The API ships (A3 scope); a clinic admin
   has no patient access (SEC-R5), so the screen waits until it has an entry point.
+  (Built in A9, by file number, at `GET /clinic/access-log` in place of
+  `/patients/{id}/access-log`: [`2026-12-24-admin-access-log-design.md`](2026-12-24-admin-access-log-design.md).)
 - Patient photos (needs file storage, B5).
 
 ## Anti-goals

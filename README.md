@@ -54,8 +54,8 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   staff get `403 FACILITY_NOT_VERIFIED` and their link keeps working, and
   verifying gives each open invite a full 72 hours from then.
 - Every patient read and write leaves an append-only access-log row; a clinic
-  admin reads a patient's log at `GET /api/v1/patients/{id}/access-log` (no
-  screen yet).
+  admin reads a file's log, by its number, at `/staff/access`
+  (`GET /api/v1/clinic/access-log`).
 - `/platform`: the platform console (add a clinic and its first admin, check the
   licence, verify, reject, suspend, resend the first admin's invite). A clinic
   needs a licence number and a phone; a licence already held by a pending,
