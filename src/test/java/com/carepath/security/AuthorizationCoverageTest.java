@@ -227,6 +227,8 @@ class AuthorizationCoverageTest {
                         "POST /api/v1/clinic/staff/people/{personId}/invite",
                         "GET /api/v1/me/profile",
                         "POST /api/v1/auth/change-password")
+                // Confirming one's own email with a code.
+                .contains("POST /api/v1/me/email-code", "POST /api/v1/me/email-code/confirm")
                 .doesNotContain("GET /api/v1/staff/{staffRoleId}/profile")
                 // A2: invites, re-invite, cancel.
                 .contains("POST /api/v1/users/invite", "POST /api/v1/users/{id}/invite",

@@ -32,6 +32,8 @@ public final class PendingClinicSetup {
             new Entry("POST", Pattern.compile("/api/v1/users/" + ID + "/invite")),
             new Entry("GET", Pattern.compile("/api/v1/users/" + ID)),
             new Entry("GET", Pattern.compile("/api/v1/me/profile")),
+            new Entry("POST", Pattern.compile("/api/v1/me/email-code")),
+            new Entry("POST", Pattern.compile("/api/v1/me/email-code/confirm")),
             new Entry("POST", Pattern.compile("/api/v1/auth/change-password")));
 
     private PendingClinicSetup() {

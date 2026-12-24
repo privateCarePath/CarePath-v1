@@ -110,6 +110,10 @@ public enum DomainError {
     /** The version being reviewed has since been corrected. */
     VISIT_CHANGED(HttpStatus.CONFLICT, "This visit has been corrected; reload to see it"),
     DISPUTE_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "Say what is wrong to report this visit for another reason"),
+    /** Wrong, too old, or tried too often: one answer for all. */
+    EMAIL_CODE_WRONG(HttpStatus.BAD_REQUEST, "This code is wrong or has expired"),
+    /** The provider refused, didn't answer, or none is set up. */
+    EMAIL_NOT_SENT(HttpStatus.SERVICE_UNAVAILABLE, "The email could not be sent; please try again in a few minutes"),
     /** No report to answer: an unknown visit, another clinic's, and one nobody reported alike. */
     DISPUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "No such report"),
     /** REV-6: a staff member who is the patient that reported it. */

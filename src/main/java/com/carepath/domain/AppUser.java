@@ -66,6 +66,11 @@ public class AppUser extends TenantScopedEntity {
     @Column(name = "password_link_by")
     private Long passwordLinkBy;
 
+    /** When this person typed the code sent to {@link #email}; null until then (SER-1). */
+    @JsonIgnore
+    @Column(name = "email_confirmed_at")
+    private OffsetDateTime emailConfirmedAt;
+
     @Column(name = "specialty", length = 100)
     private String specialty;
 
@@ -141,6 +146,15 @@ public class AppUser extends TenantScopedEntity {
 
     public Long getPasswordLinkBy() {
         return passwordLinkBy;
+    }
+
+    @JsonIgnore
+    public boolean isEmailConfirmed() {
+        return emailConfirmedAt != null;
+    }
+
+    public void confirmEmail(OffsetDateTime now) {
+        this.emailConfirmedAt = now;
     }
 
     public String getSpecialty() {

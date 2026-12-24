@@ -55,6 +55,17 @@ public class CarePathSecurityProperties {
         this.passwordLinkTtl = passwordLinkTtl;
     }
 
+    /** How long the code that confirms a staff email works ({@code EMAIL_CODE_TTL}, SER-2: 15 minutes). */
+    private Duration emailCodeTtl = Duration.ofMinutes(15);
+
+    public Duration getEmailCodeTtl() {
+        return emailCodeTtl;
+    }
+
+    public void setEmailCodeTtl(Duration emailCodeTtl) {
+        this.emailCodeTtl = emailCodeTtl;
+    }
+
     public Lockout getLockout() {
         return lockout;
     }
@@ -336,6 +347,9 @@ public class CarePathSecurityProperties {
         /** Tries at one's own current password, per login (STP-8). Fails closed. */
         private Bucket staffPasswordChange = new Bucket(5, Duration.ofMinutes(10));
 
+        /** Codes sent to confirm one's own email, per login (SER-2). Fails closed. */
+        private Bucket staffEmailCode = new Bucket(3, Duration.ofHours(1));
+
         /**
          * A patient's reads of their own visits, list and single visit together, per portal account
          * (A7). Each read adds access-log rows that can't be deleted. Fails open: it is the patient's
@@ -387,6 +401,10 @@ public class CarePathSecurityProperties {
 
         public Bucket getStaffPasswordChange() {
             return staffPasswordChange;
+        }
+
+        public Bucket getStaffEmailCode() {
+            return staffEmailCode;
         }
 
         public Bucket getPortalVisitsAccount() {

@@ -30,7 +30,7 @@ class MyAccountPasswordLimitTest {
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final RateLimiter limiter = mock(RateLimiter.class);
     private final MyAccountService service =
-            new MyAccountService(users, null, null, encoder, null, null, null, null, limiter);
+            new MyAccountService(users, null, null, encoder, null, null, null, null, null, limiter);
 
     @BeforeEach
     void signIn() {
