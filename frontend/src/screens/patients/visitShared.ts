@@ -49,6 +49,14 @@ export function standing(visit: Visit): { target: number; text: Visit | Amendmen
   return newest ? { target: newest.id, text: newest } : null;
 }
 
+/**
+ * The wording a paper for the patient has: what stands. Null when nothing stands, and for a visit
+ * hidden from the patient: the paper would hand them what the doctor hid.
+ */
+export function printable(visit: Visit): Visit | Amendment | null {
+  return visit.patientVisible ? (standing(visit)?.text ?? null) : null;
+}
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Now as a `datetime-local` value (YYYY-MM-DDTHH:mm) in the browser's own time zone. */
