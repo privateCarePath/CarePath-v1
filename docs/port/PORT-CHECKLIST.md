@@ -702,7 +702,7 @@ access_log                       (append-only: trg no_update/no_delete)
 | ✓ | Method | Legacy path | الجديد | مين | Ownership / tenant check — فين بالظبط | Frontend |
 |---|---|---|---|---|---|---|
 | [x] | POST | `/api/v1/patients/{patientId}/visits` | نفسه | DOCTOR (+gate PR #117) | `VisitService.requirePatient` → `PatientRepository.findById` (tenant) → 404؛ الـ doctor من الـ JWT (`currentDoctor`) | `staff/LogVisit.tsx`، `work/VisitWorkspace.tsx`؛ v1: `VisitRecordIT`; screen `RecordVisitDialog.tsx` |
-| [x] | GET | `/api/v1/patients/{patientId}/visits` | نفسه | DOCTOR | `requirePatient` (tenant) + `VisitRepository.findVisitHistory` (tenant) | `staff/PatientProfile.tsx` → `TimelineTab.tsx`، `staff/PrintSummary.tsx`، `work/VisitWorkspace.tsx`؛ v1: `VisitHistoryIT`; screen `VisitsPanel.tsx` |
+| [x] | GET | `/api/v1/patients/{patientId}/visits` | نفسه | DOCTOR | `requirePatient` (tenant) + `VisitRepository.findVisitHistory` (tenant) | `staff/PatientProfile.tsx` → `TimelineTab.tsx`، `staff/PrintSummary.tsx`، `work/VisitWorkspace.tsx`؛ v1: `VisitHistoryIT`; screens `VisitsPanel.tsx` and, for printing one visit, `VisitPrintPage.tsx` (A9, `visitPrint.test.tsx`) |
 | [x] | POST | `/api/v1/visits/{id}/amend` | نفسه | DOCTOR (+gate PR #117) | `VisitRepository.findById` (tenant) → 404 | **مفيش شاشة** (`visits.amend` معرّفة ومش مستخدمة)؛ v1: `VisitAmendIT`; screen `CorrectVisitDialog.tsx` |
 | [x] | POST | `/api/v1/visits/{id}/void` | نفسه | ADMIN | `VisitRepository.findById` (tenant) | `work/Worklists.tsx` بس (**worklists برّه الـ scope**)؛ v1: `VisitVoidIT`; API only, screen in A6 |
 
@@ -766,7 +766,7 @@ Email (`notifyVisitAwaitingReview` — stub). الـ pending list بيتحسب �
 - [ ] **ShedLock** — `IdempotencyCleanupService.scheduledCleanup` (`@Scheduled` 03:15) على كل instance (لو الـ idempotency هيتنقل).
 
 ### 7.7 Frontend
-`staff/LogVisit.tsx`، `staff/VisitLogged.tsx`، `staff/PatientProfile.tsx` + `staff/TimelineTab.tsx` (الـ markers؛ PR #118 بيخلي badge "Disputed by patient" للـ DISPUTED بس + `TimelineTab.test.tsx`)، `staff/PrintSummary.tsx`، `work/VisitWorkspace.tsx` (بيستخدم clinical facts كمان). **Amend مالوش UI.** **Void في `Worklists.tsx` بس.**
+`staff/LogVisit.tsx`، `staff/VisitLogged.tsx`، `staff/PatientProfile.tsx` + `staff/TimelineTab.tsx` (الـ markers؛ PR #118 بيخلي badge "Disputed by patient" للـ DISPUTED بس + `TimelineTab.test.tsx`)، `staff/PrintSummary.tsx` (✔ A9: `VisitPrintPage.tsx`, D24)، `work/VisitWorkspace.tsx` (بيستخدم clinical facts كمان). **Amend مالوش UI.** **Void في `Worklists.tsx` بس.**
 
 ---
 

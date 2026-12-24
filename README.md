@@ -39,8 +39,9 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   national ID, file number, or name plus mobile, birth date or sex (always a
   list), and register a new one by national ID (birth date and sex read from the
   number) or by passport, with a duplicate warning that can be confirmed past.
-  `/staff/patients/{id}` opens the file: details and an edit form; visits come
-  later. Patients under 21 are refused in this version.
+  `/staff/patients/{id}` opens the file: details, an edit form and, for
+  doctors, the visits. A doctor can print one visit for the patient, unless it is
+  hidden from them or withdrawn. Patients under 21 are refused in this version.
 - `/staff` (or `/staff/team` for an admin who is also clinical staff): for a
   clinic admin, the staff list (active people and open invites, invite by link,
   WhatsApp or QR code, resend, cancel, remove with a reason). Removing a person
