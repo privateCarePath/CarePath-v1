@@ -32,6 +32,11 @@ no open ports, encrypted nightly backups, roughly €5–10 a month.
 Built: facilities and staff (A1), staff and platform login (A2), the clinic ID
 check, patients and the access log (A3, A4), and the screens a live build serves:
 - `/invite`: set a password from an invite link.
+- `/new-password`: choose a new password from a link an administrator of the clinic
+  made. The link works once, for 24 hours (`PASSWORD_LINK_TTL`, default `PT24H`), and
+  signs that person out everywhere else when it is used.
+- `/staff/account`, from the name in the top bar: everyone's own details at the clinic,
+  and changing their password.
 - `/staff/login`: choose the clinic, then email and password. The device
   remembers the last clinic used (its name and address, never the email), so the
   next sign-in opens with it picked and a Change button to pick another.
@@ -42,9 +47,10 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   `/staff/patients/{id}` opens the file: details, an edit form and, for
   doctors, the visits. A doctor can print one visit for the patient, unless it is
   hidden from them or withdrawn. Patients under 21 are refused in this version.
-- `/staff` (or `/staff/team` for an admin who is also clinical staff): for a
-  clinic admin, the staff list (active people and open invites, invite by link,
-  WhatsApp or QR code, resend, cancel, remove with a reason). Removing a person
+- `/staff/team`: for a clinic admin, the staff list (active people, open invites and
+  former staff; invite by link, WhatsApp or QR code, resend, cancel, remove with a
+  reason, invite someone who left again with the same email). `/staff/team/{personId}`
+  opens one person: their roles, how many visits they recorded, and a new password link. Removing a person
   is one step on the server: all their roles and any open invite go together or
   not at all, and it is refused (`409 LAST_ADMIN`) if no other active admin
   would remain, even when two admins remove each other at the same moment.

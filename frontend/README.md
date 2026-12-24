@@ -43,11 +43,12 @@ identifier for 15 minutes. Recovery and signup SMS codes are `123456`.
 
 **Live build: staff and platform screens.** `src/screens/staff/` and `src/screens/platform/`
 talk to the backend as it is today (A2): `/invite` accepts an invite link, `/staff/login` signs in
-to one clinic (`POST /auth/login` with `facility_id`), and `/staff` shows a clinic admin the staff
-list (other staff see a signed-in placeholder); a reload restores the session through the refresh
-cookie. `/platform` is the platform console. Its token lives in memory only, so a reload asks
+to one clinic (`POST /auth/login` with `facility_id`), and `/staff/team` shows a clinic admin the
+staff list; `/new-password` takes a password link, `/staff/account` is everyone's own page. A
+reload restores the session through the refresh cookie. `/platform` is the platform console. Its
+token lives in memory only, so a reload asks
 the operator to sign in again. A live build mounts only these and sends every other path to
-`/staff/login`. Invite links are shown once and never stored (no storage, URL or log).
+`/staff/login`. Invite and password links are shown once and never stored (no storage, URL or log).
 
 **Mock build: the Track B design preview.** The screens in `login/`, `recovery/` and `signup/`
 follow the design's `AUTH-CONTRACT.md`. They're **proposed**: the backend serves
