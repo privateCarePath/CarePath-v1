@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { formatDateTime } from '../../lib/dates';
 import { usePortalSession } from '../../state/portalSession';
+import { HistoryDownload } from './HistoryDownload';
 import { newestVersion, readErrorKey } from './shared';
 import { Byline, Corrections, NotesOnly, Reason, underVersion, WaitingTag, Withdrawn, Written } from './visitParts';
 
@@ -34,13 +35,16 @@ export function PortalVisits() {
   if (load.state === 'failed') return <ErrorRetry message={t(load.why)} onRetry={() => setAttempt((n) => n + 1)} />;
   if (load.visits.length === 0) return <p className="text-muted">{t('portal.visits.empty')}</p>;
   return (
-    <ol className="visit-list">
-      {load.visits.map((v) => (
-        <li key={v.id}>
-          <article className="visit">{v.withdrawn ? <WithdrawnEntry visit={v} /> : <Entry visit={v} />}</article>
-        </li>
-      ))}
-    </ol>
+    <>
+      {load.visits.some((v) => !v.withdrawn) && <HistoryDownload />}
+      <ol className="visit-list">
+        {load.visits.map((v) => (
+          <li key={v.id}>
+            <article className="visit">{v.withdrawn ? <WithdrawnEntry visit={v} /> : <Entry visit={v} />}</article>
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 

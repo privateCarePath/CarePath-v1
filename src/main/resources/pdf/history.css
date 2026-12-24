@@ -1,0 +1,34 @@
+/* The patient's PDF. The two families are the fonts bundled in pdf/fonts. */
+@page {
+  size: A4;
+  margin: 18mm 18mm 22mm;
+  @bottom-center { content: element(foot); }
+}
+body { font-family: 'Plex Arabic', 'Plex'; font-size: 11pt; line-height: 1.6; color: #1c2321; margin: 0; }
+/* Not pre-wrap: the library then draws a wrapped Arabic line's last piece over the space before it. */
+p { margin: 0 0 3pt; white-space: pre-line; word-wrap: break-word; }
+h1 { font-size: 16pt; line-height: 1.4; margin: 14pt 0 2pt; word-wrap: break-word; }
+
+.foot { position: running(foot); text-align: center; font-size: 9pt; color: #56615d; }
+/* In a right-to-left file the library draws this block one page margin too far to the left. */
+html[dir=rtl] .foot { padding-left: 36mm; }
+.page:before { content: counter(page); }
+.pages:before { content: counter(pages); }
+
+.top { border-bottom: 1pt solid #1c2321; padding-bottom: 4pt; }
+.brand { font-weight: bold; }
+.copy { float: right; }
+html[dir=rtl] .copy { float: left; }
+
+.counts { color: #56615d; }
+.visit { border-top: 0.75pt solid #b9c1be; margin-top: 12pt; padding-top: 8pt; }
+.meta { font-size: 10pt; color: #56615d; page-break-after: avoid; }
+.diagnosis { font-weight: bold; }
+.label { font-size: 10pt; color: #56615d; page-break-after: avoid; }
+.correction, .report { margin: 6pt 0 0 10pt; padding-left: 8pt; border-left: 1.5pt solid #b9c1be; }
+html[dir=rtl] .correction, html[dir=rtl] .report {
+  margin: 6pt 10pt 0 0; padding-left: 0; padding-right: 8pt; border-left: 0; border-right: 1.5pt solid #b9c1be;
+}
+.report-head { font-weight: bold; page-break-after: avoid; }
+.not-covered { border-top: 0.75pt solid #b9c1be; margin-top: 16pt; padding-top: 6pt; font-size: 10pt; }
+.marks { font-size: 10pt; }

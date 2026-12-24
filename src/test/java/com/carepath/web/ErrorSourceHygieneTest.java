@@ -3,6 +3,7 @@ package com.carepath.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -58,9 +59,10 @@ class ErrorSourceHygieneTest {
                 .anyMatch(p -> p.endsWith("GlobalExceptionHandler.java"));
     }
 
+    /** One character per byte, so a font file reads too. Both searches are for plain ASCII. */
     private static String read(Path path) {
         try {
-            return Files.readString(path);
+            return Files.readString(path, StandardCharsets.ISO_8859_1);
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

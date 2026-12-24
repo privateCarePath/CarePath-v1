@@ -922,17 +922,17 @@ Email (`notifyDuplicateRegistration`، `notifyPasswordReset` — stub). SMS (`Sm
 
 | ✓ | Method | Legacy path | الجديد | مين | Ownership / tenant check | Frontend |
 |---|---|---|---|---|---|---|
-| [ ] | GET | `/api/v1/portal/history.pdf` | نفسه | PATIENT | نفس `assembleHistory` بتاع الـ portal (الـ links الـ active) | `portal/PortalPrint.tsx` |
+| [x] | GET | `/api/v1/portal/history.pdf` | نفسه | PATIENT | نفس `assembleHistory` بتاع الـ portal (الـ links الـ active) | `portal/PortalPrint.tsx` — ✔ A8: `?lang=AR` or `EN`, Arabic when missing (`PortalHistoryPdfIT`, `historyDownload.test.tsx`) |
 
 ### 10.2 Business rules / invariants
 
 | ✓ | # | Rule | Class#method | Test | |
 |---|---|---|---|---|---|
-| [ ] | PDF-R1 | الـ PDF = نفس الـ visits اللي في الـ portal (من غير voided ولا hidden)، كاملة مش collapsed | `PatientPortalService.historyPdf` | — | ⚠️ |
-| [ ] | PDF-R2 | Audit `PORTAL_EXPORT_HISTORY` لكل (facility, patient) link | `PatientPortalService.historyPdf` | — | ⚠️ |
-| [ ] | PDF-R3 | PDF صالح structurally، escape لـ metacharacters، صفحة فاضية لو مفيش محتوى، pagination | `PdfDocument` | `PdfDocumentTest` (4) | ✅ |
-| [ ] | PDF-R4 | **Arabic بيطلع `?`** (Helvetica بس، ASCII-fold) | `PdfDocument` | — | 🔀 مش مقبول لعيادات مصرية — قرار (font embedding = dependency جديدة) |
-| [ ] | PDF-R5 | Staff token = 403 | chain | `PreProductionVerificationIT` | ✅ |
+| [x] | PDF-R1 | الـ PDF = نفس الـ visits اللي في الـ portal (من غير voided ولا hidden)، كاملة مش collapsed | `PatientPortalService.historyPdf` | — | ⚠️ — ✔ A8: the portal's own list, with full notes, `PortalHistoryPdfIT.theFile_holdsEveryLinkedClinicsVisits_newestFirst_withNotes/hiddenWithdrawnAndUnlinkedVisits_areLeftOut` |
+| [x] | PDF-R2 | Audit `PORTAL_EXPORT_HISTORY` لكل (facility, patient) link | `PatientPortalService.historyPdf` | — | ⚠️ — ✔ A8: `PortalHistoryPdfIT.eachDownload_isLoggedOncePerLinkedFile` |
+| [x] | PDF-R3 | PDF صالح structurally، escape لـ metacharacters، صفحة فاضية لو مفيش محتوى، pagination | `PdfDocument` | `PdfDocumentTest` (4) | ✅ — ✔ A8: printed by a library now, `HistoryDocumentTest.clinicText_isTextOnly/noVisits_saysSo`, `OpenHtmlPdfPrinterTest` |
+| [x] | PDF-R4 | **Arabic بيطلع `?`** (Helvetica بس، ASCII-fold) | `PdfDocument` | — | 🔀 مش مقبول لعيادات مصرية — قرار (font embedding = dependency جديدة) — ✔ A8 (fixed, D21): Arabic prints joined and right to left, `OpenHtmlPdfPrinterTest.arabicLettersAreJoined/mixedLines_keepNumbersAndLatin` |
+| [x] | PDF-R5 | Staff token = 403 | chain | `PreProductionVerificationIT` | ✅ — ✔ A8: the patient chain, `JwtRealmIsolationIT`, `AuthorizationCoverageTest` |
 
 ### 10.3 Tests
 
@@ -999,7 +999,7 @@ Email (`notifyDuplicateRegistration`، `notifyPasswordReset` — stub). SMS (`Sm
 7. **Login limits (AUTH-R1):** الـ HMAC key منين (secret جديد؟)، وبيتطبق على portal login و platform login كمان ولا staff بس؟
 8. ✅ **Closed by D14 (A2):** 72h, link shown once. **"Short-lived" invite:** الـ legacy 72h. الرقم المطلوب كام؟ والـ invite delivery: لسه باليد (link في الـ UI زي PR #120) ولا email provider؟
 9. ✅ **Closed by D15 (A2):** deferred until an email provider exists. **Password reset في الـ Beta:** مفيش email provider، فالـ portal forgot-password مش بيوصل لحد. والـ staff مالهمش reset خالص. ننقله ولا نأجله؟ ولو اتنقل، الـ frontend (كود 6 أرقام) لازم يتغير لـ link بـ fragment.
-10. **PDF بالعربي (PDF-R4):** font embedding = dependency جديدة (PDFBox أو غيره). محتاج موافقة.
+10. ✅ **Closed by D21 (A8):** Arabic prints joined and right to left, with embedded fonts (`OpenHtmlPdfPrinterTest`, `HistoryDocumentTest`).
 11. ✅ **Closed by D20 (A6):** doctors answer on the patient file, administrators get their own Reports page (A6 PR 2). **Dispute/void UI:** الشاشة الوحيدة في `Worklists.tsx` (worklists برّه الـ scope). ننقل جزء الـ disputes منها ولا نعمل شاشة جديدة؟ ونفس الكلام لـ amend (مالوش UI خالص) و unlink.
 12. ✅ **Closed by D19 (A7):** yes, they stay visible; it is the patient's own history (`PortalProfileIT.me_keepsASuspendedClinic`, `PortalVisitsIT.aSuspendedClinicsVisits_stay`). **Portal + facilities مش verified:** `FacilityVerificationFilter` مش بيشتغل على `/portal/**`. يعني visits من clinic اتعملها SUSPEND بعد كده لسه بتظهر للـ patient وفي الـ PDF. ده مقصود؟
 13. ✅ **Closed by D11 (A1):** no approve/reject in Beta; the pending list is unaccepted invites. **Staff pending queue:** بيعرض كل grants الـ PENDING، ومن ضمنهم grants الـ invites اللي لسه ما اتقبلتش. الـ admin يقدر يعمل approve لـ invite grant قبل الـ accept (والـ `app_user` لسه inactive). مش واضح إذا كان مقصود. ومن غير public signup، هل الـ approve/reject محتاجين أصلاً؟

@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import com.carepath.audit.ClinicFile;
 import com.carepath.portal.PatientAccountLink;
+import com.carepath.portal.PatientOnFile;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -46,4 +47,11 @@ public interface PatientAccountLinkRepository extends JpaRepository<PatientAccou
             + "WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL "
             + "ORDER BY l.linked_at DESC, l.id DESC LIMIT 1", nativeQuery = true)
     Optional<String> findPatientName(@Param("accountId") long accountId);
+
+    /** Whose history it is, from the same file as {@link #findPatientName}. */
+    @Query(value = "SELECT p.full_name AS \"fullName\", p.birth_date AS \"birthDate\" "
+            + "FROM patient_account_link l JOIN patient p ON p.id = l.patient_id "
+            + "WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL "
+            + "ORDER BY l.linked_at DESC, l.id DESC LIMIT 1", nativeQuery = true)
+    Optional<PatientOnFile> findPatientOnFile(@Param("accountId") long accountId);
 }

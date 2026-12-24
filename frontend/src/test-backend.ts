@@ -7,6 +7,14 @@ export function json(status: number, body: unknown, headers: Record<string, stri
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 }
 
+/** A download: bytes, and the name the server gives the file. */
+export function file(bytes: string, name: string, type = 'application/pdf') {
+  return new Response(bytes, {
+    status: 200,
+    headers: { 'Content-Type': type, 'Content-Disposition': `attachment; filename="${name}"` },
+  });
+}
+
 export type Handler = (body: Record<string, unknown> | undefined, init: RequestInit) => Response | Promise<Response>;
 
 export function backend(handlers: Record<string, Handler>) {
