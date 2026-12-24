@@ -147,6 +147,8 @@ anything else is `INVALID_PAGINATION`, as is a broken cursor.
   hidden, the patient sees the line and no visit. The line doesn't say that one exists.
 - If a doctor links an emergency file to the wrong patient, that patient sees its lines until the link
   is undone. The same is already true of its visits.
+- If the server's `JWT_SECRET` is changed while the page is open, "Show earlier" keeps failing until the
+  page is reloaded. The lines already shown stay.
 - The page says "ask the clinic", but the administrator has no page yet to look up who it was, only the
   API. That is why I suggest that page next.
 

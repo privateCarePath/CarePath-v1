@@ -3,6 +3,8 @@ package com.carepath.portal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 
@@ -42,6 +44,14 @@ class PortalCursorCipherTest {
     }
 
     @Test
+    void theIdAndTheTime_canNotBeReadFromTheToken() {
+        long id = 0x1122334455667788L;
+        String raw = text(Base64.getUrlDecoder().decode(cipher.seal(new KeysetCursor(CURSOR.at(), id), 9)));
+        assertThat(raw).doesNotContain(text(ByteBuffer.allocate(Long.BYTES).putLong(id).array()),
+                text(ByteBuffer.allocate(Long.BYTES).putLong(CURSOR.at().toEpochSecond()).array()));
+    }
+
+    @Test
     void whatThisServerDidNotGiveThisAccount_isInvalidPagination() {
         String token = cipher.seal(CURSOR, 9);
         byte[] changed = Base64.getUrlDecoder().decode(token);
@@ -58,6 +68,10 @@ class PortalCursorCipherTest {
         assertThatThrownBy(() -> cipher.open(token, accountId))
                 .isInstanceOfSatisfying(DomainException.class,
                         e -> assertThat(e.error()).isEqualTo(DomainError.INVALID_PAGINATION));
+    }
+
+    private static String text(byte[] bytes) {
+        return new String(bytes, StandardCharsets.ISO_8859_1);
     }
 
     private static PortalCursorCipher cipher(String secret) {

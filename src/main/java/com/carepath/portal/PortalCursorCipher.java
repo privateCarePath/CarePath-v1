@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
  * anyone and holds the log row's id, which counts the whole platform's activity and could hint at which
  * line was a hidden visit. AES-256-GCM, bound to the account, so a cursor serves only the account it was
  * given to. The key is derived from {@code JWT_SECRET} under its own label, as each token realm's key is:
- * changing the secret ends open cursors along with every sign-in.
+ * changing the secret ends open cursors and access tokens, but not the refresh sessions.
  */
 @Component
 class PortalCursorCipher {
