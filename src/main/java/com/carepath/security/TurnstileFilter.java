@@ -49,7 +49,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <p><b>Runs after {@link RateLimitFilter}.</b> Each check is an outbound call to
  * Cloudflare; throttling first means a flood of junk tokens is cut off locally
- * instead of being turned into a flood of Siteverify requests.
+ * instead of being turned into a flood of Siteverify requests. The per-account limits come after
+ * it ({@link AccountRateLimitFilter}).
  *
  * <p>Rejections are uniform and independent of the account named in the body, so
  * they reveal nothing about which accounts exist. The token is never logged.

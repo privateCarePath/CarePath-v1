@@ -21,6 +21,7 @@ POST /api/v1/auth/refresh
   cookie carepath_refresh
   response TokenPairResponse
 POST /api/v1/auth/reset-password
+  cookie carepath_refresh
   request ResetPasswordRequest
   response none
 GET /api/v1/clinic/access-log

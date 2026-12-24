@@ -171,16 +171,11 @@ export async function forgotPassword(facilityId: number, email: string, turnstil
 }
 
 /**
- * Sets a new password with a link that came by email. It gives no session, so the sign-out after it is for
+ * Sets a new password with a link that came by email. It gives no session, and the server ends the one of
  * whoever was signed in on this browser: nobody should go on working under their name.
  */
 export async function resetPassword(token: string, password: string, turnstileToken?: string): Promise<void> {
   await post('/auth/reset-password', { token, password }, turnstileToken);
-  try {
-    await post('/auth/logout');
-  } catch {
-    /* the password is changed either way */
-  }
 }
 
 /**

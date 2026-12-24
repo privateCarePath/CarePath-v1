@@ -93,6 +93,9 @@ class PasswordResetIT extends IntegrationTest {
         var before = login(nurse, OLD).andExpect(status().isOk()).andReturn().getResponse();
         String oldToken = mapper.readTree(before.getContentAsString()).get("token").asText();
         Cookie oldCookie = before.getCookie("carepath_refresh");
+        // In use, so the server remembers the session: the reset must reach that memory too.
+        mockMvc.perform(get("/api/v1/me/profile").header("Authorization", "Bearer " + oldToken))
+                .andExpect(status().isOk());
         for (int i = 0; i < 6; i++) {
             login(nurse, "wrong-password");
         }
@@ -107,7 +110,7 @@ class PasswordResetIT extends IntegrationTest {
         assertThat(minutes).isBetween(59.0, 60.0);
 
         var used = use(token, NEW).andExpect(status().isNoContent()).andReturn().getResponse();
-        assertThat(used.getCookies()).as("it gives no session").isEmpty();
+        assertThat(used.getCookies()).as("it gives no session").allMatch(c -> c.getMaxAge() == 0);
 
         login(nurse, NEW).andExpect(status().isOk());
         login(nurse, OLD).andExpect(status().isUnauthorized());
@@ -120,6 +123,31 @@ class PasswordResetIT extends IntegrationTest {
         assertThat(output.getAll()).doesNotContain(token, NEW, staff.email(nurse));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM password_reset_link WHERE token_hash = ?", Integer.class,
                 token)).isZero();
+    }
+
+    /** Review Focus 5: the page says that saving signs out whoever is signed in there. */
+    @Test
+    void aColleagueSignedInOnThatBrowser_isSignedOut_byTheResetItself() throws Exception {
+        Member colleague = confirmed(staff.active(clinic, StaffType.DOCTOR));
+        Cookie theirs = login(colleague, OLD).andExpect(status().isOk()).andReturn().getResponse()
+                .getCookie("carepath_refresh");
+        String token = newLink(nurse);
+        String path = "/api/v1/auth/reset-password";
+
+        // A dead link changes nothing for them.
+        mockMvc.perform(MockMvcRequestBuilders.post(path).cookie(theirs).contentType("application/json")
+                .content("{\"token\":\"dead\",\"password\":\"" + NEW + "\"}")).andExpect(status().isBadRequest());
+        theirs = mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/refresh").cookie(theirs))
+                .andExpect(status().isOk()).andReturn().getResponse().getCookie("carepath_refresh");
+
+        Cookie cleared = mockMvc.perform(MockMvcRequestBuilders.post(path).cookie(theirs).contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("token", token, "password", NEW))))
+                .andExpect(status().isNoContent()).andReturn().getResponse().getCookie("carepath_refresh");
+
+        assertThat(cleared.getMaxAge()).isZero();
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/refresh").cookie(theirs))
+                .andExpect(status().isUnauthorized());
+        login(colleague, OLD).andExpect(status().isOk());
     }
 
     /** SER-3, 4 and Review Focus 3: who is known, confirmed or still working here shows in nothing. */

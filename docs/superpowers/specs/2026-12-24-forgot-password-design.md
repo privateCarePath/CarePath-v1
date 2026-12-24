@@ -36,9 +36,11 @@ a password link. Staff should be able to help themselves, without giving a stran
   ends every reset link made before it. Asking twice gives two links that both work until one is used, so
   a stranger who keeps asking can't kill the real one. A link an administrator made is not touched.
 - **SER-7.** Using a link sets the password, ends every session of that login, closes an administrator's
-  open password link, and clears a sign-in lock, in one transaction. It gives no session.
+  open password link, and clears a sign-in lock, in one transaction. It gives no session. The same request signs out
+  whoever is signed in on that browser.
 - **SER-8.** Limits: 10 requests in 10 minutes per address, and 3 an hour per clinic and email, counted
-  the same for an email nobody has. The robot check (Turnstile) covers both public forms.
+  the same for an email nobody has. The robot check (Turnstile) covers both public forms,
+  and runs before the clinic-and-email count: a request that fails it spends nobody's allowance.
 - **SER-9.** Emails hold the clinic's name and a code or a link. No patient data, no name, no role. Codes,
   links and addresses are never logged.
 - **SER-10.** Sending has a 5-second limit. If a code can't be sent, the page says so. If a reset link

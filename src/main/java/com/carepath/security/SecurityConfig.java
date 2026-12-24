@@ -419,6 +419,7 @@ public class SecurityConfig {
                 JwtAuthenticationFilter.class);
         http.addFilterAfter(new RateLimitFilter(rateLimitPolicy, objectMapper), SessionRevalidationFilter.class);
         http.addFilterAfter(turnstileFilter(securityProperties, turnstileVerifier, objectMapper), RateLimitFilter.class);
+        http.addFilterAfter(new AccountRateLimitFilter(rateLimitPolicy, objectMapper), TurnstileFilter.class);
         applyCommonHardening(http);
         return http.build();
     }
@@ -483,6 +484,7 @@ public class SecurityConfig {
                 JwtAuthenticationFilter.class);
         http.addFilterAfter(new RateLimitFilter(rateLimitPolicy, objectMapper), SessionRevalidationFilter.class);
         http.addFilterAfter(turnstileFilter(securityProperties, turnstileVerifier, objectMapper), RateLimitFilter.class);
+        http.addFilterAfter(new AccountRateLimitFilter(rateLimitPolicy, objectMapper), TurnstileFilter.class);
         applyCommonHardening(http);
         return http.build();
     }
@@ -609,6 +611,7 @@ public class SecurityConfig {
                 JwtAuthenticationFilter.class);
         http.addFilterAfter(new RateLimitFilter(rateLimitPolicy, objectMapper), SessionRevalidationFilter.class);
         http.addFilterAfter(turnstileFilter(securityProperties, turnstileVerifier, objectMapper), RateLimitFilter.class);
+        http.addFilterAfter(new AccountRateLimitFilter(rateLimitPolicy, objectMapper), TurnstileFilter.class);
         applyCommonHardening(http);
         return http.build();
     }

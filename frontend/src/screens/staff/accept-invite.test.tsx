@@ -258,7 +258,11 @@ describe('the page of a password link', () => {
       '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
       '/api/v1/users/7': () => json(200, { id: 7, facility_id: 3, full_name: 'Mona Adel', email: 'mona@nile.test', active: true }),
       [ACCEPT]: () => json(200, ISSUED),
-      [RESET]: () => new Response(null, { status: 204 }),
+      // This one ends the colleague's session itself; an invite's needs the sign-out below.
+      [RESET]: () => {
+        signedOut = true;
+        return new Response(null, { status: 204 });
+      },
       [LOGOUT]: () => {
         signedOut = true;
         return json(200, { message: 'Logged out' });
@@ -433,7 +437,7 @@ describe('the page of a link that came by email', () => {
   }
 
   it('empties the address, sets the password, and leads to the sign-in', async () => {
-    const fetchMock = backend({ [RESET]: () => new Response(null, { status: 204 }), [LOGOUT]: () => json(200, {}) });
+    const fetchMock = backend({ [RESET]: () => new Response(null, { status: 204 }) });
     const view = renderAt('/reset-password#token=t-mail', { live: true, locale: 'en' });
     expect(screen.getByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument();
     expect(view.path()).toBe('/reset-password');
@@ -442,7 +446,8 @@ describe('the page of a link that came by email', () => {
 
     expect(await screen.findByRole('heading', { name: 'Your password is changed. Sign in with it now.' })).toBeInTheDocument();
     expect(JSON.parse(String(requestsTo(fetchMock, RESET)[0].body))).toEqual({ token: 't-mail', password: GOOD_PASSWORD });
-    expect(requestsTo(fetchMock, LOGOUT)).toHaveLength(1);
+    // The server signs out whoever was here with that same request, so it can't half happen.
+    expect(requestsTo(fetchMock, LOGOUT)).toHaveLength(0);
     expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/staff/login');
   });
 

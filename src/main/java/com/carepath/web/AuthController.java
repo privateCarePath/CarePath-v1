@@ -81,11 +81,17 @@ public class AuthController {
         passwordReset.request(request.facilityId(), request.email());
     }
 
-    /** Uses that link. It gives no session: they sign in with the new password (SER-7). */
+    /**
+     * Uses that link. It gives no session: they sign in with the new password (SER-7). It also ends the
+     * session of whoever is signed in on this browser, as the page said it would, so that doesn't hang on
+     * a second request.
+     */
     @PostMapping("/reset-password")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request,
+            @CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {
         passwordReset.reset(request.token(), request.password());
+        refreshTokens.revoke(refreshToken, "password-reset-here");
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, refreshCookie.clear().toString()).build();
     }
 
     /** Their own password, for someone signed in. The other sessions end; this browser gets a new one. */
