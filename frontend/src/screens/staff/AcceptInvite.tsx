@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { acceptInvite, StaffApiError } from '../../api/staff';
+import { acceptInvite, resetPassword, StaffApiError } from '../../api/staff';
 import { Alert, AuthFrame, BRAND, BrandBar, ButtonLink, PasswordField, PrimaryButton, Title } from '../../components/auth';
 import { useTurnstile } from '../../components/Turnstile';
 import { useI18n } from '../../i18n/I18n';
@@ -14,7 +14,8 @@ import { useStaffSession } from '../../state/staffSession';
  * password, activates the account and its pending role.
  *
  * A password link (STP-5) goes to the same address of the server, which tells the two apart by the
- * link itself; this page's address, /invite or /new-password, only chooses the words.
+ * link itself; this page's address, /invite or /new-password, only chooses the words. A link that came by
+ * email (/reset-password, SER-7) has an endpoint of its own, and a dead one leads to asking for another.
  *
  * WHERE THE TOKEN TRAVELS. The link carries it in the URL fragment ({APP_BASE_URL}/invite#token=…,
  * D14). A fragment is never sent to a server, so the token stays out of access and proxy logs.
@@ -43,6 +44,7 @@ function failureOf(err: unknown): Exclude<Failure, null> {
   if (!(err instanceof StaffApiError)) return 'network';
   switch (err.code) {
     case 'INVITE_INVALID':
+    case 'RESET_LINK_INVALID':
       return 'invalid';
     case 'VALIDATION_ERROR':
       // The password was checked here first, so what the server refuses is the token itself.
@@ -64,15 +66,16 @@ function failureOf(err: unknown): Exclude<Failure, null> {
 const WORDS = {
   invite: { title: 'staff.invite.title', submit: 'staff.invite.submit', submitting: 'staff.invite.submitting', invalid: 'staff.invite.invalid' },
   password: { title: 'staff.newPassword.title', submit: 'account.password.submit', submitting: 'patients.edit.saving', invalid: 'staff.newPassword.invalid' },
+  reset: { title: 'staff.newPassword.title', submit: 'account.password.submit', submitting: 'patients.edit.saving', invalid: 'staff.reset.invalid' },
 } satisfies Record<string, Record<string, MessageKey>>;
 
-export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'password' }) {
+export function AcceptInvite({ purpose = 'invite' }: { purpose?: keyof typeof WORDS }) {
   const { t } = useI18n();
   const words = WORDS[purpose];
   const { session, restoring, forgetSession } = useStaffSession();
   const location = useLocation();
   const navigate = useNavigate();
-  const turnstile = useTurnstile('accept-invite');
+  const turnstile = useTurnstile(purpose === 'reset' ? 'staff-reset' : 'accept-invite');
 
   // Read once, at first render: the effect below empties the fragment.
   const [token] = useState(() => readLinkToken(location.hash));
@@ -124,7 +127,7 @@ export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'pas
 
     setBusy(true);
     try {
-      await acceptInvite(token, password, turnstile.token);
+      await (purpose === 'reset' ? resetPassword : acceptInvite)(token, password, turnstile.token);
       // Whoever was signed in on this device before: their name must not come back after this.
       forgetSession();
       setPassword('');
@@ -142,11 +145,25 @@ export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'pas
     return (
       <AuthFrame>
         <BrandBar />
-        <Title k={purpose === 'password' ? 'staff.newPassword.done' : 'staff.invite.doneTitle'} />
+        <Title k={purpose === 'invite' ? 'staff.invite.doneTitle' : 'staff.newPassword.done'} />
         {purpose === 'invite' && <p className="auth-p">{t('staff.invite.doneBody')}</p>}
         <div className="auth-end">
           <ButtonLink to="/staff/login" primary>
             {t('staff.invite.goToSignIn')}
+          </ButtonLink>
+        </div>
+      </AuthFrame>
+    );
+  }
+
+  if (purpose === 'reset' && (!token || failure === 'invalid')) {
+    return (
+      <AuthFrame>
+        <BrandBar />
+        <Title k={words.invalid} focus={failure === 'invalid'} />
+        <div className="auth-end">
+          <ButtonLink to="/staff/forgot-password" primary>
+            {t('staff.forgot.title')}
           </ButtonLink>
         </div>
       </AuthFrame>

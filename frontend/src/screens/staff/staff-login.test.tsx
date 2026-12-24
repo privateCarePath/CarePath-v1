@@ -76,9 +76,23 @@ describe('the staff sign-in', () => {
     expect(screen.getByText(/Dr\. Mona/)).toBeInTheDocument();
   });
 
-  it('says who to ask about a forgotten password', () => {
+  it.each([
+    ['sends no email', () => json(200, { password_reset: false })],
+    ["can't say whether it sends email", () => json(500, { code: 'INTERNAL' })],
+  ])('says who to ask about a forgotten password when the server %s', async (_, options) => {
+    const fetchMock = backend({ '/api/v1/auth/options': options });
     renderAt('/staff/login', { live: true, locale: 'en' });
+    await waitFor(() => expect(requestsTo(fetchMock, '/api/v1/auth/options')).toHaveLength(1));
+    await act(async () => undefined);
     expect(screen.getByText("Forgot your password? Ask your clinic's admin for a new link.")).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Forgot your password?' })).not.toBeInTheDocument();
+  });
+
+  it('leads to the page for a forgotten password when the server sends email', async () => {
+    backend({ '/api/v1/auth/options': () => json(200, { password_reset: true }) });
+    renderAt('/staff/login', { live: true, locale: 'en' });
+    expect(await screen.findByRole('link', { name: 'Forgot your password?' })).toHaveAttribute('href', '/staff/forgot-password');
+    expect(screen.queryByText(/Ask your clinic's admin for a new link/)).not.toBeInTheDocument();
   });
 
   it('cannot be submitted before a clinic is chosen', async () => {
@@ -208,7 +222,7 @@ describe('the last clinic used on this device', () => {
     expect(screen.getByText('Giza')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'تغيير' })).toBeInTheDocument();
     expect(screen.queryByText('مستنية المراجعة')).not.toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(requestsTo(fetchMock, '/api/v1/facilities/search')).toHaveLength(0);
   });
 
   it('sign-in stores only id, name and address', async () => {

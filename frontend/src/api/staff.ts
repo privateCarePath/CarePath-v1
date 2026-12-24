@@ -160,6 +160,29 @@ export async function acceptInvite(token: string, password: string, turnstileTok
   }
 }
 
+/** Whether this server can email a link to someone who forgot their password. */
+export async function passwordResetByEmail(): Promise<boolean> {
+  return (await request<{ password_reset: boolean }>('GET', '/auth/options')).password_reset === true;
+}
+
+/** Asks for that link. The answer is the same whether or not the email is known (SER-3). */
+export async function forgotPassword(facilityId: number, email: string, turnstileToken?: string): Promise<void> {
+  await post('/auth/forgot-password', { facility_id: facilityId, email }, turnstileToken);
+}
+
+/**
+ * Sets a new password with a link that came by email. It gives no session, so the sign-out after it is for
+ * whoever was signed in on this browser: nobody should go on working under their name.
+ */
+export async function resetPassword(token: string, password: string, turnstileToken?: string): Promise<void> {
+  await post('/auth/reset-password', { token, password }, turnstileToken);
+  try {
+    await post('/auth/logout');
+  } catch {
+    /* the password is changed either way */
+  }
+}
+
 /**
  * Changes the signed-in person's own password. The server ends every other session of theirs and
  * answers with a new one for this browser, cookie included. So it holds the lock the tabs renew under:

@@ -5,9 +5,11 @@ import { loadTurnstile, turnstileSiteKey } from '../lib/turnstile';
 /**
  * The widget's action. The backend refuses a token solved under another action
  * (SiteverifyTurnstileVerifier), so the staff forms use the A2 backend's names:
- * `staff-login` and `accept-invite` (TurnstileFilter.ACTIONS). The others are Track B's.
+ * `staff-login`, `accept-invite`, `staff-forgot` and `staff-reset` (TurnstileFilter.ACTIONS).
  */
 export type TurnstileAction = 'login' | 'recovery' | 'signup' | 'staff-login' | 'accept-invite' | 'platform-login'
+  | 'staff-forgot'
+  | 'staff-reset'
   | 'portal-login'
   | 'portal-setup'
   | 'portal-link';
