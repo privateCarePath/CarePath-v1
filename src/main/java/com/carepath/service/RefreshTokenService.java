@@ -24,8 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Only the SHA-256 of a token is stored.</li>
  *   <li>Each refresh consumes its token with one conditional UPDATE and issues a
  *       new one. A token already used, or lost in a race, is a replay: every open
- *       token of that user is revoked, and the revocation commits even though the
- *       refresh is refused ({@code noRollbackFor}).</li>
+ *       token of that user from the same password is revoked, and the revocation
+ *       commits even though the refresh is refused ({@code noRollbackFor}). Tokens
+ *       from a later password stay: a device left behind can't end the new session.</li>
  *   <li>A refresh re-reads the credential and its ACTIVE grants, so a revoked type
  *       is gone from the next access token, and an inactive credential gets none.</li>
  *   <li><strong>New (ADR-002 §1.6):</strong> a facility that is no longer VERIFIED
@@ -82,7 +83,7 @@ public class RefreshTokenService {
         RefreshToken existing = tokens.findByTokenHash(Tokens.sha256Hex(rawToken))
                 .orElseThrow(InvalidRefreshTokenException::new);
         if (existing.isUsed()) {
-            revokeFamily(existing.getUserId(), now);
+            revokeFamily(existing, now);
             throw new InvalidRefreshTokenException();
         }
         if (!existing.isUsable(now)) {
@@ -90,7 +91,7 @@ public class RefreshTokenService {
         }
         if (tokens.claim(existing.getId(), now) != 1) {
             // Lost a race with a concurrent refresh of the same token: a replay.
-            revokeFamily(existing.getUserId(), now);
+            revokeFamily(existing, now);
             throw new InvalidRefreshTokenException();
         }
         return refreshStaff(existing.getUserId(), existing.getFacilityId(), existing.getCredentialVersion());
@@ -127,7 +128,7 @@ public class RefreshTokenService {
         tokens.revokeAllForUser(userId, OffsetDateTime.now(), reason);
     }
 
-    private void revokeFamily(long userId, OffsetDateTime now) {
-        tokens.revokeAllForUser(userId, now, "refresh token reuse detected");
+    private void revokeFamily(RefreshToken replayed, OffsetDateTime now) {
+        tokens.revokeFamily(replayed.getUserId(), replayed.getCredentialVersion(), now, "refresh token reuse detected");
     }
 }

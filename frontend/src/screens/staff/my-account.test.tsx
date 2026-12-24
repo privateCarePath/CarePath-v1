@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -127,6 +128,15 @@ describe('the note about the last change', () => {
 });
 
 describe('changing the password', () => {
+  // A screen reader speaks what appears inside a status that was there before, not one that appears filled.
+  it('has its status line in the page from the start', async () => {
+    const css = readFileSync('src/styles/admin.css', 'utf8');
+    open();
+    await screen.findByLabelText('Current password');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(css.match(/[^}]*\.account-done[^{]*\{[^}]*\}/g)!.join()).not.toMatch(/display:\s*none/);
+  });
+
   it('says what is wrong at each field, and sends nothing', async () => {
     const { fetchMock } = open();
     await screen.findByLabelText('Current password');
@@ -160,11 +170,12 @@ describe('changing the password', () => {
     expect(view.path()).toBe('/staff/account');
   });
 
-  it('asks to wait after too many tries', async () => {
+  // The five tries come back together, ten minutes later: "a minute" would only bring the next refusal.
+  it('says how long to wait after too many tries', async () => {
     open(['DOCTOR'], { [CHANGE]: () => json(429, { code: 'RATE_LIMITED' }) });
     await fill();
     await userEvent.click(submit());
-    expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts. Wait a minute and try again.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts. Try again in 10 minutes.');
     expect(next()).toHaveValue(NEW);
   });
 

@@ -158,6 +158,19 @@ class MyAccountIT extends IntegrationTest {
         signIn(NEW).andExpect(status().isOk());
     }
 
+    /** STP-7: a device whose renewal answer was lost comes back with a used cookie. That is not a theft of the new session. */
+    @Test
+    void aDeviceLeftBehind_cannotEndTheNewSession() throws Exception {
+        Session phone = login(OLD);
+        refresh(phone).andExpect(status().isOk());
+
+        Session fresh = session(change(login(OLD).auth(), OLD, NEW).andExpect(status().isOk()));
+        refresh(phone).andExpect(status().isUnauthorized());
+        Session next = session(refresh(fresh).andExpect(status().isOk()));
+        refresh(phone).andExpect(status().isUnauthorized());
+        refresh(next).andExpect(status().isOk());
+    }
+
     @Test
     void aWrongCurrentPassword_is400_andChangesNothing() throws Exception {
         Session here = login(OLD);

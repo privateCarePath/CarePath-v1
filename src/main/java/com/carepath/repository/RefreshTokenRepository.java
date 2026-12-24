@@ -24,7 +24,17 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
             + "AND t.revokedAt IS NULL AND t.expiresAt > :now")
     int claim(@Param("id") Long id, @Param("now") OffsetDateTime now);
 
-    /** Revokes every open token of a user: legacy's "family" on replay, and logout of all sessions. */
+    /**
+     * On a replay: revokes every open token of a user that came from the same password as the replayed
+     * one. In one statement, so a password set at the same moment keeps its new session.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE RefreshToken t SET t.revokedAt = :now, t.revokedReason = :reason "
+            + "WHERE t.userId = :userId AND t.credentialVersion = :credentialVersion AND t.revokedAt IS NULL")
+    int revokeFamily(@Param("userId") Long userId, @Param("credentialVersion") int credentialVersion,
+                     @Param("now") OffsetDateTime now, @Param("reason") String reason);
+
+    /** Revokes every open token of a user: their password was set. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE RefreshToken t SET t.revokedAt = :now, t.revokedReason = :reason "
             + "WHERE t.userId = :userId AND t.revokedAt IS NULL")

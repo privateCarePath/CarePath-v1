@@ -141,6 +141,8 @@ function ChangePassword({ onAuthLost, onChanged }: { onAuthLost: (err: unknown) 
     } catch (err) {
       if (onAuthLost(err)) return;
       if (codeOf(err) === 'CURRENT_PASSWORD_WRONG') refuse({ current: 'account.password.wrong' });
+      // Not the general "wait a minute": the five tries come back together after ten.
+      else if (codeOf(err) === 'RATE_LIMITED') setFailure('account.password.tooMany');
       else setFailure(genericErrorKey(err));
     } finally {
       setBusy(false);
