@@ -132,6 +132,21 @@ production base image. It changed three things:
   When `[?]` is still needed, a line at the end of the file explains it.
 - Every kind of line break and space keeps words and numbers apart. Before, a rare one joined "5" and "10".
 
+## After the code and security review (2026-12-24)
+
+- **A print stops after 40 seconds** and answers like a history that is too long. The browser and the web
+  server give up at 60. Nothing stopped a print before, so one could keep a place for minutes.
+- **Endless text that switches between Arabic and Latin** gets a line break after every 100 switches without
+  a space. The library measured such a text again for every line: nine notes of 10,000 characters took more
+  than 150 seconds and now take 7.
+- **One patient takes one place at most.** A second download while the first is still being made is refused
+  (`PORTAL_PDF_IN_PROGRESS`). Before, one patient could hold both places.
+- **A "busy" answer no longer uses up a download.** The place comes first, then the allowance.
+- **A fourth font, DejaVu Sans,** has the boxes, crosses, bullets and arrows the others lack, so these print as
+  the doctor typed them. The stand-ins above stay for Word's own symbol characters. Its licence allows
+  embedding it (`DejaVu-LICENSE.txt`).
+- **The web server never writes an API answer to its disk.**
+
 ## First step, and when to stop
 
 The first task prints one page with joined Arabic, Arabic and English in one line, numbers, brackets

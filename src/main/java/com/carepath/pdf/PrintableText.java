@@ -8,10 +8,20 @@ public final class PrintableText {
     /** The library would print "#", which doctors also write for "fracture". */
     public static final String MISSING = "[?]";
 
-    /** Signs the fonts lack, with one they have that means the same. The last three are Word's own bullets. */
-    private static final String BULLETS = "\u25CF\u25AA\u25A0\u25E6\u2023\u2043\u25BA\u25B6\u25C6\u25FE"
-            + "\u27A2\u27A4\uF0B7\uF0A7\uF0D8";
-    private static final String ARROWS = "\u21D2\u2794\u279C\u279D\u279E\u2B95";
+    /**
+     * Signs the fonts lack, each followed by one they have that means the same: Word's own bullets, boxes,
+     * ticks and arrow, which only its symbol fonts understand, and the coloured signs of phones.
+     */
+    private static final String STAND_INS = "\uF0B7\u2022" + "\uF0A7\u2022" + "\uF0D8\u2022"
+            + "\uF0A8\u2610" + "\uF06F\u2610" + "\uF0FE\u2611" + "\uF0FD\u2612"
+            + "\uF0FC\u2714" + "\uF0FB\u2718" + "\uF0E0\u2192"
+            + "\u2B1C\u2610" + "\u2B1B\u25A0" + "\u2705\u2714" + "\u274E\u2612";
+
+    /**
+     * The library measures text without a space again for every line, once per stretch of one direction, so
+     * a long one takes minutes. No ordinary text comes near this number of stretches without a space.
+     */
+    private static final int MAX_STRETCHES = 100;
 
     private PrintableText() {
     }
@@ -19,7 +29,8 @@ public final class PrintableText {
     /**
      * Drops control and direction characters (one of those can turn a line around), and puts one
      * {@link #MISSING} for each run of characters the fonts lack. Every kind of line break becomes
-     * {@code \n} and every kind of space a plain one, so words and numbers stay apart.
+     * {@code \n} and every kind of space a plain one, so words and numbers stay apart. Endless text that
+     * keeps changing direction gets a line break after every {@value #MAX_STRETCHES} stretches.
      */
     public static String clean(String raw, IntPredicate hasGlyph) {
         if (raw == null) {
@@ -27,10 +38,22 @@ public final class PrintableText {
         }
         StringBuilder text = new StringBuilder(raw.length());
         boolean inMissing = false;
+        Boolean direction = null;
+        int stretches = 0;
         for (int codePoint : raw.replace("\r\n", "\n").codePoints().toArray()) {
             int shown = shown(codePoint, hasGlyph);
             if (shown != '\n' && isInvisible(shown)) {
                 continue;
+            }
+            Boolean now = isRightToLeft(shown);
+            if (Character.isWhitespace(shown)) {
+                stretches = 0;
+            } else if (now != null) {
+                if (!now.equals(direction) && ++stretches > MAX_STRETCHES) {
+                    text.append('\n');
+                    stretches = 1;
+                }
+                direction = now;
             }
             boolean missing = shown != '\n' && (isMeaningless(shown) || !hasGlyph.test(shown));
             if (!missing) {
@@ -50,6 +73,16 @@ public final class PrintableText {
         };
     }
 
+    /** Null for spaces and signs, which go with the text around them. Digits read left to right. */
+    public static Boolean isRightToLeft(int codePoint) {
+        return switch (Character.getDirectionality(codePoint)) {
+            case Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> true;
+            case Character.DIRECTIONALITY_LEFT_TO_RIGHT, Character.DIRECTIONALITY_EUROPEAN_NUMBER,
+                    Character.DIRECTIONALITY_ARABIC_NUMBER -> false;
+            default -> null;
+        };
+    }
+
     private static int shown(int codePoint, IntPredicate hasGlyph) {
         if (isLineBreak(codePoint)) {
             return '\n';
@@ -60,13 +93,12 @@ public final class PrintableText {
         if (hasGlyph.test(codePoint) && !isMeaningless(codePoint)) {
             return codePoint;
         }
-        if (BULLETS.indexOf(codePoint) >= 0) {
-            return '\u2022';
+        for (int i = 0; i < STAND_INS.length(); i += 2) {
+            if (STAND_INS.charAt(i) == codePoint) {
+                return STAND_INS.charAt(i + 1);
+            }
         }
-        if (ARROWS.indexOf(codePoint) >= 0) {
-            return '\u2192';
-        }
-        return codePoint == 0x2714 ? '\u2713' : codePoint;
+        return codePoint;
     }
 
     private static boolean isInvisible(int codePoint) {

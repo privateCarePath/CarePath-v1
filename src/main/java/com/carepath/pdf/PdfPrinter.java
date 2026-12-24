@@ -7,10 +7,11 @@ public interface PdfPrinter {
 
     /**
      * Prints an HTML tree. Nothing it refers to by address is loaded, so its style sheet must stand in the
-     * tree. The font families are {@code 'Plex Arabic'} (regular and bold) and {@code 'Plex'} (regular, with
-     * the Greek letters the first one lacks).
+     * tree. The font families are {@code 'Plex Arabic'} (regular and bold), {@code 'Plex'} (regular, with
+     * the Greek letters the first one lacks) and {@code 'DejaVu'} (regular, with boxes, bullets and other signs).
      *
      * @param rightToLeft the direction of text that doesn't say
+     * @throws PrintTooLongException when the print was stopped because it took too long
      */
     byte[] print(Document page, boolean rightToLeft);
 

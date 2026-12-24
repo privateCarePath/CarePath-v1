@@ -128,6 +128,7 @@ describe('downloading the history', () => {
   it.each([
     ['too many', () => refusal(429, 'PORTAL_PDF_RATE_LIMITED'), 'You downloaded this file several times. Try again in 10 minutes.'],
     ['busy', () => refusal(503, 'PORTAL_PDF_BUSY'), "We're preparing other files right now. Try again in a minute."],
+    ['still being made', () => refusal(409, 'PORTAL_PDF_IN_PROGRESS'), "We're still preparing the file you asked for before. Try again in a minute."],
     ['too long', () => refusal(409, 'PORTAL_HISTORY_TOO_LONG'), 'Your history is too long for one file. Ask your clinic for a copy.'],
     ['no network', () => Promise.reject(new TypeError('offline')), "We couldn't reach the server"],
     ['cut off on the way', () => cutOff(), "We couldn't reach the server"],

@@ -91,6 +91,8 @@ public enum DomainError {
     PORTAL_PDF_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many downloads; please wait and try again"),
     /** Every place to print is taken. */
     PORTAL_PDF_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "The server is busy; please try again in a minute"),
+    /** The same patient's last file is still being made. */
+    PORTAL_PDF_IN_PROGRESS(HttpStatus.CONFLICT, "Your file is still being prepared; please try again in a minute"),
     PORTAL_HISTORY_TOO_LONG(HttpStatus.CONFLICT, "This history is too long for one file"),
     VISIT_ALREADY_REVIEWED(HttpStatus.CONFLICT, "This visit has already been reviewed"),
     /** The version being reviewed has since been corrected. */
