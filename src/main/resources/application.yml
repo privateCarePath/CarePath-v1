@@ -116,6 +116,8 @@ carepath:
     invite-ttl: ${INVITE_TTL:PT72H}
     # How long a staff member's link to set a new password stays valid (STP-5).
     password-link-ttl: ${PASSWORD_LINK_TTL:PT24H}
+    # How long a reset link sent by email works (SER-5). The email and the page say one hour.
+    password-reset-ttl: ${PASSWORD_RESET_TTL:PT1H}
     # How long the code that confirms a staff email works (SER-2). The email says 15 minutes.
     email-code-ttl: ${EMAIL_CODE_TTL:PT15M}
     platform:

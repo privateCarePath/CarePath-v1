@@ -6,15 +6,23 @@ POST /api/v1/auth/accept-invite
 POST /api/v1/auth/change-password
   request ChangePasswordRequest
   response TokenPairResponse
+POST /api/v1/auth/forgot-password
+  request ForgotPasswordRequest
+  response none
 POST /api/v1/auth/login
   request LoginRequest
   response AuthResponse
 POST /api/v1/auth/logout
   cookie carepath_refresh
   response map<string,string>
+GET /api/v1/auth/options
+  response AuthOptionsResponse
 POST /api/v1/auth/refresh
   cookie carepath_refresh
   response TokenPairResponse
+POST /api/v1/auth/reset-password
+  request ResetPasswordRequest
+  response none
 GET /api/v1/clinic/access-log
   query file_no integer required
   query day date
@@ -269,6 +277,8 @@ Amendment
   voided VisitVoidView
 AnswerDisputeRequest
   body string required
+AuthOptionsResponse
+  password_reset boolean
 AuthResponse
   token string
   expires_in integer
@@ -356,6 +366,9 @@ FacilitySearchResult
   type string
   address string
   verification_status string
+ForgotPasswordRequest
+  facility_id integer required
+  email string required
 FormerStaffEntry
   person_id integer
   full_name string
@@ -570,6 +583,9 @@ RejectFacilityRequest
   reason string required
 RemovePortalAccessRequest
   reason string required
+ResetPasswordRequest
+  token string required
+  password string required
 RevokeStaffRequest
   reason string required
 SetupLinkResponse
@@ -756,6 +772,7 @@ PORTAL_VISITS_RATE_LIMITED 429
 POSSIBLE_DUPLICATE 409
 RATE_LIMITED 429
 RATE_LIMIT_UNAVAILABLE 503
+RESET_LINK_INVALID 400
 SELF_VISIT 409
 SERVICE_UNAVAILABLE 503
 SESSION_REVOKED 401

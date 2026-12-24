@@ -30,6 +30,8 @@ import org.springframework.stereotype.Component;
  *   <tr><td>{@code POST /api/v1/auth/login}</td><td>IP 60/min; account 5/min</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/platform/auth/login}</td><td>same budget, separate buckets</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/auth/accept-invite}</td><td>IP 10/10min</td><td>closed</td></tr>
+ *   <tr><td>{@code POST /api/v1/auth/forgot-password} (A9)</td><td>IP 10/10min; account 3/hour</td><td>closed</td></tr>
+ *   <tr><td>{@code POST /api/v1/auth/reset-password} (A9)</td><td>IP 10/10min</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/auth/refresh}</td><td>IP 60/min</td><td>open</td></tr>
  *   <tr><td>{@code POST /api/v1/platform/auth/refresh} and {@code /logout} (#6)</td><td>IP 60/min each</td><td>open</td></tr>
  *   <tr><td>{@code POST /api/v1/portal/auth/login} (A7)</td><td>same budget as the other sign-ins, separate
@@ -110,6 +112,12 @@ public class RateLimitPolicy {
                                 KeyKind.PATIENT_ACCOUNT)),
                 route("/api/v1/auth/accept-invite",
                         limit(factory, "accept-invite-ip", config.getAcceptInviteIp(), FailMode.CLOSED, KeyKind.IP)),
+                route("/api/v1/auth/forgot-password",
+                        limit(factory, "forgot-password-ip", config.getForgotPasswordIp(), FailMode.CLOSED, KeyKind.IP),
+                        limit(factory, "forgot-password-account", config.getForgotPasswordAccount(), FailMode.CLOSED,
+                                KeyKind.STAFF_ACCOUNT)),
+                route("/api/v1/auth/reset-password",
+                        limit(factory, "reset-password-ip", config.getResetPasswordIp(), FailMode.CLOSED, KeyKind.IP)),
                 route("/api/v1/portal/auth/setup",
                         limit(factory, "portal-setup-ip", config.getAcceptInviteIp(), FailMode.CLOSED, KeyKind.IP)),
                 route("/api/v1/portal/auth/link",
@@ -177,9 +185,9 @@ public class RateLimitPolicy {
             case IP -> "ip:" + keys.ip(request);
             case STAFF_ACCOUNT -> {
                 String email = text(json, "email");
-                JsonNode facility = json == null ? null : json.get("facility_id");
-                yield email == null || facility == null || !facility.canConvertToLong() ? null
-                        : keys.account(RateLimitKeys.Realm.STAFF, facility.asLong() + ":" + email);
+                Long facility = number(json, "facility_id");
+                yield email == null || facility == null ? null
+                        : keys.account(RateLimitKeys.Realm.STAFF, facility + ":" + email);
             }
             case PLATFORM_ACCOUNT -> {
                 String email = text(json, "email");
@@ -198,6 +206,22 @@ public class RateLimitPolicy {
         }
         String value = json.get(field).asText().trim().toLowerCase(Locale.ROOT);
         return value.isEmpty() ? null : value;
+    }
+
+    /** As the controller reads it: a number, or a number in quotes, which must not be a way around the bucket. */
+    private static Long number(JsonNode json, String field) {
+        JsonNode value = json == null ? null : json.get(field);
+        if (value == null) {
+            return null;
+        }
+        if (!value.isTextual()) {
+            return value.canConvertToLong() ? value.asLong() : null;
+        }
+        try {
+            return Long.valueOf(value.asText().trim());
+        } catch (NumberFormatException notANumber) {
+            return null;
+        }
     }
 
     private JsonNode parse(byte[] body) {

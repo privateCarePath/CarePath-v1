@@ -83,6 +83,12 @@ class AuthorizationCoverageTest {
             "POST /api/v1/auth/logout",
             // A2: invite acceptance; the invite token in the body is the credential.
             "POST /api/v1/auth/accept-invite",
+            // Forgotten password: whether this server can send email (the same for everyone); asking for a
+            // link, which answers the same for every email; and using one, where the token in the body is
+            // the credential.
+            "GET /api/v1/auth/options",
+            "POST /api/v1/auth/forgot-password",
+            "POST /api/v1/auth/reset-password",
             // A2: platform sign-in.
             "POST /api/v1/platform/auth/login",
             // #6: platform refresh and sign-out read the operator's refresh cookie; neither

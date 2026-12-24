@@ -119,6 +119,48 @@ class RateLimitFilterTest {
         assertThat(post("/api/v1/auth/accept-invite", "{\"token\":\"t\"}", "203.0.113.30").getStatus()).isEqualTo(429);
     }
 
+    /** SER-8: 3 emails an hour to one person, and 10 requests in 10 minutes from one address. */
+    @Test
+    void forgotPassword_isLimitedPerAccount_andPerIp() throws Exception {
+        String path = "/api/v1/auth/forgot-password";
+        for (int i = 0; i < 3; i++) {
+            assertThat(login(path, "a@b.test", 7, "203.0.113.5" + i).getStatus()).isEqualTo(200);
+        }
+        MockHttpServletResponse refused = login(path, "A@b.test", 7, "203.0.113.54");
+        assertThat(refused.getStatus()).isEqualTo(429);
+        assertThat(refused.getHeader("Retry-After")).isEqualTo("3600");
+        assertThat(login(path, "a@b.test", 8, "203.0.113.55").getStatus()).isEqualTo(200);
+        // Signing in has its own allowance.
+        assertThat(login("/api/v1/auth/login", "a@b.test", 7, "203.0.113.56").getStatus()).isEqualTo(200);
+
+        for (int i = 0; i < 10; i++) {
+            assertThat(login(path, "u" + i + "@b.test", 1, "203.0.113.57").getStatus()).isEqualTo(200);
+        }
+        assertThat(login(path, "fresh@b.test", 1, "203.0.113.57").getStatus()).isEqualTo(429);
+        storeDown = true;
+        assertThat(login(path, "down@b.test", 1, "203.0.113.58").getStatus()).isEqualTo(503);
+    }
+
+    /** The controller reads "7" as 7, so the limiter must too: quoting the number is no way around it. */
+    @Test
+    void aClinicNumberInQuotes_drawsOnTheSameBucket() throws Exception {
+        for (String clinic : List.of("7", "\"7\"", "\" 07 \"")) {
+            assertThat(post("/api/v1/auth/forgot-password", "{\"email\":\"q@b.test\",\"facility_id\":" + clinic + "}",
+                    "203.0.113.60").getStatus()).as(clinic).isEqualTo(200);
+        }
+        assertThat(post("/api/v1/auth/forgot-password", "{\"email\":\"q@b.test\",\"facility_id\":\"7\"}",
+                "203.0.113.61").getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    void resetPassword_isLimitedPerIp() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            assertThat(post("/api/v1/auth/reset-password", "{\"token\":\"t" + i + "\"}", "203.0.113.62").getStatus())
+                    .isEqualTo(200);
+        }
+        assertThat(post("/api/v1/auth/reset-password", "{\"token\":\"t\"}", "203.0.113.62").getStatus()).isEqualTo(429);
+    }
+
     @Test
     void facilitySearch_isLimitedPerIp() throws Exception {
         for (int i = 0; i < 30; i++) {

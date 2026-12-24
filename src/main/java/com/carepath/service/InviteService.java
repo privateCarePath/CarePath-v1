@@ -81,8 +81,7 @@ public class InviteService {
         invite.setIssuedBy(issuedBy);
         invites.save(invite);
 
-        String url = stripTrailingSlash(app.getBaseUrl()) + page + "#token=" + raw;
-        return new IssuedInvite(url, invite.getExpiresAt());
+        return new IssuedInvite(app.oneTimeLink(page, raw), invite.getExpiresAt());
     }
 
     /**
@@ -118,9 +117,5 @@ public class InviteService {
     @Transactional
     public void supersede(long userId) {
         invites.supersedeOpen(userId, OffsetDateTime.now());
-    }
-
-    private static String stripTrailingSlash(String url) {
-        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
 }

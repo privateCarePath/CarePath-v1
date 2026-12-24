@@ -557,6 +557,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll()
                         // A2: invite acceptance (the token in the body is the credential).
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/accept-invite").permitAll()
+                        // A forgotten password: what the sign-in page can offer, asking for a link (one
+                        // answer for every email), and using it (the token in the body is the credential).
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/options").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/forgot-password").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/reset-password").permitAll()
                         // A2: the login form's facility lookup (VERIFIED facilities, safe fields).
                         .requestMatchers(HttpMethod.POST, "/api/v1/facilities/search").permitAll()
                         // A4 (PORT-CHECKLIST 4):
