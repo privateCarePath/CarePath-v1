@@ -228,7 +228,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 .patient-search .field { margin: 0; }
 .access-search { grid-template-columns: repeat(2, minmax(0, 260px)) auto; justify-content: start; }
 .access-search .field-error { grid-column: 1 / -1; margin: 0; font-size: 14px; }
-.access-lines { margin-top: var(--space-4); }
+.visit-list.access-lines { margin-top: var(--space-4); }
 .access-failed { margin-top: var(--space-4); }
 .access-footer { margin-top: var(--space-6); }
 .patient-search-submit { gap: 8px; }
