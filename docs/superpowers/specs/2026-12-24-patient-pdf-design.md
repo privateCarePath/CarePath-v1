@@ -79,7 +79,7 @@ Visits only. Allergies, medicines and test results are not listed here.
   clinic has it, the birth date.
 - **PDF-6 What it doesn't cover** is written at the end of the file.
 - **PDF-7 Language.** The labels follow the portal's language. What a clinic or the patient wrote stays
-  as written, each piece kept in its own direction.
+  as written, each line of it in its own direction.
 - **PDF-8 Not stored.** It is made on request, sent with `no-store`, and kept nowhere.
 - **PDF-9 Logged.** Each download writes one access-log row per linked file (`PORTAL_EXPORT_HISTORY`),
   in the same transaction as the read. If the row can't be written, there is no file.

@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { visitsApi, type Visit } from '../../api/visits';
 import { Dialog } from '../../components/admin/Dialog';
+import { NoteBox } from '../../components/admin/NoteBox';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { useAuthLost } from './shared';
@@ -54,9 +55,8 @@ export function CorrectVisitDialog({ visit, onClose, onSaved }: { visit: Visit; 
           <label className="field-label" htmlFor={`${base}-diagnosis`}>
             {t('patients.visits.diagnosis')}
           </label>
-          <textarea
+          <NoteBox
             id={`${base}-diagnosis`}
-            className="input"
             rows={2}
             maxLength={DIAGNOSIS_MAX}
             value={diagnosis}
@@ -67,9 +67,8 @@ export function CorrectVisitDialog({ visit, onClose, onSaved }: { visit: Visit; 
           <label className="field-label" htmlFor={`${base}-notes`}>
             {t('patients.visits.notes')}
           </label>
-          <textarea
+          <NoteBox
             id={`${base}-notes`}
-            className="input"
             rows={5}
             maxLength={NOTES_MAX}
             value={notes}
@@ -80,9 +79,8 @@ export function CorrectVisitDialog({ visit, onClose, onSaved }: { visit: Visit; 
           <label className="field-label" htmlFor={`${base}-reason`}>
             {t('patients.visits.reason')}
           </label>
-          <textarea
+          <NoteBox
             id={`${base}-reason`}
-            className="input"
             rows={2}
             maxLength={REASON_MAX}
             aria-describedby={visit.patientVisible ? `${base}-reason-hint` : undefined}

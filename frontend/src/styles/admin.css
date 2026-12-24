@@ -290,6 +290,8 @@ textarea.input { min-height: 84px; resize: vertical; }
 .visit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); font-size: 14px; min-width: 0; }
 .visit-when { font-weight: 600; }
 .visit-diagnosis, .visit-notes, .visit-reason { margin: var(--space-2) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Each line in its own direction: an Arabic dose under an English line must not read backwards. */
+.visit-diagnosis > bdi, .visit-notes > bdi, .visit-reason > bdi { unicode-bidi: plaintext; }
 .visit-diagnosis { font-weight: 600; }
 .visit-reason { font-size: 14px; }
 .visit-review, .visit-answer, .review-buttons { margin-top: var(--space-3); }

@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { visitsApi } from '../../api/visits';
 import { Dialog } from '../../components/admin/Dialog';
+import { NoteBox } from '../../components/admin/NoteBox';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { useAuthLost } from './shared';
@@ -71,9 +72,8 @@ export function RecordVisitDialog({ patientId, onClose, onSaved }: { patientId: 
           <label className="field-label" htmlFor={`${base}-diagnosis`}>
             {t('patients.visits.diagnosis')}
           </label>
-          <textarea
+          <NoteBox
             id={`${base}-diagnosis`}
-            className="input"
             rows={2}
             maxLength={DIAGNOSIS_MAX}
             value={diagnosis}
@@ -84,9 +84,8 @@ export function RecordVisitDialog({ patientId, onClose, onSaved }: { patientId: 
           <label className="field-label" htmlFor={`${base}-notes`}>
             {t('patients.visits.notes')}
           </label>
-          <textarea
+          <NoteBox
             id={`${base}-notes`}
-            className="input"
             rows={5}
             maxLength={NOTES_MAX}
             value={notes}

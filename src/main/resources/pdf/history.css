@@ -12,6 +12,8 @@
 body { font-family: 'Plex Arabic', 'Plex', 'DejaVu'; font-size: 11pt; line-height: 1.6; color: #1c2321; margin: 0; }
 /* Not pre-wrap: the library then draws a wrapped Arabic line's last piece over the space before it. */
 p { margin: 0 0 3pt; white-space: pre-line; word-wrap: break-word; }
+/* An empty line in a note, as high as a written one. */
+.blank { height: 1.6em; }
 h1 { font-size: 16pt; line-height: 1.4; margin: 14pt 0 2pt; word-wrap: break-word; }
 
 .foot { position: running(foot); text-align: center; font-size: 9pt; color: #56615d; }
