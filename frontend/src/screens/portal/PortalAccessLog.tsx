@@ -5,6 +5,7 @@ import { Empty, ErrorRetry, Skeleton } from '../../components/admin/StateViews';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { formatDateTime } from '../../lib/dates';
+import { jobNames } from '../../lib/jobs';
 import { usePortalSession } from '../../state/portalSession';
 import { readErrorKey } from './shared';
 import { Byline } from './visitParts';
@@ -17,8 +18,8 @@ type Ready = {
 };
 type Load = { state: 'loading' } | { state: 'failed'; why: MessageKey } | Ready;
 
-// A page left open while the server was updated can meet a group or job that isn't here: its line
-// still shows, without the raw code.
+// A page left open while the server was updated can meet a group that isn't here: its line still
+// shows, without the raw code.
 const ACTIVITIES: Partial<Record<string, MessageKey>> = {
   REGISTERED: 'portal.access.activity.REGISTERED',
   FILE: 'portal.access.activity.FILE',
@@ -26,12 +27,6 @@ const ACTIVITIES: Partial<Record<string, MessageKey>> = {
   VISITS: 'portal.access.activity.VISITS',
   FILES_LINKED: 'portal.access.activity.FILES_LINKED',
   PORTAL_ACCESS: 'portal.access.activity.PORTAL_ACCESS',
-};
-const ROLES: Partial<Record<string, MessageKey>> = {
-  ADMIN: 'role.ADMIN',
-  DOCTOR: 'role.DOCTOR',
-  NURSE: 'role.NURSE',
-  RECEPTIONIST: 'role.RECEPTIONIST',
 };
 
 const lineId = (index: number) => `access-${index}`;
@@ -136,7 +131,6 @@ function Lines() {
 
 function Line({ id, line }: { id: string; line: PortalAccess }) {
   const { t, locale } = useI18n();
-  const jobs = line.roles.flatMap((role) => ROLES[role] ?? []).map((key) => t(key));
   const activity = ACTIVITIES[line.activity];
   return (
     <article id={id} className="visit" tabIndex={-1} aria-labelledby={`${id}-when`}>
@@ -144,7 +138,7 @@ function Line({ id, line }: { id: string; line: PortalAccess }) {
         <time id={`${id}-when`} dateTime={line.at} className="visit-when">
           {formatDateTime(line.at, locale)}
         </time>
-        <Byline parts={[line.clinic, jobs.join(locale === 'ar' ? '، ' : ', ') || t('portal.access.noRole')]} />
+        <Byline parts={[line.clinic, jobNames(line.roles, t, locale) || t('portal.access.noRole')]} />
       </div>
       {activity && <p className="visit-reason">{t(activity)}</p>}
     </article>

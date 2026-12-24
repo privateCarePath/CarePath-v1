@@ -88,7 +88,11 @@ describe('the menu', () => {
     open('/staff');
 
     expect(await screen.findByRole('link', { name: 'Reports, 3 unanswered' })).toHaveAttribute('href', '/staff/reports');
-    expect(menu().getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/staff/reports', '/staff']);
+    expect(menu().getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual([
+      '/staff/reports',
+      '/staff/access',
+      '/staff',
+    ]);
   });
 
   it('puts Reports between Patients and Staff for a doctor who is an administrator too', async () => {
@@ -98,6 +102,7 @@ describe('the menu', () => {
     expect(menu().getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual([
       '/staff/patients',
       '/staff/reports',
+      '/staff/access',
       '/staff/team',
     ]);
   });
