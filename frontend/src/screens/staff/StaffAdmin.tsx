@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { clinicAdminApi, type PendingInvite, type RosterEntry } from '../../api/clinicAdmin';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { clinicAdminApi, type FormerPerson, type PendingInvite, type RosterEntry } from '../../api/clinicAdmin';
 import { ApiError } from '../../api/http';
 import type { InviteLink } from '../../api/platform';
 import { DataTable, type Column } from '../../components/admin/DataTable';
@@ -15,29 +15,46 @@ import type { MessageKey } from '../../i18n/messages';
 import { genericErrorKey } from '../../lib/apiErrors';
 import { formatDate, hoursLeft } from '../../lib/dates';
 import { useStaffSession } from '../../state/staffSession';
+import { InviteAgainPanel } from './InviteAgainPanel';
 import { InviteStaffPanel } from './InviteStaffPanel';
-import { groupInvites, groupRoster, type InvitedPerson, type StaffPerson } from './people';
+import { groupInvites, groupRoster, sortRoles, type InvitedPerson, type StaffPerson } from './people';
 import { RemoveStaffDialog } from './RemoveStaffDialog';
 
-type Tab = 'active' | 'invites';
+type Tab = 'active' | 'invites' | 'former';
 
-/** The clinic admin's Staff page: who is active, who is invited, invite, re-send, cancel, remove. */
+/** What a page about someone who is not on the staff any more hands over when it leads back here. */
+export const LIST_CHANGED = 'staff-list-changed';
+
+/**
+ * The clinic admin's Staff page: who is active, who is invited, who used to work here; invite, re-send,
+ * cancel, remove, invite again. While the clinic waits for review only the first two are there, and a
+ * name leads nowhere.
+ */
 export function StaffAdmin() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const { session, signOut } = useStaffSession();
+  const { state } = useLocation();
+  const { session, signOut, clinicPending } = useStaffSession();
   const me = session?.user?.id ?? null;
   const clinicName = session?.facility.name ?? '';
 
   const [tab, setTab] = useState<Tab>('active');
   const [roster, setRoster] = useState<RosterEntry[] | null>(null);
   const [pending, setPending] = useState<PendingInvite[] | null>(null);
+  /** Null until it is read, and when only this list could not be. */
+  const [former, setFormer] = useState<FormerPerson[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState<StaffPerson | null>(null);
+  const [again, setAgain] = useState<FormerPerson | null>(null);
   const [link, setLink] = useState<{ link: InviteLink } | null>(null);
   const [busyCard, setBusyCard] = useState<string | null>(null);
-  const [notice, setNotice] = useState<MessageKey | null>(null);
+  const [notice, setNotice] = useState<MessageKey | null>(state === LIST_CHANGED ? 'staffAdmin.changed' : null);
+
+  // Said once: a reload of this page doesn't say it again.
+  useEffect(() => {
+    if (state === LIST_CHANGED) navigate('.', { replace: true });
+  }, [state, navigate]);
 
   /** A 401 that survived the refresh: the session is gone, so leave for the sign-in. */
   const onAuthLost = useCallback(
@@ -53,15 +70,22 @@ export function StaffAdmin() {
 
   const load = useCallback(() => {
     setFailed(false);
-    Promise.all([clinicAdminApi.roster(), clinicAdminApi.pending()])
-      .then(([r, p]) => {
+    const readFormer = clinicPending
+      ? null
+      : clinicAdminApi.former().catch((err) => {
+          if (err instanceof ApiError && err.status === 401) throw err;
+          return null;
+        });
+    Promise.all([clinicAdminApi.roster(), clinicAdminApi.pending(), readFormer])
+      .then(([r, p, f]) => {
         setRoster(r);
         setPending(p);
+        setFormer(f);
       })
       .catch((err) => {
         if (!onAuthLost(err)) setFailed(true);
       });
-  }, [onAuthLost]);
+  }, [onAuthLost, clinicPending]);
 
   useEffect(load, [load]);
 
@@ -106,7 +130,13 @@ export function StaffAdmin() {
       className: 'col-strong',
       render: (p) => (
         <>
-          <span>{p.fullName}</span>
+          {clinicPending ? (
+            <span>{p.fullName}</span>
+          ) : (
+            <Link className="row-link" to={`/staff/team/${p.personId}`}>
+              {p.fullName}
+            </Link>
+          )}
           {p.userId !== null && p.userId === me && <span className="role-chip role-chip-admin you-chip">{t('staffAdmin.you')}</span>}
           {p.specialty && <span className="cell-sub">{p.specialty}</span>}
         </>
@@ -121,6 +151,22 @@ export function StaffAdmin() {
       render: (p) => (
         <button type="button" className="btn btn-sm btn-danger-outline" onClick={() => setRemoving(p)}>
           {t('staffAdmin.remove')}
+        </button>
+      ),
+    },
+  ];
+
+  const formerColumns: Column<FormerPerson>[] = [
+    { key: 'name', label: t('staffAdmin.col.name'), className: 'col-strong', render: (p) => <span>{p.fullName}</span> },
+    { key: 'email', label: t('staffAdmin.form.email'), render: (p) => <bdi dir="ltr">{p.email}</bdi> },
+    { key: 'roles', label: t('staffAdmin.col.roles'), render: (p) => <span>{roles(sortRoles(p.roles))}</span> },
+    {
+      key: 'actions',
+      label: t('staffAdmin.col.actions'),
+      className: 'col-end',
+      render: (p) => (
+        <button type="button" className="btn btn-sm btn-secondary" onClick={() => setAgain(p)}>
+          {t('staffAdmin.former.invite')}
         </button>
       ),
     },
@@ -147,6 +193,7 @@ export function StaffAdmin() {
           items={[
             { id: 'active', label: t('staffAdmin.tab.active'), count: loaded ? people.length : undefined },
             { id: 'invites', label: t('staffAdmin.tab.invites'), count: loaded ? invited.length : undefined },
+            ...(clinicPending ? [] : [{ id: 'former', label: t('staffAdmin.tab.former'), count: former?.length }]),
           ]}
         />
       </div>
@@ -167,6 +214,17 @@ export function StaffAdmin() {
           ) : (
             <DataTable caption={t('staffAdmin.tab.active')} columns={columns} rows={people} rowKey={(p) => p.key} />
           )
+        ) : tab === 'former' ? (
+          <>
+            <p className="page-intro">{t('staffAdmin.former.intro')}</p>
+            {former === null ? (
+              <ErrorRetry onRetry={load} />
+            ) : former.length === 0 ? (
+              <Empty title={t('staffAdmin.former.empty')} />
+            ) : (
+              <DataTable caption={t('staffAdmin.tab.former')} columns={formerColumns} rows={former} rowKey={(p) => p.personId} />
+            )}
+          </>
         ) : (
           <>
             <p className="page-intro">{t('staffAdmin.invitesIntro')}</p>
@@ -213,7 +271,7 @@ export function StaffAdmin() {
                         )}
                       </p>
                       <p className="invite-card-meta">
-                        <T k="staffAdmin.card.sent" vars={{ date: formatDate(p.invitedAt, locale) }} />
+                        {t('staffAdmin.card.sent', { date: formatDate(p.invitedAt, locale) })}
                         {' · '}
                         {expired ? t('staffAdmin.card.expiredNote') : <T k="staffAdmin.card.expiresIn" vars={{ hours }} />}
                       </p>
@@ -257,6 +315,17 @@ export function StaffAdmin() {
           if (changed) load();
         }}
       />
+      {again && (
+        <InviteAgainPanel
+          person={again}
+          clinicName={clinicName}
+          onAuthLost={onAuthLost}
+          onClose={(changed) => {
+            setAgain(null);
+            if (changed) load();
+          }}
+        />
+      )}
       <Dialog
         open={link !== null}
         variant="sheet"

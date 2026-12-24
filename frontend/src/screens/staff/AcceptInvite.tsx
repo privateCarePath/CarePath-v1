@@ -7,10 +7,14 @@ import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { passwordTooLong, readLinkToken } from '../../lib/linkToken';
 import { checkPassword } from '../../lib/normalize';
+import { useStaffSession } from '../../state/staffSession';
 
 /*
  * Accepting a staff invitation (roadmap A9; legacy PR #120). POST /auth/accept-invite sets the
  * password, activates the account and its pending role.
+ *
+ * A password link (STP-5) goes to the same address of the server, which tells the two apart by the
+ * link itself; this page's address, /invite or /new-password, only chooses the words.
  *
  * WHERE THE TOKEN TRAVELS. The link carries it in the URL fragment ({APP_BASE_URL}/invite#token=…,
  * D14). A fragment is never sent to a server, so the token stays out of access and proxy logs.
@@ -23,8 +27,7 @@ import { checkPassword } from '../../lib/normalize';
 
 type Failure = 'invalid' | 'notVerified' | 'rateLimited' | 'challenge' | 'network' | 'server' | null;
 
-const FAILURE_MESSAGE: Record<Exclude<Failure, null>, MessageKey> = {
-  invalid: 'staff.invite.invalid',
+const FAILURE_MESSAGE: Record<Exclude<Failure, 'invalid' | null>, MessageKey> = {
   notVerified: 'staff.error.facilityNotVerified',
   rateLimited: 'staff.error.rateLimited',
   challenge: 'auth.error.turnstile',
@@ -54,8 +57,15 @@ function failureOf(err: unknown): Exclude<Failure, null> {
   }
 }
 
-export function AcceptInvite() {
+const WORDS = {
+  invite: { title: 'staff.invite.title', submit: 'staff.invite.submit', submitting: 'staff.invite.submitting', invalid: 'staff.invite.invalid' },
+  password: { title: 'staff.newPassword.title', submit: 'account.password.submit', submitting: 'patients.edit.saving', invalid: 'staff.newPassword.invalid' },
+} satisfies Record<string, Record<string, MessageKey>>;
+
+export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'password' }) {
   const { t } = useI18n();
+  const words = WORDS[purpose];
+  const { forgetSession } = useStaffSession();
   const location = useLocation();
   const navigate = useNavigate();
   const turnstile = useTurnstile('accept-invite');
@@ -94,6 +104,8 @@ export function AcceptInvite() {
     setBusy(true);
     try {
       await acceptInvite(token, password, turnstile.token);
+      // Whoever was signed in on this device before: their name must not come back after this.
+      forgetSession();
       setPassword('');
       setConfirm('');
       setDone(true);
@@ -109,8 +121,8 @@ export function AcceptInvite() {
     return (
       <AuthFrame>
         <BrandBar />
-        <Title k="staff.invite.doneTitle" />
-        <p className="auth-p">{t('staff.invite.doneBody')}</p>
+        <Title k={purpose === 'password' ? 'staff.newPassword.done' : 'staff.invite.doneTitle'} />
+        {purpose === 'invite' && <p className="auth-p">{t('staff.invite.doneBody')}</p>}
         <div className="auth-end">
           <ButtonLink to="/staff/login" primary>
             {t('staff.invite.goToSignIn')}
@@ -124,8 +136,8 @@ export function AcceptInvite() {
     return (
       <AuthFrame>
         <BrandBar />
-        <Title k="staff.invite.incompleteTitle" />
-        <p className="auth-p">{t('staff.invite.incompleteBody')}</p>
+        <Title k={purpose === 'password' ? 'staff.newPassword.invalid' : 'staff.invite.incompleteTitle'} />
+        {purpose === 'invite' && <p className="auth-p">{t('staff.invite.incompleteBody')}</p>}
         <div className="auth-end">
           <ButtonLink to="/staff/login">{t('staff.invite.goToSignIn')}</ButtonLink>
         </div>
@@ -136,11 +148,11 @@ export function AcceptInvite() {
   return (
     <AuthFrame busy={busy}>
       <BrandBar />
-      <Title k="staff.invite.title" />
-      <p className="auth-p">{t('staff.invite.intro', { brand: BRAND })}</p>
+      <Title k={words.title} />
+      {purpose === 'invite' && <p className="auth-p">{t('staff.invite.intro', { brand: BRAND })}</p>}
       <form onSubmit={submit} noValidate className="auth-form">
         {failure ? (
-          <Alert>{t(FAILURE_MESSAGE[failure], { brand: BRAND })}</Alert>
+          <Alert>{t(failure === 'invalid' ? words.invalid : FAILURE_MESSAGE[failure], { brand: BRAND })}</Alert>
         ) : turnstile.failed ? (
           <Alert>{t('auth.error.turnstile')}</Alert>
         ) : null}
@@ -169,7 +181,7 @@ export function AcceptInvite() {
         />
         {turnstile.widget}
         <PrimaryButton busy={busy} disabled={!turnstile.ready}>
-          {busy ? t('staff.invite.submitting') : t('staff.invite.submit')}
+          {t(busy ? words.submitting : words.submit)}
         </PrimaryButton>
       </form>
     </AuthFrame>

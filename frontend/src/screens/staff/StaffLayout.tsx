@@ -14,8 +14,7 @@ const ROLE_ORDER: StaffType[] = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
 /**
  * The clinic shell: CarePath, the Patients tab (clinical staff), the Reports, Access log and Staff
  * tabs (admins), the person, their role and clinic. Each page change reads again how many reports
- * wait. An admin who is also clinical lands on Patients, so their Staff tab lives at /staff/team; an
- * admin-only member keeps it at /staff. While the clinic waits for
+ * wait. While the clinic waits for
  * review, a banner says so and only the Staff tab shows; each page change re-reads the status.
  */
 export function StaffLayout({ children }: { children: ReactNode }) {
@@ -54,7 +53,7 @@ export function StaffLayout({ children }: { children: ReactNode }) {
           { to: '/staff/access', label: t('accessLog.nav'), icon: <IconEye /> },
         ]
       : []),
-    ...(isAdmin ? [{ to: clinical ? '/staff/team' : '/staff', label: t('staffAdmin.nav'), icon: <IconBadge />, end: true }] : []),
+    ...(isAdmin ? [{ to: '/staff/team', label: t('staffAdmin.nav'), icon: <IconBadge /> }] : []),
   ];
 
   const role = ROLE_ORDER.filter((r) => staffTypes.includes(r))

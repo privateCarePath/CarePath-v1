@@ -47,7 +47,7 @@ describe('the menu', () => {
   it('has the access log between Reports and Staff', async () => {
     open('/staff/access');
     expect(await screen.findByRole('link', { name: 'Access log' })).toHaveAttribute('aria-current', 'page');
-    expect(hrefs()).toEqual(['/staff/reports', '/staff/access', '/staff']);
+    expect(hrefs()).toEqual(['/staff/reports', '/staff/access', '/staff/team']);
   });
 
   it('has it after Patients and Reports for an administrator who is a doctor too', async () => {

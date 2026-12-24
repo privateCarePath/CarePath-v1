@@ -76,6 +76,11 @@ describe('the staff sign-in', () => {
     expect(screen.getByText(/Dr\. Mona/)).toBeInTheDocument();
   });
 
+  it('says who to ask about a forgotten password', () => {
+    renderAt('/staff/login', { live: true, locale: 'en' });
+    expect(screen.getByText("Forgot your password? Ask your clinic's admin for a new link.")).toBeInTheDocument();
+  });
+
   it('cannot be submitted before a clinic is chosen', async () => {
     renderAt('/staff/login', { live: true, locale: 'en' });
     await fillCredentials();

@@ -76,6 +76,15 @@ describe('InviteLinkPanel', () => {
     expect(screen.getByText(/مرة واحدة/)).toBeInTheDocument();
   });
 
+  it('keeps the Arabic date in its order', () => {
+    show('ar');
+
+    const line = screen.getByText(/مرة واحدة/);
+    expect(line).toHaveTextContent('20 ديسمبر 2026');
+    // Inside a left-to-right island, the year would stand between the day and the month.
+    for (const el of line.querySelectorAll('[dir="ltr"]')) expect(el).not.toHaveTextContent('ديسمبر');
+  });
+
   it('keeps nothing in storage', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     show();

@@ -132,13 +132,14 @@ export async function login(
 }
 
 /**
- * Activates an invited account. The person is not signed in here: staff sign-in is
+ * Sets the password of an invite's or a password link's account. The person is not signed in here: staff sign-in is
  * facility-scoped and the login form is where the facility is chosen (legacy PR #120).
  *
  * The backend answers an accept with a full session, refresh cookie included. Nothing here uses
  * it, so it is revoked at once (POST /auth/logout revokes the cookie's token and clears the
  * cookie) rather than left valid in the browser until it expires. A failed revoke does not undo
- * the activation, so it is not reported. Any in-memory session of this tab is left alone.
+ * the change, so it is not reported. Whoever was signed in here lost their cookie to it, so the
+ * page then drops this tab's session too.
  */
 export async function acceptInvite(token: string, password: string, turnstileToken: string | undefined): Promise<void> {
   await post<StaffAuthResponse>('/auth/accept-invite', { token, password }, turnstileToken);

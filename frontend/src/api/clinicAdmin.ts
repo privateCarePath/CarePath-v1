@@ -35,6 +35,33 @@ export interface StaffProfile {
   email: string;
 }
 
+/** One staff member as their page shows them: numbers about their work, never about a patient. */
+export interface StaffMember {
+  personId: number;
+  fullName: string;
+  email: string;
+  /** The caller's own page. */
+  self: boolean;
+  roles: HeldRole[];
+  visitsRecorded: number;
+  lastVisitAt: string | null;
+}
+
+/** A role held now, and since when. */
+export interface HeldRole {
+  staffType: StaffType;
+  specialty: string | null;
+  joinedAt: string;
+}
+
+/** Someone who used to work at the clinic, with the roles they had. */
+export interface FormerPerson {
+  personId: number;
+  fullName: string;
+  email: string;
+  roles: StaffType[];
+}
+
 export type ClinicVerificationStatus = 'PENDING' | 'VERIFIED' | 'REJECTED' | 'SUSPENDED';
 
 /** Where the signed-in clinic is in the platform's review, and since when it exists. */
@@ -56,6 +83,20 @@ const auth = { token: staffAuth.get, refresh: staffAuth.restore };
 
 function toLink(r: Raw): InviteLink {
   return { inviteUrl: r.invite_url as string, expiresAt: r.expires_at as string };
+}
+
+/** The roles to give, with a specialty only for a doctor. */
+function toRoles(staffTypes: StaffType[], specialty?: string) {
+  const named = staffTypes.includes('DOCTOR') ? specialty?.trim() : undefined;
+  return { staff_types: staffTypes, ...(named ? { specialty: named } : {}) };
+}
+
+export function readRoles(roles: Raw[]): HeldRole[] {
+  return roles.map((r) => ({
+    staffType: r.staff_type as StaffType,
+    specialty: (r.specialty as string | undefined) ?? null,
+    joinedAt: r.joined_at as string,
+  }));
 }
 
 export const clinicAdminApi = {
@@ -94,12 +135,10 @@ export const clinicAdminApi = {
   },
 
   async invite(input: InviteInput): Promise<{ userId: number; invite: InviteLink }> {
-    const specialty = input.staffTypes.includes('DOCTOR') ? input.specialty?.trim() : undefined;
     const body = {
       full_name: input.fullName.trim(),
       email: input.email.trim(),
-      staff_types: input.staffTypes,
-      ...(specialty ? { specialty } : {}),
+      ...toRoles(input.staffTypes, input.specialty),
     };
     const r = await request<Raw>('POST', '/users/invite', { ...auth, body });
     return { userId: r.user_id as number, invite: toLink(r) };
@@ -117,6 +156,40 @@ export const clinicAdminApi = {
   async me(userId: number): Promise<StaffProfile> {
     const r = await request<Raw>('GET', `/users/${userId}`, auth);
     return { id: r.id as number, fullName: r.full_name as string, email: r.email as string };
+  },
+
+  async person(personId: number): Promise<StaffMember> {
+    const r = await request<Raw>('GET', `/clinic/staff/people/${personId}`, auth);
+    return {
+      personId: r.person_id as number,
+      fullName: r.full_name as string,
+      email: r.email as string,
+      self: r.self as boolean,
+      roles: readRoles(r.roles as Raw[]),
+      visitsRecorded: r.visits_recorded as number,
+      lastVisitAt: (r.last_visit_at as string | undefined) ?? null,
+    };
+  },
+
+  /** A one-time link for someone who forgot their password; it cancels the one before. */
+  async passwordLink(personId: number): Promise<InviteLink> {
+    return toLink(await request<Raw>('POST', `/clinic/staff/people/${personId}/password-link`, auth));
+  },
+
+  async former(): Promise<FormerPerson[]> {
+    const rows = await request<Raw[]>('GET', '/clinic/staff/former', auth);
+    return rows.map((r) => ({
+      personId: r.person_id as number,
+      fullName: r.full_name as string,
+      email: r.email as string,
+      roles: r.roles as StaffType[],
+    }));
+  },
+
+  /** Invites someone who used to work here, with the login they had. */
+  async inviteAgain(personId: number, input: { staffTypes: StaffType[]; specialty?: string }): Promise<InviteLink> {
+    const body = toRoles(input.staffTypes, input.specialty);
+    return toLink(await request<Raw>('POST', `/clinic/staff/people/${personId}/invite`, { ...auth, body }));
   },
 
   /** Removes a person from the clinic in one step: every role and their open invite, or nothing. */
