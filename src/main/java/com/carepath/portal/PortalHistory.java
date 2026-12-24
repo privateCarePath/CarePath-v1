@@ -3,6 +3,7 @@ package com.carepath.portal;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.carepath.pdf.PrintableText;
 import com.carepath.web.dto.PortalAnswer;
 import com.carepath.web.dto.PortalCorrection;
 import com.carepath.web.dto.PortalReview;
@@ -15,7 +16,10 @@ import com.carepath.web.dto.PortalVisitResponse;
 public record PortalHistory(String patientName, LocalDate birthDate, int clinics, List<PortalVisitResponse> visits) {
 
     private static final long MAX_CHARACTERS = 1_000_000;
-    /** With a million characters: at most about 1,200 pages, 200 MB of memory and ten seconds. */
+    /**
+     * With a million characters: at most about 2,400 pages and 200 MB of memory. Ordinary notes take ten
+     * seconds; letters in turn from both scripts, without a space, can take minutes.
+     */
     private static final long MAX_PIECES = 100_000;
     private static final int LINE = 2;
     /** The date, the names and the labels around what was written. */
@@ -65,7 +69,7 @@ public record PortalHistory(String patientName, LocalDate birthDate, int clinics
             Boolean arabic = null;
             for (int i = 0; i < text.length(); i++) {
                 char c = text.charAt(i);
-                if (c == '\n' || c == '\r') {
+                if (PrintableText.isLineBreak(c)) {
                     pieces += LINE;
                     continue;
                 }

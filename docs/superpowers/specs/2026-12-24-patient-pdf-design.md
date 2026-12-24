@@ -122,7 +122,15 @@ production base image. It changed three things:
 - **Line breaks count too (found while testing the finished feature).** A history made almost only of line
   breaks stayed under the limit above, needed thousands of pages and stopped the server. So a history also
   has a limit on its lines and on its switches between Arabic and Latin: about 50,000 lines. At both limits
-  together, one file takes about 1,200 pages, 200 MB and 10 seconds.
+  together, one file takes at most about 2,400 pages and 200 MB. Ordinary notes take about 10 seconds;
+  letters written in turn from both scripts, without a space, can take minutes.
+
+## After the fresh review (2026-12-24)
+
+- A field that holds only invisible characters is left out with its label. It used to stop the whole file.
+- Bullets and arrows the fonts lack print as "•" and "→". "[?] Diabetes" would read as a suspected diagnosis.
+  When `[?]` is still needed, a line at the end of the file explains it.
+- Every kind of line break and space keeps words and numbers apart. Before, a rare one joined "5" and "10".
 
 ## First step, and when to stop
 

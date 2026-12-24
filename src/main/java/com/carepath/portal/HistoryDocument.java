@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.function.IntPredicate;
+import java.util.regex.Pattern;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -32,6 +33,8 @@ final class HistoryDocument {
     private final Document page;
     private final HistoryLabels labels;
     private final IntPredicate hasGlyph;
+    /** Whether a character that couldn't be printed left its mark. */
+    private boolean marked;
 
     private HistoryDocument(Document page, HistoryLabels labels, IntPredicate hasGlyph) {
         this.page = page;
@@ -71,6 +74,9 @@ final class HistoryDocument {
         }
         history.visits().forEach(visit -> visit(body, visit));
         label(add(body, "p", "not-covered"), labels.notCovered());
+        if (marked) {
+            label(add(body, "p", "marks"), PrintableText.MISSING + " " + labels.marks());
+        }
     }
 
     /** Stands at the foot of every page. In a style sheet's {@code content} Arabic would print backwards. */
@@ -83,25 +89,24 @@ final class HistoryDocument {
     }
 
     private void patient(Element body, PortalHistory history) {
-        if (history.patientName() == null && history.birthDate() == null) {
+        String name = readable(history.patientName());
+        if (name == null && history.birthDate() == null) {
             return;
         }
         Element line = add(body, "h1", null);
-        if (history.patientName() != null) {
-            written(line, "span", null, history.patientName());
+        if (name != null) {
+            written(line, "span", null, name);
         }
         if (history.birthDate() != null) {
-            label(line, (history.patientName() == null ? "" : SEPARATOR) + labels.born() + " "
-                    + labels.date(history.birthDate()));
+            label(line, (name == null ? "" : SEPARATOR) + labels.born() + " " + labels.date(history.birthDate()));
         }
     }
 
     private void visit(Element body, PortalVisitResponse visit) {
         Element block = add(body, "div", "visit");
         Element line = add(block, "p", "meta");
-        label(line, labels.dateTime(visit.visitDatetime()) + SEPARATOR);
-        written(line, "span", null, visit.clinic());
-        label(line, SEPARATOR);
+        label(line, labels.dateTime(visit.visitDatetime()));
+        next(line, SEPARATOR, visit.clinic());
         doctor(line, visit.doctorName(), visit.doctorSpecialty());
         content(block, visit.diagnosis(), visit.notes(), visit.correctionReason(), visit.review());
         visit.corrections().forEach(correction -> correction(block, correction));
@@ -110,24 +115,29 @@ final class HistoryDocument {
     private void correction(Element visit, PortalCorrection correction) {
         Element block = add(visit, "div", "correction");
         Element line = add(block, "p", "meta");
-        label(line, labels.corrected() + SEPARATOR + labels.dateTime(correction.createdAt()) + SEPARATOR);
+        label(line, labels.corrected() + SEPARATOR + labels.dateTime(correction.createdAt()));
         doctor(line, correction.doctorName(), correction.doctorSpecialty());
         content(block, correction.diagnosis(), correction.notes(), correction.reason(), correction.review());
     }
 
     private void doctor(Element line, String name, String specialty) {
-        written(line, "span", null, name);
-        if (specialty != null) {
-            label(line, labels.comma() + " ");
-            written(line, "span", null, specialty);
+        boolean named = next(line, SEPARATOR, name);
+        next(line, named ? labels.comma() + " " : SEPARATOR, specialty);
+    }
+
+    /** The next part of a line with its separator, or neither. */
+    private boolean next(Element line, String separator, String raw) {
+        String text = readable(raw);
+        if (text != null) {
+            label(line, separator);
+            written(line, "span", null, text);
         }
+        return text != null;
     }
 
     /** What one version says, and what the patient said about it. */
     private void content(Element block, String diagnosis, String notes, String reason, PortalReview review) {
-        if (diagnosis != null) {
-            written(block, "p", "diagnosis", diagnosis);
-        }
+        paragraph(block, "diagnosis", diagnosis);
         labelled(block, labels.notes(), notes);
         labelled(block, labels.correctionReason(), reason);
         if (review != null && review.state() == ReviewState.DISPUTED) {
@@ -141,24 +151,42 @@ final class HistoryDocument {
         if (review.reason() != null) {
             label(add(block, "p", null), labels.reason(review.reason()));
         }
-        if (review.detail() != null) {
-            written(block, "p", null, review.detail());
-        }
+        paragraph(block, null, review.detail());
         for (PortalAnswer answer : review.answers()) {
             label(add(block, "p", "report-head"),
                     labels.answered() + SEPARATOR + labels.dateTime(answer.createdAt()));
-            if (answer.body() != null) {
-                written(block, "p", null, answer.body());
-            }
+            paragraph(block, null, answer.body());
         }
     }
 
     /** The label stands on its own line, because the text below it may read the other way. */
-    private void labelled(Element block, String label, String text) {
+    private void labelled(Element block, String label, String raw) {
+        String text = readable(raw);
         if (text != null) {
             label(add(block, "p", "label"), label + ":");
             written(block, "p", null, text);
         }
+    }
+
+    private void paragraph(Element block, String cssClass, String raw) {
+        String text = readable(raw);
+        if (text != null) {
+            written(block, "p", cssClass, text);
+        }
+    }
+
+    /** What can be printed of a typed text, or null when there is nothing to see: the library can't print that. */
+    private String readable(String raw) {
+        String text = PrintableText.clean(raw, hasGlyph);
+        if (text.isBlank()) {
+            return null;
+        }
+        marked |= marks(text) > marks(raw);
+        return text;
+    }
+
+    private static int marks(String text) {
+        return text.split(Pattern.quote(PrintableText.MISSING), -1).length;
     }
 
     private Element add(Element parent, String tag, String cssClass) {
@@ -174,11 +202,11 @@ final class HistoryDocument {
         element.appendChild(page.createTextNode(text));
     }
 
-    /** Text that a clinic or the patient typed. */
+    /** Text that a clinic or the patient typed, as {@link #readable} gives it. */
     private void written(Element parent, String tag, String cssClass, String text) {
         Element element = add(parent, tag, cssClass);
         element.setAttribute("dir", "auto");
-        element.appendChild(page.createTextNode(PrintableText.clean(text, hasGlyph)));
+        element.appendChild(page.createTextNode(text));
     }
 
     private static String read(String resource) {

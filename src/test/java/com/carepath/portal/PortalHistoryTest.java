@@ -40,7 +40,9 @@ class PortalHistoryTest {
     @Test
     void notesOfLineBreaks_areRefused() {
         assertThat(ofNotes("ا\n".repeat(4_950)).fitsInOneFile()).isFalse();
-        assertThat(ofNotes("\n".repeat(9_900)).fitsInOneFile()).isFalse();
+        for (String lineBreak : List.of("\n", "\r", "\u000B", "\f", "\u0085", "\u2028", "\u2029")) {
+            assertThat(ofNotes(lineBreak.repeat(9_900)).fitsInOneFile()).isFalse();
+        }
     }
 
     /** Each switch between Arabic and Latin letters is laid out on its own. */

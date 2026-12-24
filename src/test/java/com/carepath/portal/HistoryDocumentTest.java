@@ -6,6 +6,8 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
+import java.util.stream.IntStream;
 
 import com.carepath.pdf.OpenHtmlPdfPrinter;
 import com.carepath.pdf.PdfPrinter;
@@ -17,6 +19,8 @@ import com.carepath.web.dto.PortalCorrection;
 import com.carepath.web.dto.PortalReview;
 import com.carepath.web.dto.PortalVisitResponse;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -154,6 +158,53 @@ class HistoryDocumentTest {
         assertThat(print(new PortalHistory(null, null, 1, List.of(bare)), PdfLanguage.EN))
                 .contains("· Nile Clinic · Dr Omar Notes: Rest")
                 .doesNotContain("null", "born", "· ·", "Dr Omar,");
+    }
+
+    /** The library stops at an empty piece of text, and one such field would cost the patient every download. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "\u200F", "\u200B\n\u200E"})
+    void textWithNothingToSee_isLeftOutWithItsLabel(String nothing) {
+        PortalReview review = new PortalReview(ReviewState.DISPUTED, DisputeReason.OTHER, nothing, AT,
+                List.of(new PortalAnswer("REPLY", nothing, AT)));
+        PortalCorrection correction = new PortalCorrection(9, nothing, nothing, nothing, true, nothing, nothing, AT,
+                review);
+        PortalVisitResponse visit = new PortalVisitResponse(8, nothing, nothing, nothing, null, AT, nothing, true,
+                nothing, nothing, AT, List.of(correction), review, false, false);
+
+        for (PdfLanguage language : PdfLanguage.values()) {
+            assertThat(print(new PortalHistory(nothing, BORN, 1, List.of(visit)), language))
+                    .contains("CarePath").doesNotContain("Notes", "ملاحظات", "Reason for", "· ·", ", ,");
+        }
+        assertThat(print(new PortalHistory(nothing, BORN, 1, List.of(visit)), PdfLanguage.EN))
+                .contains("born 15 January 1990", "The patient reported a problem", "Something else")
+                .doesNotContain("· born");
+    }
+
+    /** The reader has never seen CarePath, and "?" also stands for "suspected". */
+    @Test
+    void theMarkForWhatCannotBePrinted_isExplained_onlyWhenItIsThere() {
+        assertThat(print(mona(visit("Flu 😀", "Rest", null)), PdfLanguage.EN))
+                .contains("[?] stands for a character that couldn't be printed.");
+        assertThat(print(mona(visit("Flu 😀", "Rest", null)), PdfLanguage.AR)).contains("مقدرناش نطبعه");
+        assertThat(print(mona(visit("● Diabetes", "[?] typed by the doctor", null)), PdfLanguage.EN))
+                .contains("• Diabetes").doesNotContain("couldn't be printed");
+    }
+
+    /** Whatever people type or paste, the file is made. */
+    @Test
+    void anyText_prints() {
+        int[] some = {'a', '5', ' ', '\n', '\t', 0x0B, 0x85, 0xA0, 0x2028, 0x200B, 0x200E, 0x200F, 0x202E, 0x2067, 0x627,
+                0x644, 0x647, 0x64F, 0x661, '(', ')', '<', '&', 0x3B2, 0x25CF, 0xF0B7, 0x1F600, 0xD800, 0xFE0F, 0xFFFF};
+        Random random = new Random(61);
+        List<PortalVisitResponse> visits = IntStream.range(0, 400).mapToObj(i -> {
+            StringBuilder text = new StringBuilder();
+            random.ints(random.nextInt(1, 40), 0, some.length).forEach(index -> text.appendCodePoint(some[index]));
+            return visit(text.toString(), text.reverse().toString(), null);
+        }).toList();
+
+        for (PdfLanguage language : PdfLanguage.values()) {
+            assertThat(print(new PortalHistory("Mona Ali", BORN, 1, visits), language)).contains("400");
+        }
     }
 
     @Test

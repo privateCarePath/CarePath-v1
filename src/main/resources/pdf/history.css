@@ -31,3 +31,4 @@ html[dir=rtl] .correction, html[dir=rtl] .report {
 }
 .report-head { font-weight: bold; page-break-after: avoid; }
 .not-covered { border-top: 0.75pt solid #b9c1be; margin-top: 16pt; padding-top: 6pt; font-size: 10pt; }
+.marks { font-size: 10pt; }
