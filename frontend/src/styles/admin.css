@@ -207,8 +207,9 @@ textarea.input { min-height: 84px; resize: vertical; }
 @media (max-width: 860px) {
   .app-header { flex-wrap: wrap; padding: var(--space-2) var(--space-3); gap: var(--space-2); }
   .app-nav { order: 3; flex-basis: 100%; overflow-x: auto; padding-bottom: 2px; }
-  .app-person { margin-inline-start: auto; gap: 4px; }
-  .lang-switch { margin-inline-end: 4px; }
+  .app-person { margin-inline-start: auto; }
+  .staff-shell .app-person { gap: 4px; }
+  .staff-shell .lang-switch { margin-inline-end: 4px; }
   .app-person-text, .lang-switch span[aria-hidden] { display: none; }
   .app-signout span { display: none; }
   /* Under the initials, so the bar keeps its rows on a small phone. */

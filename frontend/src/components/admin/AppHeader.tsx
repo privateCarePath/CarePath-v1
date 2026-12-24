@@ -89,7 +89,7 @@ export function AppHeader({
           </button>
         </div>
         {person?.to ? (
-          // On a phone the name is hidden, and "My account" shows beside the initials instead.
+          // On a phone the name is hidden, and "My account" shows under the initials instead.
           <NavLink to={person.to} className="app-person-link">
             {who}
             <span className="app-person-own">{t('account.title')}</span>
