@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/http';
 import { portalApi, type DisputeReason, type PortalReview } from '../../api/portal';
 import { Dialog } from '../../components/admin/Dialog';
+import { NoteBox } from '../../components/admin/NoteBox';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf } from '../../lib/apiErrors';
@@ -150,9 +151,8 @@ function DisputeDialog(props: Props & { onClose: () => void }) {
           <label className="field-label" htmlFor={`${base}-detail`}>
             {t('portal.review.detail')}
           </label>
-          <textarea
+          <NoteBox
             id={`${base}-detail`}
-            className="input"
             rows={3}
             maxLength={DETAIL_MAX}
             aria-describedby={`${base}-hint`}

@@ -157,6 +157,27 @@ class HistoryDocumentTest {
         }
     }
 
+    /** One direction for a whole note turned the lines in the other script around: the wrong drug came first. */
+    @ParameterizedTest
+    @EnumSource(PdfLanguage.class)
+    void eachLine_readsInItsOwnDirection(PdfLanguage language) {
+        String englishFirst = "BP 120/80\nخد Augmentin كل 12 ساعة ثم Panadol عند اللزوم";
+        String arabicFirst = "الضغط كويس\nTake Augmentin with أكل then Panadol";
+
+        for (PortalVisitResponse visit : List.of(visit("Flu", englishFirst, null), visit(englishFirst, "Rest", null),
+                visit("Flu", "Rest", answered(englishFirst)))) {
+            byte[] pdf = PRINTER.print(page(mona(visit), language), language.rightToLeft());
+            assertThat(PdfTexts.leftOf(pdf, "Augmentin")).isGreaterThan(PdfTexts.leftOf(pdf, "Panadol"));
+        }
+        byte[] pdf = PRINTER.print(page(mona(visit("Flu", arabicFirst, null)), language), language.rightToLeft());
+        assertThat(PdfTexts.leftOf(pdf, "Augmentin")).isLessThan(PdfTexts.leftOf(pdf, "Panadol"));
+    }
+
+    @Test
+    void anEmptyLineInANote_leavesItsSpace() {
+        assertThat(topOfSecond("Rest\n\nWater")).isGreaterThan(topOfSecond("Rest\nWater") + 10);
+    }
+
     /** With {@code pre-wrap} the library drew a wrapped Arabic line's last piece over the space before it. */
     @Test
     void wrappedMixedLines_keepTheSpaceBetweenTheScripts() {
@@ -239,6 +260,15 @@ class HistoryDocumentTest {
     @Test
     void onlyTheVisitsNumber_isInToString() {
         assertThat(mona(visit("Concussion", "Rest", null))).hasToString("PortalHistory[visits=1]");
+    }
+
+    private static float topOfSecond(String notes) {
+        return PdfTexts.topOf(PRINTER.print(page(mona(visit("Flu", notes, null)), PdfLanguage.EN), false), "Water");
+    }
+
+    private static PortalReview answered(String answer) {
+        return new PortalReview(ReviewState.DISPUTED, DisputeReason.OTHER, "No", AT,
+                List.of(new PortalAnswer("REPLY", answer, AT)));
     }
 
     private static PortalHistory mona(PortalVisitResponse visit) {

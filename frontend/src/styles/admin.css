@@ -290,6 +290,8 @@ textarea.input { min-height: 84px; resize: vertical; }
 .visit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); font-size: 14px; min-width: 0; }
 .visit-when { font-weight: 600; }
 .visit-diagnosis, .visit-notes, .visit-reason { margin: var(--space-2) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Each line in its own direction: an Arabic dose under an English line must not read backwards. */
+.visit-diagnosis > bdi, .visit-notes > bdi, .visit-reason > bdi { unicode-bidi: plaintext; }
 .visit-diagnosis { font-weight: 600; }
 .visit-reason { font-size: 14px; }
 .visit-review, .visit-answer, .review-buttons { margin-top: var(--space-3); }
@@ -310,8 +312,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 .sheet-what { text-align: end; flex: none; }
 .sheet-clinic { font-size: 22px; font-weight: 600; }
 .sheet-patient strong { font-size: 18px; }
-/* Each line in its own direction: an Arabic dose under an English line must not read backwards. */
-.sheet-text { unicode-bidi: plaintext; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; orphans: 2; widows: 2; }
+.sheet-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; orphans: 2; widows: 2; }
 .sheet-remark { padding-top: var(--space-4); font-size: 14px; break-inside: avoid; }
 .sheet-end { break-inside: avoid; }
 /* The line to sign on. */

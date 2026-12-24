@@ -22,8 +22,8 @@ import org.w3c.dom.Element;
 
 /**
  * The page of the patient's PDF. It is built as a tree, never as markup, so what a clinic or the patient
- * typed can only ever be text. Each such piece has its own direction ({@code dir="auto"}), so an English
- * note in an Arabic file, or the other way round, keeps its order.
+ * typed can only ever be text. Each line of it has its own direction ({@code dir="auto"}), so an English
+ * note in an Arabic file, or an Arabic dose under an English line, keeps its order.
  */
 final class HistoryDocument {
 
@@ -166,14 +166,14 @@ final class HistoryDocument {
         String text = readable(raw);
         if (text != null) {
             label(add(block, "p", "label"), label + ":");
-            written(block, "p", null, text);
+            lines(add(block, "p", null), text);
         }
     }
 
     private void paragraph(Element block, String cssClass, String raw) {
         String text = readable(raw);
         if (text != null) {
-            written(block, "p", cssClass, text);
+            lines(add(block, "p", cssClass), text);
         }
     }
 
@@ -202,6 +202,17 @@ final class HistoryDocument {
 
     private void label(Element element, String text) {
         element.appendChild(page.createTextNode(text));
+    }
+
+    /** A block for each line, because the library gives a block one direction, from its first word. */
+    private void lines(Element paragraph, String text) {
+        for (String line : text.split("\n")) {
+            if (line.isBlank()) {
+                add(paragraph, "div", "blank");
+            } else {
+                written(paragraph, "div", null, line);
+            }
+        }
     }
 
     /** Text that a clinic or the patient typed, as {@link #readable} gives it. */

@@ -97,6 +97,37 @@ public final class PdfTexts {
         return touching;
     }
 
+    /** How far from the left edge of its page a Latin word starts. */
+    public static float leftOf(byte[] pdf, String word) {
+        return firstGlyph(pdf, word).getX();
+    }
+
+    /** How far down its page a Latin word stands. */
+    public static float topOf(byte[] pdf, String word) {
+        return firstGlyph(pdf, word).getY();
+    }
+
+    private static TextPosition firstGlyph(byte[] pdf, String word) {
+        List<TextPosition> glyphs = new ArrayList<>();
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            new PDFTextStripper() {
+                @Override
+                protected void writeString(String text, List<TextPosition> positions) {
+                    glyphs.addAll(positions);
+                }
+            }.getText(document);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        StringBuilder text = new StringBuilder();
+        glyphs.forEach(glyph -> text.append(glyph.getUnicode().charAt(0)));
+        int at = text.indexOf(word);
+        if (at < 0 || at != text.lastIndexOf(word)) {
+            throw new IllegalArgumentException(word + " is not on the page exactly once");
+        }
+        return glyphs.get(at);
+    }
+
     private static boolean isWord(TextPosition glyph) {
         return Character.isLetterOrDigit(glyph.getUnicode().codePointAt(0));
     }

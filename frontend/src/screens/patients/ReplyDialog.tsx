@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { visitsApi } from '../../api/visits';
 import { Dialog } from '../../components/admin/Dialog';
+import { NoteBox } from '../../components/admin/NoteBox';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { ReportHead, type ReportHeadProps } from './ReportHead';
@@ -54,9 +55,8 @@ export function ReplyDialog({ onClose, onSaved, ...report }: Props) {
           <label className="field-label" htmlFor={`${base}-body`}>
             {t('patients.visits.review.replyLabel')}
           </label>
-          <textarea
+          <NoteBox
             id={`${base}-body`}
-            className="input"
             rows={4}
             maxLength={REASON_MAX}
             aria-describedby={`${base}-report ${base}-hint`}

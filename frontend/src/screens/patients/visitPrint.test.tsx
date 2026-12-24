@@ -306,13 +306,20 @@ describe('printing one visit', () => {
   });
 
   // jsdom doesn't lay out or print, so these hold the rules that were checked on printed pages.
+  // Not one block with `unicode-bidi: plaintext`: under an Arabic line, Chromium turned 40 - 20 - 10 into 10 - 20 - 40.
+  it('gives each line of a note a block with its own direction, and keeps the empty ones', async () => {
+    open([{ ...VISIT, notes: 'خد Prednisolone\n40 - 20 - 10\r\n\nReview' }]);
+    const notes = within(await sheet()).getByText('40 - 20 - 10').parentElement!;
+    const lines = [...notes.children];
+    expect(lines.map((line) => line.textContent)).toEqual(['خد Prednisolone', '40 - 20 - 10', '', 'Review']);
+    expect(lines.every((line) => line.tagName === 'DIV' && line.getAttribute('dir') === 'auto')).toBe(true);
+    expect(lines[2].querySelector('br')).not.toBeNull();
+  });
+
   describe('the style sheet', () => {
     const css = readFileSync('src/styles/admin.css', 'utf8');
     const printRules = css.slice(css.indexOf('@media print'));
 
-    it('gives each line of a note its own direction', () => {
-      expect(css).toMatch(/\.sheet-text \{[^}]*unicode-bidi: plaintext/);
-    });
     it('hides the header on staff pages only: on the portal it holds the patient name', () => {
       expect(printRules).toContain('.staff-shell > .app-header');
       expect(printRules).not.toMatch(/(^|[,{}]\s*)\.(app-header|admin-shell|admin-main)/m);
