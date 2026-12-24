@@ -1,6 +1,6 @@
 # Staff member page, My account and forgotten passwords: design
 
-The owner chose "Pages and password fix" on 2026-12-24. This document waits for approval.
+Approved by the owner on 2026-12-24 ("Pages and password fix", then "Approve design").
 
 Roadmap phase A9, fourth piece. It replaces the old app's `StaffProfile.tsx` and `Account.tsx`, and
 makes decision D15 true: "a staff member who forgets a password is re-invited".
@@ -161,7 +161,9 @@ For coming back with the same email:
   very first invite isn't shown this way.
 - **STP-7 Setting a password ends the sessions.** By a link, by an invite or in My account: every
   earlier session of that person stops on its next request, also one being renewed at that moment.
-  Changing it in My account keeps the device it was done on signed in.
+  Changing it in My account keeps the device it was done on signed in. It also closes a password link
+  that is still open (found while planning), or an administrator could undo the change with it. Two
+  changes at the same moment run one after the other.
 - **STP-8 Changing your own password** needs the current one. Five tries in ten minutes, and it is
   refused if the limiter can't be reached. A wrong try doesn't lock the sign-in page.
 - **STP-9 A used link also clears a sign-in lock,** or someone who forgot would wait up to 30 minutes.
