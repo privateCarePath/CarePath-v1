@@ -1,6 +1,8 @@
 package com.carepath.service;
 
 import java.time.OffsetDateTime;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -8,13 +10,16 @@ import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.carepath.domain.AppUser;
 import com.carepath.domain.Person;
 import com.carepath.domain.StaffRole;
 import com.carepath.domain.StaffRoleStatus;
 import com.carepath.domain.StaffType;
+import com.carepath.repository.AppUserRepository;
 import com.carepath.repository.FacilityRepository;
 import com.carepath.repository.PersonRepository;
 import com.carepath.repository.StaffRoleRepository;
+import com.carepath.web.dto.FormerStaffEntry;
 import com.carepath.web.dto.PendingStaffInvite;
 import com.carepath.web.dto.StaffRosterEntry;
 
@@ -36,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ClinicStaffService {
 
     private final StaffRoleRepository staffRoles;
+    private final AppUserRepository users;
     private final PersonRepository persons;
     private final FacilityRepository facilities;
     private final EmailNotifier emailNotifier;
@@ -44,6 +50,7 @@ public class ClinicStaffService {
     private final InviteService invites;
 
     public ClinicStaffService(StaffRoleRepository staffRoles,
+                              AppUserRepository users,
                               PersonRepository persons,
                               FacilityRepository facilities,
                               EmailNotifier emailNotifier,
@@ -51,6 +58,7 @@ public class ClinicStaffService {
                               SessionStates sessionStates,
                               InviteService invites) {
         this.staffRoles = staffRoles;
+        this.users = users;
         this.persons = persons;
         this.facilities = facilities;
         this.emailNotifier = emailNotifier;
@@ -117,6 +125,21 @@ public class ClinicStaffService {
                     grant.getCreatedAt(),
                     grant.getAppUserId() == null ? null : expiries.get(grant.getAppUserId()));
         }).toList();
+    }
+
+    /** People who worked here and don't now, with the roles taken from them (STP-3). */
+    @Transactional(readOnly = true)
+    public List<FormerStaffEntry> former() {
+        long clinicId = CurrentStaff.clinicId();
+        List<AppUser> logins = ListCap.enforce("former staff", users.findFormer(ListCap.limit()));
+        if (logins.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Set<StaffType>> taken = new HashMap<>();
+        staffRoles.findTakenAway(clinicId, logins.stream().map(AppUser::getId).toList()).forEach(role ->
+                taken.computeIfAbsent(role.getAppUserId(), id -> EnumSet.noneOf(StaffType.class)).add(role.type()));
+        return logins.stream().map(login -> new FormerStaffEntry(login.getPersonId(), login.getFullName(),
+                login.getEmail(), List.copyOf(taken.getOrDefault(login.getId(), Set.of())))).toList();
     }
 
     /**

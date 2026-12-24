@@ -120,7 +120,7 @@ describe('where staff land', () => {
 
     const admin = await signInAs(['ADMIN']);
     expect(await screen.findByRole('heading', { name: 'Staff' })).toBeInTheDocument();
-    expect(admin.view.path()).toBe('/staff');
+    expect(admin.view.path()).toBe('/staff/team');
     expect(within(screen.getByRole('navigation')).queryByRole('link', { name: 'Patients' })).not.toBeInTheDocument();
     cleanup();
     vi.restoreAllMocks();
@@ -146,7 +146,7 @@ describe('where staff land', () => {
     });
     const view = renderAt('/staff/patients', { live: true, locale: 'en' });
 
-    await waitFor(() => expect(view.path()).toBe('/staff'));
+    await waitFor(() => expect(view.path()).toBe('/staff/team'));
   });
 });
 

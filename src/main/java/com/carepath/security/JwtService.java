@@ -91,8 +91,12 @@ public class JwtService {
         return ttl;
     }
 
-    /** A staff token. {@code staffTypes} must already be the person's ACTIVE grants in that clinic. */
-    public String issueStaff(long userId, long facilityId, long personId, Set<StaffType> staffTypes) {
+    /**
+     * A staff token. {@code staffTypes} must already be the person's ACTIVE grants in that clinic, and
+     * {@code credentialVersion} the version of the password they signed in with.
+     */
+    public String issueStaff(long userId, long facilityId, long personId, Set<StaffType> staffTypes,
+                             int credentialVersion) {
         if (staffTypes == null || staffTypes.isEmpty()) {
             throw new IllegalArgumentException("A staff token must carry at least one active staff type");
         }
@@ -100,6 +104,7 @@ public class JwtService {
                 .claim(CLAIM_FACILITY_ID, facilityId)
                 .claim(CLAIM_PERSON_ID, personId)
                 .claim(CLAIM_STAFF_TYPES, staffTypes.stream().map(Enum::name).sorted().toList())
+                .claim(CLAIM_CREDENTIAL_VERSION, credentialVersion)
                 .compact();
     }
 
@@ -164,7 +169,8 @@ public class JwtService {
             case PATIENT -> new ParsedToken.Patient(new PatientPrincipal(subject,
                     Math.toIntExact(requiredLong(claims, CLAIM_CREDENTIAL_VERSION))));
             case STAFF -> new ParsedToken.Staff(new AuthenticatedUser(subject,
-                    requiredLong(claims, CLAIM_FACILITY_ID), requiredLong(claims, CLAIM_PERSON_ID), staffTypes(claims)));
+                    requiredLong(claims, CLAIM_FACILITY_ID), requiredLong(claims, CLAIM_PERSON_ID), staffTypes(claims),
+                    Math.toIntExact(requiredLong(claims, CLAIM_CREDENTIAL_VERSION))));
         };
     }
 

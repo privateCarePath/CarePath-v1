@@ -74,6 +74,9 @@ function adopt(token: string): boolean {
   return true;
 }
 
+/** The lock every tab renews the shared refresh cookie under. */
+const COOKIE_LOCK = 'carepath-staff-refresh';
+
 const post = <T>(path: string, body?: unknown, turnstile?: string): Promise<T> =>
   request<T>('POST', path, { body, turnstile });
 
@@ -99,7 +102,7 @@ export const staffAuth = {
     if (refreshing) return refreshing;
     refreshing = (async () => {
       try {
-        const pair = await withTabLock('carepath-staff-refresh', () =>
+        const pair = await withTabLock(COOKIE_LOCK, () =>
           post<{ access_token?: string; expires_in?: number }>('/auth/refresh'),
         );
         if (!pair?.access_token) return false;
@@ -132,13 +135,14 @@ export async function login(
 }
 
 /**
- * Activates an invited account. The person is not signed in here: staff sign-in is
+ * Sets the password of an invite's or a password link's account. The person is not signed in here: staff sign-in is
  * facility-scoped and the login form is where the facility is chosen (legacy PR #120).
  *
  * The backend answers an accept with a full session, refresh cookie included. Nothing here uses
  * it, so it is revoked at once (POST /auth/logout revokes the cookie's token and clears the
  * cookie) rather than left valid in the browser until it expires. A failed revoke does not undo
- * the activation, so it is not reported. Any in-memory session of this tab is left alone.
+ * the change, so it is not reported. Whoever was signed in here lost their cookie to it, so the
+ * page then drops this tab's session too.
  */
 export async function acceptInvite(token: string, password: string, turnstileToken: string | undefined): Promise<void> {
   await post<StaffAuthResponse>('/auth/accept-invite', { token, password }, turnstileToken);
@@ -146,6 +150,30 @@ export async function acceptInvite(token: string, password: string, turnstileTok
     await post('/auth/logout');
   } catch {
     /* the account is active either way; the unused session expires on its own */
+  }
+}
+
+/**
+ * Changes the signed-in person's own password. The server ends every other session of theirs and
+ * answers with a new one for this browser, cookie included. So it holds the lock the tabs renew under:
+ * a renewal waiting in another tab then sends the new cookie, not the one that just died. The lock is
+ * let go before a renewal of our own, which takes it too.
+ */
+export async function changePassword(current: string, next: string): Promise<void> {
+  const ask = () =>
+    withTabLock(COOKIE_LOCK, async () => {
+      const pair = await request<{ access_token: string }>('POST', '/auth/change-password', {
+        token: staffAuth.get,
+        body: { current_password: current, new_password: next },
+      });
+      adopt(pair.access_token);
+    });
+  try {
+    await ask();
+  } catch (err) {
+    // The access token ran out while they typed: renewed once, like any other request.
+    if (!(err instanceof ApiError && err.status === 401 && (await staffAuth.restore()))) throw err;
+    await ask();
   }
 }
 

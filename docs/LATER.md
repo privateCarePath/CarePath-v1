@@ -40,3 +40,8 @@ sees it and can confirm or dispute it. These wait until that loop is live:
 - Attachments (B5), patient shares with other facilities (B6)
 - Settings: sessions, 2FA, notifications (B7)
 - Appointments and the visit queue (B8)
+- **A clinic's only administrator who forgot the password.** Nobody at the clinic can make them a
+  link, and the operator can't either: the console sends a new link only while the first admin
+  hasn't accepted. Until then: ask every clinic to have two administrators.
+- **Changing a staff member's name or email.** A login keeps its person, so a wrong name or an old
+  email stays as it was typed in the invite.

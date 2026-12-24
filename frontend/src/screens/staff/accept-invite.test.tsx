@@ -198,3 +198,79 @@ describe('the invitation page', () => {
     expect(headers[TURNSTILE_HEADER]).toBe('ts-token');
   });
 });
+
+describe('the page of a password link', () => {
+  const BAD = "This link no longer works. Ask your clinic's admin for a new one.";
+  async function choose() {
+    await userEvent.type(screen.getByLabelText('New password'), GOOD_PASSWORD);
+    await userEvent.type(screen.getByLabelText('Type it again'), GOOD_PASSWORD);
+    await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
+  }
+
+  it('sends the same request as an invite, empties the address, and revokes the session it gets', async () => {
+    const fetchMock = backend({ [ACCEPT]: () => json(200, ISSUED), [LOGOUT]: () => json(200, { message: 'Logged out' }) });
+    const view = renderAt('/new-password#token=t-pw', { live: true, locale: 'en' });
+
+    expect(screen.getByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument();
+    expect(view.path()).toBe('/new-password');
+    expect(view.hash()).toBe('');
+    expect(document.body).not.toHaveTextContent(/invit/i);
+    await choose();
+
+    expect(await screen.findByRole('heading', { name: 'Your password is changed. Sign in with it now.' })).toBeInTheDocument();
+    expect(JSON.parse(String(requestsTo(fetchMock, ACCEPT)[0].body))).toEqual({ token: 't-pw', password: GOOD_PASSWORD });
+    expect(requestsTo(fetchMock, LOGOUT)).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/staff/login');
+  });
+
+  it('says that a used link no longer works', async () => {
+    backend({ [ACCEPT]: () => refusal(400, 'INVITE_INVALID') });
+    renderAt('/new-password#token=t-used', { live: true, locale: 'en' });
+    await choose();
+    expect(await screen.findByRole('alert')).toHaveTextContent(BAD);
+  });
+
+  it('says so too when part of the link is missing', () => {
+    renderAt('/new-password', { live: true, locale: 'en' });
+    expect(screen.getByRole('heading', { name: BAD })).toBeInTheDocument();
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/staff/login');
+  });
+
+  it('reads right in Arabic', () => {
+    renderAt('/new-password#token=t', { live: true, locale: 'ar' });
+    expect(screen.getByRole('heading', { name: 'اختار كلمة مرور جديدة' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'غيّر كلمة المرور' })).toBeInTheDocument();
+  });
+
+  // Review Focus 5: the link opened on the desk PC, where a colleague is signed in.
+  it.each(['/new-password', '/invite'])('%s ends the session of whoever was signed in here', async (page) => {
+    const b64 = (v: unknown) => btoa(JSON.stringify(v)).replace(/=+$/, '');
+    localStorage.setItem('carepath.staff.facility', JSON.stringify({ id: 3, name: 'Nile Family Clinic', type: 'CLINIC', address: null }));
+    let signedOut = false;
+    backend({
+      '/api/v1/auth/refresh': () =>
+        signedOut
+          ? refusal(401, 'REFRESH_TOKEN_INVALID')
+          : json(200, { access_token: `${b64({})}.${b64({ sub: '7', facility_id: 3, staff_types: ['ADMIN'] })}.s`, expires_in: 900 }),
+      '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
+      '/api/v1/users/7': () => json(200, { id: 7, facility_id: 3, full_name: 'Mona Adel', email: 'mona@nile.test', active: true }),
+      [ACCEPT]: () => json(200, ISSUED),
+      [LOGOUT]: () => {
+        signedOut = true;
+        return json(200, { message: 'Logged out' });
+      },
+    });
+    const view = renderAt(`${page}#token=t-pw`, { live: true, locale: 'en' });
+    await waitFor(() => expect(staffAuth.hasSession()).toBe(true));
+    await userEvent.type(screen.getByLabelText('New password'), GOOD_PASSWORD);
+    await userEvent.type(screen.getByLabelText('Type it again'), GOOD_PASSWORD);
+    await userEvent.click(screen.getByRole('button', { name: /Change password|Activate account/ }));
+    await screen.findByRole('link', { name: 'Go to sign in' });
+
+    expect(staffAuth.hasSession()).toBe(false);
+    await view.go('/staff');
+    await waitFor(() => expect(view.path()).toBe('/staff/login'));
+    expect(screen.queryByText('Mona Adel')).not.toBeInTheDocument();
+  });
+});

@@ -3,6 +3,9 @@
 POST /api/v1/auth/accept-invite
   request AcceptInviteRequest
   response AuthResponse
+POST /api/v1/auth/change-password
+  request ChangePasswordRequest
+  response TokenPairResponse
 POST /api/v1/auth/login
   request LoginRequest
   response AuthResponse
@@ -28,8 +31,20 @@ GET /api/v1/clinic/disputes/count
   response DisputeCount
 GET /api/v1/clinic/staff
   response list<StaffRosterEntry>
+GET /api/v1/clinic/staff/former
+  response list<FormerStaffEntry>
 GET /api/v1/clinic/staff/pending
   response list<PendingStaffInvite>
+GET /api/v1/clinic/staff/people/{personId}
+  path personId integer
+  response StaffMemberResponse
+POST /api/v1/clinic/staff/people/{personId}/invite
+  path personId integer
+  request InviteAgainRequest
+  response InviteResponse
+POST /api/v1/clinic/staff/people/{personId}/password-link
+  path personId integer
+  response InviteLinkResponse
 POST /api/v1/clinic/staff/people/{personId}/remove
   path personId integer
   request RevokeStaffRequest
@@ -48,6 +63,8 @@ POST /api/v1/facilities/search
   response list<FacilitySearchResult>
 GET /api/v1/health
   response map<string,any>
+GET /api/v1/me/profile
+  response MyProfileResponse
 POST /api/v1/patients
   request RegisterPatientRequest
   response PatientResponse
@@ -176,9 +193,6 @@ POST /api/v1/portal/visits/{id}/dispute
   path id integer
   request DisputeVisitRequest
   response PortalReview
-GET /api/v1/staff/{staffRoleId}/profile
-  path staffRoleId integer
-  response StaffProfileResponse
 POST /api/v1/users/invite
   request InviteRequest
   response InviteResponse
@@ -256,6 +270,9 @@ AuthResponse
   user UserProfileResponse
 CardCheckRequest
   national_id string required
+ChangePasswordRequest
+  current_password string required
+  new_password string required
 ClinicStatusResponse
   verification_status string
   created_at datetime
@@ -332,6 +349,14 @@ FacilitySearchResult
   type string
   address string
   verification_status string
+FormerStaffEntry
+  person_id integer
+  full_name string
+  email string
+  roles list<StaffType>
+InviteAgainRequest
+  staff_types list<StaffType> required
+  specialty string
 InviteLinkResponse
   invite_url string
   expires_at datetime
@@ -353,6 +378,13 @@ LoginRequest
   facility_id integer required
 LookupPatientRequest
   national_id string required
+MyProfileResponse
+  full_name string
+  email string
+  clinic_name string
+  roles list<StaffMemberResponse.Role>
+  password_changed_at datetime
+  password_link_by string
 OnboardFacilityRequest
   type FacilityType required
   name string required
@@ -535,14 +567,17 @@ RevokeStaffRequest
 SetupLinkResponse
   setup_link string
   expires_at datetime
-StaffProfileResponse
-  staff_role_id integer
+StaffMemberResponse
   person_id integer
   full_name string
-  staff_type string
+  email string
+  self boolean
+  roles list<StaffMemberResponse.Role>
+  visits_recorded integer
+  last_visit_at datetime
+StaffMemberResponse.Role
+  staff_type StaffType
   specialty string
-  job_title string
-  status string
   joined_at datetime
 StaffRosterEntry
   staff_role_id integer
@@ -652,6 +687,7 @@ ADULT_ATTESTATION_REQUIRED 400
 CHALLENGE_FAILED 403
 CHALLENGE_UNAVAILABLE 503
 CONFLICT 409
+CURRENT_PASSWORD_WRONG 400
 DISPUTE_DETAIL_REQUIRED 400
 DISPUTE_NOT_FOUND 404
 DOCTOR_GRANT_REQUIRED 403
@@ -663,6 +699,7 @@ FACILITY_NOT_FOUND 404
 FACILITY_NOT_VERIFIED 403
 FACILITY_STATE_CHANGED 409
 FORBIDDEN 403
+FORMER_STAFF_EMAIL 409
 IDENTITY_CHECK_NOT_ALLOWED 403
 IDENTITY_CHECK_RATE_LIMITED 429
 IDENTITY_NOT_VERIFIED 409
@@ -685,6 +722,7 @@ NATIONAL_ID_IN_USE 409
 NATIONAL_ID_MISMATCH 409
 NOT_ACCEPTABLE 406
 NOT_FOUND 404
+OWN_PASSWORD_LINK 409
 OWN_REPORT 409
 PATIENT_EXISTS 409
 PATIENT_FILE_LINKED 409
@@ -710,9 +748,11 @@ RATE_LIMITED 429
 RATE_LIMIT_UNAVAILABLE 503
 SELF_VISIT 409
 SERVICE_UNAVAILABLE 503
+SESSION_REVOKED 401
 STAFF_ROLE_NOT_ACTIVE 409
 STAFF_ROLE_NOT_FOUND 404
 STAFF_ROLE_NOT_PENDING 409
+STAFF_STILL_HERE 409
 UNAUTHORIZED 401
 UNKNOWN_FIELD 400
 UNSUPPORTED_MEDIA_TYPE 415

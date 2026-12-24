@@ -1,5 +1,6 @@
 package com.carepath.service;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.HashMap;
@@ -7,6 +8,7 @@ import java.util.Map;
 
 import com.carepath.config.AppProperties;
 import com.carepath.domain.InviteToken;
+import com.carepath.domain.LinkPurpose;
 import com.carepath.repository.InviteTokenRepository;
 import com.carepath.security.CarePathSecurityProperties;
 import com.carepath.security.Tokens;
@@ -45,8 +47,28 @@ public class InviteService {
         this.notifications = notifications;
     }
 
+    /** An invite to join the clinic. {@code issuedBy} is the administrator's login, null for the operator. */
     @Transactional
-    public IssuedInvite issue(long facilityId, long userId) {
+    public IssuedInvite issue(long facilityId, long userId, Long issuedBy) {
+        IssuedInvite link = issue(facilityId, userId, issuedBy, LinkPurpose.INVITE, "/invite", security.getInviteTtl());
+        notifications.afterCommit("staff invite for user #" + userId,
+                () -> emailNotifier.sendInvite(userId, facilityId, link.inviteUrl()));
+        return link;
+    }
+
+    /** A link to set a new password, for someone who works here (STP-5). */
+    @Transactional
+    public IssuedInvite issuePasswordLink(long facilityId, long userId, long issuedBy) {
+        IssuedInvite link = issue(facilityId, userId, issuedBy, LinkPurpose.PASSWORD, "/new-password",
+                security.getPasswordLinkTtl());
+        notifications.afterCommit("password link for user #" + userId,
+                () -> emailNotifier.sendPasswordLink(userId, facilityId, link.inviteUrl()));
+        return link;
+    }
+
+    /** One open link per login, of either kind: a new one closes the last. */
+    private IssuedInvite issue(long facilityId, long userId, Long issuedBy, LinkPurpose purpose, String page,
+                               Duration ttl) {
         OffsetDateTime now = OffsetDateTime.now();
         invites.supersedeOpen(userId, now);
         String raw = Tokens.newOpaqueToken();
@@ -54,19 +76,20 @@ public class InviteService {
         invite.setFacilityId(facilityId);
         invite.setUserId(userId);
         invite.setTokenHash(Tokens.sha256Hex(raw));
-        invite.setExpiresAt(now.plus(security.getInviteTtl()));
+        invite.setExpiresAt(now.plus(ttl));
+        invite.setPurpose(purpose);
+        invite.setIssuedBy(issuedBy);
         invites.save(invite);
 
-        String url = stripTrailingSlash(app.getBaseUrl()) + "/invite#token=" + raw;
-        notifications.afterCommit("staff invite for user #" + userId,
-                () -> emailNotifier.sendInvite(userId, facilityId, url));
+        String url = stripTrailingSlash(app.getBaseUrl()) + page + "#token=" + raw;
         return new IssuedInvite(url, invite.getExpiresAt());
     }
 
     /**
      * Gives every open invite of the facility at least a full invite lifetime from
      * now (the clinic was just verified). Their staff could not accept while the
-     * clinic was PENDING, so the review's wait must not use up their links.
+     * clinic was PENDING, so the review's wait must not use up their links. A password
+     * link keeps its day.
      */
     @Transactional
     public int extendOpen(long facilityId) {

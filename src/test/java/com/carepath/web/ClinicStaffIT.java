@@ -245,20 +245,6 @@ class ClinicStaffIT extends IntegrationTest {
                 .andExpect(jsonPath("$.password_hash").doesNotExist());
     }
 
-    @Test
-    void staffProfile_isReadableByAnyStaffTypeInTheClinic() throws Exception {
-        long clinic = staff.verifiedClinic();
-        Member doctor = staff.active(clinic, StaffType.DOCTOR);
-        Member receptionist = staff.active(clinic, StaffType.RECEPTIONIST);
-
-        mockMvc.perform(get("/api/v1/staff/{id}/profile", doctor.grantId()).with(receptionist.auth()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.staff_role_id").value(doctor.grantId()))
-                .andExpect(jsonPath("$.staff_type").value("DOCTOR"))
-                .andExpect(jsonPath("$.specialty").value("General Practice"))
-                .andExpect(jsonPath("$.status").value("ACTIVE"));
-    }
-
     // --- Removing a person in one step (disadvantage #5) ---
 
     @Test

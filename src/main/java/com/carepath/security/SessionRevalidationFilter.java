@@ -7,6 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import com.carepath.service.DomainError;
 import com.carepath.web.dto.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -24,8 +25,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * the ones that can be stale.
  */
 public class SessionRevalidationFilter extends OncePerRequestFilter {
-
-    static final String CODE = "SESSION_REVOKED";
 
     private final SessionRevalidator revalidator;
     private final ObjectMapper objectMapper;
@@ -45,7 +44,7 @@ public class SessionRevalidationFilter extends OncePerRequestFilter {
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             objectMapper.writeValue(response.getOutputStream(), ErrorResponse.withCode(
                     HttpStatus.UNAUTHORIZED.value(), HttpStatus.UNAUTHORIZED.getReasonPhrase(),
-                    "Your session is no longer valid. Please sign in again.", CODE));
+                    DomainError.SESSION_REVOKED.message(), DomainError.SESSION_REVOKED.name()));
             return;
         }
         filterChain.doFilter(request, response);

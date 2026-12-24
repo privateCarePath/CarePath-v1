@@ -86,7 +86,7 @@ class SessionRevalidationIT extends IntegrationTest {
         StaffFixtures staff = new StaffFixtures(jdbc);
         Member nurse = staff.active(staff.verifiedClinic(), StaffType.NURSE);
         long otherClinic = staff.verifiedClinic();
-        String forgedClinic = jwtService.issueStaff(nurse.userId(), otherClinic, nurse.personId(), Set.of(StaffType.NURSE));
+        String forgedClinic = jwtService.issueStaff(nurse.userId(), otherClinic, nurse.personId(), Set.of(StaffType.NURSE), 0);
 
         mockMvc.perform(get("/api/v1/clinic/staff/pending").header("Authorization", "Bearer " + forgedClinic))
                 .andExpect(status().isUnauthorized());
@@ -126,11 +126,30 @@ class SessionRevalidationIT extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
     }
 
+    /** STP-7: setting a password ends the sessions given for the old one, on their next request. */
+    @Test
+    void anOlderPasswordsToken_isRefusedOnTheNextRequest() throws Exception {
+        StaffFixtures staff = new StaffFixtures(jdbc);
+        Member nurse = staff.active(staff.verifiedClinic(), StaffType.NURSE);
+        String old = token(nurse, Set.of(StaffType.NURSE));
+        call(old, nurse.userId()).andExpect(status().isOk()); // cached as valid
+
+        mockMvc.perform(post("/api/v1/auth/accept-invite").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + staff.inviteToken(nurse) + "\",\"password\":\"Brand-new-1\"}"))
+                .andExpect(status().isOk());
+
+        call(old, nurse.userId())
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
+        call(jwtService.issueStaff(nurse.userId(), nurse.facilityId(), nurse.personId(), Set.of(StaffType.NURSE), 1),
+                nurse.userId()).andExpect(status().isOk());
+    }
+
     private ResultActions call(String token, long userId) throws Exception {
         return mockMvc.perform(get("/api/v1/users/{id}", userId).header("Authorization", "Bearer " + token));
     }
 
     private String token(Member member, Set<StaffType> types) {
-        return jwtService.issueStaff(member.userId(), member.facilityId(), member.personId(), types);
+        return jwtService.issueStaff(member.userId(), member.facilityId(), member.personId(), types, 0);
     }
 }

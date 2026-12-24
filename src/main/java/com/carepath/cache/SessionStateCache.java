@@ -78,8 +78,9 @@ public class SessionStateCache {
                 "checking sessions against the database", properties.getBackoff(), () -> { });
     }
 
+    /** {@code staff2}: the state gained the password version, and an entry without it must not be read. */
     public static String staffKey(Long userId) {
-        return KEY_PREFIX + "staff:" + userId;
+        return KEY_PREFIX + "staff2:" + userId;
     }
 
     

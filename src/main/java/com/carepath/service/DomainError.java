@@ -27,10 +27,22 @@ public enum DomainError {
     FACILITY_NOT_VERIFIED(HttpStatus.FORBIDDEN,
             "This facility has not yet been verified. Please wait for review to complete before signing in."),
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Invalid or expired refresh token"),
+    /** The session was ended, by a new password for one. The security filter answers with the same. */
+    SESSION_REVOKED(HttpStatus.UNAUTHORIZED, "Your session is no longer valid. Please sign in again."),
+    /** Not a 401: the session is fine, and a screen must not sign the person out for a typing mistake. */
+    CURRENT_PASSWORD_WRONG(HttpStatus.BAD_REQUEST, "The current password is wrong"),
+    /** The code the rate limit filter uses, for a limit that is counted per login. */
+    RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many tries; please wait and try again"),
     /** Unknown, used, superseded and expired invites all look the same. */
     INVITE_INVALID(HttpStatus.BAD_REQUEST, "This invite link is invalid or has expired"),
     EMAIL_TAKEN(HttpStatus.CONFLICT, "A user with this email already exists in this facility"),
+    /** Their past visits carry this login's name, so it is reopened, never given to someone else (STP-10). */
+    FORMER_STAFF_EMAIL(HttpStatus.CONFLICT, "Someone who used to work here has this email; invite them again instead"),
+    /** Active, or invited and not yet joined. */
+    STAFF_STILL_HERE(HttpStatus.CONFLICT, "This person already works here or has an open invite"),
     USER_ALREADY_ACTIVE(HttpStatus.CONFLICT, "This user has already accepted an invite"),
+    /** Whoever sits at a signed-in administrator's screen could take the account over with it. */
+    OWN_PASSWORD_LINK(HttpStatus.CONFLICT, "Change your own password in My account"),
     STAFF_ROLE_NOT_PENDING(HttpStatus.CONFLICT, "This staff role is not a pending invite"),
     DOCTOR_SPECIALTY_REQUIRED(HttpStatus.BAD_REQUEST, "A doctor needs a specialty"),
     FACILITY_LICENSE_EXISTS(HttpStatus.CONFLICT, "Another clinic already holds this licence number"),

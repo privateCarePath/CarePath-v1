@@ -91,7 +91,7 @@ describe('the menu', () => {
     expect(menu().getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual([
       '/staff/reports',
       '/staff/access',
-      '/staff',
+      '/staff/team',
     ]);
   });
 

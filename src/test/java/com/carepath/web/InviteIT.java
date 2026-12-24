@@ -83,6 +83,17 @@ class InviteIT extends IntegrationTest {
     }
 
     @Test
+    void acceptingAnInvite_datesThePassword() throws Exception {
+        JsonNode invite = json(invite("NURSE", null).andExpect(status().isCreated()));
+        accept(token(invite)).andExpect(status().isOk());
+
+        Map<String, Object> login = jdbc.queryForMap("SELECT credential_version, password_changed_at, password_link_by "
+                + "FROM app_user WHERE id = ?", invite.get("user_id").asLong());
+        assertThat(login).containsEntry("credential_version", 1).containsEntry("password_link_by", null);
+        assertThat(login.get("password_changed_at")).isNotNull();
+    }
+
+    @Test
     void concurrentAccept_activatesOnce() throws Exception {
         String token = token(json(invite("NURSE", null)));
         CountDownLatch start = new CountDownLatch(1);
@@ -288,6 +299,56 @@ class InviteIT extends IntegrationTest {
     void roster_carriesUserId() throws Exception {
         JsonNode roster = json(mockMvc.perform(get("/api/v1/clinic/staff").with(admin.auth())).andExpect(status().isOk()));
         assertThat(roster.get(0).get("user_id").asLong()).isEqualTo(admin.userId());
+    }
+
+    /** STP-11: an invite cancelled before anyone used it leaves nothing behind that needs the old name. */
+    @Test
+    void aCancelledInvite_canBeSentAgain_withTheSameEmail() throws Exception {
+        String email = "again-" + UUID.randomUUID() + "@example.test";
+        JsonNode first = json(inviteWith(email, "NURSE", null).andExpect(status().isCreated()));
+        mockMvc.perform(post("/api/v1/clinic/staff/{id}/cancel", first.get("staff_role_id").asLong()).with(admin.auth()))
+                .andExpect(status().isNoContent());
+
+        JsonNode second = json(mockMvc.perform(post("/api/v1/users/invite").with(admin.auth())
+                .contentType(MediaType.APPLICATION_JSON).content(body(email.toUpperCase(), "DOCTOR", "Cardiology")
+                        .replace("New Staff", "Hana Adel"))).andExpect(status().isCreated()));
+
+        accept(token(first)).andExpect(status().isBadRequest());
+        JsonNode joined = json(accept(token(second)).andExpect(status().isOk()));
+        assertThat(joined.at("/user/full_name").asText()).isEqualTo("Hana Adel");
+        assertThat(joined.at("/user/specialty").asText()).isEqualTo("Cardiology");
+        JsonNode row = null;
+        for (JsonNode entry : json(mockMvc.perform(get("/api/v1/clinic/staff").with(admin.auth())))) {
+            if (entry.get("user_id").asLong() == joined.at("/user/id").asLong()) {
+                assertThat(row).as("one role only").isNull();
+                row = entry;
+            }
+        }
+        assertThat(row).isNotNull();
+        assertThat(row.get("full_name").asText()).isEqualTo("Hana Adel");
+        assertThat(row.get("staff_type").asText()).isEqualTo("DOCTOR");
+    }
+
+    /** STP-10, Review Focus 3: past visits show the login's name, so a login never gets another one. */
+    @Test
+    void aFormerMembersEmail_isRefused_andNothingIsRenamed() throws Exception {
+        Member former = staff.member(clinic, StaffType.RECEPTIONIST, "REJECTED", true);
+        String email = staff.email(former);
+        for (String typed : List.of(email, email.toUpperCase())) {
+            String answer = inviteWith(typed, "NURSE", null).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("FORMER_STAFF_EMAIL"))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(answer).doesNotContain("Staff Person").doesNotContainIgnoringCase(email);
+        }
+        assertThat(jdbc.queryForMap("SELECT u.full_name AS login, p.full_name AS person FROM app_user u "
+                + "JOIN person p ON p.id = u.person_id WHERE u.id = ?", former.userId()))
+                .containsEntry("login", "Staff Person").containsEntry("person", "Staff Person");
+    }
+
+    @Test
+    void anActiveMembersEmail_isTaken() throws Exception {
+        inviteWith(staff.email(admin), "NURSE", null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EMAIL_TAKEN"));
     }
 
     private ResultActions invite(String type, String specialty) throws Exception {

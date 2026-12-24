@@ -27,6 +27,8 @@ interface StaffSessionValue {
   restoring: boolean;
   signIn(email: string, password: string, facility: FacilitySearchResult, turnstileToken: string | undefined): Promise<void>;
   signOut(): Promise<void>;
+  /** Drops this tab's session without asking the server, when its cookie is known to be gone. */
+  forgetSession(): void;
   /** From the access token's claims: they choose which screens to show, the backend decides access. */
   staffTypes: StaffType[];
   isAdmin: boolean;
@@ -182,11 +184,7 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     if (n !== null && read === latestRead.current) setOpenReports(n);
   }, []);
 
-  const signOut = useCallback(async () => {
-    // After a refresh answered for another clinic, the remembered clinic is the other tab's.
-    const otherTabsSession = staffAuth.signedInElsewhere();
-    await logout();
-    if (!otherTabsSession) forgetFacility();
+  const reset = useCallback(() => {
     setStaffTypes([]);
     setDisplayName(null);
     setClinicStatus(null);
@@ -195,12 +193,27 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     setSession(null);
   }, []);
 
+  const signOut = useCallback(async () => {
+    // After a refresh answered for another clinic, the remembered clinic is the other tab's.
+    const otherTabsSession = staffAuth.signedInElsewhere();
+    await logout();
+    if (!otherTabsSession) forgetFacility();
+    reset();
+  }, [reset]);
+
+  const forgetSession = useCallback(() => {
+    staffAuth.clear();
+    forgetFacility();
+    reset();
+  }, [reset]);
+
   const value = useMemo(
     () => ({
       session,
       restoring,
       signIn,
       signOut,
+      forgetSession,
       staffTypes,
       isAdmin: staffTypes.includes('ADMIN'),
       displayName,
@@ -210,7 +223,7 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
       openReports,
       refreshOpenReports,
     }),
-    [session, restoring, signIn, signOut, staffTypes, displayName, clinicStatus, refreshClinicStatus, openReports, refreshOpenReports],
+    [session, restoring, signIn, signOut, forgetSession, staffTypes, displayName, clinicStatus, refreshClinicStatus, openReports, refreshOpenReports],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

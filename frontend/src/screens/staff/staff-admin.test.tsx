@@ -34,6 +34,8 @@ function pending(expiresInHours: number | null) {
   ];
 }
 
+const FORMER = [{ person_id: 5, full_name: 'Dr. Laila Omar', email: 'laila@nile.test', roles: ['DOCTOR', 'ADMIN'] }];
+
 const VERIFIED = { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' };
 const PENDING = { verification_status: 'PENDING', created_at: '2026-12-10T09:00:00Z' };
 
@@ -46,6 +48,7 @@ async function signInAs(staffTypes: string[], handlers: Record<string, Handler> 
     '/api/v1/auth/login': () => json(200, { token: jwt(staffTypes), expires_in: 900, user: USER }),
     '/api/v1/clinic/staff': () => json(200, ROSTER),
     '/api/v1/clinic/staff/pending': () => json(200, pending(5)),
+    '/api/v1/clinic/staff/former': () => json(200, FORMER),
     '/api/v1/clinic/disputes/count': () => json(200, { unanswered: 0 }),
     '/api/v1/clinic/status': () => json(200, VERIFIED),
     ...handlers,
@@ -294,19 +297,152 @@ describe('clinic admin', () => {
   });
 });
 
+describe('former staff', () => {
+  const AGAIN = '/api/v1/clinic/staff/people/5/invite';
+  const openTab = () => fireEvent.click(screen.getByRole('tab', { name: /Former/ }));
+
+  it('names lead to the page of that person', async () => {
+    await adminReady();
+    expect(within(rowOf('Hoda Nabil')).getByRole('link', { name: 'Hoda Nabil' })).toHaveAttribute('href', '/staff/team/3');
+  });
+
+  it('a third tab lists them with their email and earlier roles', async () => {
+    await adminReady();
+    expect(screen.getByRole('tab', { name: /Former/ })).toHaveTextContent('1');
+
+    openTab();
+
+    expect(screen.getByText('People who used to work here. You can invite them again with the same email.')).toBeInTheDocument();
+    const row = within(rowOf('Dr. Laila Omar'));
+    expect(row.getByText('laila@nile.test').closest('bdi')).toHaveAttribute('dir', 'ltr');
+    expect(row.getByText('Admin · Doctor')).toBeInTheDocument();
+    expect(row.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('says when there are none', async () => {
+    await adminReady({ '/api/v1/clinic/staff/former': () => json(200, []) });
+    openTab();
+    expect(screen.getByText('No former staff.')).toBeInTheDocument();
+  });
+
+  it('a failed read of them leaves the other tabs working', async () => {
+    let reads = 0;
+    await adminReady({ '/api/v1/clinic/staff/former': () => (++reads === 1 ? json(500, { code: 'INTERNAL' }) : json(200, FORMER)) });
+    openTab();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Dr. Laila Omar')).toBeInTheDocument();
+  });
+
+  it('invite again: keeps the name and email, asks for the roles, and moves them to Invites', async () => {
+    let posted: unknown;
+    await adminReady({
+      '/api/v1/clinic/staff/former': () => json(200, posted ? [] : FORMER),
+      '/api/v1/clinic/staff/pending': () =>
+        json(200, posted ? [{ staff_role_id: 40, user_id: 15, person_id: 5, staff_type: 'DOCTOR', full_name: 'Dr. Laila Omar', email: 'laila@nile.test', specialty: 'ENT', job_title: null, invited_at: '2026-12-24T10:00:00Z', invite_expires_at: '2026-12-27T10:00:00Z' }] : []),
+      [AGAIN]: (body) => {
+        posted = body;
+        return json(201, { user_id: 15, staff_role_id: 40, invite_url: 'https://app.test/invite#token=again5', expires_at: '2026-12-27T10:00:00Z' });
+      },
+    });
+    openTab();
+    fireEvent.click(within(rowOf('Dr. Laila Omar')).getByRole('button', { name: 'Invite again' }));
+
+    const d = within(await screen.findByRole('dialog', { name: 'Invite again' }));
+    expect(d.getByText('Dr. Laila Omar')).toBeInTheDocument();
+    expect(d.getByText('laila@nile.test')).toBeInTheDocument();
+    expect(d.queryByRole('textbox')).not.toBeInTheDocument();
+    for (const box of d.getAllByRole('checkbox')) expect(box).not.toBeChecked();
+
+    fireEvent.click(d.getByRole('button', { name: 'Create invite' }));
+    expect(d.getByText('Choose at least one role.')).toBeInTheDocument();
+    fireEvent.click(d.getByRole('checkbox', { name: 'Doctor' }));
+    fireEvent.click(d.getByRole('button', { name: 'Create invite' }));
+    expect(d.getByText('Enter the specialty.')).toBeInTheDocument();
+    expect(posted).toBeUndefined();
+
+    fireEvent.change(d.getByLabelText('Specialty'), { target: { value: ' ENT ' } });
+    fireEvent.click(d.getByRole('button', { name: 'Create invite' }));
+    expect(await screen.findByDisplayValue('https://app.test/invite#token=again5')).toBeInTheDocument();
+    expect(posted).toEqual({ staff_types: ['DOCTOR'], specialty: 'ENT' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText('No former staff.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Invites/ }));
+    expect(screen.getByRole('article', { name: 'Dr. Laila Omar' })).toBeInTheDocument();
+  });
+
+  it('invite again: someone else did it first', async () => {
+    let done = false;
+    await adminReady({
+      '/api/v1/clinic/staff/former': () => json(200, done ? [] : FORMER),
+      [AGAIN]: () => {
+        done = true;
+        return json(409, { code: 'STAFF_STILL_HERE' });
+      },
+    });
+    openTab();
+    fireEvent.click(within(rowOf('Dr. Laila Omar')).getByRole('button', { name: 'Invite again' }));
+    const d = within(await screen.findByRole('dialog'));
+    fireEvent.click(d.getByRole('checkbox', { name: 'Nurse' }));
+    fireEvent.click(d.getByRole('button', { name: 'Create invite' }));
+
+    expect(await d.findByRole('alert')).toHaveTextContent('The list changed.');
+    fireEvent.click(d.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByText('No former staff.')).toBeInTheDocument();
+  });
+
+  it('invite: the email of a former member points to the Former tab', async () => {
+    await adminReady({ '/api/v1/users/invite': () => json(409, { code: 'FORMER_STAFF_EMAIL' }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Invite staff' }));
+    const d = within(await screen.findByRole('dialog'));
+    fireEvent.change(d.getByLabelText('Full name'), { target: { value: 'Salma' } });
+    fireEvent.change(d.getByLabelText('Email'), { target: { value: 'laila@nile.test' } });
+    fireEvent.click(d.getByRole('checkbox', { name: 'Nurse' }));
+    fireEvent.click(d.getByRole('button', { name: 'Create invite' }));
+
+    await waitFor(() =>
+      expect(d.getByLabelText('Email')).toHaveAccessibleDescription(
+        `This email belongs to someone who used to work here. If it's the same person, invite them from "Former". If not, use a different email.`,
+      ),
+    );
+  });
+
+  it('in Arabic, a date keeps its order', async () => {
+    localStorage.setItem(STAFF_FACILITY_KEY, JSON.stringify(NILE));
+    backend({
+      '/api/v1/auth/refresh': () => json(200, { access_token: jwt(['ADMIN']), expires_in: 900 }),
+      '/api/v1/users/7': () => json(200, USER),
+      '/api/v1/clinic/status': () => json(200, VERIFIED),
+      '/api/v1/clinic/disputes/count': () => json(200, { unanswered: 0 }),
+      '/api/v1/clinic/staff': () => json(200, ROSTER),
+      '/api/v1/clinic/staff/pending': () => json(200, pending(5)),
+      '/api/v1/clinic/staff/former': () => json(200, FORMER),
+    });
+    renderAt('/staff/team', { live: true, locale: 'ar' });
+    fireEvent.click(await screen.findByRole('tab', { name: /الدعوات/ }));
+    const card = await screen.findByRole('article', { name: 'Aya Hassan' });
+    expect(card).toHaveTextContent('15 ديسمبر 2026');
+    for (const el of card.querySelectorAll('[dir="ltr"]')) expect(el).not.toHaveTextContent('ديسمبر');
+  });
+});
+
 describe('pending clinic', () => {
   const pendingStatus = { '/api/v1/clinic/status': () => json(200, PENDING) };
 
   it('pending clinic: the owner lands on Team with the waiting banner', async () => {
-    const { view } = await signInAs(['ADMIN', 'DOCTOR'], pendingStatus);
+    const { view, fetchMock } = await signInAs(['ADMIN', 'DOCTOR'], pendingStatus);
 
-    await waitFor(() => expect(view.path()).toBe('/staff'));
+    await waitFor(() => expect(view.path()).toBe('/staff/team'));
     const banner = await screen.findByText(/waiting for review since/);
     expect(banner).toHaveTextContent(formatDate(PENDING.created_at, 'en'));
     const nav = within(screen.getByRole('navigation'));
     expect(nav.queryByRole('link', { name: 'Patients' })).not.toBeInTheDocument();
     expect(nav.getByRole('link', { name: 'Staff' })).toBeInTheDocument();
+    // Only Active and Invites work in a clinic in review, and a person has no page yet.
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
     expect(await within(await screen.findByRole('table')).findByText('Hoda Nabil')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Hoda Nabil' })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/former'))).toBe(false);
   });
 
   it('pending clinic: patient pages send the owner to Team', async () => {
@@ -320,7 +456,7 @@ describe('pending clinic', () => {
     });
     const view = renderAt('/staff/patients', { live: true, locale: 'en' });
 
-    await waitFor(() => expect(view.path()).toBe('/staff'));
+    await waitFor(() => expect(view.path()).toBe('/staff/team'));
     expect(await screen.findByText(/waiting for review since/)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/patients'))).toBe(false);
   });
@@ -373,8 +509,10 @@ describe('pending clinic', () => {
     verified = true;
     await userEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Staff' }));
 
-    await waitFor(() => expect(view.path()).toBe('/staff/patients'));
-    expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Patients' })).toBeInTheDocument();
+    expect(await within(screen.getByRole('navigation')).findByRole('link', { name: 'Patients' })).toBeInTheDocument();
+    expect(view.path()).toBe('/staff/team');
+    // The rest of the Staff page opens with it.
+    expect(await screen.findByRole('tab', { name: /Former/ })).toHaveTextContent('1');
     expect(screen.queryByText(/waiting for review/)).not.toBeInTheDocument();
     expect(requestsTo(fetchMock, '/api/v1/clinic/status').length).toBeGreaterThanOrEqual(2);
   });

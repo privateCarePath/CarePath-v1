@@ -23,10 +23,12 @@ import { PortalVisitPage } from './screens/portal/PortalVisitPage';
 import { ReportsPage } from './screens/reports/ReportsPage';
 import { AccessLogPage } from './screens/access/AccessLogPage';
 import { AcceptInvite } from './screens/staff/AcceptInvite';
+import { MyAccount } from './screens/staff/MyAccount';
 import { StaffAdmin } from './screens/staff/StaffAdmin';
 import { CLINICAL, StaffGate } from './screens/staff/StaffGate';
 import { StaffHome } from './screens/staff/StaffHome';
 import { StaffLogin } from './screens/staff/StaffLogin';
+import { StaffMemberPage } from './screens/staff/StaffMemberPage';
 
 /**
  * The staff screens talk to the backend as it is today (A2). The Track B screens (identifier
@@ -40,12 +42,15 @@ export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
       <Route path="/staff/login" element={<StaffLogin />} />
       <Route path="/staff" element={<StaffHome />} />
       <Route path="/staff/team" element={<StaffGate allow={['ADMIN']}><StaffAdmin /></StaffGate>} />
+      <Route path="/staff/team/:personId" element={<StaffGate allow={['ADMIN']}><StaffMemberPage /></StaffGate>} />
+      <Route path="/staff/account" element={<StaffGate allow={['ADMIN', ...CLINICAL]}><MyAccount /></StaffGate>} />
       <Route path="/staff/access" element={<StaffGate allow={['ADMIN']}><AccessLogPage /></StaffGate>} />
       <Route path="/staff/reports" element={<StaffGate allow={['ADMIN']}><ReportsPage /></StaffGate>} />
       <Route path="/staff/patients" element={<StaffGate allow={CLINICAL}><PatientsPage /></StaffGate>} />
       <Route path="/staff/patients/:id" element={<StaffGate allow={CLINICAL}><PatientFile /></StaffGate>} />
       <Route path="/staff/patients/:id/visits/:visitId/print" element={<StaffGate allow={['DOCTOR']}><VisitPrintPage /></StaffGate>} />
       <Route path="/invite" element={<AcceptInvite />} />
+      <Route path="/new-password" element={<AcceptInvite purpose="password" />} />
 
       <Route path="/platform/login" element={<PlatformLogin />} />
       <Route path="/platform" element={<PlatformLayout><PlatformClinics /></PlatformLayout>} />

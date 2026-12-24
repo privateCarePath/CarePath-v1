@@ -15,5 +15,8 @@ public interface EmailNotifier {
      */
     void sendInvite(long userId, long facilityId, String inviteUrl);
 
+    /** Delivers a link to set a new password, in the same way. */
+    void sendPasswordLink(long userId, long facilityId, String url);
+
     void notifyStaffRoleRejected(Person person, Long clinicId, String reason);
 }

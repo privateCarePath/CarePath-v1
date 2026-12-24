@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 
 import com.carepath.domain.AppUser;
 import com.carepath.domain.InviteToken;
+import com.carepath.domain.LinkPurpose;
 import com.carepath.repository.InviteTokenRepository;
 import com.carepath.repository.StaffRoleRepository;
 import com.carepath.security.Tokens;
@@ -90,14 +91,17 @@ public class AuthService {
     }
 
     /**
-     * Accepts an invite (AUTH-R12…R15).
+     * Uses a one-time link: an invite (AUTH-R12…R15) or a password link (STP-5 to 9).
      *
      * <ol>
-     *   <li>Find the invite by hash and use it with one conditional UPDATE (open,
-     *       not superseded, not expired). Nothing changed: 400 INVITE_INVALID,
-     *       the same answer for every reason.</li>
-     *   <li>Under the invite's facility: set the password, activate the credential,
-     *       and move its PENDING grants to ACTIVE with one conditional UPDATE.</li>
+     *   <li>Find the invite by hash, lock its login, and use the invite with one
+     *       conditional UPDATE (open, not superseded, not expired). Nothing changed:
+     *       400 INVITE_INVALID, the same answer for every reason. The login comes
+     *       first, as in a change of password, so the two can't wait for each other.</li>
+     *   <li>Under the invite's facility: set the password, which ends every earlier
+     *       session, activate the credential, and move its PENDING grants to ACTIVE
+     *       with one conditional UPDATE. A password link sets the password of an
+     *       active credential and opens nothing.</li>
      *   <li>The facility must admit the activated grants ({@link FacilityAdmission}:
      *       VERIFIED, or PENDING for an admin), else 403 and the whole transaction,
      *       claim included, rolls back: the link still works once it does.</li>
@@ -108,25 +112,34 @@ public class AuthService {
     @Transactional
     public IssuedSession<AuthResponse> acceptInvite(String rawToken, String rawPassword) {
         String hash = Tokens.sha256Hex(rawToken);
-        if (invites.claim(hash, OffsetDateTime.now()) != 1) {
-            throw new DomainException(DomainError.INVITE_INVALID);
-        }
+        OffsetDateTime now = OffsetDateTime.now();
         InviteToken invite = invites.findByTokenHash(hash).orElseThrow(() -> new DomainException(DomainError.INVITE_INVALID));
+        boolean passwordLink = invite.getPurpose() == LinkPurpose.PASSWORD;
         long facilityId = invite.getFacilityId();
         AppUser user;
         try (var scope = TenantScope.bind(facilityId)) {
-            user = users.findById(invite.getUserId()).orElseThrow(() -> new DomainException(DomainError.INVITE_INVALID));
-            user.setPasswordHash(passwordEncoder.encode(rawPassword));
+            user = users.lockById(invite.getUserId()).orElseThrow(() -> new DomainException(DomainError.INVITE_INVALID));
+            if (passwordLink && !user.isActive() || invites.claim(hash, now) != 1) {
+                throw new DomainException(DomainError.INVITE_INVALID);
+            }
+            // STP-6: a first password names nobody; one that replaced another names the link's maker.
+            Long linkBy = user.getPasswordHash() == null ? null : invite.getIssuedBy();
+            user.setPassword(passwordEncoder.encode(rawPassword), now, linkBy);
             user.setActive(true);
             user = users.save(user);
         }
-        staffRoles.activatePending(user.getId(), facilityId);
+        refreshTokens.endAll(user.getId(), "password set with a link");
+        if (!passwordLink) {
+            staffRoles.activatePending(user.getId(), facilityId);
+        }
+        // STP-9: wrong tries before the link must not keep them out after it.
+        loginAttempts.recordSuccess(loginAttempts.staffKey(facilityId, user.getEmail()));
         sessionStates.evictStaffAfterCommit(user.getId());
         return session(user, DomainError.INVITE_INVALID);
     }
 
     /** Issues the access token and refresh token for a credential with at least one ACTIVE grant. */
-    IssuedSession<AuthResponse> session(AppUser user, DomainError whenNoGrant) {
+    public IssuedSession<AuthResponse> session(AppUser user, DomainError whenNoGrant) {
         Set<StaffType> types = staffAuthority.activeStaffTypes(user.getPersonId(), user.getFacilityId());
         if (types.isEmpty()) {
             throw new DomainException(whenNoGrant);
@@ -134,8 +147,9 @@ public class AuthService {
         // After the grants are known: a PENDING clinic admits its admins only. On accept-invite
         // the grants were just activated, and this refusal rolls the claim back with them.
         admission.require(user.getFacilityId(), types);
-        String access = jwtService.issueStaff(user.getId(), user.getFacilityId(), user.getPersonId(), types);
-        String refresh = refreshTokens.issueForStaff(user.getId(), user.getFacilityId());
+        String access = jwtService.issueStaff(user.getId(), user.getFacilityId(), user.getPersonId(), types,
+                user.getCredentialVersion());
+        String refresh = refreshTokens.issueForStaff(user.getId(), user.getFacilityId(), user.getCredentialVersion());
         return new IssuedSession<>(
                 new AuthResponse(access, jwtService.ttl().toSeconds(), UserProfileResponse.from(user)), refresh);
     }

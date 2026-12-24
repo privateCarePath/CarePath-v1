@@ -4,7 +4,6 @@ import { Dialog } from '../../components/admin/Dialog';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf, genericErrorKey } from '../../lib/apiErrors';
-import type { StaffPerson } from './people';
 
 const REASONS: MessageKey[] = ['staffAdmin.remove.left', 'staffAdmin.remove.roleChanged', 'staffAdmin.remove.notTheirs'];
 
@@ -18,7 +17,7 @@ export function RemoveStaffDialog({
   onClose,
   onAuthLost,
 }: {
-  person: StaffPerson | null;
+  person: { personId: number; fullName: string } | null;
   onClose: (changed: boolean) => void;
   onAuthLost: (err: unknown) => boolean;
 }) {
@@ -46,7 +45,7 @@ export function RemoveStaffDialog({
     setBusy(true);
     setFailure(null);
     try {
-      await clinicAdminApi.removePerson(person.grants[0].personId, reason);
+      await clinicAdminApi.removePerson(person.personId, reason);
       setBusy(false);
       setPreset(null);
       setOther('');

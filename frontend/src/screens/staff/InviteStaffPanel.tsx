@@ -9,11 +9,11 @@ import { codeOf, genericErrorKey } from '../../lib/apiErrors';
 import type { StaffType } from '../../lib/jwt';
 import { normalizeEmail } from '../../lib/normalize';
 import { useStaffSession } from '../../state/staffSession';
-import { ROLE_ORDER } from './StaffLayout';
+import { roleErrors, RoleFields, type RoleErrors } from './RoleFields';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type Errors = Partial<Record<'name' | 'email' | 'roles' | 'specialty', MessageKey>>;
+type Errors = RoleErrors & Partial<Record<'name' | 'email', MessageKey>>;
 
 /** The side sheet that invites one person with one or more roles, then shows their link once. */
 export function InviteStaffPanel({
@@ -29,7 +29,7 @@ export function InviteStaffPanel({
 }) {
   const { t } = useI18n();
   const { clinicPending } = useStaffSession();
-  const ids = { name: useId(), email: useId(), specialty: useId() };
+  const ids = { name: useId(), email: useId() };
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [roles, setRoles] = useState<StaffType[]>([]);
@@ -52,20 +52,14 @@ export function InviteStaffPanel({
     onClose(invited);
   }
 
-  function toggle(role: StaffType, on: boolean) {
-    setRoles((current) => ROLE_ORDER.filter((r) => (r === role ? on : current.includes(r))));
-  }
-
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    const found: Errors = {};
+    const found: Errors = roleErrors(roles, specialty);
     const mail = normalizeEmail(email);
     if (!name.trim()) found.name = 'form.required';
     if (!mail) found.email = 'form.required';
     else if (!EMAIL.test(mail)) found.email = 'form.email';
-    if (roles.length === 0) found.roles = 'staffAdmin.form.noRole';
-    if (roles.includes('DOCTOR') && !specialty.trim()) found.specialty = 'form.specialty';
     setErrors(found);
     setFailure(null);
     if (Object.keys(found).length > 0) return;
@@ -78,6 +72,7 @@ export function InviteStaffPanel({
       if (onAuthLost(err)) return;
       const code = codeOf(err);
       if (code === 'EMAIL_TAKEN') setErrors({ email: 'form.emailTaken' });
+      else if (code === 'FORMER_STAFF_EMAIL') setErrors({ email: 'staffAdmin.form.formerEmail' });
       else if (code === 'DOCTOR_SPECIALTY_REQUIRED') setErrors({ specialty: 'form.specialty' });
       else if (code === 'VALIDATION_ERROR') setFailure('form.checkFields');
       else setFailure(genericErrorKey(err));
@@ -145,33 +140,7 @@ export function InviteStaffPanel({
             <span className="field-hint">{t('staffAdmin.form.emailHint')}</span>
             {err(ids.email, errors.email)}
           </div>
-          <fieldset className="checks span-2" aria-invalid={errors.roles ? true : undefined}>
-            <legend>{t('staffAdmin.form.roles')}</legend>
-            {ROLE_ORDER.map((role) => (
-              <label key={role} className="check">
-                <input type="checkbox" checked={roles.includes(role)} onChange={(e) => toggle(role, e.target.checked)} />
-                {t(`role.${role}`)}
-              </label>
-            ))}
-          </fieldset>
-          <span className="field-hint span-2">{t('staffAdmin.form.rolesHint')}</span>
-          {errors.roles && <span className="field-error span-2">{t(errors.roles)}</span>}
-          {roles.includes('DOCTOR') && (
-            <div className="field span-2">
-              <label className="field-label" htmlFor={ids.specialty}>
-                {t('staffAdmin.form.specialty')}
-              </label>
-              <input
-                id={ids.specialty}
-                className="input"
-                value={specialty}
-                maxLength={100}
-                onChange={(e) => setSpecialty(e.target.value)}
-                {...describe(ids.specialty, errors.specialty)}
-              />
-              {err(ids.specialty, errors.specialty)}
-            </div>
-          )}
+          <RoleFields roles={roles} specialty={specialty} errors={errors} onRoles={setRoles} onSpecialty={setSpecialty} />
           <div className="dialog-actions span-2">
             <button type="button" className="btn btn-secondary" onClick={close} disabled={busy}>
               {t('admin.cancel')}

@@ -107,6 +107,8 @@ carepath:
       refresh-ttl: ${JWT_REFRESH_TTL:P30D}
     # How long an invite link stays valid (D14).
     invite-ttl: ${INVITE_TTL:PT72H}
+    # How long a staff member's link to set a new password stays valid (STP-5).
+    password-link-ttl: ${PASSWORD_LINK_TTL:PT24H}
     platform:
       # The operator's refresh cookie: at most this long without use...
       refresh-idle: ${PLATFORM_REFRESH_IDLE:PT30M}

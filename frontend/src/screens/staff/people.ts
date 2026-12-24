@@ -6,6 +6,7 @@ const ORDER: StaffType[] = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
 export interface StaffPerson {
   key: string;
   userId: number | null;
+  personId: number;
   fullName: string;
   roles: StaffType[];
   specialty: string | null;
@@ -25,7 +26,7 @@ export interface InvitedPerson {
   grants: PendingInvite[];
 }
 
-function sortRoles(roles: StaffType[]): StaffType[] {
+export function sortRoles(roles: StaffType[]): StaffType[] {
   return ORDER.filter((r) => roles.includes(r));
 }
 
@@ -44,6 +45,7 @@ export function groupRoster(entries: RosterEntry[]): StaffPerson[] {
       people.set(key, {
         key,
         userId: e.userId,
+        personId: e.personId,
         fullName: e.fullName ?? '—',
         roles: [e.staffType],
         specialty: e.specialty,

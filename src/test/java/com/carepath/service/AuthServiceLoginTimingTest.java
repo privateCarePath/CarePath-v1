@@ -60,7 +60,7 @@ class AuthServiceLoginTimingTest {
     private static AppUser user(boolean active, String hash) {
         AppUser user = new AppUser();
         user.setActive(active);
-        user.setPasswordHash(hash);
+        user.setPassword(hash, java.time.OffsetDateTime.now(), null);
         user.setFacilityId(1L);
         return user;
     }

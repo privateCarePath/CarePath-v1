@@ -30,7 +30,8 @@ import com.carepath.domain.StaffType;
 public record AuthenticatedUser(Long userId,
                                 Long facilityId,
                                 Long personId,
-                                Set<StaffType> staffTypes) {
+                                Set<StaffType> staffTypes,
+                                int credentialVersion) {
 
     public AuthenticatedUser {
         Objects.requireNonNull(userId, "userId");

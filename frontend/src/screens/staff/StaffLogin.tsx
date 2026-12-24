@@ -255,6 +255,7 @@ export function StaffLogin() {
         ) : (
           <p className="auth-note">{t('auth.login.lockNotice')}</p>
         )}
+        <p className="auth-note">{t('staff.login.forgot')}</p>
       </form>
     </AuthFrame>
   );

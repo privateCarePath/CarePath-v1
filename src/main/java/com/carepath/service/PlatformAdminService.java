@@ -174,7 +174,7 @@ public class PlatformAdminService {
      */
     private IssuedInvite onboarded(Facility facility, AppUser user, StaffRole grant) {
         log.info("facility onboarded: facility={} user={} grant={}", facility.getId(), user.getId(), grant.getId());
-        return invites.issue(facility.getId(), user.getId());
+        return invites.issue(facility.getId(), user.getId(), null);
     }
 
     /** The VERIFY history reason of a clinic verified from PENDING: the checks, in a fixed order. */
@@ -294,7 +294,7 @@ public class PlatformAdminService {
             throw new DomainException(DomainError.USER_ALREADY_ACTIVE);
         }
         long userId = ((Number) firstAdmin[0]).longValue();
-        IssuedInvite invite = invites.issue(facilityId, userId);
+        IssuedInvite invite = invites.issue(facilityId, userId, null);
         audit.recordDecision(PlatformAdminAuditAction.REINVITE, platformAdminId, facilityId, null);
         log.info("first admin re-invited: facility={} user={}", facilityId, userId);
         return invite;

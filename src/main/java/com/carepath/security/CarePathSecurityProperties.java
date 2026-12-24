@@ -44,6 +44,17 @@ public class CarePathSecurityProperties {
         this.inviteTtl = inviteTtl;
     }
 
+    /** How long a staff password link stays valid ({@code PASSWORD_LINK_TTL}, STP-5: 24 hours). */
+    private Duration passwordLinkTtl = Duration.ofHours(24);
+
+    public Duration getPasswordLinkTtl() {
+        return passwordLinkTtl;
+    }
+
+    public void setPasswordLinkTtl(Duration passwordLinkTtl) {
+        this.passwordLinkTtl = passwordLinkTtl;
+    }
+
     public Lockout getLockout() {
         return lockout;
     }
@@ -322,6 +333,9 @@ public class CarePathSecurityProperties {
          */
         private Bucket patientLookupStaff = new Bucket(10, Duration.ofMinutes(1));
 
+        /** Tries at one's own current password, per login (STP-8). Fails closed. */
+        private Bucket staffPasswordChange = new Bucket(5, Duration.ofMinutes(10));
+
         /**
          * A patient's reads of their own visits, list and single visit together, per portal account
          * (A7). Each read adds access-log rows that can't be deleted. Fails open: it is the patient's
@@ -369,6 +383,10 @@ public class CarePathSecurityProperties {
 
         public Bucket getPatientLookupStaff() {
             return patientLookupStaff;
+        }
+
+        public Bucket getStaffPasswordChange() {
+            return staffPasswordChange;
         }
 
         public Bucket getPortalVisitsAccount() {

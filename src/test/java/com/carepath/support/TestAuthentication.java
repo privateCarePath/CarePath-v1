@@ -29,7 +29,7 @@ public final class TestAuthentication {
     }
 
     public static Authentication staffAuthentication(long userId, long personId, long facilityId, StaffType... types) {
-        AuthenticatedUser principal = new AuthenticatedUser(userId, facilityId, personId, Set.of(types));
+        AuthenticatedUser principal = new AuthenticatedUser(userId, facilityId, personId, Set.of(types), 0);
         return new UsernamePasswordAuthenticationToken(principal, null,
                 principal.authorities().stream().map(SimpleGrantedAuthority::new).toList());
     }

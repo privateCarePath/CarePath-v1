@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { holdTabLocks } from '../lib/tabLock.test-helper';
 import { TURNSTILE_HEADER } from '../lib/turnstile';
-import { acceptInvite, login, logout, searchFacilities, staffAuth, StaffApiError } from './staff';
+import { acceptInvite, changePassword, login, logout, searchFacilities, staffAuth, StaffApiError } from './staff';
 
 // The staff realm against the A2 backend (roadmap A9; legacy api/http.ts + api/auth.ts).
 
@@ -289,5 +289,107 @@ describe('logout', () => {
 
     await expect(logout()).resolves.toBeUndefined();
     expect(staffAuth.hasSession()).toBe(false);
+  });
+});
+
+// STP-7: a change of password ends every other session, and hands this browser a new cookie. It takes
+// the lock the tabs renew under, so a renewal waiting in another tab sends the new cookie, not the dead one.
+describe('changing the password', () => {
+  const CHANGE = '/api/v1/auth/change-password';
+  const REFRESH = '/api/v1/auth/refresh';
+  const mine = (n: number) => jwt({ sub: 7, facility_id: 3, n });
+
+  /** Web Locks as a browser has them: one holder at a time, and the same tab can't take it twice. */
+  function queueLocks() {
+    let last: Promise<unknown> = Promise.resolve();
+    const log: string[] = [];
+    const before = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (name: string, fn: () => Promise<unknown>) => {
+          const run = last.then(async () => {
+            log.push(`take ${name}`);
+            try {
+              return await fn();
+            } finally {
+              log.push('free');
+            }
+          });
+          last = run.catch(() => undefined);
+          return run;
+        },
+      },
+    });
+    return { log, restore: () => (before ? Object.defineProperty(navigator, 'locks', before) : Reflect.deleteProperty(navigator, 'locks')) };
+  }
+  let locks: ReturnType<typeof queueLocks>;
+  beforeEach(async () => {
+    fetchMock.mockResolvedValueOnce(respond(200, { ...SESSION, token: mine(1) }));
+    await login('mona@clinic.test', 'pw-123456', 3, undefined);
+    locks = queueLocks();
+    fetchMock.mockClear();
+  });
+  afterEach(() => locks.restore());
+
+  /** Answers each address in turn, and writes down who asked with which token. */
+  function answers(byPath: Record<string, (() => Response)[]>) {
+    fetchMock.mockImplementation(async (url: unknown, init: unknown) => {
+      const headers = (init as RequestInit).headers as Record<string, string>;
+      locks.log.push(`${String(url).split('/').at(-1)} ${headers.Authorization?.split('.')[1] === mine(1).split('.')[1] ? 'old' : headers.Authorization ? 'new' : 'cookie'}`);
+      return byPath[String(url)].shift()!();
+    });
+  }
+  const tokens = (n: number) => () => respond(200, { access_token: mine(n), expires_in: 900 });
+  const no = (code: string) => () => respond(401, { code });
+
+  it('asks under the lock, signed in, and keeps the session it gets', async () => {
+    answers({ [CHANGE]: [tokens(2)] });
+    await changePassword('old-pw', 'new-pw-1');
+
+    expect(locks.log).toEqual(['take carepath-staff-refresh', 'change-password old', 'free']);
+    expect(JSON.parse(lastCall().init.body as string)).toEqual({ current_password: 'old-pw', new_password: 'new-pw-1' });
+    expect(staffAuth.get()).toBe(mine(2));
+  });
+
+  it('lets the lock go to renew an ended session, and asks once more', async () => {
+    answers({ [CHANGE]: [no('UNAUTHORIZED'), tokens(3)], [REFRESH]: [tokens(2)] });
+    await changePassword('old-pw', 'new-pw-1');
+
+    const take = 'take carepath-staff-refresh';
+    expect(locks.log).toEqual([take, 'change-password old', 'free', take, 'refresh cookie', 'free', take, 'change-password new', 'free']);
+    expect(staffAuth.get()).toBe(mine(3));
+  });
+
+  it('gives up after the second refusal, and when the session cannot be renewed', async () => {
+    answers({ [CHANGE]: [no('UNAUTHORIZED'), no('SESSION_REVOKED')], [REFRESH]: [tokens(2)] });
+    await expect(changePassword('old-pw', 'new-pw-1')).rejects.toMatchObject({ status: 401, code: 'SESSION_REVOKED' });
+
+    answers({ [CHANGE]: [no('UNAUTHORIZED')], [REFRESH]: [no('REFRESH_TOKEN_INVALID')] });
+    await expect(changePassword('old-pw', 'new-pw-1')).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('does not renew for any other refusal', async () => {
+    answers({ [CHANGE]: [() => respond(400, { code: 'CURRENT_PASSWORD_WRONG' })] });
+    await expect(changePassword('nope', 'new-pw-1')).rejects.toMatchObject({ code: 'CURRENT_PASSWORD_WRONG' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(staffAuth.get()).toBe(mine(1));
+  });
+
+  it('a renewal started meanwhile waits until the new cookie is there', async () => {
+    let answer!: (r: Response) => void;
+    fetchMock.mockImplementation((url: unknown) => {
+      locks.log.push(String(url).split('/').at(-1)!);
+      return String(url) === CHANGE ? new Promise<Response>((r) => (answer = r)) : Promise.resolve(tokens(3)());
+    });
+    const change = changePassword('old-pw', 'new-pw-1');
+    const renewal = staffAuth.restore();
+    await vi.waitFor(() => expect(locks.log).toContain('change-password'));
+    expect(locks.log).not.toContain('refresh');
+    answer(tokens(2)());
+
+    await change;
+    expect(await renewal).toBe(true);
+    expect(locks.log.indexOf('refresh')).toBeGreaterThan(locks.log.indexOf('change-password'));
   });
 });
