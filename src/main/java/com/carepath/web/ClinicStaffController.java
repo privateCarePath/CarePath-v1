@@ -6,6 +6,10 @@ import jakarta.validation.Valid;
 
 import com.carepath.service.ClinicStaffService;
 import com.carepath.service.StaffMemberService;
+import com.carepath.service.UserService;
+import com.carepath.web.dto.FormerStaffEntry;
+import com.carepath.web.dto.InviteAgainRequest;
+import com.carepath.web.dto.InviteResponse;
 import com.carepath.web.dto.InviteLinkResponse;
 import com.carepath.web.dto.StaffMemberResponse;
 import com.carepath.web.dto.PendingStaffInvite;
@@ -30,10 +34,13 @@ public class ClinicStaffController {
 
     private final ClinicStaffService clinicStaffService;
     private final StaffMemberService staffMembers;
+    private final UserService users;
 
-    public ClinicStaffController(ClinicStaffService clinicStaffService, StaffMemberService staffMembers) {
+    public ClinicStaffController(ClinicStaffService clinicStaffService, StaffMemberService staffMembers,
+                                 UserService users) {
         this.clinicStaffService = clinicStaffService;
         this.staffMembers = staffMembers;
+        this.users = users;
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -60,6 +67,21 @@ public class ClinicStaffController {
     @GetMapping("/people/{personId}")
     public StaffMemberResponse person(@PathVariable("personId") long personId) {
         return staffMembers.person(personId);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/former")
+    public List<FormerStaffEntry> former() {
+        return clinicStaffService.former();
+    }
+
+    /** Someone from the former list comes back, with the roles chosen now. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/people/{personId}/invite")
+    public ResponseEntity<InviteResponse> inviteAgain(@PathVariable("personId") long personId,
+                                                      @Valid @RequestBody InviteAgainRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
+                .body(users.inviteAgain(personId, request));
     }
 
     /** A link with which they set a new password, shown once. */

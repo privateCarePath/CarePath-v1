@@ -30,6 +30,10 @@ public enum DomainError {
     /** Unknown, used, superseded and expired invites all look the same. */
     INVITE_INVALID(HttpStatus.BAD_REQUEST, "This invite link is invalid or has expired"),
     EMAIL_TAKEN(HttpStatus.CONFLICT, "A user with this email already exists in this facility"),
+    /** Their past visits carry this login's name, so it is reopened, never given to someone else (STP-11). */
+    FORMER_STAFF_EMAIL(HttpStatus.CONFLICT, "Someone who used to work here has this email; invite them again instead"),
+    /** Active, or invited and not yet joined. */
+    STAFF_STILL_HERE(HttpStatus.CONFLICT, "This person already works here or has an open invite"),
     USER_ALREADY_ACTIVE(HttpStatus.CONFLICT, "This user has already accepted an invite"),
     /** Whoever sits at a signed-in administrator's screen could take the account over with it. */
     OWN_PASSWORD_LINK(HttpStatus.CONFLICT, "Change your own password in My account"),

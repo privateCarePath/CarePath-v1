@@ -28,11 +28,17 @@ GET /api/v1/clinic/disputes/count
   response DisputeCount
 GET /api/v1/clinic/staff
   response list<StaffRosterEntry>
+GET /api/v1/clinic/staff/former
+  response list<FormerStaffEntry>
 GET /api/v1/clinic/staff/pending
   response list<PendingStaffInvite>
 GET /api/v1/clinic/staff/people/{personId}
   path personId integer
   response StaffMemberResponse
+POST /api/v1/clinic/staff/people/{personId}/invite
+  path personId integer
+  request InviteAgainRequest
+  response InviteResponse
 POST /api/v1/clinic/staff/people/{personId}/password-link
   path personId integer
   response InviteLinkResponse
@@ -335,6 +341,14 @@ FacilitySearchResult
   type string
   address string
   verification_status string
+FormerStaffEntry
+  person_id integer
+  full_name string
+  email string
+  roles list<StaffType>
+InviteAgainRequest
+  staff_types list<StaffType> required
+  specialty string
 InviteLinkResponse
   invite_url string
   expires_at datetime
@@ -669,6 +683,7 @@ FACILITY_NOT_FOUND 404
 FACILITY_NOT_VERIFIED 403
 FACILITY_STATE_CHANGED 409
 FORBIDDEN 403
+FORMER_STAFF_EMAIL 409
 IDENTITY_CHECK_NOT_ALLOWED 403
 IDENTITY_CHECK_RATE_LIMITED 429
 IDENTITY_NOT_VERIFIED 409
@@ -720,6 +735,7 @@ SERVICE_UNAVAILABLE 503
 STAFF_ROLE_NOT_ACTIVE 409
 STAFF_ROLE_NOT_FOUND 404
 STAFF_ROLE_NOT_PENDING 409
+STAFF_STILL_HERE 409
 UNAUTHORIZED 401
 UNKNOWN_FIELD 400
 UNSUPPORTED_MEDIA_TYPE 415

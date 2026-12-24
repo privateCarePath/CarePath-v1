@@ -1,5 +1,6 @@
 package com.carepath.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -41,6 +42,11 @@ public interface StaffRoleRepository extends Repository<StaffRole, Long> {
     List<StaffRole> findByClinicAndStatusLimited(@Param("clinicId") Long clinicId,
                                                  @Param("status") String status,
                                                  Pageable limit);
+
+    /** The roles these logins had and lost in the clinic. An invite cancelled before it was used was never one. */
+    @Query("select r from StaffRole r where r.clinicId = :clinicId and r.appUserId in :userIds "
+            + "and r.status = 'REJECTED' and r.rejectedReason <> 'invite cancelled'")
+    List<StaffRole> findTakenAway(@Param("clinicId") Long clinicId, @Param("userIds") Collection<Long> userIds);
 
     /**
      * ACTIVE ADMIN grants in the clinic, other than {@code excludedId}, whose
