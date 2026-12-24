@@ -143,7 +143,8 @@ belongs to the person whose file it shows.
   stay mock-only until there's an SMS provider (`docs/LATER.md`).
 - Forgot-password by email (D15). A patient who forgets gets a new setup link from a
   doctor, after a desk checks their card.
-- The patient's own access log (§6 `GET /portal/access-log`, AUD-R8), the insurance
+- The patient's own access log (§6 `GET /portal/access-log`, AUD-R8; ported later, see
+  [`2026-12-24-patient-access-log-design.md`](2026-12-24-patient-access-log-design.md)), the insurance
   facilities list, PDF export (A8), and review and dispute (A6).
 - Portal access for patients registered by passport. The card check needs a national
   ID. Noted as a limit.
@@ -342,6 +343,7 @@ PR 2:
   one from filling the newest page of the log, so the log's screen needs a staff or patient filter
   when it is built. With Redis down they are let through:
   it is the patient's own history.
+  The patient's access log (A9) spends from the same allowance, though reading it writes no row.
 - The administrator's access log gains `actor_type`, so a patient's own reads don't look like
   staff rows with no name.
 
