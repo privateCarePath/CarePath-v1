@@ -150,6 +150,44 @@ describe('finding a file', () => {
     },
   );
 
+  it.each(['2  9  0  0  1  1  5  0  1  0  1  2  3  4', '0 1 0 0 1 2 3 4 5 6 7'])(
+    'never cuts a pasted ID or mobile down to a file number: "%s"',
+    async (pasted) => {
+      const { view, fetchMock } = open('/staff/access');
+      await userEvent.click(await fileBox());
+      await userEvent.paste(pasted);
+      await show();
+      expect(await fileBox()).toBeInvalid();
+      expect(view.search()).toBe('');
+      expect(asked(fetchMock)).toEqual([]);
+    },
+  );
+
+  it('stops at a half-typed day, and sends nothing', async () => {
+    // jsdom has no half-typed day: the browser reports one as an invalid field with an empty value.
+    vi.spyOn(HTMLInputElement.prototype, 'reportValidity').mockReturnValue(false);
+    const { view, fetchMock } = open('/staff/access');
+    await userEvent.type(await fileBox(), '12');
+    await show();
+    expect(view.search()).toBe('');
+    expect(asked(fetchMock)).toEqual([]);
+  });
+
+  it('goes back past a search that was sent again', async () => {
+    const { view } = open('/staff/access?file=15', {
+      [FILE_12]: () => answer(12, [line()]),
+      [FILE_15]: () => answer(15, [line()]),
+    });
+    await userEvent.clear(await fileBox());
+    await userEvent.type(await fileBox(), '12');
+    await show();
+    await screen.findByRole('heading', { name: 'File 12' });
+    await show();
+    await show();
+    await view.go(-1);
+    expect(await screen.findByRole('heading', { name: 'File 15' })).toBeInTheDocument();
+  });
+
   it.each(['abc', '0', '29001150101234'])('shows an empty form for ?file=%s, and sends nothing', async (file) => {
     const { fetchMock } = open(`/staff/access?file=${file}`);
     expect(await fileBox()).toHaveValue('');
@@ -265,6 +303,18 @@ describe('the list', () => {
     expect(new URLSearchParams(view.search()).toString()).toBe('file=12&day=2026-12-23&show=all');
   });
 
+  it('keeps what was typed but not sent when the tab changes', async () => {
+    open('/staff/access?file=12', { [FILE_12]: () => answer(12, [line()]), [FILE_12_ALL]: () => answer(12, [line()]) });
+    await lines();
+    await userEvent.clear(await fileBox());
+    await userEvent.type(await fileBox(), '15');
+    await userEvent.type(screen.getByLabelText('That day and earlier (optional)'), '2026-12-23');
+    await userEvent.click(screen.getByRole('tab', { name: 'Everything' }));
+    await lines();
+    expect(await fileBox()).toHaveValue('15');
+    expect(screen.getByLabelText('That day and earlier (optional)')).toHaveValue('2026-12-23');
+  });
+
   it('leads from a file to its linked file and back, with the day and the tab', async () => {
     const all = (n: number) => log(`file_no=${n}&day=2026-12-23&everything=true`);
     const { view } = open('/staff/access?file=12&day=2026-12-23&show=all', {
@@ -278,6 +328,7 @@ describe('the list', () => {
     expect(
       await screen.findByText('This file is linked to file 12. The patient sees both together.'),
     ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'File 30' }).parentElement).toHaveFocus();
     expect(new URLSearchParams(view.search()).toString()).toBe('file=30&day=2026-12-23&show=all');
     expect(screen.getByRole('link', { name: 'Show file 12' })).toBeInTheDocument();
   });
@@ -316,6 +367,7 @@ describe('the list', () => {
     expect(screen.queryByText('Nothing to show for this file.')).not.toBeInTheDocument();
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(await lines()).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'File 12' }).parentElement).toHaveFocus();
   });
 
   const MORE = log('file_no=12&everything=false&cursor=c%2B1');
@@ -331,6 +383,21 @@ describe('the list', () => {
     expect((await lines())[2]).toHaveFocus();
     expect(requestsTo(fetchMock, MORE)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Show earlier' })).not.toBeInTheDocument();
+  });
+
+  it('Show earlier leaves someone who went on typing where they are', async () => {
+    let arrive: (r: Response) => void = () => {};
+    open('/staff/access?file=12', {
+      [FILE_12]: first,
+      [MORE]: () => new Promise<Response>((resolve) => (arrive = resolve)),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Show earlier' }));
+    await userEvent.clear(await fileBox());
+    await userEvent.type(await fileBox(), '1');
+    arrive(answer(12, [line()]));
+    await waitFor(async () => expect(await lines()).toHaveLength(3));
+    await userEvent.keyboard('5');
+    expect(await fileBox()).toHaveValue('15');
   });
 
   it('a failed Show earlier keeps the lines and the focus', async () => {

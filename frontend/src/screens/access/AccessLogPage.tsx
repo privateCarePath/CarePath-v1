@@ -77,14 +77,21 @@ function toParams({ fileNo, day, filter }: Search): Record<string, string> {
 export function AccessLogPage() {
   const { t } = useI18n();
   const [params, setParams] = useSearchParams();
-  const { key } = useLocation();
+  const { key, state } = useLocation();
   const fileNo = readFileNo(params.get('file') ?? '');
   const day = readDay(params.get('day'));
   const filter: Filter = params.get('show') === 'all' ? 'all' : 'changed';
   return (
     <>
       <PageHead title={t('accessLog.title')} intro={t('accessLog.intro')} />
-      <SearchForm fileNo={fileNo} day={day} onSearch={(search) => setParams(toParams({ ...search, filter }))} />
+      <SearchForm
+        fileNo={fileNo}
+        day={day}
+        onSearch={(search) =>
+          // The same search again reads the list anew, and leaves nothing extra for Back.
+          setParams(toParams({ ...search, filter }), { replace: search.fileNo === fileNo && search.day === day })
+        }
+      />
       {fileNo !== null && (
         <>
           <div className="tabs-bar">
@@ -98,7 +105,7 @@ export function AccessLogPage() {
           </div>
           <section id="access-list" role="tabpanel" aria-labelledby={`tab-${filter}`} className="list-region">
             {/* A list of its own per search: a late answer about one file never lands under another. */}
-            <Log key={key} search={{ fileNo, day, filter }} />
+            <Log key={key} search={{ fileNo, day, filter }} takeFocus={state === FROM_LINK} />
           </section>
         </>
       )}
@@ -123,14 +130,14 @@ function SearchForm({
   const [typed, setTyped] = useState('');
   const [typedDay, setTypedDay] = useState('');
   const [invalid, setInvalid] = useState(false);
-  const { key } = useLocation();
 
-  // Back, Forward and a link to another file change the address: the form follows it.
+  // Back, Forward and a link to another file change the search: the form follows it. A tab doesn't, so
+  // it leaves what is typed and not sent yet.
   useEffect(() => {
     setTyped(fileNo === null ? '' : String(fileNo));
     setTypedDay(day);
     setInvalid(false);
-  }, [key, fileNo, day]);
+  }, [fileNo, day]);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -148,6 +155,7 @@ function SearchForm({
         <label className="field-label" htmlFor={ids.file}>
           {t('accessLog.file')}
         </label>
+        {/* No maxLength: it would cut a pasted ID down to what looks like a file number. */}
         <input
           ref={fileBox}
           id={ids.file}
@@ -155,7 +163,6 @@ function SearchForm({
           dir="ltr"
           inputMode="numeric"
           autoComplete="off"
-          maxLength={20}
           value={typed}
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? ids.error : undefined}
@@ -195,9 +202,12 @@ type Load = { state: 'loading' } | { state: 'failed' } | { state: 'notFound' } |
 
 const MORE_LABEL = { idle: 'accessLog.more', loading: 'admin.loading', failed: 'admin.retry' } as const;
 
+/** Marks a page change made by the link to another file's log: the link is gone, so focus goes to the log. */
+const FROM_LINK = 'linked-file';
+
 const lineId = (index: number) => `access-${index}`;
 
-function Log({ search }: { search: Search }) {
+function Log({ search, takeFocus }: { search: Search; takeFocus: boolean }) {
   const { t } = useI18n();
   const { fileNo, day, filter } = search;
   const everything = filter === 'all';
@@ -207,6 +217,8 @@ function Log({ search }: { search: Search }) {
   const focusNext = useRef<number | null>(null);
   /** The latest read: an answer that comes after a newer one, or after the page is left, is dropped. */
   const latestRead = useRef(0);
+  const found = useRef<HTMLDivElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
 
   const fetchFirst = useCallback(async () => {
     const read = ++latestRead.current;
@@ -228,10 +240,21 @@ function Log({ search }: { search: Search }) {
   }, [fetchFirst]);
 
   useEffect(() => {
+    if (takeFocus) found.current?.focus();
+  }, [takeFocus]);
+
+  useEffect(() => {
     if (focusNext.current === null) return;
-    document.getElementById(lineId(focusNext.current))?.focus();
+    // Not from someone who went on to type another number while this was loading.
+    const at = document.activeElement;
+    if (at === document.body || at === moreButton.current) document.getElementById(lineId(focusNext.current))?.focus();
     focusNext.current = null;
   }, [load]);
+
+  function tryAgain() {
+    found.current?.focus();
+    void fetchFirst();
+  }
 
   async function fetchMore({ log }: Ready) {
     const read = latestRead.current;
@@ -247,16 +270,16 @@ function Log({ search }: { search: Search }) {
     }
   }
 
-  if (load.state === 'failed') return <ErrorRetry onRetry={() => void fetchFirst()} />;
   const ready = load.state === 'ready' ? load : null;
   return (
     <>
       {/* What the search found is read out when it arrives; the lines are left to be read at will. */}
-      <div aria-live="polite">
+      <div ref={found} tabIndex={-1} className="access-found" aria-live="polite">
         {load.state === 'loading' && <Skeleton />}
         {load.state === 'notFound' && <Empty title={t('accessLog.notFound')} />}
         {ready && <Found log={ready.log} search={search} />}
       </div>
+      {load.state === 'failed' && <ErrorRetry onRetry={tryAgain} />}
       {ready && ready.log.items.length > 0 && (
         <ol className="visit-list access-lines">
           {/* A line has no id of its own. The list only grows at its end, so its place names it. */}
@@ -276,6 +299,7 @@ function Log({ search }: { search: Search }) {
         <div className="list-more">
           {/* The same button tries again after a failure, so the focus on it stays. */}
           <button
+            ref={moreButton}
             type="button"
             className="btn btn-secondary"
             aria-busy={ready.more === 'loading' || undefined}
@@ -295,7 +319,11 @@ function Found({ log, search }: { log: FileLog; search: Search }) {
   const other = (file: number, notice: MessageKey) => (
     <div key={file} className="notice notice-accent file-notice">
       <p>{t(notice, { n: file })}</p>
-      <Link className="row-link" to={{ search: `?${new URLSearchParams(toParams({ ...search, fileNo: file }))}` }}>
+      <Link
+        className="row-link"
+        to={{ search: `?${new URLSearchParams(toParams({ ...search, fileNo: file }))}` }}
+        state={FROM_LINK}
+      >
         {t('accessLog.showFile', { n: file })}
       </Link>
     </div>

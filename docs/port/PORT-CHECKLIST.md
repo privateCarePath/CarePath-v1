@@ -636,7 +636,7 @@ Email (`EmailNotifier.notifyStaffRoleApproved/Rejected` — stub). مفيش stor
 
 | ✓ | Method | Legacy path | الجديد | مين | Ownership / tenant check | Frontend |
 |---|---|---|---|---|---|---|
-| [x] | GET | `/api/v1/patients/{id}/access-log` | نفسه | ADMIN | `AccessLogService.findForPatient` → `patients.existsById` (tenant) → 404 | — (`patients.accessLog` معرّفة في `api/patients.ts` بس مفيش شاشة بتناديها) — ✔ A3: `AccessLogReader` (keyset cursor), `AccessLogCursorTest` (4) — ✔ A9: moved to `GET /api/v1/clinic/access-log?file_no=` (by file number, an optional day, two lists); `ClinicAccessLogIT` (20), page `/staff/access`, `accessLogPage.test.tsx` (41) |
+| [x] | GET | `/api/v1/patients/{id}/access-log` | نفسه | ADMIN | `AccessLogService.findForPatient` → `patients.existsById` (tenant) → 404 | — (`patients.accessLog` معرّفة في `api/patients.ts` بس مفيش شاشة بتناديها) — ✔ A3: `AccessLogReader` (keyset cursor), `AccessLogCursorTest` (4) — ✔ A9: moved to `GET /api/v1/clinic/access-log?file_no=` (by file number, an optional day, two lists); `ClinicAccessLogIT` (22), page `/staff/access`, `accessLogPage.test.tsx` (47) |
 | [x] | GET | `/api/v1/portal/access-log` | نفسه | PATIENT (+rate limit) | الـ links الـ active + `person_id` بتاع الـ account (`PatientAccessLogService.forCurrentPatient`) | `portal/PortalAccessLog.tsx` — not in A3/A4: patient portal (A7) — ✔ A9: `PortalAccessLogService`, `PortalAccessLogIT` (17), `PortalCursorCipherTest` (5), `accessLog.test.tsx` (16). Active links and the emergency files linked to them only, never `person_id`, which would name clinics that aren't linked |
 
 ### 6.2 Business rules / invariants

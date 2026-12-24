@@ -18,6 +18,8 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
@@ -275,6 +277,27 @@ class ClinicAccessLogIT extends IntegrationTest {
                 .containsExactly("CREATE_VISIT", "VIEW_PROFILE", "REGISTER_PATIENT");
     }
 
+    /** The patient sees both files as one list; the administrator finds each line in one of the two. */
+    @Test
+    void theTwoLinkedFiles_haveThePatientsLinesBetweenThem() throws Exception {
+        long mona = patients.register(doctor.auth(), PatientFixtures.nationalId(1980), "Mona Ali", "01001234599");
+        PortalFixtures portal = new PortalFixtures(mockMvc, mapper, jdbc);
+        String token = jwt.issuePatient(portal.activeAccount(doctor, mona, PortalFixtures.email(), "hash"), 0);
+        long emergency = patients.openWithoutId(doctor.auth(), Map.of());
+        visits.post(doctor.auth(), "/api/v1/patients/" + emergency + "/link", Map.of("main_patient_id", mona))
+                .andExpect(status().isOk());
+        visits.get(doctor.auth(), "/api/v1/patients/" + mona + "/visits").andExpect(status().isOk());
+        visits.get(nurse.auth(), "/api/v1/patients/" + emergency).andExpect(status().isOk());
+
+        Set<String> ours = new TreeSet<>(log(Map.of("file_no", "" + fileNo(mona))).path("items").findValuesAsText("at"));
+        ours.addAll(log(Map.of("file_no", "" + fileNo(emergency))).path("items").findValuesAsText("at"));
+
+        JsonNode theirs = json(mockMvc.perform(get("/api/v1/portal/access-log").with(bearer(token)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("items");
+        assertThat(theirs).hasSizeGreaterThan(3);
+        assertThat(ours).containsExactlyInAnyOrderElementsOf(theirs.findValuesAsText("at"));
+    }
+
     @Test
     void pagesOfTheDefaultList_stepOverSearches() throws Exception {
         for (int i = 0; i < 24; i++) {
@@ -313,6 +336,14 @@ class ClinicAccessLogIT extends IntegrationTest {
         assertThat(times("2026-04-23")).containsExactly("2026-04-23T21:59:59Z");
         assertThat(times("2026-04-24"))
                 .containsExactly("2026-04-24T20:59:59Z", "2026-04-23T22:00:00Z", "2026-04-23T21:59:59Z");
+    }
+
+    /** And back at the end of 29 October 2026, so that day has one hour twice. */
+    @Test
+    void aDayTheClockGoesBack_keepsItsRepeatedHour() throws Exception {
+        rowsAt("2026-10-29T20:30:00Z", "2026-10-29T21:30:00Z", "2026-10-29T22:00:00Z");
+
+        assertThat(times("2026-10-29")).containsExactly("2026-10-29T21:30:00Z", "2026-10-29T20:30:00Z");
     }
 
     @Test
