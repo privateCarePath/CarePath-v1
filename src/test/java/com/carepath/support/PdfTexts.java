@@ -22,6 +22,24 @@ public final class PdfTexts {
         return read(pdf).replaceAll("\\s+", " ").strip();
     }
 
+    /** The text of each page, as {@link #of} gives it. */
+    public static List<String> ofPages(byte[] pdf) {
+        List<String> pages = new ArrayList<>();
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            for (int page = 1; page <= document.getNumberOfPages(); page++) {
+                PDFTextStripper reader = new PDFTextStripper();
+                reader.setSortByPosition(true);
+                reader.setStartPage(page);
+                reader.setEndPage(page);
+                pages.add(Normalizer.normalize(reader.getText(document), Normalizer.Form.NFKC)
+                        .replaceAll("\\s+", " ").strip());
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return pages;
+    }
+
     public static List<String> lines(byte[] pdf) {
         return read(pdf).lines().map(String::strip).toList();
     }

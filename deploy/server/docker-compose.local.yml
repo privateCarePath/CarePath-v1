@@ -3,6 +3,11 @@
 #   open http://localhost:8080
 # Leave COMPOSE_PROFILES empty in .env for this, so cloudflared doesn't start.
 services:
+  backend:
+    environment:
+      # Here the page is on http and a port, which the backend can't tell from what nginx forwards, so it
+      # takes the browser's own address for another site's.
+      CORS_ALLOWED_ORIGINS: "http://localhost:8080"
   web:
     ports:
       - "127.0.0.1:8080:8080"

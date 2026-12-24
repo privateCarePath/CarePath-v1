@@ -13,6 +13,8 @@ services:
   db:
     image: postgres:16
     restart: unless-stopped
+    # Terse: an error in the log names the constraint, without the values of the patient's row.
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_DB: carepath
       POSTGRES_USER: carepath_owner

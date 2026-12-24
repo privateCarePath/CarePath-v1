@@ -7,13 +7,15 @@ import type { PersonState } from './usePerson';
 
 /**
  * Who the patient is: national ID (birth date and sex read from the number) or passport (with the
- * 21-or-older tick), then name and mobile.
+ * 21-or-older tick), then name and mobile. An ID that says another sex than `sexOnFile` may be someone
+ * else's, and the server would replace the sex without a word.
  */
-export function IdentityFields({ person }: { person: PersonState }) {
+export function IdentityFields({ person, sexOnFile = null }: { person: PersonState; sexOnFile?: string | null }) {
   const { t } = useI18n();
   const type = useId();
   const { form, change, errors, decoded, minor, minorMessage } = person;
   const preview = decoded ? sexKey(decoded.sex) : null;
+  const onFile = sexKey(sexOnFile);
   const choice = (value: IdType, label: string) => (
     <label className="check">
       <input type="radio" name={type} checked={form.idType === value} onChange={() => change({ idType: value })} />
@@ -47,7 +49,12 @@ export function IdentityFields({ person }: { person: PersonState }) {
               <T k="patients.form.preview" vars={{ date: decoded.birthDate, sex: t(preview) }} />
             </span>
           )}
-          {minor && <p className="notice notice-warn nid-minor">{t(minorMessage)}</p>}
+          {preview && onFile && preview !== onFile && (
+            <p className="notice notice-warn nid-notice" role="alert">
+              {t(preview === 'patients.sex.M' ? 'patients.noId.idMaleFileFemale' : 'patients.noId.idFemaleFileMale')}
+            </p>
+          )}
+          {minor && <p className="notice notice-warn nid-notice">{t(minorMessage)}</p>}
         </TextField>
       ) : (
         <>

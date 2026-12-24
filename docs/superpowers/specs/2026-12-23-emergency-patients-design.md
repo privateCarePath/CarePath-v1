@@ -61,6 +61,8 @@ number. Here such a file has no person behind it until the ID arrives.
   newest first, until an ID is added or the file is linked.
 - **EMG-3 Adding the ID.** Doctors, nurses or the desk enter a national ID or passport. The file
   keeps its number and visits and becomes a normal file.
+  The form warns when the ID's sex differs from the one staff wrote, because a wrong ID can't be
+  removed. It can still be added: staff may have guessed.
 - **EMG-4 Already a patient here.** Adding the ID is refused and names the existing file. A doctor
   confirms it is the same person, and the two files are linked. The visits show in the main file,
   marked with the file they came from. A doctor can undo a wrong link.

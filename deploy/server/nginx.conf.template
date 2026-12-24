@@ -18,8 +18,10 @@ server {
     server_name _;
     root /usr/share/nginx/html;
 
-    # No uploads in v1; requests are small JSON.
-    client_max_body_size 1m;
+    # No uploads in v1; requests are small JSON. The longest is a visit: 12,000 characters, or 72 KB when each
+    # is escaped. All of what is allowed fits in memory, so a visit note is never written to this server's disk.
+    client_max_body_size 128k;
+    client_body_buffer_size 128k;
 
     # Docker's DNS, re-asked every 10s: a restarted backend gets a new address, and
     # nginx still starts while the backend is down (it answers 502 until it is up).
