@@ -35,7 +35,8 @@ type Load = { state: 'loading' } | { state: 'notFound' } | { state: 'failed' } |
 export function PatientFile() {
   const { t } = useI18n();
   const { id } = useParams();
-  const isDoctor = useStaffSession().staffTypes.includes('DOCTOR');
+  const { staffTypes, isAdmin } = useStaffSession();
+  const isDoctor = staffTypes.includes('DOCTOR');
   const onAuthLost = useAuthLost();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [open, setOpen] = useState<'edit' | 'addId' | 'link' | 'undo' | null>(null);
@@ -211,6 +212,13 @@ export function PatientFile() {
       <div className="file-notes">
         <p>{t('patients.file.clinicOnly')}</p>
         <p>{t('patients.file.logged')}</p>
+        {isAdmin && (
+          <p>
+            <Link className="row-link" to={`/staff/access?file=${p.fileNo}`}>
+              {t('patients.file.whoOpened')}
+            </Link>
+          </p>
+        )}
       </div>
 
       <div className="file-layout">

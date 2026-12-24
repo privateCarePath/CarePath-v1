@@ -9,12 +9,14 @@ import { StaffSessionProvider } from './state/staffSession';
 
 let currentPath = '';
 let currentHash = '';
+let currentSearch = '';
 let navigate: NavigateFunction;
 function LocationProbe() {
   const location = useLocation();
   navigate = useNavigate();
   currentPath = location.pathname;
   currentHash = location.hash;
+  currentSearch = location.search;
   return null;
 }
 
@@ -41,5 +43,5 @@ export function renderAt(path: string, options: { flow?: FlowState; locale?: Loc
   );
   /** Moves as the browser does: a number for Back and Forward, or a path for an address opened in this tab. */
   const go = (to: number | string) => act(async () => (typeof to === 'number' ? navigate(to) : navigate(to)));
-  return { ...result, path: () => currentPath, hash: () => currentHash, go };
+  return { ...result, path: () => currentPath, hash: () => currentHash, search: () => currentSearch, go };
 }
