@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AppHeader } from '../../components/admin/AppHeader';
 import type { NavItem } from '../../components/admin/AppHeader';
 import { IconBadge, IconEye, IconFlag, IconPatients, IconShieldCheck } from '../../components/admin/Icons';
@@ -16,12 +16,13 @@ const ROLE_ORDER: StaffType[] = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
  * tabs (admins), the person, their role and clinic. Each page change reads again how many reports
  * wait. While the clinic waits for
  * review, a banner says so and only the Staff tab shows; each page change re-reads the status.
+ * A strip asks whoever hasn't confirmed their email to do it once.
  */
 export function StaffLayout({ children }: { children: ReactNode }) {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const { session, staffTypes, isAdmin, displayName, signOut, clinicStatus, clinicPending, refreshClinicStatus,
-    openReports, refreshOpenReports } = useStaffSession();
+    openReports, refreshOpenReports, emailToConfirm } = useStaffSession();
   const { key } = useLocation();
   const firstKey = useRef(key);
 
@@ -72,9 +73,16 @@ export function StaffLayout({ children }: { children: ReactNode }) {
       />
       <main className="admin-main">
         {clinicPending && clinicStatus && (
-          <div className="notice notice-accent pending-banner" role="status">
+          <div className="notice notice-accent staff-banner" role="status">
             <IconShieldCheck />
             <p>{t('staff.pending.banner', { date: formatDate(clinicStatus.since, locale) })}</p>
+          </div>
+        )}
+        {emailToConfirm && (
+          <div className="notice notice-accent staff-banner">
+            <p>
+              {t('staff.email.strip')} <Link to="/staff/account">{t('staff.email.stripLink')}</Link>
+            </p>
           </div>
         )}
         {children}

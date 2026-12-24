@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { clinicAdminApi, type ClinicStatus } from '../api/clinicAdmin';
 import { reportsApi } from '../api/reports';
+import { myAccountApi } from '../api/myAccount';
 import { login, logout, staffAuth, type FacilitySearchResult, type StaffUser } from '../api/staff';
 import { readClaims, type StaffType } from '../lib/jwt';
 
@@ -47,6 +48,10 @@ interface StaffSessionValue {
   openReports: number | null;
   /** Reads that number again; if that fails, the last one stays. */
   refreshOpenReports(): Promise<void>;
+  /** This person hasn't confirmed their email yet (SER-1); false while that isn't known. */
+  emailToConfirm: boolean;
+  /** It is confirmed now, here or on another device. */
+  emailConfirmed(): void;
 }
 
 function currentClaims() {
@@ -135,6 +140,26 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   /** The reload being restored: raised by a sign-in or a sign-out, so what is still on its way is dropped. */
   const latestRestore = useRef(0);
 
+  const [emailToConfirm, setEmailToConfirm] = useState(false);
+  /** The latest read of that: one that answers after a sign-out, or after the code was typed, is dropped. */
+  const latestProfile = useRef(0);
+
+  const readEmailState = useCallback(() => {
+    const read = ++latestProfile.current;
+    myAccountApi
+      .profile()
+      .then((me) => {
+        if (read === latestProfile.current) setEmailToConfirm(me.emailConfirmed === false);
+      })
+      // Unknown: no strip. My account reads it again.
+      .catch(() => undefined);
+  }, []);
+
+  const emailConfirmed = useCallback(() => {
+    latestProfile.current++;
+    setEmailToConfirm(false);
+  }, []);
+
   // A reload drops the in-memory access token; the refresh cookie gets one chance to bring it back.
   useEffect(() => {
     if (!remembered) return;
@@ -150,6 +175,7 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
         const status = await loadClinicStatus();
         if (dropped()) return;
         setClinicStatus(status);
+        readEmailState();
         // The name is not in the token; read it back so the header can greet the person.
         if (claims) {
           clinicAdminApi
@@ -165,7 +191,7 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     return () => {
       latestRestore.current++;
     };
-  }, [remembered]);
+  }, [remembered, readEmailState]);
 
   const signIn = useCallback<StaffSessionValue['signIn']>(async (email, password, facility, turnstileToken) => {
     const res = await login(email, password, facility.id, turnstileToken);
@@ -178,7 +204,8 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     setDisplayName(res.user.full_name);
     setSession({ facility, user: res.user });
     setRestoring(false);
-  }, []);
+    readEmailState();
+  }, [readEmailState]);
 
   const refreshClinicStatus = useCallback(async () => {
     const status = await loadClinicStatus();
@@ -199,6 +226,8 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     setClinicStatus(null);
     latestRead.current++;
     setOpenReports(null);
+    latestProfile.current++;
+    setEmailToConfirm(false);
     setSession(null);
   }, []);
 
@@ -231,8 +260,10 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
       refreshClinicStatus,
       openReports,
       refreshOpenReports,
+      emailToConfirm,
+      emailConfirmed,
     }),
-    [session, restoring, signIn, signOut, forgetSession, staffTypes, displayName, clinicStatus, refreshClinicStatus, openReports, refreshOpenReports],
+    [session, restoring, signIn, signOut, forgetSession, staffTypes, displayName, clinicStatus, refreshClinicStatus, openReports, refreshOpenReports, emailToConfirm, emailConfirmed],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
