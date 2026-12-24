@@ -65,7 +65,7 @@ const WORDS = {
 export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'password' }) {
   const { t } = useI18n();
   const words = WORDS[purpose];
-  const { forgetSession } = useStaffSession();
+  const { session, restoring, forgetSession } = useStaffSession();
   const location = useLocation();
   const navigate = useNavigate();
   const turnstile = useTurnstile('accept-invite');
@@ -86,7 +86,7 @@ export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'pas
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy || !token || !turnstile.ready) return;
+    if (busy || restoring || !token || !turnstile.ready) return;
     const short = checkPassword(password);
     const next = {
       password: short
@@ -156,6 +156,10 @@ export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'pas
         ) : turnstile.failed ? (
           <Alert>{t('auth.error.turnstile')}</Alert>
         ) : null}
+        {/* Always here, so a screen reader speaks it when it is filled. */}
+        <div role="status" className="signed-in-here">
+          {session && <p className="notice notice-warn">{t('staff.link.signedInHere')}</p>}
+        </div>
         <PasswordField
           label={t('recovery.password.new')}
           help={errors.password ? undefined : t('recovery.password.rule')}
@@ -180,7 +184,8 @@ export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'pas
           }}
         />
         {turnstile.widget}
-        <PrimaryButton busy={busy} disabled={!turnstile.ready}>
+        {/* Not before it is known whether a colleague is signed in: saving signs them out. */}
+        <PrimaryButton busy={busy} disabled={!turnstile.ready || restoring}>
           {t(busy ? words.submitting : words.submit)}
         </PrimaryButton>
       </form>

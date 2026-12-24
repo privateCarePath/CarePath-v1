@@ -6,6 +6,7 @@ import { readLinkToken } from '../../lib/linkToken';
 import { resetTurnstileLoaderForTests, TURNSTILE_HEADER, type TurnstileRenderOptions } from '../../lib/turnstile';
 import { backend, json, requestsTo } from '../../test-backend';
 import { renderAt } from '../../test-utils';
+import { openAs } from '../patients/testKit';
 
 // Accepting a staff invitation (roadmap A9; legacy PR #120, screens/auth/AcceptInvite.tsx).
 // An admin invites, hands over the link ({APP_BASE_URL}/invite#token=…, D14), and the invitee
@@ -273,4 +274,50 @@ describe('the page of a password link', () => {
     await waitFor(() => expect(view.path()).toBe('/staff/login'));
     expect(screen.queryByText('Mona Adel')).not.toBeInTheDocument();
   });
+});
+
+// A colleague left signed in on the desk PC is told about before the link signs them out, not after.
+describe.each([
+  ['/new-password', 'Change password'],
+  ['/invite', 'Activate account'],
+])('%s where a colleague is signed in', (page, submit) => {
+  const WARNING = 'Someone is signed in on this browser. Saving will sign them out.';
+  const button = () => screen.getByRole('button', { name: submit });
+
+  it('warns before anything is saved, without naming them', async () => {
+    const { fetchMock } = openAs(['DOCTOR'], `${page}#token=t`);
+
+    // The status is there from the start, so a screen reader speaks what appears in it.
+    const status = screen.getByRole('status');
+    await waitFor(() => expect(status).toHaveTextContent(WARNING));
+    expect(button()).toBeEnabled();
+    expect(document.body).not.toHaveTextContent('Omar');
+    expect(requestsTo(fetchMock, ACCEPT)).toHaveLength(0);
+  });
+
+  it('cannot be sent until it is known whether someone is signed in', async () => {
+    let answer!: (r: Response) => void;
+    const { fetchMock } = openAs(['DOCTOR'], `${page}#token=t`, {
+      '/api/v1/auth/refresh': () => new Promise<Response>((resolve) => (answer = resolve)),
+    });
+    await userEvent.type(screen.getByLabelText('New password'), GOOD_PASSWORD);
+    await userEvent.type(screen.getByLabelText('Type it again'), `${GOOD_PASSWORD}{Enter}`);
+    expect(button()).toBeDisabled();
+    expect(requestsTo(fetchMock, ACCEPT)).toHaveLength(0);
+
+    await act(async () => answer(refusal(401, 'REFRESH_TOKEN_INVALID')));
+    await waitFor(() => expect(button()).toBeEnabled());
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+  });
+
+  it('says nothing when nobody is', () => {
+    renderAt(`${page}#token=t`, { live: true, locale: 'en' });
+    expect(button()).toBeEnabled();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+});
+
+it('warns in Arabic too', async () => {
+  openAs(['DOCTOR'], '/new-password#token=t', {}, 'ar');
+  expect(await screen.findByText('فيه حد داخل بحسابه على المتصفح ده. لما تحفظ هيخرج من حسابه.')).toBeInTheDocument();
 });

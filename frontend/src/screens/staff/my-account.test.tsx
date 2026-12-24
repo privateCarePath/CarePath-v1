@@ -59,6 +59,8 @@ describe('the page', () => {
 
     const link = await within(await screen.findByRole('banner')).findByRole('link', { name: /Dr\. Omar Sami/ });
     expect(link).toHaveAccessibleName(/My account/);
+    // On a phone the name is hidden, and these words show in its place.
+    expect(within(link).getByText('My account')).toHaveClass('app-person-own');
     await userEvent.click(link);
 
     expect(view.path()).toBe('/staff/account');
