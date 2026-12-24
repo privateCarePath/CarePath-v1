@@ -51,6 +51,21 @@ public class AppUser extends TenantScopedEntity {
     @Column(name = "password_hash", length = 100)
     private String passwordHash;
 
+    /** Goes up with every password set. A session given for an older one is refused (STP-8). */
+    @JsonIgnore
+    @Column(name = "credential_version", nullable = false)
+    private int credentialVersion;
+
+    /** Null for a password set before V17. */
+    @JsonIgnore
+    @Column(name = "password_changed_at")
+    private OffsetDateTime passwordChangedAt;
+
+    /** The login that made the link the current password was set with, if one was (STP-7). */
+    @JsonIgnore
+    @Column(name = "password_link_by")
+    private Long passwordLinkBy;
+
     @Column(name = "specialty", length = 100)
     private String specialty;
 
@@ -105,8 +120,27 @@ public class AppUser extends TenantScopedEntity {
         return passwordHash;
     }
 
-    public void setPasswordHash(String passwordHash) {
-        this.passwordHash = passwordHash;
+    /**
+     * The only way a password is set, so none can be set without ending the sessions of the one
+     * before. {@code linkBy} is the login that made the link it was set with, or null.
+     */
+    public void setPassword(String newPasswordHash, OffsetDateTime now, Long linkBy) {
+        this.passwordHash = newPasswordHash;
+        this.credentialVersion++;
+        this.passwordChangedAt = now;
+        this.passwordLinkBy = linkBy;
+    }
+
+    public int getCredentialVersion() {
+        return credentialVersion;
+    }
+
+    public OffsetDateTime getPasswordChangedAt() {
+        return passwordChangedAt;
+    }
+
+    public Long getPasswordLinkBy() {
+        return passwordLinkBy;
     }
 
     public String getSpecialty() {

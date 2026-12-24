@@ -102,7 +102,7 @@ class JwtRealmIsolationIT extends IntegrationTest {
         Member admin = admin();
         JwtService foreign = new JwtService("a-completely-different-secret-32-bytes-longX", Duration.ofMinutes(5));
         mockMvc.perform(get("/api/v1/clinic/staff").header("Authorization", bearer(foreign.issueStaff(
-                        admin.userId(), admin.facilityId(), admin.personId(), Set.of(StaffType.ADMIN)))))
+                        admin.userId(), admin.facilityId(), admin.personId(), Set.of(StaffType.ADMIN), 0))))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -111,7 +111,7 @@ class JwtRealmIsolationIT extends IntegrationTest {
         Member admin = admin();
         JwtService expired = new JwtService(secret, Duration.ofSeconds(-60));
         mockMvc.perform(get("/api/v1/clinic/staff").header("Authorization", bearer(expired.issueStaff(
-                        admin.userId(), admin.facilityId(), admin.personId(), Set.of(StaffType.ADMIN)))))
+                        admin.userId(), admin.facilityId(), admin.personId(), Set.of(StaffType.ADMIN), 0))))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -135,7 +135,7 @@ class JwtRealmIsolationIT extends IntegrationTest {
     }
 
     private String staffToken(Member member) {
-        return jwtService.issueStaff(member.userId(), member.facilityId(), member.personId(), Set.of(member.type()));
+        return jwtService.issueStaff(member.userId(), member.facilityId(), member.personId(), Set.of(member.type()), 0);
     }
 
     private static String bearer(String token) {

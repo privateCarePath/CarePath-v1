@@ -61,10 +61,11 @@ public class SessionRevalidator {
     public boolean stillValid(Object principal) {
         if (principal instanceof AuthenticatedUser staff) {
             String state = cached(SessionStateCache.staffKey(staff.userId()), () -> staffState(staff));
-            if (!state.startsWith(STAFF_ACTIVE)) {
+            String current = STAFF_ACTIVE + staff.credentialVersion() + ":";
+            if (!state.startsWith(current)) {
                 return false;
             }
-            String list = state.substring(STAFF_ACTIVE.length());
+            String list = state.substring(current.length());
             Set<StaffType> activeNow = list.isEmpty() ? EnumSet.noneOf(StaffType.class)
                     : Arrays.stream(list.split(",")).map(StaffType::valueOf)
                             .collect(Collectors.toCollection(() -> EnumSet.noneOf(StaffType.class)));
@@ -87,7 +88,7 @@ public class SessionRevalidator {
         return false;
     }
 
-    /** {@code ACTIVE:} plus the active types, comma-separated; or {@code REFUSED}. */
+    /** {@code ACTIVE:}, the password version, {@code :}, the active types, comma-separated; or {@code REFUSED}. */
     private String staffState(AuthenticatedUser staff) {
         AppUser user;
         try (var scope = TenantScope.bind(staff.facilityId())) {
@@ -97,7 +98,7 @@ public class SessionRevalidator {
                 || !user.getPersonId().equals(staff.personId())) {
             return REFUSED;
         }
-        return STAFF_ACTIVE + staffAuthority.activeStaffTypes(user.getPersonId(), staff.facilityId()).stream()
+        return STAFF_ACTIVE + user.getCredentialVersion() + ":" + staffAuthority.activeStaffTypes(user.getPersonId(), staff.facilityId()).stream()
                 .map(Enum::name).sorted().collect(Collectors.joining(","));
     }
 

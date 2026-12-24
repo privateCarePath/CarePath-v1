@@ -42,6 +42,10 @@ public class RefreshToken {
     @Column(name = "expires_at", nullable = false, updatable = false)
     private OffsetDateTime expiresAt;
 
+    /** The login's password version this session was given for. */
+    @Column(name = "credential_version", nullable = false, updatable = false)
+    private int credentialVersion;
+
     @Column(name = "used_at")
     private OffsetDateTime usedAt;
 
@@ -106,6 +110,14 @@ public class RefreshToken {
 
     public void setExpiresAt(OffsetDateTime expiresAt) {
         this.expiresAt = expiresAt;
+    }
+
+    public int getCredentialVersion() {
+        return credentialVersion;
+    }
+
+    public void setCredentialVersion(int credentialVersion) {
+        this.credentialVersion = credentialVersion;
     }
 
     public OffsetDateTime getUsedAt() {

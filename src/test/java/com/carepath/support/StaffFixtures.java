@@ -66,6 +66,14 @@ public final class StaffFixtures {
                 member.facilityId(), member.userId(), "fixture-" + UUID.randomUUID());
     }
 
+    /** An open invite link for the member's login; returns the token in it. */
+    public String inviteToken(Member member) {
+        String raw = com.carepath.security.Tokens.newOpaqueToken();
+        jdbc.update("UPDATE invite_token SET token_hash = ? WHERE id = ?", com.carepath.security.Tokens.sha256Hex(raw),
+                openInvite(member));
+        return raw;
+    }
+
     /** Gives the member's credential this real password (BCrypt). */
     public void password(Member member, String rawPassword, org.springframework.security.crypto.password.PasswordEncoder encoder) {
         jdbc.update("UPDATE app_user SET password_hash = ? WHERE id = ?", encoder.encode(rawPassword), member.userId());

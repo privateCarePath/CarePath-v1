@@ -145,7 +145,7 @@ class SessionStateCacheTest {
 
     @Test
     void keys_areNamespacedPerRealm() {
-        assertThat(SessionStateCache.staffKey(7L)).isEqualTo("carepath:session:v1:staff:7");
+        assertThat(SessionStateCache.staffKey(7L)).isEqualTo("carepath:session:v1:staff2:7");
         assertThat(SessionStateCache.platformAdminKey(7L)).isEqualTo("carepath:session:v1:platform:7");
     }
 

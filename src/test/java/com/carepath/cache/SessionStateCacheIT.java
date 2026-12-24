@@ -37,13 +37,13 @@ class SessionStateCacheIT extends IntegrationTest {
     void theCheckIsCached_withAShortTtl_andHoldsNoTokenOrPersonalData() throws Exception {
         StaffFixtures staff = new StaffFixtures(jdbc);
         Member nurse = staff.active(staff.verifiedClinic(), StaffType.NURSE);
-        String token = jwtService.issueStaff(nurse.userId(), nurse.facilityId(), nurse.personId(), Set.of(StaffType.NURSE));
+        String token = jwtService.issueStaff(nurse.userId(), nurse.facilityId(), nurse.personId(), Set.of(StaffType.NURSE), 0);
 
         mockMvc.perform(get("/api/v1/users/{id}", nurse.userId()).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
 
         String key = SessionStateCache.staffKey(nurse.userId());
-        assertThat(redis.opsForValue().get(key)).isEqualTo("ACTIVE:NURSE");
+        assertThat(redis.opsForValue().get(key)).isEqualTo("ACTIVE:0:NURSE");
         Long ttl = redis.getExpire(key);
         assertThat(Duration.ofSeconds(ttl)).isPositive().isLessThanOrEqualTo(Duration.ofSeconds(30));
     }
@@ -55,11 +55,11 @@ class SessionStateCacheIT extends IntegrationTest {
         assertThat(lookup.state()).isEmpty();
 
         sessionStates.evict(key);
-        sessionStates.putIfCurrent(key, "ACTIVE:ADMIN,DOCTOR", lookup.generation());
+        sessionStates.putIfCurrent(key, "ACTIVE:0:ADMIN,DOCTOR", lookup.generation());
         assertThat(redis.hasKey(key)).isFalse();
 
         SessionStateCache.Lookup fresh = sessionStates.lookup(key);
-        sessionStates.putIfCurrent(key, "ACTIVE:ADMIN", fresh.generation());
-        assertThat(redis.opsForValue().get(key)).isEqualTo("ACTIVE:ADMIN");
+        sessionStates.putIfCurrent(key, "ACTIVE:0:ADMIN", fresh.generation());
+        assertThat(redis.opsForValue().get(key)).isEqualTo("ACTIVE:0:ADMIN");
     }
 }

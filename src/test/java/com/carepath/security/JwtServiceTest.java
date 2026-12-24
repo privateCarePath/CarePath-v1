@@ -25,7 +25,7 @@ class JwtServiceTest {
     private final JwtService jwtService = new JwtService(SECRET, Duration.ofHours(1));
 
     private String staffToken() {
-        return jwtService.issueStaff(42L, 7L, 9L, Set.of(StaffType.ADMIN, StaffType.DOCTOR));
+        return jwtService.issueStaff(42L, 7L, 9L, Set.of(StaffType.ADMIN, StaffType.DOCTOR), 3);
     }
 
     @Test
@@ -38,6 +38,22 @@ class JwtServiceTest {
         assertThat(user.facilityId()).isEqualTo(7L);
         assertThat(user.personId()).isEqualTo(9L);
         assertThat(user.staffTypes()).containsExactlyInAnyOrder(StaffType.ADMIN, StaffType.DOCTOR);
+    }
+
+    /** STP-8: the token names the password it was given for. */
+    @Test
+    void staffToken_carriesTheCredentialVersion() {
+        assertThat(((ParsedToken.Staff) jwtService.parse(staffToken())).user().credentialVersion()).isEqualTo(3);
+    }
+
+    /** A token from before STP-8 is refused; the screens renew it once and go on. */
+    @Test
+    void staffTokenWithoutACredentialVersion_isInvalid() {
+        String token = staffClaims(Jwts.builder().header().keyId("staff-1").and())
+                .signWith(Keys.hmacShaKeyFor(realmKey("STAFF")), Jwts.SIG.HS256).compact();
+
+        assertThatThrownBy(() -> jwtService.parse(token)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("credential_version");
     }
 
     @Test

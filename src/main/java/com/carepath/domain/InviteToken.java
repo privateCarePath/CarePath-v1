@@ -4,6 +4,8 @@ import java.time.OffsetDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -36,6 +38,15 @@ public class InviteToken {
 
     @Column(name = "expires_at", nullable = false, updatable = false)
     private OffsetDateTime expiresAt;
+
+    /** An invite joins a clinic; a password link only sets a new password (STP-6). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "purpose", nullable = false, updatable = false, length = 10)
+    private LinkPurpose purpose = LinkPurpose.INVITE;
+
+    /** The staff login that made it; null for the operator's. */
+    @Column(name = "issued_by", updatable = false)
+    private Long issuedBy;
 
     @Column(name = "used_at")
     private OffsetDateTime usedAt;
@@ -81,6 +92,22 @@ public class InviteToken {
 
     public void setExpiresAt(OffsetDateTime expiresAt) {
         this.expiresAt = expiresAt;
+    }
+
+    public LinkPurpose getPurpose() {
+        return purpose;
+    }
+
+    public void setPurpose(LinkPurpose purpose) {
+        this.purpose = purpose;
+    }
+
+    public Long getIssuedBy() {
+        return issuedBy;
+    }
+
+    public void setIssuedBy(Long issuedBy) {
+        this.issuedBy = issuedBy;
     }
 
     public OffsetDateTime getUsedAt() {

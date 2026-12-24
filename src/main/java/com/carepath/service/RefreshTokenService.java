@@ -53,14 +53,19 @@ public class RefreshTokenService {
         this.properties = properties;
     }
 
-    /** Issues a new refresh token and returns the raw value (the database keeps only its hash). */
+    /**
+     * Issues a new refresh token and returns the raw value (the database keeps only its hash).
+     * {@code credentialVersion} is that of the login as the caller read it: if the password changes
+     * meanwhile, this token never renews.
+     */
     @Transactional
-    public String issueForStaff(long userId, long facilityId) {
+    public String issueForStaff(long userId, long facilityId, int credentialVersion) {
         String raw = Tokens.newOpaqueToken();
         OffsetDateTime now = OffsetDateTime.now();
         RefreshToken token = new RefreshToken();
         token.setUserId(userId);
         token.setFacilityId(facilityId);
+        token.setCredentialVersion(credentialVersion);
         token.setTokenHash(Tokens.sha256Hex(raw));
         token.setIssuedAt(now);
         token.setExpiresAt(now.plus(properties.getJwt().getRefreshTtl()));
@@ -88,22 +93,24 @@ public class RefreshTokenService {
             revokeFamily(existing.getUserId(), now);
             throw new InvalidRefreshTokenException();
         }
-        return refreshStaff(existing.getUserId(), existing.getFacilityId());
+        return refreshStaff(existing.getUserId(), existing.getFacilityId(), existing.getCredentialVersion());
     }
 
-    private IssuedSession<TokenPairResponse> refreshStaff(long userId, long facilityId) {
+    private IssuedSession<TokenPairResponse> refreshStaff(long userId, long facilityId, int credentialVersion) {
         AppUser user;
         try (var scope = TenantScope.bind(facilityId)) {
-            user = users.findById(userId).filter(AppUser::isActive).orElseThrow(InvalidRefreshTokenException::new);
+            user = users.findById(userId).filter(AppUser::isActive)
+                    .filter(login -> login.getCredentialVersion() == credentialVersion)
+                    .orElseThrow(InvalidRefreshTokenException::new);
         }
         Set<StaffType> types = staffAuthority.activeStaffTypes(user.getPersonId(), facilityId);
         if (types.isEmpty()) {
             throw new InvalidRefreshTokenException();
         }
         admission.require(facilityId, types);
-        String access = jwtService.issueStaff(userId, facilityId, user.getPersonId(), types);
+        String access = jwtService.issueStaff(userId, facilityId, user.getPersonId(), types, credentialVersion);
         return new IssuedSession<>(new TokenPairResponse(access, jwtService.ttl().toSeconds()),
-                issueForStaff(userId, facilityId));
+                issueForStaff(userId, facilityId, credentialVersion));
     }
 
     /** Logout: revokes this token if it exists; never says whether it did. */
@@ -112,6 +119,12 @@ public class RefreshTokenService {
         if (rawToken != null && !rawToken.isBlank()) {
             tokens.revokeByHash(Tokens.sha256Hex(rawToken), OffsetDateTime.now(), reason);
         }
+    }
+
+    /** Ends every session of a login: its password was set. */
+    @Transactional
+    public void endAll(long userId, String reason) {
+        tokens.revokeAllForUser(userId, OffsetDateTime.now(), reason);
     }
 
     private void revokeFamily(long userId, OffsetDateTime now) {

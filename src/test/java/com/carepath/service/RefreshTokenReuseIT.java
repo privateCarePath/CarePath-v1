@@ -35,7 +35,7 @@ class RefreshTokenReuseIT extends IntegrationTest {
     @Test
     void aReplayedToken_isRefused_andTheRevocationOfTheWholeFamilySurvivesTheRefusal() {
         Member nurse = member();
-        String first = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId());
+        String first = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId(), 0);
         String second = refreshTokens.refresh(first).refreshToken();   // rotate: first is now used
 
         assertThatThrownBy(() -> refreshTokens.refresh(first)).isInstanceOf(InvalidRefreshTokenException.class);
@@ -48,7 +48,7 @@ class RefreshTokenReuseIT extends IntegrationTest {
     @Test
     void concurrentRefresh_oneWins_familyRevoked() throws Exception {
         Member nurse = member();
-        String token = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId());
+        String token = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId(), 0);
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         List<Future<Boolean>> outcomes = new ArrayList<>();
@@ -79,8 +79,8 @@ class RefreshTokenReuseIT extends IntegrationTest {
     @Test
     void anExpiredToken_isRefused_withoutRevokingTheFamily() {
         Member nurse = member();
-        String live = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId());
-        String expired = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId());
+        String live = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId(), 0);
+        String expired = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId(), 0);
         jdbc.update("UPDATE refresh_token SET expires_at = now() - interval '1 second' WHERE token_hash = ?",
                 com.carepath.security.Tokens.sha256Hex(expired));
 
@@ -88,10 +88,36 @@ class RefreshTokenReuseIT extends IntegrationTest {
         assertThat(refreshTokens.refresh(live).refreshToken()).isNotBlank();
     }
 
+    /** STP-8: only a token for the current password renews; an older one ends nothing else. */
+    @Test
+    void aRefreshTokenFromBeforeThePassword_isRefused_andEndsNothingElse() {
+        Member nurse = member();
+        String old = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId(), 0);
+        jdbc.update("UPDATE app_user SET credential_version = 1 WHERE id = ?", nurse.userId());
+        String current = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId(), 1);
+
+        assertThatThrownBy(() -> refreshTokens.refresh(old)).isInstanceOf(InvalidRefreshTokenException.class);
+        String next = refreshTokens.refresh(current).refreshToken();
+        assertThat(refreshTokens.refresh(next).refreshToken()).isNotBlank();
+    }
+
+    /** STP-8: a renewal that read the old password writes its token after the change ended the others. */
+    @Test
+    void aRenewalThatStartedBeforeTheChange_givesNoLastingSession() {
+        Member nurse = member();
+        refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId(), 0);
+        jdbc.update("UPDATE app_user SET credential_version = 1 WHERE id = ?", nurse.userId());
+        refreshTokens.endAll(nurse.userId(), "password set");
+        assertThat(openTokens(nurse.userId())).isZero();
+
+        String late = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId(), 0);
+        assertThatThrownBy(() -> refreshTokens.refresh(late)).isInstanceOf(InvalidRefreshTokenException.class);
+    }
+
     @Test
     void onlyTheHashIsStored() {
         Member nurse = member();
-        String token = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId());
+        String token = refreshTokens.issueForStaff(nurse.userId(), nurse.facilityId(), 0);
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_token WHERE token_hash = ?", Integer.class, token))
                 .isZero();

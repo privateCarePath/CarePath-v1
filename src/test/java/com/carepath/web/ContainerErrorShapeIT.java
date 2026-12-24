@@ -139,7 +139,7 @@ class ContainerErrorShapeIT extends IntegrationTest {
     void anErrorDispatchedAfterTheChain_carriesTheSecurityHeaders() throws Exception {
         StaffFixtures staff = new StaffFixtures(jdbc);
         StaffFixtures.Member nurse = staff.active(staff.verifiedClinic(), StaffType.NURSE);
-        String token = jwtService.issueStaff(nurse.userId(), nurse.facilityId(), nurse.personId(), Set.of(StaffType.NURSE));
+        String token = jwtService.issueStaff(nurse.userId(), nurse.facilityId(), nurse.personId(), Set.of(StaffType.NURSE), 0);
 
         HttpResponse<String> response = HttpClient.newHttpClient().send(
                 HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/there-is-no-such-route"))

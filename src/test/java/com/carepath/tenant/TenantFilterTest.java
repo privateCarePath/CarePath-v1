@@ -40,7 +40,7 @@ class TenantFilterTest {
     }
 
     private static void authenticateAs(long userId, long facilityId, String role) {
-        AuthenticatedUser principal = new AuthenticatedUser(userId, facilityId, 1L, Set.of(StaffType.valueOf(role)));
+        AuthenticatedUser principal = new AuthenticatedUser(userId, facilityId, 1L, Set.of(StaffType.valueOf(role)), 0);
         var authentication = new UsernamePasswordAuthenticationToken(
                 principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
         SecurityContextHolder.getContext().setAuthentication(authentication);

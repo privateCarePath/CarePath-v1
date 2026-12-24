@@ -83,6 +83,17 @@ class InviteIT extends IntegrationTest {
     }
 
     @Test
+    void acceptingAnInvite_datesThePassword() throws Exception {
+        JsonNode invite = json(invite("NURSE", null).andExpect(status().isCreated()));
+        accept(token(invite)).andExpect(status().isOk());
+
+        Map<String, Object> login = jdbc.queryForMap("SELECT credential_version, password_changed_at, password_link_by "
+                + "FROM app_user WHERE id = ?", invite.get("user_id").asLong());
+        assertThat(login).containsEntry("credential_version", 1).containsEntry("password_link_by", null);
+        assertThat(login.get("password_changed_at")).isNotNull();
+    }
+
+    @Test
     void concurrentAccept_activatesOnce() throws Exception {
         String token = token(json(invite("NURSE", null)));
         CountDownLatch start = new CountDownLatch(1);
