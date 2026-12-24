@@ -27,28 +27,21 @@ public interface AccessLogRepository extends JpaRepository<AccessLog, Long> {
                                        @Param("patientIds") Collection<Long> patientIds);
 
     /**
-     * {@code [id, timestamp, action, actor name, actor staff types, actor type]} of the clinic's
-     * rows for one patient, newest first. The actor's name is joined within the same clinic only.
+     * {@code [id, timestamp, action, actor name, actor staff types, actor type]} of the clinic's rows for
+     * one patient, newest first and strictly after the row at {@code (at, id)} in that order. Without
+     * {@code everything}, only what staff did among {@code actions}. The actor's name is joined within the
+     * same clinic only.
      */
     @NativeQuery("""
             SELECT a.id, a."timestamp", a.action, u.full_name, a.actor_staff_types, a.actor_type
             FROM access_log a
             LEFT JOIN app_user u ON u.id = a.user_id AND u.facility_id = a.facility_id
             WHERE a.facility_id = :facilityId AND a.patient_id = :patientId
-            ORDER BY a."timestamp" DESC, a.id DESC
-            LIMIT :limit""")
-    List<Object[]> firstPage(@Param("facilityId") Long facilityId, @Param("patientId") Long patientId,
-                             @Param("limit") int limit);
-
-    /** As {@link #firstPage}, strictly after the row at {@code (at, id)} in that order. */
-    @NativeQuery("""
-            SELECT a.id, a."timestamp", a.action, u.full_name, a.actor_staff_types, a.actor_type
-            FROM access_log a
-            LEFT JOIN app_user u ON u.id = a.user_id AND u.facility_id = a.facility_id
-            WHERE a.facility_id = :facilityId AND a.patient_id = :patientId
+              AND (:everything OR (a.actor_type = 'STAFF' AND a.action IN (:actions)))
               AND (a."timestamp", a.id) < (:at, :id)
             ORDER BY a."timestamp" DESC, a.id DESC
             LIMIT :limit""")
-    List<Object[]> pageAfter(@Param("facilityId") Long facilityId, @Param("patientId") Long patientId,
-                             @Param("at") OffsetDateTime at, @Param("id") Long id, @Param("limit") int limit);
+    List<Object[]> page(@Param("facilityId") Long facilityId, @Param("patientId") Long patientId,
+                        @Param("everything") boolean everything, @Param("actions") Collection<String> actions,
+                        @Param("at") OffsetDateTime at, @Param("id") Long id, @Param("limit") int limit);
 }

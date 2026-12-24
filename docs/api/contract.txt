@@ -12,6 +12,13 @@ POST /api/v1/auth/logout
 POST /api/v1/auth/refresh
   cookie carepath_refresh
   response TokenPairResponse
+GET /api/v1/clinic/access-log
+  query file_no integer required
+  query day date
+  query everything boolean
+  query cursor string
+  query size integer
+  response AccessLogPage
 GET /api/v1/clinic/disputes
   query unanswered boolean
   query cursor string
@@ -68,11 +75,6 @@ PATCH /api/v1/patients/{id}
   path id integer
   request UpdatePatientRequest
   response PatientResponse
-GET /api/v1/patients/{id}/access-log
-  path id integer
-  query cursor string
-  query size integer
-  response AccessLogPage
 POST /api/v1/patients/{id}/identity
   path id integer
   request AddIdentityRequest
@@ -214,6 +216,9 @@ AccessLogEntry
   actor_name string
   actor_staff_types string
 AccessLogPage
+  file_no integer
+  linked_to integer
+  linked_files list<integer>
   items list<AccessLogEntry>
   next_cursor string
 AddIdentityRequest
