@@ -1,6 +1,6 @@
 # Who opened my record: design
 
-**Status: waiting for the owner's approval.** Nothing is built.
+Approved by the owner on 2026-12-24 ("Approve design"), with searches left out.
 
 Roadmap phase A9, first piece. It covers the checklist rows `GET /api/v1/portal/access-log` and AUD-R8.
 
