@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { reportsApi } from '../../api/reports';
 import { Dialog } from '../../components/admin/Dialog';
+import { NoteBox } from '../../components/admin/NoteBox';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf, genericErrorKey } from '../../lib/apiErrors';
@@ -59,9 +60,8 @@ export function WithdrawDialog({ onClose, onDone, ...report }: Props) {
           <label className="field-label" htmlFor={`${base}-reason`}>
             {t('reports.withdraw.reason')}
           </label>
-          <textarea
+          <NoteBox
             id={`${base}-reason`}
-            className="input"
             rows={3}
             maxLength={REASON_MAX}
             aria-describedby={`${base}-report ${base}-body ${base}-hint`}

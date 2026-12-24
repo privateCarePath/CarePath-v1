@@ -312,8 +312,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 .sheet-what { text-align: end; flex: none; }
 .sheet-clinic { font-size: 22px; font-weight: 600; }
 .sheet-patient strong { font-size: 18px; }
-/* Each line in its own direction: an Arabic dose under an English line must not read backwards. */
-.sheet-text { unicode-bidi: plaintext; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; orphans: 2; widows: 2; }
+.sheet-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; orphans: 2; widows: 2; }
 .sheet-remark { padding-top: var(--space-4); font-size: 14px; break-inside: avoid; }
 .sheet-end { break-inside: avoid; }
 /* The line to sign on. */

@@ -215,15 +215,19 @@ function Parts({ parts }: { parts: (string | null)[] }) {
     ));
 }
 
-/** What the doctor typed, in its own direction and with its own line breaks. */
+/** What the doctor typed: a block for each line, so that each has its own direction. */
 function Written({ label, text }: { label: string; text: string | null }) {
   if (!text) return null;
   return (
     <section>
       <h2>{label}</h2>
-      <p dir="auto" className="sheet-text">
-        {text}
-      </p>
+      <div className="sheet-text">
+        {text.split(/\r\n?|\n/).map((line, i) => (
+          <div key={i} dir="auto">
+            {line || <br />}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
