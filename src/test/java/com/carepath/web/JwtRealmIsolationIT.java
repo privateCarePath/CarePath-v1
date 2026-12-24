@@ -78,7 +78,8 @@ class JwtRealmIsolationIT extends IntegrationTest {
     void staffAndPlatformTokensOnAPortalRoute_are401() throws Exception {
         for (String token : List.of(staffToken(admin()),
                 jwtService.issuePlatformAdmin(PlatformFixtures.seededAdminId(jdbc)))) {
-            for (String path : List.of("/api/v1/portal/me", "/api/v1/portal/visits", "/api/v1/portal/visits/1")) {
+            for (String path : List.of("/api/v1/portal/me", "/api/v1/portal/visits", "/api/v1/portal/visits/1",
+                    "/api/v1/portal/history.pdf")) {
                 mockMvc.perform(get(path).header("Authorization", bearer(token))).andExpect(status().isUnauthorized());
             }
         }

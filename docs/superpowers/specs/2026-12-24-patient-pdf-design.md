@@ -87,7 +87,7 @@ Visits only. Allergies, medicines and test results are not listed here.
 
 ## My calls
 
-- The address is `GET /api/v1/portal/history.pdf?lang=ar|en`, as in the old system plus the language.
+- The address is `GET /api/v1/portal/history.pdf?lang=AR|EN`, as in the old system plus the language.
   A missing `lang` means Arabic, and any other value is a 400.
 - Name and birth date come from the newest linked clinic's file, as the name on the portal home does.
 - Dates are Cairo time with Western digits, as on the portal.
@@ -119,6 +119,10 @@ production base image. It changed three things:
 - **A history of more than 1,000,000 characters is refused** with a clear message, never cut. That is
   about 500 pages. Running out of memory would stop the server for every clinic. Measured: 346 pages in
   under 80 MB and 8 seconds, 1,376 pages in under 300 MB and 23 seconds.
+- **Line breaks count too (found while testing the finished feature).** A history made almost only of line
+  breaks stayed under the limit above, needed thousands of pages and stopped the server. So a history also
+  has a limit on its lines and on its switches between Arabic and Latin: about 50,000 lines. At both limits
+  together, one file takes about 1,200 pages, 200 MB and 10 seconds.
 
 ## First step, and when to stop
 

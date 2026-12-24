@@ -6,7 +6,7 @@
 
 **Architecture:** Three parts. `pdf/` turns a document tree into PDF bytes and knows nothing about patients; the library sits behind the `PdfPrinter` interface. `HistoryDocument` lays the history out as that tree. `PortalHistoryService` reads the history in one snapshot, writes the access log, and prints after the transaction has ended. No table, no migration.
 
-**Tech Stack:** Java 21, Spring Boot 3.5, `io.github.openhtmltopdf:openhtmltopdf-pdfbox` and `openhtmltopdf-rtl-support` 1.4.0 (new; LGPL 2.1+), PDFBox 3.0.8 (comes with them); React + TypeScript + Vitest.
+**Tech Stack:** Java 21, Spring Boot 3.5, `io.github.openhtmltopdf:openhtmltopdf-pdfbox` and `openhtmltopdf-rtl-support` 1.2.4 (new; LGPL 2.1+), PDFBox 3.0.8 (comes with them); React + TypeScript + Vitest.
 
 **Spec:** `docs/superpowers/specs/2026-12-24-patient-pdf-design.md`
 
@@ -136,7 +136,7 @@ The four report reasons use the words of `portal.review.reason.*` in `frontend/s
 **Interfaces:**
 - Consumes: Tasks 1 and 2.
 - Produces:
-  - `GET /api/v1/portal/history.pdf?lang=ar|en`: 200 `application/pdf`, `Content-Disposition: attachment; filename="carepath-visits-<Cairo date>.pdf"`, `Cache-Control: no-store`. `lang` missing: Arabic; any other value: 400 `INVALID_PARAMETER`.
+  - `GET /api/v1/portal/history.pdf?lang=AR|EN`: 200 `application/pdf`, `Content-Disposition: attachment; filename="carepath-visits-<Cairo date>.pdf"`, `Cache-Control: no-store`. `lang` missing: Arabic; any other value: 400 `INVALID_PARAMETER`.
   - `PortalVisitService.history(long accountId): PortalHistory`: in its `snapshot`, logs `PORTAL_EXPORT_HISTORY` for `links.findActiveFiles`, leaves out withdrawn entries, counts the clinics of the visits by facility id. More than 1,000,000 characters of diagnosis, notes, reasons, report words and answers together: `PORTAL_HISTORY_TOO_LONG`, thrown inside the transaction so that no row stays. Doesn't spend from `portal-visits-account`.
   - `PatientAccountLinkRepository.findPatientOnFile(accountId): Optional<PatientOnFile>` with `getFullName()`, `getBirthDate()`, from the newest linked file, same order as `findPatientName`.
   - `PortalHistoryService.pdf(long accountId, PdfLanguage language): byte[]`, `@PreAuthorize("hasRole('PATIENT')")`. Order: spend one of `portal-pdf-account` (5 per 10 minutes, `FailMode.OPEN`, property `portalPdfAccount`), take one of two places (wait at most 10 seconds), read, print, give the place back in `finally`.
@@ -189,7 +189,7 @@ The four report reasons use the words of `portal.review.reason.*` in `frontend/s
 | `portal.pdf.tooLong` | Your history is too long for one file. Ask your clinic for a copy. | سجلك أطول من إنه يتحط في ملف واحد. اطلب نسخة من عيادتك. |
 
 - [ ] **Step 1: Write the failing tests**, with `saveFile` mocked:
-  - `downloads in the portal's language`: Arabic asks for `?lang=ar`, English for `?lang=en`; `saveFile` gets the bytes and `carepath-visits-2026-12-24.pdf`; "Your file is downloaded." is announced (`role="status"`).
+  - `downloads in the portal's language`: Arabic asks for `?lang=AR`, English for `?lang=EN`; `saveFile` gets the bytes and `carepath-visits-2026-12-24.pdf`; "Your file is downloaded." is announced (`role="status"`).
   - `is not there without visits`: an empty list, and a list with only withdrawn visits.
   - `a double click asks once`: the button is disabled and reads "Preparing your file…" while waiting.
   - `saves nothing after the patient has left or signed out`: unmount, then answer; sign out, then answer; `saveFile` isn't called.

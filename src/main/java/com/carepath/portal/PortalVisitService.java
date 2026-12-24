@@ -50,9 +50,6 @@ public class PortalVisitService {
     static final VisitNesting.Shape<PortalVisitRow> SHAPE = new VisitNesting.Shape<>(
             PortalVisitRow::getId, PortalVisitRow::getAmendsVisitId, row -> utc(row.getCreatedAt()));
 
-    /** About 1,400 printed pages, which take the server half a minute. */
-    private static final long MAX_CHARACTERS = 1_000_000;
-
     /** The order the query gives the rows in. */
     private static final Comparator<Entry> NEWEST_FIRST = Comparator
             .comparing((Entry entry) -> entry.row().getVisitDatetime())
@@ -121,7 +118,7 @@ public class PortalVisitService {
             PortalHistory history = new PortalHistory(patient.map(PatientOnFile::getFullName).orElse(null),
                     patient.map(PatientOnFile::getBirthDate).orElse(null), clinics,
                     standing.stream().map(entry -> view(entry, reviewed, true)).toList());
-            if (history.characters() > MAX_CHARACTERS) {
+            if (!history.fitsInOneFile()) {
                 throw new DomainException(DomainError.PORTAL_HISTORY_TOO_LONG);
             }
             return history;

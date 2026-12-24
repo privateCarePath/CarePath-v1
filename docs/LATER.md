@@ -40,4 +40,3 @@ sees it and can confirm or dispute it. These wait until that loop is live:
 - Attachments (B5), patient shares with other facilities (B6)
 - Settings: sessions, 2FA, notifications (B7)
 - Appointments and the visit queue (B8)
-- Patient PDF history (A8)
