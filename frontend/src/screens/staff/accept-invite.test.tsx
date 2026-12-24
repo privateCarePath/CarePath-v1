@@ -466,6 +466,34 @@ describe('the page of a link that came by email', () => {
     expect(screen.getByRole('link', { name: 'Forgot your password?' })).toHaveAttribute('href', '/staff/forgot-password');
   });
 
+  // Only the part after # changes then, so the browser doesn't load the page anew.
+  it.each(['/reset-password', '/new-password', '/invite'])('%s takes a fresh link opened in the tab of a dead one', async (page) => {
+    const view = renderAt(page, { live: true, locale: 'en' });
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+    await view.go(`${page}#token=t-fresh`);
+    expect(screen.getByLabelText('New password')).toBeInTheDocument();
+    expect(view.hash()).toBe('');
+  });
+
+  it('sends the fresh link, not the dead one', async () => {
+    const sent: unknown[] = [];
+    backend({
+      [RESET]: (body) => {
+        sent.push(body?.token);
+        return sent.length === 1 ? refusal(400, 'RESET_LINK_INVALID') : new Response(null, { status: 204 });
+      },
+      [LOGOUT]: () => json(200, {}),
+    });
+    const view = renderAt('/reset-password#token=t-used', { live: true, locale: 'en' });
+    await choose();
+    await screen.findByRole('heading', { name: DEAD });
+    await view.go('/reset-password#token=t-fresh');
+    expect(screen.getByLabelText('New password')).toHaveValue('');
+    await choose();
+    await screen.findByRole('heading', { name: 'Your password is changed. Sign in with it now.' });
+    expect(sent).toEqual(['t-used', 't-fresh']);
+  });
+
   it('keeps the form when the server is out of reach', async () => {
     backend({ [RESET]: () => Promise.reject(new TypeError('Failed to fetch')) });
     renderAt('/reset-password#token=t', { live: true, locale: 'en' });

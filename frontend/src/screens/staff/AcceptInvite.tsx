@@ -77,8 +77,8 @@ export function AcceptInvite({ purpose = 'invite' }: { purpose?: keyof typeof WO
   const navigate = useNavigate();
   const turnstile = useTurnstile(purpose === 'reset' ? 'staff-reset' : 'accept-invite');
 
-  // Read once, at first render: the effect below empties the fragment.
-  const [token] = useState(() => readLinkToken(location.hash));
+  // Read at first render: the effect below empties the fragment.
+  const [token, setToken] = useState(() => readLinkToken(location.hash));
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<{ password?: string; confirm?: string }>({});
@@ -103,10 +103,20 @@ export function AcceptInvite({ purpose = 'invite' }: { purpose?: keyof typeof WO
         ? 'staff.link.checkingHere'
         : null;
 
+  // On arrival, and when another link is opened in this tab: the browser then changes only the fragment.
   useEffect(() => {
-    if (location.hash) navigate({ pathname: location.pathname, search: location.search }, { replace: true });
-    // Only on arrival: the token is already in state, and the emptied fragment must not reset it.
-  }, []);
+    if (!location.hash) return;
+    const next = readLinkToken(location.hash);
+    if (next && next !== token) {
+      setToken(next);
+      setPassword('');
+      setConfirm('');
+      setErrors({});
+      setFailure(null);
+      setDone(false);
+    }
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true });
+  }, [location.hash]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();

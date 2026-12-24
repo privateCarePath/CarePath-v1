@@ -45,12 +45,12 @@ export function ConfirmEmail({ email, onAuthLost, onConfirmed }: {
   async function send() {
     if (busy) return;
     setBusy('send');
+    setCode('');
     setFailure(null);
     setError(null);
     try {
       await myAccountApi.sendEmailCode();
       setSent(true);
-      setCode('');
       box.current?.focus();
     } catch (err) {
       if (!onAuthLost(err)) setFailure(SEND_FAILED[codeOf(err)] ?? genericErrorKey(err));

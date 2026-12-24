@@ -202,6 +202,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 .account-email-help { margin-top: var(--space-4); }
 /* Empty until the email is confirmed: it takes no room, but stays there for a screen reader. */
 .email-line { margin: 0 0 calc(-1 * var(--space-4)); }
+.page-panels > .notice { margin: 0; }
 .signed-in-here p { margin: 0; }
 /* Empty, it takes no room, but stays there for screen readers. */
 .signed-in-here:empty { position: absolute; }

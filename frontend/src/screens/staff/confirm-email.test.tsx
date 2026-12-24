@@ -165,6 +165,22 @@ describe('the panel', () => {
     expect(requestsTo(fetchMock, SEND)).toHaveLength(1);
   });
 
+  // The email can be there before the server's answer is.
+  it('keeps a code typed while the server still answers', async () => {
+    let answer!: (r: Response) => void;
+    const { fetchMock } = open('/staff/account', { [SEND]: () => new Promise<Response>((r) => (answer = r)) });
+    await panel();
+    type('111111');
+    fireEvent.click(send());
+    // The one before it no longer works.
+    expect(code()).toHaveValue('');
+    await waitFor(() => expect(requestsTo(fetchMock, SEND)).toHaveLength(1));
+    type('456123');
+    await act(async () => answer(noContent()));
+    expect(await screen.findByRole('button', { name: 'Send a new code' })).toBeInTheDocument();
+    expect(code()).toHaveValue('456123');
+  });
+
   it('leads to the sign-in when the session is over', async () => {
     const { view } = open('/staff/account', {
       '/api/v1/auth/logout': () => json(200, {}),
