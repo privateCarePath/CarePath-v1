@@ -301,7 +301,7 @@ class InviteIT extends IntegrationTest {
         assertThat(roster.get(0).get("user_id").asLong()).isEqualTo(admin.userId());
     }
 
-    /** STP-12: an invite cancelled before anyone used it leaves nothing behind that needs the old name. */
+    /** STP-11: an invite cancelled before anyone used it leaves nothing behind that needs the old name. */
     @Test
     void aCancelledInvite_canBeSentAgain_withTheSameEmail() throws Exception {
         String email = "again-" + UUID.randomUUID() + "@example.test";
@@ -329,7 +329,7 @@ class InviteIT extends IntegrationTest {
         assertThat(row.get("staff_type").asText()).isEqualTo("DOCTOR");
     }
 
-    /** STP-11, Review Focus 3: past visits show the login's name, so a login never gets another one. */
+    /** STP-10, Review Focus 3: past visits show the login's name, so a login never gets another one. */
     @Test
     void aFormerMembersEmail_isRefused_andNothingIsRenamed() throws Exception {
         Member former = staff.member(clinic, StaffType.RECEPTIONIST, "REJECTED", true);

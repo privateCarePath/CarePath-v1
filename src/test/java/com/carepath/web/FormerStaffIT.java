@@ -36,7 +36,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** STP-10 to 13: people who left the clinic, and their way back with the same email. */
+/** STP-3, 10 and 12: people who left the clinic, and their way back with the same email. */
 @AutoConfigureMockMvc
 class FormerStaffIT extends IntegrationTest {
 
@@ -173,10 +173,12 @@ class FormerStaffIT extends IntegrationTest {
         List<Integer> statuses = new ArrayList<>();
         try {
             List<Future<Integer>> calls = new ArrayList<>();
+            // Different roles, so that no unique index stops the second one.
             for (Member caller : List.of(admin, second)) {
+                String role = caller == admin ? "NURSE" : "RECEPTIONIST";
                 calls.add(pool.submit(() -> {
                     start.await();
-                    return send(caller.auth(), path, Map.of("staff_types", List.of("NURSE")))
+                    return send(caller.auth(), path, Map.of("staff_types", List.of(role)))
                             .andReturn().getResponse().getStatus();
                 }));
             }

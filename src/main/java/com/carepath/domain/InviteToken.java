@@ -39,7 +39,7 @@ public class InviteToken {
     @Column(name = "expires_at", nullable = false, updatable = false)
     private OffsetDateTime expiresAt;
 
-    /** An invite joins a clinic; a password link only sets a new password (STP-6). */
+    /** An invite joins a clinic; a password link only sets a new password (STP-5). */
     @Enumerated(EnumType.STRING)
     @Column(name = "purpose", nullable = false, updatable = false, length = 10)
     private LinkPurpose purpose = LinkPurpose.INVITE;

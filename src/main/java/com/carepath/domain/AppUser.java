@@ -51,7 +51,7 @@ public class AppUser extends TenantScopedEntity {
     @Column(name = "password_hash", length = 100)
     private String passwordHash;
 
-    /** Goes up with every password set. A session given for an older one is refused (STP-8). */
+    /** Goes up with every password set. A session given for an older one is refused (STP-7). */
     @JsonIgnore
     @Column(name = "credential_version", nullable = false)
     private int credentialVersion;
@@ -61,7 +61,7 @@ public class AppUser extends TenantScopedEntity {
     @Column(name = "password_changed_at")
     private OffsetDateTime passwordChangedAt;
 
-    /** The login that made the link the current password was set with, if one was (STP-7). */
+    /** The login that made the link the current password was set with, if one was (STP-6). */
     @JsonIgnore
     @Column(name = "password_link_by")
     private Long passwordLinkBy;

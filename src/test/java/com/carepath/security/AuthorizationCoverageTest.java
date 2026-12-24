@@ -224,7 +224,9 @@ class AuthorizationCoverageTest {
                 .contains("GET /api/v1/clinic/staff/people/{personId}",
                         "POST /api/v1/clinic/staff/people/{personId}/password-link",
                         "GET /api/v1/clinic/staff/former",
-                        "POST /api/v1/clinic/staff/people/{personId}/invite")
+                        "POST /api/v1/clinic/staff/people/{personId}/invite",
+                        "GET /api/v1/me/profile",
+                        "POST /api/v1/auth/change-password")
                 .doesNotContain("GET /api/v1/staff/{staffRoleId}/profile")
                 // A2: invites, re-invite, cancel.
                 .contains("POST /api/v1/users/invite", "POST /api/v1/users/{id}/invite",

@@ -127,7 +127,7 @@ public class ClinicStaffService {
         }).toList();
     }
 
-    /** People who worked here and don't now, with the roles taken from them (STP-10). */
+    /** People who worked here and don't now, with the roles taken from them (STP-3). */
     @Transactional(readOnly = true)
     public List<FormerStaffEntry> former() {
         long clinicId = CurrentStaff.clinicId();

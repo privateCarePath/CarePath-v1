@@ -126,7 +126,7 @@ class SessionRevalidationIT extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
     }
 
-    /** STP-8: setting a password ends the sessions given for the old one, on their next request. */
+    /** STP-7: setting a password ends the sessions given for the old one, on their next request. */
     @Test
     void anOlderPasswordsToken_isRefusedOnTheNextRequest() throws Exception {
         StaffFixtures staff = new StaffFixtures(jdbc);

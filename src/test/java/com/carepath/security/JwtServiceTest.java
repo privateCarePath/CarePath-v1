@@ -40,13 +40,13 @@ class JwtServiceTest {
         assertThat(user.staffTypes()).containsExactlyInAnyOrder(StaffType.ADMIN, StaffType.DOCTOR);
     }
 
-    /** STP-8: the token names the password it was given for. */
+    /** STP-7: the token names the password it was given for. */
     @Test
     void staffToken_carriesTheCredentialVersion() {
         assertThat(((ParsedToken.Staff) jwtService.parse(staffToken())).user().credentialVersion()).isEqualTo(3);
     }
 
-    /** A token from before STP-8 is refused; the screens renew it once and go on. */
+    /** A token from before STP-7 is refused; the screens renew it once and go on. */
     @Test
     void staffTokenWithoutACredentialVersion_isInvalid() {
         String token = staffClaims(Jwts.builder().header().keyId("staff-1").and())

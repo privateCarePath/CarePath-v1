@@ -1,4 +1,4 @@
--- CarePath v1: staff passwords (STP-5 to 13).
+-- CarePath v1: staff passwords (STP-5 to 12).
 --
 -- credential_version goes up with every password set. Access and refresh tokens carry the
 -- version they were given for, so a new password ends every older session, including one that

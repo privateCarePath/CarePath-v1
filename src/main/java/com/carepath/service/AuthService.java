@@ -122,7 +122,7 @@ public class AuthService {
             if (passwordLink && !user.isActive() || invites.claim(hash, now) != 1) {
                 throw new DomainException(DomainError.INVITE_INVALID);
             }
-            // STP-7: a first password names nobody; one that replaced another names the link's maker.
+            // STP-6: a first password names nobody; one that replaced another names the link's maker.
             Long linkBy = user.getPasswordHash() == null ? null : invite.getIssuedBy();
             user.setPassword(passwordEncoder.encode(rawPassword), now, linkBy);
             user.setActive(true);
@@ -139,7 +139,7 @@ public class AuthService {
     }
 
     /** Issues the access token and refresh token for a credential with at least one ACTIVE grant. */
-    IssuedSession<AuthResponse> session(AppUser user, DomainError whenNoGrant) {
+    public IssuedSession<AuthResponse> session(AppUser user, DomainError whenNoGrant) {
         Set<StaffType> types = staffAuthority.activeStaffTypes(user.getPersonId(), user.getFacilityId());
         if (types.isEmpty()) {
             throw new DomainException(whenNoGrant);

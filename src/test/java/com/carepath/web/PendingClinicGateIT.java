@@ -53,7 +53,8 @@ class PendingClinicGateIT extends IntegrationTest {
             "POST /api/v1/clinic/staff/{roleId}/cancel",
             "POST /api/v1/users/invite",
             "POST /api/v1/users/{id}/invite",
-            "GET /api/v1/users/{id}");
+            "GET /api/v1/users/{id}",
+            "GET /api/v1/me/profile");
 
     /** Not tenant-bound, or public: the gate never applies to them. */
     private static final List<String> NOT_GATED = List.of(

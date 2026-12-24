@@ -70,7 +70,7 @@ public class UserService {
     }
 
     /**
-     * Someone who left comes back (STP-10, STP-13): the same login, name and email, with only the roles
+     * Someone who left comes back (STP-10, STP-12): the same login, name and email, with only the roles
      * chosen now. The password they had stops working, and the invite sets a new one.
      */
     @PreAuthorize("hasRole('ADMIN')")
@@ -88,7 +88,7 @@ public class UserService {
         return invite(user, clinicId, request.staffTypes(), specialtyFor(request.staffTypes(), request.specialty()));
     }
 
-    /** The login of an invite cancelled before it was used. Anyone else's email is refused (STP-11). */
+    /** The login of an invite cancelled before it was used (STP-11). Anyone else's email is refused (STP-10). */
     private AppUser neverJoined(AppUser login, long clinicId) {
         if (isHere(login.getPersonId(), clinicId)) {
             throw new DomainException(DomainError.EMAIL_TAKEN);

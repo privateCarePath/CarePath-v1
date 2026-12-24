@@ -24,7 +24,7 @@ public interface AppUserRepository extends TenantScopedRepository<AppUser, Long>
     /** The person's credential in the bound facility: they have one per clinic. */
     Optional<AppUser> findFirstByPersonIdOrderById(Long personId);
 
-    /** Those who once joined the bound facility and hold or await no role there now, by name (STP-10). */
+    /** Those who once joined the bound facility and hold or await no role there now, by name (STP-3). */
     @Query("select u from AppUser u where u.passwordHash is not null and not exists (select 1 from StaffRole r "
             + "where r.appUserId = u.id and r.clinicId = u.facilityId and r.status in ('ACTIVE', 'PENDING')) "
             + "order by u.fullName, u.id")

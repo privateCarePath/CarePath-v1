@@ -88,7 +88,7 @@ class RefreshTokenReuseIT extends IntegrationTest {
         assertThat(refreshTokens.refresh(live).refreshToken()).isNotBlank();
     }
 
-    /** STP-8: only a token for the current password renews; an older one ends nothing else. */
+    /** STP-7: only a token for the current password renews; an older one ends nothing else. */
     @Test
     void aRefreshTokenFromBeforeThePassword_isRefused_andEndsNothingElse() {
         Member nurse = member();
@@ -101,7 +101,7 @@ class RefreshTokenReuseIT extends IntegrationTest {
         assertThat(refreshTokens.refresh(next).refreshToken()).isNotBlank();
     }
 
-    /** STP-8: a renewal that read the old password writes its token after the change ended the others. */
+    /** STP-7: a renewal that read the old password writes its token after the change ended the others. */
     @Test
     void aRenewalThatStartedBeforeTheChange_givesNoLastingSession() {
         Member nurse = member();
