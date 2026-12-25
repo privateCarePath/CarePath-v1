@@ -45,8 +45,9 @@ sees it and can confirm or dispute it. These wait until that loop is live:
   operator can't either: the console sends a new link only while the first admin hasn't accepted. Until then:
   ask every administrator to confirm their email, and every clinic to have two administrators.
 - **An email that says "your password was changed".** Today the person sees it on My account.
-- **Changing a staff member's name, email or specialty.** A login keeps its person, so a wrong name, an old
-  email or a doctor's wrong specialty stays as it was typed in the invite. The operator compares the name and
+- **Changing a staff member's name, email or specialty.** A login keeps its person, so a wrong name or an old
+  email stays as it was typed in the invite. A doctor's wrong specialty can be put right only by removing them
+  and inviting them again, and their licence is then checked again (LIC-5). The operator compares the name and
   the specialty with the syndicate's list (D27), so a mistake there costs a call to the clinic.
 - **An email to the operator when a doctor sends a licence number.** Today they see the count when they open the
   console.

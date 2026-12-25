@@ -126,6 +126,13 @@ the number beside "Doctors" at the top of the console shows how many wait, so lo
 - **"The same number was sent by…"** means that another login uses the same licence. That is fine for one
   doctor who works at two clinics: each is checked by itself. If the names differ, verify neither until you know
   whose card it is.
+- **The specialty was typed wrong:** don't verify. Ask the clinic's administrator to remove the doctor and
+  invite them again with the right one. Once they join, the number is back under Waiting by itself.
+- **The name was typed wrong:** CarePath can't change it yet. If it is a small difference in spelling and the
+  card is clearly theirs, that is your call. If it is another name, reject; the clinic has to invite the doctor
+  again with another email.
+- **A verified doctor is waiting again with the same number:** the clinic removed them and invited them again
+  with another specialty. Check that the new one fits, as the first time.
 - **Withdraw verification** when a card turns out to be false, or the syndicate has struck the doctor off. It
   works from the doctor's next action. Visits they recorded stay as they are.
 - Every decision is kept with who made it and when. It can't be changed or deleted.

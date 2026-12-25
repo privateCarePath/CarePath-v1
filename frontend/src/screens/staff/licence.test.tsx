@@ -257,6 +257,37 @@ describe('sending', () => {
   });
 });
 
+describe('a decision while My account is open', () => {
+  it.each([
+    ['verifies', VERIFIED, 'Your licence was checked on 25 December 2026.'],
+    ['rejects', REJECTED, "Your licence wasn't accepted: The card is not theirs"],
+  ])('shows in the panel when the strip learns that CarePath %s', async (_, decided, text) => {
+    let state: object = PENDING;
+    const { fetchMock } = open(PENDING, { handlers: { [LICENCE]: () => json(200, state) } });
+    const region = await panel();
+    await waitFor(() => expect(region).toHaveTextContent('Waiting for CarePath since'));
+    state = decided;
+    await userEvent.click(screen.getByRole('link', { name: 'Open My account' }));
+    await waitFor(() => expect(region).toHaveTextContent(text));
+    expect(region).not.toHaveTextContent('Waiting for CarePath since');
+    const reads = requestsTo(fetchMock, LICENCE).length;
+    await act(async () => undefined);
+    expect(requestsTo(fetchMock, LICENCE)).toHaveLength(reads);
+  });
+
+  it('leaves a number that is being typed', async () => {
+    let state: object = PENDING;
+    open(PENDING, { handlers: { [LICENCE]: () => json(200, state) } });
+    await panel();
+    await userEvent.click(await screen.findByRole('button', { name: 'Change the number' }));
+    type('9001');
+    state = REJECTED;
+    await userEvent.click(screen.getByRole('link', { name: 'Open My account' }));
+    await screen.findByText(STRIPS[2][2], { exact: false });
+    expect(number()).toHaveValue('9001');
+  });
+});
+
 describe('the strip', () => {
   it.each(STRIPS)('says so when it is %s, and leads to My account', async (_, state, en, ar) => {
     const { view } = open(state, { path: '/staff/patients' });

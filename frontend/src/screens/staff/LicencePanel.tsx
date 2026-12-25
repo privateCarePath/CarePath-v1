@@ -18,7 +18,7 @@ const NUMBER = /^(?:[ -]*[0-9A-Za-z]){3,12}[ -]*$/;
  */
 export function LicencePanel({ onAuthLost }: { onAuthLost: (err: unknown) => boolean }) {
   const { t, locale } = useI18n();
-  const { licenceIs } = useStaffSession();
+  const { licence, licenceIs } = useStaffSession();
   const line = useRef<HTMLParagraphElement>(null);
   const change = useRef<HTMLButtonElement>(null);
   const [mine, setMine] = useState<MyLicence | null>(null);
@@ -54,6 +54,14 @@ export function LicencePanel({ onAuthLost }: { onAuthLost: (err: unknown) => boo
   }, [show, onAuthLost]);
   useEffect(() => void load(), [load]);
 
+  const settled = mine && (mine.status === 'VERIFIED' || (mine.status === 'PENDING' && !changing));
+
+  // The strip above asks again on each page change, so it can know of a decision first. Not over an open form.
+  const shown = settled ? mine.status : null;
+  useEffect(() => {
+    if (shown && licence && licence !== shown) void load();
+  }, [shown, licence, load]);
+
   const day = (at: string | null) => (at ? formatDate(at, locale) : '');
   const verdict = mine && (
     <p ref={line} tabIndex={-1} className="account-changed">
@@ -64,7 +72,6 @@ export function LicencePanel({ onAuthLost }: { onAuthLost: (err: unknown) => boo
       {mine.status === 'WITHDRAWN' && <T k="licence.withdrawn" vars={{ reason: <bdi>{mine.reason}</bdi> }} />}
     </p>
   );
-  const settled = mine && (mine.status === 'VERIFIED' || (mine.status === 'PENDING' && !changing));
 
   return (
     <section className="panel" aria-labelledby="account-licence">

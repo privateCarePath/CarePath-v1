@@ -22,17 +22,20 @@ export function RoleFields({
   roles,
   specialty,
   errors,
+  specialtyHint,
   onRoles,
   onSpecialty,
 }: {
   roles: StaffType[];
   specialty: string;
   errors: RoleErrors;
+  specialtyHint?: string;
   onRoles: (roles: StaffType[]) => void;
   onSpecialty: (specialty: string) => void;
 }) {
   const { t } = useI18n();
   const id = useId();
+  const describedBy = [specialtyHint && `${id}-hint`, errors.specialty && `${id}-err`].filter(Boolean).join(' ');
   return (
     <>
       <fieldset className="checks span-2" aria-invalid={errors.roles ? true : undefined}>
@@ -61,8 +64,14 @@ export function RoleFields({
             value={specialty}
             maxLength={100}
             onChange={(e) => onSpecialty(e.target.value)}
-            {...(errors.specialty && { 'aria-invalid': true, 'aria-describedby': `${id}-err` })}
+            aria-invalid={errors.specialty ? true : undefined}
+            aria-describedby={describedBy || undefined}
           />
+          {specialtyHint && (
+            <span id={`${id}-hint`} className="field-hint">
+              {specialtyHint}
+            </span>
+          )}
           {errors.specialty && (
             <span id={`${id}-err`} className="field-error">
               {t(errors.specialty)}

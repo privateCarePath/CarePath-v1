@@ -141,7 +141,8 @@ or "Not sent". Never the number, and never the reason.
   administrator, and the answer says so. What administrators do today doesn't change.
 - **LIC-4 No grace period and no off switch,** as the roadmap decided. This closes Unknown #6.
 - **LIC-5 One check per login.** A doctor at two clinics has two logins, and each is checked. A doctor who
-  leaves and is invited again keeps the login, so the check stands.
+  leaves and is invited again keeps the login, so the check stands. If the clinic types another specialty
+  then, the same number goes back to waiting as a new request: the operator ticked that the old one fits.
 - **LIC-6 Whose licence** always comes from the session. No address or field names another doctor.
 - **LIC-7 The number.** Arabic and Persian digits are stored as ASCII. Compared without spaces, dashes or
   letter case, it has 3 to 12 letters or digits. A 14-digit national ID is therefore refused, and never
@@ -219,7 +220,8 @@ Nobody is entered as verified by the migration.
   release outside clinic hours, and verify each doctor as their number arrives. This goes in
   `deploy/server/README.md`.
 - The operator isn't told about a new request. They see the count when they open the console.
-- A doctor whose name or specialty was typed wrong in the invite can't have it corrected (`docs/LATER.md`).
+- A doctor's name typed wrong in the invite can't be corrected. A specialty can, by removing the doctor and
+  inviting them again, and then it is checked again (`docs/LATER.md`).
 - A forged card, shown well, passes. The check is a person looking.
 
 ## Tests

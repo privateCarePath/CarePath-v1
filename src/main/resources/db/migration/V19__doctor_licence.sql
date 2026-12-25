@@ -1,7 +1,8 @@
 -- CarePath v1: the doctor licence check (LIC-1 to 15).
 --
 -- One row for each number a doctor sends for checking. A login has at most one that is open
--- (waiting or verified); sending another number while one waits closes it as REPLACED. A
+-- (waiting or verified); sending another number while one waits closes it as REPLACED, and
+-- so does an invite with another specialty, which sends the same number again. A
 -- decided row keeps the date and reason of the latest decision, and platform_admin_audit_log
 -- keeps every decision. Nobody is entered as verified here: every doctor sends their number.
 --

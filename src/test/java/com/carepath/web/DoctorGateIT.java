@@ -201,16 +201,62 @@ class DoctorGateIT extends IntegrationTest {
     /** LIC-5: a doctor who left and is invited again keeps the login, and the check with it. */
     @Test
     void aDoctorInvitedAgain_isStillVerified() throws Exception {
-        String person = "/api/v1/clinic/staff/people/" + checked.personId();
+        leavesAndReturns(checked, "General practice ");
+        perform(Gated.RECORD, checked.auth()).andExpect(status().isCreated());
+        assertThat(states(checked)).containsExactly("VERIFIED");
+    }
+
+    /**
+     * LIC-5: the operator ticked that the specialty fits, and visits show it. A clinic that types another one
+     * sends the number for checking again, as a new request: a page open on the old one can't verify it.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"VERIFIED", "PENDING"})
+    void aDoctorInvitedAgainWithAnotherSpecialty_isCheckedAgain(String state) throws Exception {
+        long before = staff.licence(doctor, state, "204417");
+
+        leavesAndReturns(doctor, "Neurology");
+
+        refused(perform(Gated.RECORD, doctor.auth()));
+        assertThat(states(doctor)).containsExactly("REPLACED", "PENDING");
+        assertThat(jdbc.queryForMap("SELECT syndicate, number, clinic_id FROM doctor_licence WHERE app_user_id = ? "
+                + "AND id > ?", doctor.userId(), before))
+                .isEqualTo(Map.of("syndicate", "DOCTORS", "number", "204417", "clinic_id", clinic));
+    }
+
+    /** Nothing waits and nothing is verified, so there is nothing to check again. */
+    @Test
+    void aRejectedDoctorInvitedAgainWithAnotherSpecialty_staysRejected() throws Exception {
+        staff.licence(doctor, "REJECTED", "204417");
+        leavesAndReturns(doctor, "Neurology");
+        assertThat(states(doctor)).containsExactly("REJECTED");
+    }
+
+    /** A year at the desk in between doesn't hide that the specialty changed. */
+    @Test
+    void theSpecialtyIsComparedWithTheLastOneAsADoctor() throws Exception {
+        leavesAndReturns(checked, null);
+        assertThat(states(checked)).containsExactly("VERIFIED");
+        leavesAndReturns(checked, "Neurology");
+        assertThat(states(checked)).containsExactly("REPLACED", "PENDING");
+    }
+
+    /** Removed, invited again and joined: as a doctor in this specialty, or at the desk without one. */
+    private void leavesAndReturns(Member member, String specialty) throws Exception {
+        String person = "/api/v1/clinic/staff/people/" + member.personId();
         visits.post(admin.auth(), person + "/remove", Map.of("reason", "left")).andExpect(status().isNoContent());
-        perform(Gated.RECORD, checked.auth()).andExpect(status().isForbidden());
-        JsonNode invite = json(visits.post(admin.auth(), person + "/invite",
-                Map.of("staff_types", List.of("DOCTOR"), "specialty", "Neurology")).andExpect(status().isCreated()));
+        perform(Gated.RECORD, member.auth()).andExpect(status().isForbidden());
+        JsonNode invite = json(visits.post(admin.auth(), person + "/invite", specialty == null
+                ? Map.of("staff_types", List.of("RECEPTIONIST"))
+                : Map.of("staff_types", List.of("DOCTOR"), "specialty", specialty)).andExpect(status().isCreated()));
         mockMvc.perform(post("/api/v1/auth/accept-invite").contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(Map.of("token", InviteIT.token(invite), "password", PASSWORD))))
                 .andExpect(status().isOk());
+    }
 
-        perform(Gated.RECORD, checked.auth()).andExpect(status().isCreated());
+    private List<String> states(Member member) {
+        return jdbc.queryForList("SELECT state FROM doctor_licence WHERE app_user_id = ? ORDER BY id", String.class,
+                member.userId());
     }
 
     private ResultActions perform(Gated action, RequestPostProcessor as) throws Exception {

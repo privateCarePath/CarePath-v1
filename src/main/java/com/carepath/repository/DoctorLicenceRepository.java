@@ -73,6 +73,12 @@ public interface DoctorLicenceRepository extends Repository<DoctorLicence, Long>
     @Query("update DoctorLicence l set l.state = 'REPLACED' where l.id = :id and l.state = 'PENDING'")
     int replace(@Param("id") long id);
 
+    /** The doctor's specialty changed, so a new request takes this one's place, verified or not (LIC-5). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update DoctorLicence l set l.state = 'REPLACED', l.decidedAt = null "
+            + "where l.id = :id and l.state in ('PENDING', 'VERIFIED')")
+    int replaceOpen(@Param("id") long id);
+
     // --- the operator's ------------------------------------------------------------------------
 
     Optional<DoctorLicence> findById(Long id);

@@ -290,9 +290,9 @@ describe('one doctor', () => {
   });
 
   it.each([
-    ['en', 'Number changed', 'The doctor sent another number after this one. Open it from the Doctors list.'],
-    ['ar', 'الرقم اتغيّر', 'الطبيب بعت رقم تاني بعد ده. افتحه من صفحة الأطباء.'],
-  ] as const)('a number the doctor replaced takes no decision, in %s', async (locale, tag, line) => {
+    ['en', 'Replaced', 'This doctor has a newer request. Open it from the Doctors list.'],
+    ['ar', 'اتبدّل', 'الطبيب ده ليه طلب أحدث. افتحه من صفحة الأطباء.'],
+  ] as const)('a replaced request takes no decision, in %s', async (locale, tag, line) => {
     await open('/platform/doctors/5', { [ONE]: () => json(200, { ...PENDING, state: 'REPLACED' }) }, locale);
     expect(await screen.findByText(line)).toBeInTheDocument();
     expect(screen.getByText(tag, { selector: '.tag-status' })).toBeInTheDocument();

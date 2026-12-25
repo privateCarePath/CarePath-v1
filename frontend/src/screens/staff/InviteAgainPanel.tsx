@@ -87,7 +87,14 @@ export function InviteAgainPanel({
               <bdi dir="ltr">{person.email}</bdi>
             </dd>
           </dl>
-          <RoleFields roles={roles} specialty={specialty} errors={errors} onRoles={setRoles} onSpecialty={setSpecialty} />
+          <RoleFields
+            roles={roles}
+            specialty={specialty}
+            errors={errors}
+            specialtyHint={person.roles.includes('DOCTOR') ? t('staffAdmin.former.specialtyHint') : undefined}
+            onRoles={setRoles}
+            onSpecialty={setSpecialty}
+          />
           <div className="dialog-actions span-2">
             <button type="button" className="btn btn-secondary" onClick={close} disabled={busy}>
               {t('admin.cancel')}
