@@ -8,6 +8,8 @@ import { RecoveryCode, RecoveryDone, RecoveryPassword, RecoveryRequest } from '.
 import { SignupBasics } from './screens/signup/SignupBasics';
 import { PlatformConsent, SignupPending, SignupVerify, UserCode } from './screens/signup/SignupSteps';
 import { ClinicReview } from './screens/platform/ClinicReview';
+import { DoctorReview } from './screens/platform/DoctorReview';
+import { PlatformDoctors } from './screens/platform/PlatformDoctors';
 import { PlatformClinics } from './screens/platform/PlatformClinics';
 import { PlatformLayout } from './screens/platform/PlatformLayout';
 import { PlatformLogin } from './screens/platform/PlatformLogin';
@@ -57,6 +59,8 @@ export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
 
       <Route path="/platform/login" element={<PlatformLogin />} />
       <Route path="/platform" element={<PlatformLayout><PlatformClinics /></PlatformLayout>} />
+      <Route path="/platform/doctors" element={<PlatformLayout><PlatformDoctors /></PlatformLayout>} />
+      <Route path="/platform/doctors/:id" element={<PlatformLayout><DoctorReview /></PlatformLayout>} />
       <Route path="/platform/clinics/:id" element={<PlatformLayout><ClinicReview /></PlatformLayout>} />
 
       <Route path="/portal/setup" element={<PortalSetup />} />

@@ -54,7 +54,7 @@ let token: string | null = null;
 /** One refresh at a time: two callers in the same moment share it instead of replaying the cookie. */
 let inflight: Promise<{ email: string } | null> | null = null;
 // A refresh that fails for any reason counts as "no new token", so the caller sees the original 401.
-const auth = { token: () => token, refresh: () => platformApi.refresh().then((s) => s !== null, () => false) };
+export const platformAuth = { token: () => token, refresh: () => platformApi.refresh().then((s) => s !== null, () => false) };
 
 function toSummary(r: Raw): ClinicSummary {
   return {
@@ -80,6 +80,8 @@ function blankToUndefined(value: string | undefined) {
   const trimmed = value?.trim();
   return trimmed ? trimmed : undefined;
 }
+
+const auth = platformAuth;
 
 export const platformApi = {
   hasSession: (): boolean => token !== null,
