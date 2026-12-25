@@ -254,3 +254,29 @@ describe('the main file', () => {
     expect(within(visits[1]).queryByText(from)).not.toBeInTheDocument();
   });
 });
+
+describe('a doctor whose licence is not verified', () => {
+  const pending = { '/api/v1/me/licence': () => json(200, { status: 'PENDING' }) };
+
+  it('has no Link and no Undo link', async () => {
+    const first = openAs(['DOCTOR'], '/staff/patients/61', pending);
+    await screen.findByText(NOTICE);
+    expect(screen.getByRole('button', { name: 'Add ID' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: SAME })).not.toBeInTheDocument();
+    first.view.unmount();
+
+    openAs(['DOCTOR'], '/staff/patients/61', { ...pending, '/api/v1/patients/61': () => json(200, LINKED) });
+    await screen.findByText('This file is linked to file 12. New visits go there.');
+    expect(screen.queryByRole('button', { name: 'Undo link' })).not.toBeInTheDocument();
+  });
+
+  it('is told so when the server refuses', async () => {
+    openAs(['DOCTOR'], '/staff/patients/61', {
+      '/api/v1/patients/61': () => json(200, LINKED),
+      [UNLINK]: () => json(403, { code: 'DOCTOR_NOT_VERIFIED' }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo link' }));
+    await userEvent.click(dialog().getByRole('button', { name: 'Undo link' }));
+    expect(await dialog().findByRole('alert')).toHaveTextContent("Your licence isn't verified now.");
+  });
+});

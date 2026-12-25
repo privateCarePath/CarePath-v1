@@ -61,6 +61,7 @@ function openFile(staffTypes: string[], handlers: Record<string, Handler> = {}, 
     '/api/v1/clinic/disputes/count': () => json(200, { unanswered: 0 }),
     '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
     '/api/v1/users/7': () => json(200, { id: 7, facility_id: 3, full_name: 'Nada', email: 'n@nile.test', active: true }),
+    '/api/v1/me/licence': () => json(200, { status: 'VERIFIED' }),
     '/api/v1/patients/41': () => json(200, PATIENT),
     '/api/v1/patients/41/visits': () => json(200, []),
     [ACCESS]: () => json(200, state('NONE', NOT_VERIFIED)),
@@ -333,5 +334,28 @@ describe('portal access on the patient file', () => {
     expect(region.getByText(/^البطاقة اتراجعت\. الدكتور يقدر يدّي الرابط لحد 24 ديسمبر 2099/)).toHaveTextContent('11:30');
     expect(region.getByRole('button', { name: 'راجع بطاقة المريض' })).toBeInTheDocument();
     expect(region.getByRole('button', { name: 'ادّي المريض رابط البوابة' })).toBeInTheDocument();
+  });
+});
+
+describe('a doctor whose licence is not verified', () => {
+  it('has no link to give, and is not sent to reception for a card check', async () => {
+    const pending = { '/api/v1/me/licence': () => json(200, { status: 'PENDING' }) };
+    const first = openFile(['DOCTOR'], { ...pending, [ACCESS]: () => json(200, state('NONE', CHECKED)) });
+    expect(await within(await panel()).findByText('No portal access')).toBeInTheDocument();
+    expect(within(await panel()).queryByRole('button', { name: 'Give portal link' })).not.toBeInTheDocument();
+    first.view.unmount();
+
+    openFile(['DOCTOR'], { ...pending, [ACCESS]: () => json(200, state('NONE')) });
+    const region = within(await panel());
+    await region.findByText('No portal access');
+    expect(region.queryByText(/reception/i)).not.toBeInTheDocument();
+  });
+
+  it('is told so when the server refuses the link', async () => {
+    openFile(['DOCTOR'], { [ACCESS]: () => json(200, state('NONE', CHECKED)), [GIVE]: () => refusal(403, 'DOCTOR_NOT_VERIFIED') });
+    await userEvent.click(await within(await panel()).findByRole('button', { name: 'Give portal link' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Show the link' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent("Your licence isn't verified now.");
   });
 });

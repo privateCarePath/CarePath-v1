@@ -65,7 +65,8 @@ interface Props {
   versionId: number;
   review: VisitReview;
   when: Intl.DateTimeFormat;
-  onReply: () => void;
+  /** Left out for someone the server would refuse. */
+  onReply?: () => void;
 }
 
 /**
@@ -92,7 +93,7 @@ export function VisitReport({ versionId, review, when, onReply }: Props) {
       <Reported reason={review.reason} detail={review.detail} />
       <Answers answers={review.answers} when={when} />
       {/* Named with the version's date, so the buttons can be told apart by ear. */}
-      {!review.linkUndone && (
+      {!review.linkUndone && onReply && (
         <button
           type="button"
           id={`visit-reply-${versionId}`}

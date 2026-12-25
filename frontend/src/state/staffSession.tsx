@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { clinicAdminApi, type ClinicStatus } from '../api/clinicAdmin';
+import { licenceApi, type LicenceStatus } from '../api/licence';
 import { reportsApi } from '../api/reports';
 import { myAccountApi } from '../api/myAccount';
 import { login, logout, staffAuth, type FacilitySearchResult, type StaffUser } from '../api/staff';
@@ -52,6 +53,14 @@ interface StaffSessionValue {
   emailToConfirm: boolean;
   /** It is confirmed now, here or on another device. */
   emailConfirmed(): void;
+  /** Where a doctor's licence check stands; null for anyone else, and when it couldn't be read. */
+  licence: LicenceStatus | null;
+  /** Known, and not verified: the server refuses what only a doctor may write (LIC-1). */
+  doctorBlocked: boolean;
+  /** Reads it again; if that fails, the last one stays. */
+  refreshLicence(): Promise<void>;
+  /** My account has just read or sent it. */
+  licenceIs(status: LicenceStatus): void;
 }
 
 function currentClaims() {
@@ -124,6 +133,12 @@ function loadClinicStatus(): Promise<ClinicStatus | null> {
   return clinicAdminApi.status().catch(() => null);
 }
 
+/** The same for the licence, which only a doctor has. */
+function loadLicence(staffTypes: StaffType[]): Promise<LicenceStatus | null> {
+  if (!staffTypes.includes('DOCTOR')) return Promise.resolve(null);
+  return licenceApi.mine().then((mine) => mine.status, () => null);
+}
+
 const Ctx = createContext<StaffSessionValue | null>(null);
 
 export function StaffSessionProvider({ children }: { children: ReactNode }) {
@@ -160,21 +175,39 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     setEmailToConfirm(false);
   }, []);
 
+  const [licence, setLicence] = useState<LicenceStatus | null>(null);
+  /** The latest read of that: one that answers after a sign-out, or after a later send, is dropped. */
+  const latestLicence = useRef(0);
+
+  const refreshLicence = useCallback(async () => {
+    const read = ++latestLicence.current;
+    const status = await loadLicence(staffTypes);
+    if (status && read === latestLicence.current) setLicence(status);
+  }, [staffTypes]);
+
+  const licenceIs = useCallback((status: LicenceStatus) => {
+    latestLicence.current++;
+    setLicence(status);
+  }, []);
+
   // A reload drops the in-memory access token; the refresh cookie gets one chance to bring it back.
   useEffect(() => {
     if (!remembered) return;
-    const mine = ++latestRestore.current;
-    const dropped = () => mine !== latestRestore.current;
+    const attempt = ++latestRestore.current;
+    const dropped = () => attempt !== latestRestore.current;
     void staffAuth.restore().then(async (ok) => {
       if (dropped()) return;
       if (ok) {
         const claims = currentClaims();
-        setStaffTypes(claims?.staffTypes ?? []);
+        const types = claims?.staffTypes ?? [];
+        setStaffTypes(types);
         setSession({ facility: remembered, user: null });
-        // Known before the first screen shows, so a pending clinic never flashes the Patients page.
-        const status = await loadClinicStatus();
+        // Known before the first screen shows, so a pending clinic never flashes the Patients page,
+        // nor an unchecked doctor the Record button.
+        const [status, mine] = await Promise.all([loadClinicStatus(), loadLicence(types)]);
         if (dropped()) return;
         setClinicStatus(status);
+        setLicence(mine);
         readEmailState();
         // The name is not in the token; read it back so the header can greet the person.
         if (claims) {
@@ -196,11 +229,14 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback<StaffSessionValue['signIn']>(async (email, password, facility, turnstileToken) => {
     const res = await login(email, password, facility.id, turnstileToken);
     latestRestore.current++;
-    const status = await loadClinicStatus();
+    const types = currentClaims()?.staffTypes ?? [];
+    latestLicence.current++;
+    const [status, mine] = await Promise.all([loadClinicStatus(), loadLicence(types)]);
     rememberFacility(facility);
     rememberLastClinic(facility);
     setClinicStatus(status);
-    setStaffTypes(currentClaims()?.staffTypes ?? []);
+    setLicence(mine);
+    setStaffTypes(types);
     setDisplayName(res.user.full_name);
     setSession({ facility, user: res.user });
     setRestoring(false);
@@ -228,6 +264,8 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
     setOpenReports(null);
     latestProfile.current++;
     setEmailToConfirm(false);
+    latestLicence.current++;
+    setLicence(null);
     setSession(null);
   }, []);
 
@@ -262,8 +300,12 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
       refreshOpenReports,
       emailToConfirm,
       emailConfirmed,
+      licence,
+      doctorBlocked: licence !== null && licence !== 'VERIFIED',
+      refreshLicence,
+      licenceIs,
     }),
-    [session, restoring, signIn, signOut, forgetSession, staffTypes, displayName, clinicStatus, refreshClinicStatus, openReports, refreshOpenReports, emailToConfirm, emailConfirmed],
+    [session, restoring, signIn, signOut, forgetSession, staffTypes, displayName, clinicStatus, refreshClinicStatus, openReports, refreshOpenReports, emailToConfirm, emailConfirmed, licence, refreshLicence, licenceIs],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

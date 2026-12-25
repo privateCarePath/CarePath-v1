@@ -11,6 +11,8 @@ export function genericErrorKey(err: unknown): MessageKey {
   const code = codeOf(err);
   if (code === 'NETWORK') return 'admin.error.network';
   if (code === 'RATE_LIMITED') return 'admin.error.rateLimited';
+  // A doctor's licence was withdrawn since the page was opened (LIC-1).
+  if (code === 'DOCTOR_NOT_VERIFIED') return 'licence.notNow';
   return 'admin.error.generic';
 }
 

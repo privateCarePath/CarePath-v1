@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/http';
 import type { MessageKey } from '../../i18n/messages';
+import { codeOf } from '../../lib/apiErrors';
 import { checkNationalId, normalizeDigitsField } from '../../lib/normalize';
 import { useStaffSession } from '../../state/staffSession';
 
@@ -41,9 +42,12 @@ export function sexKey(gender: string | null): MessageKey | null {
   return gender === 'M' ? 'patients.sex.M' : gender === 'F' ? 'patients.sex.F' : null;
 }
 
-/** A 401 that survived the refresh: the session is gone, so leave for the sign-in. */
+/**
+ * A 401 that survived the refresh: the session is gone, so leave for the sign-in. A doctor refused for
+ * their licence stays, and it is read again, so the strip says why.
+ */
 export function useAuthLost() {
-  const { signOut } = useStaffSession();
+  const { signOut, refreshLicence } = useStaffSession();
   const navigate = useNavigate();
   return useCallback(
     (err: unknown) => {
@@ -51,8 +55,9 @@ export function useAuthLost() {
         void signOut().then(() => navigate('/staff/login', { replace: true }));
         return true;
       }
+      if (codeOf(err) === 'DOCTOR_NOT_VERIFIED') void refreshLicence();
       return false;
     },
-    [signOut, navigate],
+    [signOut, navigate, refreshLicence],
   );
 }

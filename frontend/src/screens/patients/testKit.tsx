@@ -47,6 +47,7 @@ export function openAs(staffTypes: string[], path: string, handlers: Record<stri
     '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
     '/api/v1/clinic/disputes/count': () => json(200, { unanswered: 0 }),
     '/api/v1/users/7': () => json(200, { id: 7, facility_id: 3, full_name: 'Dr. Omar Sami', email: 'omar@nile.test', active: true }),
+    '/api/v1/me/licence': () => json(200, { status: 'VERIFIED' }),
     [WAITING_PATH]: () => json(200, { items: [], total: 0 }),
     '/api/v1/patients/41': () => json(200, MONA),
     '/api/v1/patients/41/visits': () => json(200, []),

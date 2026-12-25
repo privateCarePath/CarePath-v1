@@ -12,6 +12,7 @@ const CODES = ['VISIT_EMPTY', 'VISIT_IN_FUTURE', 'SELF_VISIT', 'VISIT_VOIDED', '
 export function visitErrorKey(err: unknown): MessageKey {
   const code = codeOf(err);
   if (code === 'PATIENT_FILE_LINKED') return 'patients.link.changed';
+  if (code === 'DOCTOR_NOT_VERIFIED') return 'patients.visits.error.DOCTOR_NOT_VERIFIED';
   return (CODES as readonly string[]).includes(code) ? (`patients.visits.error.${code}` as MessageKey) : genericErrorKey(err);
 }
 

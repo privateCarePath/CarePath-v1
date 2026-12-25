@@ -35,8 +35,8 @@ type Load = { state: 'loading' } | { state: 'notFound' } | { state: 'failed' } |
 export function PatientFile() {
   const { t } = useI18n();
   const { id } = useParams();
-  const { staffTypes, isAdmin } = useStaffSession();
-  const isDoctor = staffTypes.includes('DOCTOR');
+  const { staffTypes, isAdmin, doctorBlocked } = useStaffSession();
+  const canLink = staffTypes.includes('DOCTOR') && !doctorBlocked;
   const onAuthLost = useAuthLost();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [open, setOpen] = useState<'edit' | 'addId' | 'link' | 'undo' | null>(null);
@@ -179,7 +179,7 @@ export function PatientFile() {
         <div className="notice notice-warn file-notice">
           <p>{t('patients.noId.notice')}</p>
           <div className="notice-actions">
-            {isDoctor && (
+            {canLink && (
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => askSamePerson(null)}>
                 {t('patients.link.start')}
               </button>
@@ -195,7 +195,7 @@ export function PatientFile() {
           <p>{t('patients.link.linkedTo', { fileNo: p.linkedTo.fileNo })}</p>
           <div className="notice-actions">
             {fileLink(p.linkedTo)}
-            {isDoctor && (
+            {canLink && (
               <button type="button" className="btn-text-danger" onClick={() => setOpen('undo')}>
                 {t('patients.link.undo')}
               </button>
@@ -249,7 +249,7 @@ export function PatientFile() {
       </div>
 
       {open === 'edit' && <EditDetailsDialog patient={p} onClose={() => setOpen(null)} onSaved={saved} onStale={readAgain} />}
-      {open === 'addId' && <AddIdDialog file={p} onClose={() => setOpen(null)} onAdded={saved} onStale={readAgain} onSamePerson={isDoctor ? askSamePerson : undefined} />}
+      {open === 'addId' && <AddIdDialog file={p} onClose={() => setOpen(null)} onAdded={saved} onStale={readAgain} onSamePerson={canLink ? askSamePerson : undefined} />}
       {open === 'link' && <LinkFileDialog file={p} match={match} onClose={() => setOpen(null)} onLinked={saved} onStale={readAgain} />}
       {open === 'undo' && p.linkedTo && (
         <UndoLinkDialog file={p} main={p.linkedTo} onClose={() => setOpen(null)} onUndone={saved} onStale={readAgain} />

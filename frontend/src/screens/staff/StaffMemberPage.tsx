@@ -71,6 +71,9 @@ function Member({ personId }: { personId: number }) {
   const details: [string, ReactNode][] = [
     [t('staffAdmin.form.email'), <bdi dir="ltr">{member.email}</bdi>],
     ...(specialty ? [[t('staffAdmin.form.specialty'), <bdi>{specialty}</bdi>] as [string, ReactNode]] : []),
+    ...(member.licenceStatus
+      ? [[t('staffMember.licence'), t(`staffMember.licence.${member.licenceStatus}`)] as [string, ReactNode]]
+      : []),
     [t('staffAdmin.col.joined'), formatDate(joined, locale)],
     ...(roles.includes('DOCTOR') || member.visitsRecorded > 0
       ? [
