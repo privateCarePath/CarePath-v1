@@ -15,5 +15,9 @@ public enum PlatformAdminAuditAction {
     /** The operator signed out (disadvantage #6). */
     LOGOUT,
     /** A used refresh token came back: every open token of the operator was revoked. */
-    REFRESH_REUSE
+    REFRESH_REUSE,
+    /** On a doctor's licence request (LIC-13). */
+    DOCTOR_VERIFY,
+    DOCTOR_REJECT,
+    DOCTOR_WITHDRAW
 }

@@ -18,11 +18,12 @@ type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; visit
  * request is made. Each correction shows under the visit it corrects, with its reason. What the
  * patient said about a version shows under that version. A visit from a linked emergency file names
  * that file; the linked file itself takes no new visits (`closed`), and its visits print from the
- * patient's own file, where the paper gets their name.
+ * patient's own file, where the paper gets their name. Until a doctor's licence is verified they read,
+ * and one line says why nothing can be written; an administrator among them still replies (LIC-1 to 3).
  */
 export function VisitsPanel({ patientId, closed = false }: { patientId: number; closed?: boolean }) {
   const { t, locale } = useI18n();
-  const { staffTypes } = useStaffSession();
+  const { staffTypes, isAdmin, doctorBlocked } = useStaffSession();
   const onAuthLost = useAuthLost();
   const isDoctor = staffTypes.includes('DOCTOR');
   const [load, setLoad] = useState<Load>({ state: 'loading' });
@@ -81,13 +82,13 @@ export function VisitsPanel({ patientId, closed = false }: { patientId: number; 
     v.voided && <span className="tag tag-outline">{t('patients.visits.review.voided')}</span>;
 
   const report = (v: Visit | Amendment) =>
-    v.review && <VisitReport versionId={v.id} review={v.review} when={when} onReply={() => setReplying(v)} />;
+    v.review && <VisitReport versionId={v.id} review={v.review} when={when} onReply={doctorBlocked && !isAdmin ? undefined : () => setReplying(v)} />;
 
   let body;
   if (!isDoctor) body = <p className="text-muted">{t('patients.visits.doctorsOnly')}</p>;
   else if (load.state === 'loading') body = <Skeleton rows={2} />;
   else if (load.state === 'failed') body = <ErrorRetry onRetry={() => void fetchVisits()} />;
-  else if (load.visits.length === 0) body = <Empty title={t('patients.file.visitsEmpty')} body={closed ? undefined : t('patients.file.visitsBody')} />;
+  else if (load.visits.length === 0) body = <Empty title={t('patients.file.visitsEmpty')} body={closed || doctorBlocked ? undefined : t('patients.file.visitsBody')} />;
   else
     body = (
       <ol className="visit-list">
@@ -116,7 +117,7 @@ export function VisitsPanel({ patientId, closed = false }: { patientId: number; 
                       {t('patients.visits.print')}
                     </Link>
                   )}
-                  {standing(v) && (
+                  {!doctorBlocked && standing(v) && (
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCorrecting(v)}>
                       {t('patients.visits.correct')}
                     </button>
@@ -155,12 +156,13 @@ export function VisitsPanel({ patientId, closed = false }: { patientId: number; 
         <h2 id="patient-visits-title" className="panel-title">
           {t('patients.file.visits')}
         </h2>
-        {isDoctor && !closed && (
+        {isDoctor && !closed && !doctorBlocked && (
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setRecording(true)}>
             {t('patients.visits.record')}
           </button>
         )}
       </div>
+      {isDoctor && doctorBlocked && <p className="text-muted visits-blocked">{t('patients.visits.blocked')}</p>}
       {body}
 
       {recording && (

@@ -107,6 +107,52 @@ Law 151/2020. To switch email off, empty both settings and start the backend aga
 **Ask every administrator to confirm their email.** One who forgets the password before confirming, in a clinic with no
 other administrator, still can't get back in.
 
+## Checking doctors
+
+A doctor can record visits only after you have checked their syndicate licence. They send their number on My
+account; you decide on the console's Doctors page (`/platform/doctors`). You aren't told about a new request:
+the number beside "Doctors" at the top of the console shows how many wait, so look there every working day.
+
+1. Open the doctor. Check that the clinic, the name and the specialty are who you expect.
+2. **First tick: the syndicate lists this name, and the specialty fits.** For a doctor, "Open the syndicate's
+   search" opens the Medical Syndicate's page; look for the name under the specialty. For a dentist or a
+   physiotherapist there is no search to open, so ask their syndicate.
+3. **Second tick: you saw the syndicate card, and the name and number match.** Call the clinic on the number
+   shown (not on one the doctor gives you), and ask to see the card on a video call or in a photo.
+   **Delete the photo afterwards,** from the chat, the phone and its backup. CarePath stores only your tick.
+4. Verify, or reject with a reason. The doctor reads the reason, so write what they should do, for example
+   "The number doesn't match your card. Please send it again."
+
+- **"The same number was sent by…"** means that another login uses the same licence. That is fine for one
+  doctor who works at two clinics: each is checked by itself. If the names differ, verify neither until you know
+  whose card it is.
+- **The specialty was typed wrong:** don't verify. Ask the clinic's administrator to remove the doctor and
+  invite them again with the right one. Once they join, the number is back under Waiting by itself.
+- **The name was typed wrong:** CarePath can't change it yet. If it is a small difference in spelling and the
+  card is clearly theirs, that is your call. If it is another name, reject; the clinic has to invite the doctor
+  again with another email.
+- **A verified doctor is waiting again with the same number:** the clinic removed them and invited them again
+  with another specialty. Check that the new one fits, as the first time.
+- **Withdraw verification** when a card turns out to be false, or the syndicate has struck the doctor off. It
+  works from the doctor's next action. Visits they recorded stay as they are.
+- Every decision is kept with who made it and when. It can't be changed or deleted.
+
+### Releasing the licence check
+
+From the moment this version starts, **no doctor can record a visit until you have verified them,** also those
+who recorded visits yesterday. They can still sign in and read files. To keep the gap short:
+
+1. A few days before, tell each clinic the day and what each doctor needs: their registration number, and the
+   syndicate card.
+2. Collect and check the photos of the cards in those days. Keep them until the number is verified, then
+   delete them.
+3. Release outside clinic hours.
+4. Ask every doctor to sign in, open My account and send their number. Verify each one as it arrives.
+5. Before the first clinic opens, look at the Doctors page: "Waiting" should be empty, and every doctor you
+   expect should be under "Verified". One who is in neither hasn't sent a number yet.
+
+There is no switch to turn the check off.
+
 ## Everyday tasks
 
 | Task | Command (in `deploy/server`) |

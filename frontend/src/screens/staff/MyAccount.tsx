@@ -13,13 +13,14 @@ import { checkPassword } from '../../lib/normalize';
 import { useStaffSession } from '../../state/staffSession';
 import { useAuthLost } from '../patients/shared';
 import { ConfirmEmail } from './ConfirmEmail';
+import { LicencePanel } from './LicencePanel';
 import { sortRoles } from './people';
 
 /** Everyone's own page: their details as the clinic has them, and their password. */
 export function MyAccount() {
   const { t, locale } = useI18n();
   const onAuthLost = useAuthLost();
-  const { emailConfirmed } = useStaffSession();
+  const { emailConfirmed, staffTypes } = useStaffSession();
   const [me, setMe] = useState<MyProfile | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -77,6 +78,8 @@ export function MyAccount() {
             ))}
           </dl>
         </section>
+
+        {staffTypes.includes('DOCTOR') && <LicencePanel onAuthLost={onAuthLost} />}
 
         {me.emailConfirmed === false && <ConfirmEmail email={me.email} onAuthLost={onAuthLost} onConfirmed={emailConfirmed} />}
 

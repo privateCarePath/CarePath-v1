@@ -83,6 +83,7 @@ function openFile(staffTypes: string[], handlers: Record<string, Handler> = {}, 
   const fetchMock = backend({
     '/api/v1/auth/refresh': () => json(200, { access_token: jwt(staffTypes), expires_in: 900 }),
     '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
+    '/api/v1/me/licence': () => json(200, { status: 'VERIFIED' }),
     '/api/v1/users/7': () => json(200, USER),
     '/api/v1/patients/41': () => json(200, PATIENT),
     '/api/v1/patients/41/portal-access': () =>
@@ -532,5 +533,87 @@ describe('standing', () => {
   it('is nothing when every version is voided', () => {
     expect(standing(of(true))).toBeNull();
     expect(standing(of(true, version(13, true)))).toBeNull();
+  });
+});
+
+// LIC-1 to 3: the server refuses what a doctor writes before their licence is verified.
+describe('a doctor whose licence is not verified', () => {
+  const LICENCE = '/api/v1/me/licence';
+  const pending = () => json(200, { status: 'PENDING', syndicate: 'DOCTORS', number: '204417', sent_at: '2026-12-24T10:00:00Z' });
+  const BLOCKED = "You can't record or correct visits until your licence is verified.";
+  const list = { [VISITS]: () => json(200, [visit(12, 'Influenza', { review: report() })]) };
+
+  it('reads the visits, and is told why nothing can be written', async () => {
+    openFile(['DOCTOR'], { ...list, [LICENCE]: pending });
+    expect(await screen.findByText('Influenza')).toBeInTheDocument();
+    expect(visitsPanel().getByText(BLOCKED)).toBeInTheDocument();
+    for (const name of ['Record visit', 'Correct', /^Reply/]) {
+      expect(visitsPanel().queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    expect(visitsPanel().getByRole('link', { name: /^Print/ })).toBeInTheDocument();
+  });
+
+  it('is told so in Arabic', async () => {
+    openFile(['DOCTOR'], { ...list, [LICENCE]: pending }, 'ar');
+    expect(await screen.findByText('ماتقدرش تسجّل أو تصحّح زيارات قبل ما ترخيصك يتوثّق.')).toBeInTheDocument();
+  });
+
+  it('is not told to use a button that is not there', async () => {
+    openFile(['DOCTOR'], { [VISITS]: () => json(200, []), [LICENCE]: pending });
+    expect(await screen.findByText('No visits yet')).toBeInTheDocument();
+    expect(screen.queryByText('Record the first visit with the button above.')).not.toBeInTheDocument();
+  });
+
+  it('still replies as an administrator, when they are one', async () => {
+    openFile(['ADMIN', 'DOCTOR'], { ...list, [LICENCE]: pending });
+    await screen.findByText('Influenza');
+    expect(visitsPanel().getByRole('button', { name: /^Reply/ })).toBeInTheDocument();
+    expect(visitsPanel().queryByRole('button', { name: 'Record visit' })).not.toBeInTheDocument();
+  });
+
+  it('keeps every button when the licence cannot be read', async () => {
+    openFile(['DOCTOR'], { ...list, [LICENCE]: () => json(500, { code: 'INTERNAL' }) });
+    await screen.findByText('Influenza');
+    for (const name of ['Record visit', 'Correct', /^Reply/]) {
+      expect(visitsPanel().getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(screen.queryByText(BLOCKED)).not.toBeInTheDocument();
+  });
+
+  // Review Focus 2: the verification is withdrawn while they type.
+  it.each([
+    ['en', 'Record visit', 'Diagnosis', 'Notes', 'Save', "Not saved. Your licence isn't verified now. Copy what you wrote before you close this.", "You can't record visits now."],
+    ['ar', 'سجّل زيارة', 'التشخيص', 'ملاحظات', 'حفظ', 'ماتسجّلش. ترخيصك مش موثّق دلوقتي. انسخ اللي كتبته قبل ما تقفل.', 'مش هتقدر تسجّل زيارات دلوقتي.'],
+  ] as const)('aRefusedSave_keepsTheText, in %s', async (locale, record, diagnosis, notes, save, refused, strip) => {
+    let withdrawn = false;
+    openFile(['DOCTOR'], {
+      [LICENCE]: () => json(200, withdrawn ? { status: 'WITHDRAWN', reason: 'x' } : { status: 'VERIFIED' }),
+      [VISITS]: (_body, init) => (init.method === 'POST' ? json(403, { code: 'DOCTOR_NOT_VERIFIED' }) : json(200, [])),
+    }, locale);
+    await userEvent.click(await screen.findByRole('button', { name: record }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText(diagnosis), 'Concussion');
+    await userEvent.type(dialog.getByLabelText(notes), 'Rest for a week');
+    withdrawn = true;
+    await userEvent.click(dialog.getByRole('button', { name: save }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(refused);
+    expect(await screen.findByText(strip, { exact: false })).toBeInTheDocument();
+    expect(dialog.getByLabelText(diagnosis)).toHaveValue('Concussion');
+    expect(dialog.getByLabelText(notes)).toHaveValue('Rest for a week');
+  });
+
+  it.each([
+    ['a correction', 'Correct', 'Reason', '/api/v1/visits/12/amend'],
+    ['a reply', /^Reply/, 'Your reply', '/api/v1/visits/12/dispute/responses'],
+  ] as const)('keeps what they typed for %s', async (_, open, label, path) => {
+    openFile(['DOCTOR'], { ...list, [path]: () => json(403, { code: 'DOCTOR_NOT_VERIFIED' }) });
+    await userEvent.click(await screen.findByRole('button', { name: open }));
+    const dialog = within(screen.getByRole('dialog'));
+    const box = dialog.getByRole('textbox', { name: new RegExp(label, 'i') });
+    await userEvent.type(box, 'Typed words');
+    await userEvent.click(dialog.getByRole('button', { name: /^(Save|Send)/ }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent("Not saved. Your licence isn't verified now.");
+    expect(box).toHaveValue('Typed words');
   });
 });

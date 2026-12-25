@@ -39,7 +39,7 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-export type Method = 'GET' | 'POST' | 'PATCH';
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
 
 /** {@code file}: a PDF is asked for, and its caller keeps the time. */
 async function send(method: Method, path: string, opts: RequestOptions, file?: AbortSignal): Promise<Response> {

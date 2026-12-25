@@ -370,6 +370,9 @@ public class CarePathSecurityProperties {
         /** Codes sent to confirm one's own email, per login (SER-2). Fails closed. */
         private Bucket staffEmailCode = new Bucket(3, Duration.ofHours(1));
 
+        /** Licence numbers a doctor sends for checking, per login (LIC-15). Fails closed. */
+        private Bucket staffLicence = new Bucket(5, Duration.ofHours(1));
+
         /**
          * A patient's reads of their own visits, list and single visit together, per portal account
          * (A7). Each read adds access-log rows that can't be deleted. Fails open: it is the patient's
@@ -437,6 +440,10 @@ public class CarePathSecurityProperties {
 
         public Bucket getStaffEmailCode() {
             return staffEmailCode;
+        }
+
+        public Bucket getStaffLicence() {
+            return staffLicence;
         }
 
         public Bucket getPortalVisitsAccount() {

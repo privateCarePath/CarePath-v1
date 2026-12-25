@@ -1,12 +1,14 @@
 package com.carepath.service;
 
 import java.util.List;
+import java.util.Optional;
 
 import com.carepath.domain.AppUser;
 import com.carepath.domain.Person;
 import com.carepath.domain.StaffRole;
 import com.carepath.domain.StaffRoleStatus;
 import com.carepath.domain.StaffType;
+import com.carepath.licence.LicenceRecheck;
 import com.carepath.repository.AppUserRepository;
 import com.carepath.repository.FacilityRepository;
 import com.carepath.repository.StaffRoleRepository;
@@ -35,14 +37,17 @@ public class UserService {
     private final FacilityRepository facilities;
     private final PersonIdentityService persons;
     private final InviteService invites;
+    private final LicenceRecheck licenceRecheck;
 
     public UserService(AppUserRepository users, StaffRoleRepository staffRoles, FacilityRepository facilities,
-                       PersonIdentityService persons, InviteService invites) {
+                       PersonIdentityService persons, InviteService invites,
+                       LicenceRecheck licenceRecheck) {
         this.users = users;
         this.staffRoles = staffRoles;
         this.facilities = facilities;
         this.persons = persons;
         this.invites = invites;
+        this.licenceRecheck = licenceRecheck;
     }
 
     @PreAuthorize("isAuthenticated()")
@@ -71,7 +76,8 @@ public class UserService {
 
     /**
      * Someone who left comes back (STP-10, STP-12): the same login, name and email, with only the roles
-     * chosen now. The password they had stops working, and the invite sets a new one.
+     * chosen now. The password they had stops working, and the invite sets a new one. A doctor who comes
+     * back with another specialty has their licence checked again (LIC-5).
      */
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
@@ -85,7 +91,22 @@ public class UserService {
         if (user.getPasswordHash() == null) {
             throw new DomainException(DomainError.STAFF_ROLE_NOT_FOUND);
         }
-        return invite(user, clinicId, request.staffTypes(), specialtyFor(request.staffTypes(), request.specialty()));
+        String specialty = specialtyFor(request.staffTypes(), request.specialty());
+        boolean changed = request.staffTypes().contains(StaffType.DOCTOR) && lastSpecialty(personId, clinicId)
+                .filter(last -> !last.equalsIgnoreCase(specialty)).isPresent();
+        InviteResponse invited = invite(user, clinicId, request.staffTypes(), specialty);
+        if (changed) {
+            licenceRecheck.specialtyChanged(invited.userId());
+        }
+        return invited;
+    }
+
+    /** Of the newest doctor role here, also one that was taken away or never joined. */
+    private Optional<String> lastSpecialty(long personId, long clinicId) {
+        return staffRoles.findByPersonId(personId).stream()
+                .filter(role -> role.getClinicId() == clinicId && StaffType.DOCTOR.name().equals(role.getStaffType()))
+                .reduce((older, newer) -> newer)
+                .map(StaffRole::getSpecialty);
     }
 
     /** The login of an invite cancelled before it was used (STP-11). Anyone else's email is refused (STP-10). */

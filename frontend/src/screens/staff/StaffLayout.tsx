@@ -1,13 +1,23 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import type { LicenceStatus } from '../../api/licence';
 import { AppHeader } from '../../components/admin/AppHeader';
 import type { NavItem } from '../../components/admin/AppHeader';
 import { IconBadge, IconEye, IconFlag, IconPatients, IconShieldCheck } from '../../components/admin/Icons';
 import { useI18n } from '../../i18n/I18n';
+import type { MessageKey } from '../../i18n/messages';
 import { formatDate } from '../../lib/dates';
 import type { StaffType } from '../../lib/jwt';
 import { useStaffSession } from '../../state/staffSession';
 import { usableTypes } from './StaffGate';
+
+
+const LICENCE_STRIP: Record<Exclude<LicenceStatus, 'VERIFIED'>, MessageKey> = {
+  NOT_SENT: 'staff.licence.notSent',
+  PENDING: 'staff.licence.waiting',
+  REJECTED: 'staff.licence.refused',
+  WITHDRAWN: 'staff.licence.refused',
+};
 
 const ROLE_ORDER: StaffType[] = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
 
@@ -16,13 +26,14 @@ const ROLE_ORDER: StaffType[] = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
  * tabs (admins), the person, their role and clinic. Each page change reads again how many reports
  * wait. While the clinic waits for
  * review, a banner says so and only the Staff tab shows; each page change re-reads the status.
- * A strip asks whoever hasn't confirmed their email to do it once.
+ * A strip tells a doctor that their licence isn't verified, and each page change asks again until it is.
+ * Another asks whoever hasn't confirmed their email to do it once.
  */
 export function StaffLayout({ children }: { children: ReactNode }) {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const { session, staffTypes, isAdmin, displayName, signOut, clinicStatus, clinicPending, refreshClinicStatus,
-    openReports, refreshOpenReports, emailToConfirm } = useStaffSession();
+    openReports, refreshOpenReports, emailToConfirm, licence, refreshLicence } = useStaffSession();
   const { key } = useLocation();
   const firstKey = useRef(key);
 
@@ -32,6 +43,13 @@ export function StaffLayout({ children }: { children: ReactNode }) {
     if (!clinicPending || key === firstKey.current) return;
     void refreshClinicStatus();
   }, [key, clinicPending, refreshClinicStatus]);
+
+  // Also after a failed read: nobody knows then, and the server still decides.
+  const unchecked = staffTypes.includes('DOCTOR') && licence !== 'VERIFIED';
+  useEffect(() => {
+    if (!unchecked || key === firstKey.current) return;
+    void refreshLicence();
+  }, [key, unchecked, refreshLicence]);
 
   /** Reports and the access log: an administrator's, once the clinic is verified. */
   const oversight = isAdmin && !clinicPending;
@@ -76,6 +94,13 @@ export function StaffLayout({ children }: { children: ReactNode }) {
           <div className="notice notice-accent staff-banner" role="status">
             <IconShieldCheck />
             <p>{t('staff.pending.banner', { date: formatDate(clinicStatus.since, locale) })}</p>
+          </div>
+        )}
+        {licence !== null && licence !== 'VERIFIED' && (
+          <div className="notice notice-warn staff-banner">
+            <p>
+              {t(LICENCE_STRIP[licence])} <Link to="/staff/account">{t('staff.licence.link')}</Link>
+            </p>
           </div>
         )}
         {emailToConfirm && (

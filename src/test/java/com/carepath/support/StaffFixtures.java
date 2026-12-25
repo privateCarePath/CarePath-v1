@@ -48,15 +48,48 @@ public final class StaffFixtures {
         long grant = jdbc.queryForObject("INSERT INTO staff_role (person_id, clinic_id, app_user_id, staff_type, status, "
                         + "specialty, rejected_reason) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id", Long.class,
                 person, facilityId, user, type.name(), grantStatus, type == StaffType.DOCTOR ? "General Practice" : null, reason(grantStatus));
-        return new Member(facilityId, person, user, grant, type);
+        Member member = new Member(facilityId, person, user, grant, type);
+        checked(member, type, grantStatus);
+        return member;
+    }
+
+    /** An ACTIVE doctor whose licence nobody has checked: they have sent nothing. */
+    public Member uncheckedDoctor(long facilityId) {
+        Member member = active(facilityId, StaffType.DOCTOR);
+        jdbc.update("DELETE FROM doctor_licence WHERE app_user_id = ?", member.userId());
+        return member;
+    }
+
+    /** A licence request of the member's login in this state; the refused ones say why. */
+    public long licence(Member member, String state, String number) {
+        boolean decided = !"PENDING".equals(state) && !"REPLACED".equals(state);
+        return jdbc.queryForObject("INSERT INTO doctor_licence (clinic_id, app_user_id, syndicate, number, state, "
+                        + "decided_at, reason) VALUES (?, ?, 'DOCTORS', ?, ?, CASE WHEN ? THEN now() END, ?) RETURNING id",
+                Long.class, member.facilityId(), member.userId(), number, state, decided,
+                decided && !"VERIFIED".equals(state) ? "the card is not theirs" : null);
+    }
+
+    /**
+     * A doctor who works here has had their licence checked, unless a test is about that. Tests of older
+     * migrations run on databases without the table.
+     */
+    private void checked(Member member, StaffType type, String grantStatus) {
+        if (type == StaffType.DOCTOR && "ACTIVE".equals(grantStatus)
+                && jdbc.queryForObject("SELECT to_regclass('doctor_licence') IS NOT NULL", Boolean.class)
+                && jdbc.queryForObject("SELECT count(*) FROM doctor_licence WHERE app_user_id = ?", Long.class,
+                        member.userId()) == 0) {
+            licence(member, "VERIFIED", "FX" + member.userId());
+        }
     }
 
     /** Another grant for the same person and login, in the member's clinic. */
     public long grant(Member member, StaffType type, String grantStatus) {
-        return jdbc.queryForObject("INSERT INTO staff_role (person_id, clinic_id, app_user_id, staff_type, status, "
+        long grant = jdbc.queryForObject("INSERT INTO staff_role (person_id, clinic_id, app_user_id, staff_type, status, "
                         + "specialty, rejected_reason) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id", Long.class,
                 member.personId(), member.facilityId(), member.userId(), type.name(), grantStatus,
                 type == StaffType.DOCTOR ? "General Practice" : null, reason(grantStatus));
+        checked(member, type, grantStatus);
+        return grant;
     }
 
     /** A rejected grant always says why. */

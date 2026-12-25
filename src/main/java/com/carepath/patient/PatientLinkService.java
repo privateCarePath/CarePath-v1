@@ -7,6 +7,7 @@ import java.util.List;
 import com.carepath.audit.AccessLogWriter;
 import com.carepath.audit.AuditAction;
 import com.carepath.domain.StaffType;
+import com.carepath.licence.DoctorGate;
 import com.carepath.repository.PatientRepository;
 import com.carepath.service.CurrentStaff;
 import com.carepath.service.DomainError;
@@ -28,15 +29,17 @@ public class PatientLinkService {
     private final PatientFileNumbers fileNumbers;
     private final PatientFiles files;
     private final StaffGrants grants;
+    private final DoctorGate gate;
     private final AccessLogWriter accessLog;
     private final Clock clock = Clock.system(PatientService.CAIRO);
 
     public PatientLinkService(PatientRepository patients, PatientFileNumbers fileNumbers, PatientFiles files,
-                              StaffGrants grants, AccessLogWriter accessLog) {
+                              StaffGrants grants, DoctorGate gate, AccessLogWriter accessLog) {
         this.patients = patients;
         this.fileNumbers = fileNumbers;
         this.files = files;
         this.grants = grants;
+        this.gate = gate;
         this.accessLog = accessLog;
     }
 
@@ -75,6 +78,7 @@ public class PatientLinkService {
     /** The clinic's file-number lock, so that a link and an ID can't both be given to one file. */
     private void lockAsDoctor() {
         grants.active(StaffType.DOCTOR).orElseThrow(() -> new DomainException(DomainError.DOCTOR_GRANT_REQUIRED));
+        gate.requireVerified(CurrentStaff.caller().userId());
         fileNumbers.lock(CurrentStaff.clinicId());
     }
 

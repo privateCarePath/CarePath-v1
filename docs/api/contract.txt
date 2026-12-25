@@ -77,6 +77,11 @@ POST /api/v1/me/email-code
 POST /api/v1/me/email-code/confirm
   request ConfirmEmailRequest
   response none
+GET /api/v1/me/licence
+  response MyLicenceResponse
+PUT /api/v1/me/licence
+  request SendLicenceRequest
+  response MyLicenceResponse
 GET /api/v1/me/profile
   response MyProfileResponse
 POST /api/v1/patients
@@ -147,6 +152,25 @@ POST /api/v1/platform/auth/logout
 POST /api/v1/platform/auth/refresh
   cookie carepath_platform_refresh
   response PlatformSessionResponse
+GET /api/v1/platform/doctors
+  query status LicenceState
+  query cursor string
+  response DoctorReviewPage
+GET /api/v1/platform/doctors/{id}
+  path id integer
+  response DoctorReviewDetail
+POST /api/v1/platform/doctors/{id}/reject
+  path id integer
+  request LicenceReasonRequest
+  response DoctorReviewDetail
+POST /api/v1/platform/doctors/{id}/verify
+  path id integer
+  request VerifyDoctorRequest
+  response DoctorReviewDetail
+POST /api/v1/platform/doctors/{id}/withdraw
+  path id integer
+  request LicenceReasonRequest
+  response DoctorReviewDetail
 GET /api/v1/platform/facilities
   query status FacilityVerificationStatus
   response list<FacilityReviewSummary>
@@ -322,6 +346,49 @@ DisputeReport
 DisputeVisitRequest
   reason DisputeReason required
   detail string
+DoctorReviewDetail
+  id integer
+  state LicenceState
+  full_name string
+  email string
+  specialty string
+  clinic DoctorReviewDetail.Clinic
+  syndicate Syndicate
+  number string
+  sent_at datetime
+  decided_at datetime
+  reason string
+  same_number list<DoctorReviewDetail.SameNumber>
+  history list<DoctorReviewDetail.HistoryEntry>
+DoctorReviewDetail.Clinic
+  id integer
+  name string
+  phone string
+  status string
+DoctorReviewDetail.HistoryEntry
+  action string
+  at datetime
+  syndicate Syndicate
+  number string
+  reason string
+DoctorReviewDetail.SameNumber
+  id integer
+  full_name string
+  clinic_name string
+  status LicenceStatus
+DoctorReviewPage
+  items list<DoctorReviewPage.Item>
+  waiting integer
+  next_cursor string
+DoctorReviewPage.Item
+  id integer
+  full_name string
+  clinic_id integer
+  clinic_name string
+  specialty string
+  syndicate Syndicate
+  number string
+  sent_at datetime
 ErrorResponse
   timestamp datetime
   status integer
@@ -391,6 +458,8 @@ InviteResponse
   staff_role_id integer
   invite_url string
   expires_at datetime
+LicenceReasonRequest
+  reason string required
 LinkPatientRequest
   main_patient_id integer required
 LoginRequest
@@ -399,6 +468,13 @@ LoginRequest
   facility_id integer required
 LookupPatientRequest
   national_id string required
+MyLicenceResponse
+  status LicenceStatus
+  syndicate Syndicate
+  number string
+  sent_at datetime
+  decided_at datetime
+  reason string
 MyProfileResponse
   full_name string
   email string
@@ -589,6 +665,9 @@ ResetPasswordRequest
   password string required
 RevokeStaffRequest
   reason string required
+SendLicenceRequest
+  syndicate Syndicate required
+  number string required
 SetupLinkResponse
   setup_link string
   expires_at datetime
@@ -600,6 +679,7 @@ StaffMemberResponse
   roles list<StaffMemberResponse.Role>
   visits_recorded integer
   last_visit_at datetime
+  licence_status LicenceStatus
 StaffMemberResponse.Role
   staff_type StaffType
   specialty string
@@ -642,6 +722,8 @@ UserProfileResponse
   specialty string
   department_id integer
   active boolean
+VerifyDoctorRequest
+  checks list<DoctorCheck>
 VerifyFacilityRequest
   checks list<VerificationCheck>
 VisitResponse
@@ -697,13 +779,17 @@ WaitingPatientPage
 ## enums
 AnswerKind: REPLY, CORRECTION, WITHDRAWAL
 DisputeReason: I_DID_NOT_ATTEND, ATTENDED_BUT_CONTENT_WRONG, NOT_THIS_DOCTOR, OTHER
+DoctorCheck: REGISTER, CARD
 FacilityType: CLINIC, HOSPITAL
 FacilityVerificationStatus: PENDING, VERIFIED, REJECTED, SUSPENDED
 FirstAdminStatus: INVITED, INVITE_EXPIRED, JOINED, NONE
+LicenceState: PENDING, VERIFIED, REJECTED, WITHDRAWN, REPLACED
+LicenceStatus: NOT_SENT, PENDING, VERIFIED, REJECTED, WITHDRAWN
 PatientActivity: REGISTERED, FILE, DETAILS, VISITS, FILES_LINKED, PORTAL_ACCESS
 PdfLanguage: AR, EN
 ReviewState: CONFIRMED, DISPUTED
 StaffType: ADMIN, DOCTOR, NURSE, RECEPTIONIST
+Syndicate: DOCTORS, DENTISTS, PHYSIOTHERAPISTS
 VerificationCheck: LICENCE, PHONE, ADDRESS
 
 ## error codes
@@ -716,6 +802,7 @@ CURRENT_PASSWORD_WRONG 400
 DISPUTE_DETAIL_REQUIRED 400
 DISPUTE_NOT_FOUND 404
 DOCTOR_GRANT_REQUIRED 403
+DOCTOR_NOT_VERIFIED 403
 DOCTOR_SPECIALTY_REQUIRED 400
 EMAIL_CODE_WRONG 400
 EMAIL_NOT_SENT 503
@@ -739,6 +826,10 @@ INVALID_PATIENT_SEARCH 400
 INVALID_REFRESH_TOKEN 401
 INVITE_INVALID 400
 LAST_ADMIN 409
+LICENCE_CHANGED 409
+LICENCE_CHECKS_REQUIRED 400
+LICENCE_NOT_FOUND 404
+LICENCE_VERIFIED 409
 LIST_TOO_LARGE 500
 MALFORMED_REQUEST 400
 METHOD_NOT_ALLOWED 405

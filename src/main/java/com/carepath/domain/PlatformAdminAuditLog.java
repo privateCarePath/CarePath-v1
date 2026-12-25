@@ -38,6 +38,10 @@ public class PlatformAdminAuditLog {
     @Column(name = "reason")
     private String reason;
 
+    /** The licence request a DOCTOR_* decision was made on; empty for every other action. */
+    @Column(name = "doctor_licence_id")
+    private Long doctorLicenceId;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -50,6 +54,12 @@ public class PlatformAdminAuditLog {
         this.facilityId = facilityId;
         this.action = action.name();
         this.reason = reason;
+    }
+
+    public PlatformAdminAuditLog(Long platformAdminId, Long facilityId, PlatformAdminAuditAction action, String reason,
+                                 long doctorLicenceId) {
+        this(platformAdminId, facilityId, action, reason);
+        this.doctorLicenceId = doctorLicenceId;
     }
 
     public Long getId() {
@@ -70,6 +80,10 @@ public class PlatformAdminAuditLog {
 
     public String getReason() {
         return reason;
+    }
+
+    public Long getDoctorLicenceId() {
+        return doctorLicenceId;
     }
 
     public OffsetDateTime getCreatedAt() {

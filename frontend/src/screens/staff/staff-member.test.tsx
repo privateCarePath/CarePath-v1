@@ -68,6 +68,29 @@ describe('the page of one staff member', () => {
     expect(screen.getByRole('button', { name: 'رابط كلمة مرور جديدة' })).toBeInTheDocument();
   });
 
+  it.each([
+    ['VERIFIED', 'Verified', 'موثّق'],
+    ['PENDING', 'Waiting for CarePath', 'مستني CarePath'],
+    ['REJECTED', 'Rejected', 'مرفوض'],
+    ['WITHDRAWN', 'Withdrawn', 'مسحوب'],
+    ['NOT_SENT', 'Not sent', 'لسه مابعتش'],
+  ])('says where a doctor\'s licence stands: %s', async (state, en, ar) => {
+    const handlers = { [PERSON]: () => json(200, { ...HANA, licence_status: state }) };
+    const first = open(handlers);
+    await screen.findByRole('heading', { name: 'Dr Hana Adel' });
+    expect(row('Licence')).toHaveTextContent(en);
+    first.view.unmount();
+    open(handlers, 'ar');
+    await screen.findByRole('heading', { name: 'Dr Hana Adel' });
+    expect(row('الترخيص')).toHaveTextContent(ar);
+  });
+
+  it('has no licence line for a nurse', async () => {
+    open({ [PERSON]: () => json(200, { ...HANA, roles: [{ staff_type: 'NURSE', joined_at: '2026-12-05T10:00:00Z' }] }) });
+    await screen.findByRole('heading', { name: 'Dr Hana Adel' });
+    expect(screen.queryByText('Licence', { selector: 'dt' })).not.toBeInTheDocument();
+  });
+
   it('says a doctor has no visits yet, and leaves the line out for a receptionist without any', async () => {
     const without = { visits_recorded: 0, last_visit_at: undefined };
     const doctor = open({ [PERSON]: () => json(200, { ...HANA, ...without }) });

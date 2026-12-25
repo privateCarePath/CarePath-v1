@@ -3,6 +3,7 @@
 // cookie when the token runs out mid-task.
 
 import type { StaffType } from '../lib/jwt';
+import type { LicenceStatus } from './licence';
 import { request } from './http';
 import type { InviteLink } from './platform';
 import { staffAuth } from './staff';
@@ -45,6 +46,8 @@ export interface StaffMember {
   roles: HeldRole[];
   visitsRecorded: number;
   lastVisitAt: string | null;
+  /** A doctor's licence check; null for anyone else. */
+  licenceStatus: LicenceStatus | null;
 }
 
 /** A role held now, and since when. */
@@ -168,6 +171,7 @@ export const clinicAdminApi = {
       roles: readRoles(r.roles as Raw[]),
       visitsRecorded: r.visits_recorded as number,
       lastVisitAt: (r.last_visit_at as string | undefined) ?? null,
+      licenceStatus: (r.licence_status as LicenceStatus | undefined) ?? null,
     };
   },
 

@@ -19,6 +19,7 @@ import com.carepath.domain.AppUser;
 import com.carepath.domain.Department;
 import com.carepath.domain.StaffRole;
 import com.carepath.domain.StaffType;
+import com.carepath.licence.DoctorGate;
 import com.carepath.patient.Patient;
 import com.carepath.patient.PatientFiles;
 import com.carepath.repository.AppUserRepository;
@@ -70,6 +71,7 @@ public class VisitService {
     private final AppUserRepository users;
     private final DepartmentRepository departments;
     private final StaffRoleRepository grants;
+    private final DoctorGate gate;
     private final DisputeAnswers disputes;
     private final AccessLogWriter accessLog;
     private final Clock clock;
@@ -77,13 +79,13 @@ public class VisitService {
     @Autowired
     public VisitService(VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
                         PatientFiles files, AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
-                        DisputeAnswers disputes, AccessLogWriter accessLog) {
-        this(visits, voids, patients, files, users, departments, grants, disputes, accessLog, Clock.systemUTC());
+                        DoctorGate gate, DisputeAnswers disputes, AccessLogWriter accessLog) {
+        this(visits, voids, patients, files, users, departments, grants, gate, disputes, accessLog, Clock.systemUTC());
     }
 
     VisitService(VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
                  PatientFiles files, AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
-                 DisputeAnswers disputes, AccessLogWriter accessLog, Clock clock) {
+                 DoctorGate gate, DisputeAnswers disputes, AccessLogWriter accessLog, Clock clock) {
         this.visits = visits;
         this.voids = voids;
         this.patients = patients;
@@ -91,6 +93,7 @@ public class VisitService {
         this.users = users;
         this.departments = departments;
         this.grants = grants;
+        this.gate = gate;
         this.disputes = disputes;
         this.accessLog = accessLog;
         this.clock = clock;
@@ -281,7 +284,7 @@ public class VisitService {
     /**
      * The caller as a doctor of the bound clinic. The token's DOCTOR role is not
      * enough: the grant must still be ACTIVE here, so a doctor revoked after
-     * signing in writes nothing.
+     * signing in writes nothing. Their licence must be verified too (LIC-1).
      */
     private Doctor currentDoctor() {
         long clinicId = CurrentStaff.clinicId();
@@ -292,6 +295,7 @@ public class VisitService {
                 .orElseThrow(() -> new DomainException(DomainError.DOCTOR_GRANT_REQUIRED));
         AppUser user = users.findById(caller.userId())
                 .orElseThrow(() -> new DomainException(DomainError.DOCTOR_GRANT_REQUIRED));
+        gate.requireVerified(caller.userId());
         return new Doctor(user, grant.getSpecialty());
     }
 

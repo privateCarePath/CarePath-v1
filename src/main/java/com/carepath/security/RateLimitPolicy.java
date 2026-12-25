@@ -49,6 +49,8 @@ import org.springframework.stereotype.Component;
  *       <td>login 5/10min ({@code staff-password-change})</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/me/email-code} ({@code EmailConfirmationService}, A9)</td>
  *       <td>login 3/hour ({@code staff-email-code})</td><td>closed</td></tr>
+ *   <tr><td>{@code PUT /api/v1/me/licence} ({@code MyLicenceService}, A10)</td>
+ *       <td>login 5/hour ({@code staff-licence})</td><td>closed</td></tr>
  *   <tr><td>{@code GET /api/v1/portal/visits} and {@code /{id}} ({@code PortalVisitService}, A7),
  *       {@code POST /{id}/confirm} and {@code /{id}/dispute} ({@code PortalReviewService}, A6), and
  *       {@code GET /api/v1/portal/access-log} ({@code PortalAccessLogService}, A9)</td>

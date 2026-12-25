@@ -116,6 +116,15 @@ public enum DomainError {
     EMAIL_NOT_SENT(HttpStatus.SERVICE_UNAVAILABLE, "The email could not be sent; please try again in a few minutes"),
     /** Used, too old, older than the password, or the person no longer works here: one answer for all. */
     RESET_LINK_INVALID(HttpStatus.BAD_REQUEST, "This link is invalid or has expired"),
+    /** The doctor's syndicate licence isn't verified now (LIC-1). */
+    DOCTOR_NOT_VERIFIED(HttpStatus.FORBIDDEN, "Your syndicate licence must be verified before you can do this"),
+    /** A verified licence is changed only by the operator, who withdraws it (LIC-8). */
+    LICENCE_VERIFIED(HttpStatus.CONFLICT, "Your licence is already verified"),
+    /** The operator's: no such licence request. */
+    LICENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "No such licence request"),
+    /** The doctor sent another number, or someone else decided first (LIC-9). */
+    LICENCE_CHANGED(HttpStatus.CONFLICT, "This request has changed; reload to see it"),
+    LICENCE_CHECKS_REQUIRED(HttpStatus.BAD_REQUEST, "Both checks are needed to verify a doctor"),
     /** No report to answer: an unknown visit, another clinic's, and one nobody reported alike. */
     DISPUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "No such report"),
     /** REV-6: a staff member who is the patient that reported it. */

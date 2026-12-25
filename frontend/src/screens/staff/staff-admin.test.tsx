@@ -357,7 +357,9 @@ describe('former staff', () => {
     expect(d.getByText('Choose at least one role.')).toBeInTheDocument();
     fireEvent.click(d.getByRole('checkbox', { name: 'Doctor' }));
     fireEvent.click(d.getByRole('button', { name: 'Create invite' }));
-    expect(d.getByText('Enter the specialty.')).toBeInTheDocument();
+    expect(d.getByLabelText('Specialty')).toHaveAccessibleDescription(
+      'If this differs from their last specialty here, CarePath checks their licence again. Enter the specialty.',
+    );
     expect(posted).toBeUndefined();
 
     fireEvent.change(d.getByLabelText('Specialty'), { target: { value: ' ENT ' } });
