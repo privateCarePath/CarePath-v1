@@ -25,6 +25,10 @@ import { useStaffSession } from '../../state/staffSession';
  * facility-scoped, and the sign-in page is where the clinic is chosen (as in the legacy app).
  */
 
+/** How long the page looks for a signed-in colleague before it says so, and before it stops waiting. */
+const SAY_SO_MS = 1_000;
+const STOP_WAITING_MS = 5_000;
+
 type Failure = 'invalid' | 'notVerified' | 'rateLimited' | 'challenge' | 'network' | 'server' | null;
 
 const FAILURE_MESSAGE: Record<Exclude<Failure, 'invalid' | null>, MessageKey> = {
@@ -65,7 +69,7 @@ const WORDS = {
 export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'password' }) {
   const { t } = useI18n();
   const words = WORDS[purpose];
-  const { forgetSession } = useStaffSession();
+  const { session, restoring, forgetSession } = useStaffSession();
   const location = useLocation();
   const navigate = useNavigate();
   const turnstile = useTurnstile('accept-invite');
@@ -79,6 +83,23 @@ export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'pas
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
+  // Saving signs a colleague out, so it waits until that is known, but not for as long as a bad line takes.
+  const looking = restoring && !session;
+  const [wait, setWait] = useState<'short' | 'slow' | 'over'>('short');
+  useEffect(() => {
+    if (!looking) return;
+    const timers = [setTimeout(() => setWait('slow'), SAY_SO_MS), setTimeout(() => setWait('over'), STOP_WAITING_MS)];
+    return () => timers.forEach(clearTimeout);
+  }, [looking]);
+  const blocked = looking && wait !== 'over';
+  const here: MessageKey | null = session
+    ? 'staff.link.signedInHere'
+    : wait === 'over'
+      ? 'staff.link.maybeSignedInHere'
+      : looking && wait === 'slow'
+        ? 'staff.link.checkingHere'
+        : null;
+
   useEffect(() => {
     if (location.hash) navigate({ pathname: location.pathname, search: location.search }, { replace: true });
     // Only on arrival: the token is already in state, and the emptied fragment must not reset it.
@@ -86,7 +107,7 @@ export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'pas
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy || !token || !turnstile.ready) return;
+    if (busy || blocked || !token || !turnstile.ready) return;
     const short = checkPassword(password);
     const next = {
       password: short
@@ -156,6 +177,10 @@ export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'pas
         ) : turnstile.failed ? (
           <Alert>{t('auth.error.turnstile')}</Alert>
         ) : null}
+        {/* Always here, so a screen reader speaks it when it is filled. */}
+        <div role="status" className="signed-in-here">
+          {here && <p className={blocked ? 'auth-note' : 'notice notice-warn'}>{t(here)}</p>}
+        </div>
         <PasswordField
           label={t('recovery.password.new')}
           help={errors.password ? undefined : t('recovery.password.rule')}
@@ -180,7 +205,7 @@ export function AcceptInvite({ purpose = 'invite' }: { purpose?: 'invite' | 'pas
           }}
         />
         {turnstile.widget}
-        <PrimaryButton busy={busy} disabled={!turnstile.ready}>
+        <PrimaryButton busy={busy} disabled={!turnstile.ready || blocked}>
           {t(busy ? words.submitting : words.submit)}
         </PrimaryButton>
       </form>

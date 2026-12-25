@@ -51,6 +51,8 @@ export { ApiError as StaffApiError };
 
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
+/** Gives up the refresh on its way when the session is cleared, so it can't bring that session back. */
+let givingUp = new AbortController();
 /**
  * Who this tab is signed in as, and at which clinic, from its first token. The refresh cookie is
  * shared by every tab and belongs to the last sign-in, so a refresh can answer for another clinic
@@ -80,12 +82,26 @@ const COOKIE_LOCK = 'carepath-staff-refresh';
 const post = <T>(path: string, body?: unknown, turnstile?: string): Promise<T> =>
   request<T>('POST', path, { body, turnstile });
 
+async function renew(signal: AbortSignal): Promise<boolean> {
+  try {
+    const pair = await withTabLock(COOKIE_LOCK, () =>
+      request<{ access_token?: string; expires_in?: number }>('POST', '/auth/refresh', { signal }),
+    );
+    if (signal.aborted || !pair?.access_token) return false;
+    return adopt(pair.access_token);
+  } catch {
+    return false;
+  }
+}
+
 export const staffAuth = {
   get: (): string | null => accessToken,
   hasSession: (): boolean => accessToken !== null,
   /** True after a refresh answered for another clinic: this tab must sign in again. */
   signedInElsewhere: (): boolean => elsewhere,
   clear(): void {
+    givingUp.abort();
+    givingUp = new AbortController();
     accessToken = null;
     refreshing = null;
     pinned = null;
@@ -100,20 +116,11 @@ export const staffAuth = {
    */
   restore(): Promise<boolean> {
     if (refreshing) return refreshing;
-    refreshing = (async () => {
-      try {
-        const pair = await withTabLock(COOKIE_LOCK, () =>
-          post<{ access_token?: string; expires_in?: number }>('/auth/refresh'),
-        );
-        if (!pair?.access_token) return false;
-        return adopt(pair.access_token);
-      } catch {
-        return false;
-      } finally {
-        refreshing = null;
-      }
-    })();
-    return refreshing;
+    const mine: Promise<boolean> = renew(givingUp.signal).finally(() => {
+      if (refreshing === mine) refreshing = null;
+    });
+    refreshing = mine;
+    return mine;
   },
 };
 

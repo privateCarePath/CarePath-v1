@@ -262,6 +262,19 @@ describe('a refresh that answers for another clinic', () => {
     expect(staffAuth.get()).toBe(next);
   });
 
+  it('is dropped when the session was forgotten while it was on its way', async () => {
+    let answer!: (r: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((r) => (answer = r)));
+    const pending = staffAuth.restore();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    staffAuth.clear();
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true);
+    answer(respond(200, { access_token: jwt({ sub: 7, facility_id: 3 }), expires_in: 900 }));
+
+    expect(await pending).toBe(false);
+    expect(staffAuth.get()).toBeNull();
+  });
+
   it('pins the clinic a reload restored, so a later refresh for another one is refused', async () => {
     fetchMock
       .mockResolvedValueOnce(respond(200, { access_token: jwt({ sub: 7, facility_id: 3 }), expires_in: 900 }))

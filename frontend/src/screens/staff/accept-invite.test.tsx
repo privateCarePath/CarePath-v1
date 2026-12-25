@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { staffAuth } from '../../api/staff';
@@ -6,6 +6,7 @@ import { readLinkToken } from '../../lib/linkToken';
 import { resetTurnstileLoaderForTests, TURNSTILE_HEADER, type TurnstileRenderOptions } from '../../lib/turnstile';
 import { backend, json, requestsTo } from '../../test-backend';
 import { renderAt } from '../../test-utils';
+import { openAs } from '../patients/testKit';
 
 // Accepting a staff invitation (roadmap A9; legacy PR #120, screens/auth/AcceptInvite.tsx).
 // An admin invites, hands over the link ({APP_BASE_URL}/invite#token=…, D14), and the invitee
@@ -273,4 +274,149 @@ describe('the page of a password link', () => {
     await waitFor(() => expect(view.path()).toBe('/staff/login'));
     expect(screen.queryByText('Mona Adel')).not.toBeInTheDocument();
   });
+});
+
+// A colleague left signed in on the desk PC is told about before the link signs them out, not after.
+describe.each([
+  ['/new-password', 'Change password'],
+  ['/invite', 'Activate account'],
+])('%s where a colleague is signed in', (page, submit) => {
+  const WARNING = 'Someone is signed in on this browser. Saving will sign them out.';
+  const button = () => screen.getByRole('button', { name: submit });
+
+  it('warns before anything is saved, without naming them', async () => {
+    const { fetchMock } = openAs(['DOCTOR'], `${page}#token=t`);
+
+    // The status is there from the start, so a screen reader speaks what appears in it.
+    const status = screen.getByRole('status');
+    await waitFor(() => expect(status).toHaveTextContent(WARNING));
+    expect(button()).toBeEnabled();
+    expect(document.body).not.toHaveTextContent('Omar');
+    expect(requestsTo(fetchMock, ACCEPT)).toHaveLength(0);
+  });
+
+  it('cannot be sent until it is known whether someone is signed in', async () => {
+    let answer!: (r: Response) => void;
+    const { fetchMock } = openAs(['DOCTOR'], `${page}#token=t`, {
+      '/api/v1/auth/refresh': () => new Promise<Response>((resolve) => (answer = resolve)),
+    });
+    await userEvent.type(screen.getByLabelText('New password'), GOOD_PASSWORD);
+    await userEvent.type(screen.getByLabelText('Type it again'), `${GOOD_PASSWORD}{Enter}`);
+    expect(button()).toBeDisabled();
+    expect(requestsTo(fetchMock, ACCEPT)).toHaveLength(0);
+
+    await act(async () => answer(refusal(401, 'REFRESH_TOKEN_INVALID')));
+    await waitFor(() => expect(button()).toBeEnabled());
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+  });
+
+  describe('and finding that out is slow', () => {
+    const MAYBE = 'If someone is signed in on this browser, saving will sign them out.';
+    const never = () => new Promise<Response>(() => undefined);
+    const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    const save = async () => {
+      fireEvent.change(screen.getByLabelText('New password'), { target: { value: GOOD_PASSWORD } });
+      fireEvent.change(screen.getByLabelText('Type it again'), { target: { value: GOOD_PASSWORD } });
+      fireEvent.click(button());
+      await pass(0);
+    };
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it('says what it waits for, and after five seconds lets them save with a warning', async () => {
+      openAs(['DOCTOR'], `${page}#token=t`, { '/api/v1/auth/refresh': never });
+      const status = screen.getByRole('status');
+      expect(status).toBeEmptyDOMElement();
+      await pass(1_000);
+      expect(status).toHaveTextContent('Checking if someone is signed in on this browser…');
+      expect(button()).toBeDisabled();
+      await pass(4_000);
+      expect(status).toHaveTextContent(MAYBE);
+      expect(button()).toBeEnabled();
+    });
+
+    it("does not wait for the clinic's status once it knows", async () => {
+      openAs(['DOCTOR'], `${page}#token=t`, { '/api/v1/clinic/status': never });
+      await pass(0);
+      expect(screen.getByRole('status')).toHaveTextContent(WARNING);
+      expect(button()).toBeEnabled();
+    });
+
+    it('never brings the colleague back when the answer comes after saving', async () => {
+      let answer!: (r: Response) => void;
+      let signal: AbortSignal | null | undefined;
+      const token = `${btoa('{}')}.${btoa(JSON.stringify({ sub: '7', facility_id: 3, staff_types: ['ADMIN'] }))}.s`;
+      const { view } = openAs(['DOCTOR'], `${page}#token=t`, {
+        '/api/v1/auth/refresh': (_body, init) => {
+          signal = init.signal;
+          return new Promise<Response>((resolve) => (answer = resolve));
+        },
+        [ACCEPT]: () => json(200, ISSUED),
+        [LOGOUT]: () => json(200, { message: 'Logged out' }),
+      });
+      await pass(5_000);
+      await save();
+      expect(screen.getByRole('link', { name: 'Go to sign in' })).toBeInTheDocument();
+      // Given up, so the browser takes no cookie from it either.
+      expect(signal?.aborted).toBe(true);
+
+      await act(async () => answer(json(200, { access_token: token, expires_in: 900 })));
+      await pass(0);
+      expect(staffAuth.hasSession()).toBe(false);
+      await view.go('/staff');
+      await pass(0);
+      expect(view.path()).toBe('/staff/login');
+    });
+
+    it("never puts the colleague's name on whoever signs in next", async () => {
+      let name!: (r: Response) => void;
+      const token = `${btoa('{}')}.${btoa(JSON.stringify({ sub: '9', facility_id: 3, staff_types: ['DOCTOR'] }))}.s`;
+      localStorage.setItem('carepath.staff.lastClinic', JSON.stringify({ id: 3, name: 'Nile Family Clinic', address: null }));
+      const { view } = openAs(['DOCTOR'], `${page}#token=t`, {
+        '/api/v1/users/7': () => new Promise<Response>((resolve) => (name = resolve)),
+        [ACCEPT]: () => json(200, ISSUED),
+        [LOGOUT]: () => json(200, { message: 'Logged out' }),
+        '/api/v1/auth/login': () => json(200, { ...ISSUED, token }),
+      });
+      await pass(0);
+      await save();
+      fireEvent.click(screen.getByRole('link', { name: 'Go to sign in' }));
+      await pass(0);
+      fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'hany@clinic.test' } });
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: GOOD_PASSWORD } });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      await pass(0);
+      expect(view.path()).not.toBe('/staff/login');
+      expect(document.body).toHaveTextContent('Dr. Hany');
+
+      await act(async () => name(json(200, { id: 7, facility_id: 3, full_name: 'Dr. Omar Sami', email: 'o@n.test', active: true })));
+      await pass(0);
+      expect(document.body).toHaveTextContent('Dr. Hany');
+      expect(document.body).not.toHaveTextContent('Omar');
+    });
+  });
+
+  it('says nothing when nobody is', () => {
+    renderAt(`${page}#token=t`, { live: true, locale: 'en' });
+    expect(button()).toBeEnabled();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+});
+
+it('warns in Arabic too', async () => {
+  openAs(['DOCTOR'], '/new-password#token=t', {}, 'ar');
+  expect(await screen.findByText('فيه حد داخل بحسابه على المتصفح ده. لما تحفظ هيخرج من حسابه.')).toBeInTheDocument();
+});
+
+it('says the slow words in Arabic too', async () => {
+  vi.useFakeTimers();
+  try {
+    openAs(['DOCTOR'], '/new-password#token=t', { '/api/v1/auth/refresh': () => new Promise<Response>(() => undefined) }, 'ar');
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1_000)));
+    expect(screen.getByRole('status')).toHaveTextContent('بنشوف لو فيه حد داخل بحسابه على المتصفح ده…');
+    await act(async () => void (await vi.advanceTimersByTimeAsync(4_000)));
+    expect(screen.getByRole('status')).toHaveTextContent('لو فيه حد داخل بحسابه على المتصفح ده، لما تحفظ هيخرج من حسابه.');
+  } finally {
+    vi.useRealTimers();
+  }
 });

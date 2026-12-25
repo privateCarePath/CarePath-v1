@@ -23,7 +23,10 @@ export interface StaffSession {
 
 interface StaffSessionValue {
   session: StaffSession | null;
-  /** True while a reload's refresh cookie is being tried; `session === null` means "not known yet". */
+  /**
+   * True while a reload's refresh cookie is being tried and the clinic's status is read. `session` is
+   * set between the two; until then `session === null` means "not known yet".
+   */
   restoring: boolean;
   signIn(email: string, password: string, facility: FacilitySearchResult, turnstileToken: string | undefined): Promise<void>;
   signOut(): Promise<void>;
@@ -129,27 +132,30 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   const [openReports, setOpenReports] = useState<number | null>(null);
   /** The latest read of that number: an older one that answers late, or after sign-out, is dropped. */
   const latestRead = useRef(0);
+  /** The reload being restored: raised by a sign-in or a sign-out, so what is still on its way is dropped. */
+  const latestRestore = useRef(0);
 
   // A reload drops the in-memory access token; the refresh cookie gets one chance to bring it back.
   useEffect(() => {
     if (!remembered) return;
-    let cancelled = false;
+    const mine = ++latestRestore.current;
+    const dropped = () => mine !== latestRestore.current;
     void staffAuth.restore().then(async (ok) => {
-      if (cancelled) return;
-      // Known before the first screen shows, so a pending clinic never flashes the Patients page.
-      const status = ok ? await loadClinicStatus() : null;
-      if (cancelled) return;
+      if (dropped()) return;
       if (ok) {
-        setClinicStatus(status);
         const claims = currentClaims();
         setStaffTypes(claims?.staffTypes ?? []);
         setSession({ facility: remembered, user: null });
+        // Known before the first screen shows, so a pending clinic never flashes the Patients page.
+        const status = await loadClinicStatus();
+        if (dropped()) return;
+        setClinicStatus(status);
         // The name is not in the token; read it back so the header can greet the person.
         if (claims) {
           clinicAdminApi
             .me(claims.sub)
             .then((me) => {
-              if (!cancelled) setDisplayName(me.fullName);
+              if (!dropped()) setDisplayName(me.fullName);
             })
             .catch(() => undefined);
         }
@@ -157,12 +163,13 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
       setRestoring(false);
     });
     return () => {
-      cancelled = true;
+      latestRestore.current++;
     };
   }, [remembered]);
 
   const signIn = useCallback<StaffSessionValue['signIn']>(async (email, password, facility, turnstileToken) => {
     const res = await login(email, password, facility.id, turnstileToken);
+    latestRestore.current++;
     const status = await loadClinicStatus();
     rememberFacility(facility);
     rememberLastClinic(facility);
@@ -185,6 +192,8 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const reset = useCallback(() => {
+    latestRestore.current++;
+    setRestoring(false);
     setStaffTypes([]);
     setDisplayName(null);
     setClinicStatus(null);

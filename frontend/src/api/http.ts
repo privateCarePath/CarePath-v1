@@ -35,6 +35,8 @@ export interface RequestOptions {
   /** Called once on a 401; resolves true when a new token is ready. */
   refresh?: () => Promise<boolean>;
   turnstile?: string;
+  /** Gives the request up: its answer, cookie included, is then ignored. */
+  signal?: AbortSignal;
 }
 
 export type Method = 'GET' | 'POST' | 'PATCH';
@@ -43,6 +45,9 @@ export type Method = 'GET' | 'POST' | 'PATCH';
 async function send(method: Method, path: string, opts: RequestOptions, file?: AbortSignal): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const giveUp = () => controller.abort();
+  if (opts.signal?.aborted) giveUp();
+  opts.signal?.addEventListener('abort', giveUp, { once: true });
   const token = opts.token?.() ?? null;
   try {
     return await fetch(BASE + path, {
