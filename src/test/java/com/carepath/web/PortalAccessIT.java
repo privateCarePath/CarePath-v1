@@ -191,9 +191,7 @@ class PortalAccessIT extends IntegrationTest {
     @Test
     void anOwnerWhoIsAlsoADoctor_doesBothSteps() throws Exception {
         Member owner = staff.active(deskA.facilityId(), StaffType.ADMIN);
-        long doctorGrant = jdbc.queryForObject("INSERT INTO staff_role (person_id, clinic_id, app_user_id, staff_type, "
-                + "status, specialty) VALUES (?, ?, ?, 'DOCTOR', 'ACTIVE', 'Dermatology') RETURNING id", Long.class,
-                owner.personId(), owner.facilityId(), owner.userId());
+        long doctorGrant = staff.grant(owner, StaffType.DOCTOR, "ACTIVE");
         portal.checkCard(owner, atA, card).andExpect(status().isOk());
         portal.giveLink(new Member(owner.facilityId(), owner.personId(), owner.userId(), doctorGrant, StaffType.DOCTOR), atA)
                 .andExpect(status().isOk());

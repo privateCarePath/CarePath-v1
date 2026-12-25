@@ -6,6 +6,7 @@ import java.util.Objects;
 import com.carepath.audit.AccessLogWriter;
 import com.carepath.audit.AuditAction;
 import com.carepath.domain.StaffType;
+import com.carepath.licence.DoctorGate;
 import com.carepath.repository.StaffRoleRepository;
 import com.carepath.repository.VisitRepository;
 import com.carepath.security.AuthenticatedUser;
@@ -26,13 +27,15 @@ public class VisitDisputeService {
 
     private final VisitRepository visits;
     private final StaffRoleRepository grants;
+    private final DoctorGate gate;
     private final DisputeAnswers answers;
     private final AccessLogWriter accessLog;
 
-    public VisitDisputeService(VisitRepository visits, StaffRoleRepository grants, DisputeAnswers answers,
+    public VisitDisputeService(VisitRepository visits, StaffRoleRepository grants, DoctorGate gate, DisputeAnswers answers,
                                AccessLogWriter accessLog) {
         this.visits = visits;
         this.grants = grants;
+        this.gate = gate;
         this.answers = answers;
         this.accessLog = accessLog;
     }
@@ -58,20 +61,20 @@ public class VisitDisputeService {
     }
 
     /**
-     * DOCTOR while the caller's doctor grant is active here, else ADMIN when they are one. A doctor
-     * revoked after signing in writes nothing.
+     * DOCTOR while the caller's doctor grant is active here and their licence verified (LIC-1), else ADMIN
+     * when they are one (LIC-3). A doctor revoked after signing in writes nothing.
      */
     private StaffType answeringAs() {
         AuthenticatedUser caller = CurrentStaff.caller();
         boolean doctor = grants.findByPersonAndClinicAndStatus(caller.personId(), CurrentStaff.clinicId(), "ACTIVE")
                 .stream()
                 .anyMatch(r -> r.type() == StaffType.DOCTOR && Objects.equals(r.getAppUserId(), caller.userId()));
-        if (doctor) {
+        if (doctor && gate.isVerified(caller.userId())) {
             return StaffType.DOCTOR;
         }
         if (caller.holds(StaffType.ADMIN)) {
             return StaffType.ADMIN;
         }
-        throw new DomainException(DomainError.DOCTOR_GRANT_REQUIRED);
+        throw new DomainException(doctor ? DomainError.DOCTOR_NOT_VERIFIED : DomainError.DOCTOR_GRANT_REQUIRED);
     }
 }

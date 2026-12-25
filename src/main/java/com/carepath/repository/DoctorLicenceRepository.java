@@ -25,6 +25,9 @@ public interface DoctorLicenceRepository extends Repository<DoctorLicence, Long>
             + "order by l.id desc limit 1")
     Optional<DoctorLicence> findLatest(@Param("appUserId") long appUserId);
 
+    @Query("select count(l) > 0 from DoctorLicence l where l.appUserId = :appUserId and l.state = 'VERIFIED'")
+    boolean isVerified(@Param("appUserId") long appUserId);
+
     /** The login's waiting or verified request, locked until the transaction ends. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from DoctorLicence l where l.appUserId = :appUserId and l.state in ('PENDING', 'VERIFIED')")

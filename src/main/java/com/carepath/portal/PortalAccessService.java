@@ -10,6 +10,7 @@ import com.carepath.audit.AuditPatientAccess;
 import com.carepath.config.AppProperties;
 import com.carepath.domain.Facility;
 import com.carepath.domain.StaffType;
+import com.carepath.licence.DoctorGate;
 import com.carepath.patient.Patient;
 import com.carepath.repository.FacilityRepository;
 import com.carepath.repository.PatientAccountLinkRepository;
@@ -51,6 +52,7 @@ public class PortalAccessService {
     private final PatientAccountLinkRepository links;
     private final PatientSetupTokenRepository setupTokens;
     private final StaffGrants grants;
+    private final DoctorGate gate;
     private final FacilityRepository facilities;
     private final IdentityVerificationService identity;
     private final CarePathSecurityProperties security;
@@ -58,7 +60,7 @@ public class PortalAccessService {
 
     public PortalAccessService(PatientRepository patients, PatientAccountRepository accounts,
                                PatientAccountLinkRepository links, PatientSetupTokenRepository setupTokens,
-                               StaffGrants grants, FacilityRepository facilities,
+                               StaffGrants grants, DoctorGate gate, FacilityRepository facilities,
                                IdentityVerificationService identity, CarePathSecurityProperties security,
                                AppProperties app) {
         this.patients = patients;
@@ -66,6 +68,7 @@ public class PortalAccessService {
         this.links = links;
         this.setupTokens = setupTokens;
         this.grants = grants;
+        this.gate = gate;
         this.facilities = facilities;
         this.identity = identity;
         this.security = security;
@@ -129,6 +132,7 @@ public class PortalAccessService {
         long personId = patient.getPersonId();
         long staffRoleId = grants.active(StaffType.DOCTOR)
                 .orElseThrow(() -> new DomainException(DomainError.DOCTOR_GRANT_REQUIRED));
+        gate.requireVerified(CurrentStaff.caller().userId());
         if (cardCheckedUntil(personId, clinicId).isEmpty()) {
             throw new DomainException(DomainError.PORTAL_CARD_CHECK_NEEDED);
         }
