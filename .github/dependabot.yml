@@ -54,9 +54,9 @@ updates:
         update-types: ["version-update:semver-major"]
       # The build image's tag also names its JDK (3.9-eclipse-temurin-21), which
       # must match <java.version> in pom.xml and the eclipse-temurin runtime
-      # image, so it moves by hand along with them.
+      # image, so it moves by hand along with them. Every kind of update is
+      # ignored: a move to 26 once came through as neither major nor minor.
       - dependency-name: "maven"
-        update-types: ["version-update:semver-minor"]
     groups:
       docker-images:
         patterns: ["*"]
