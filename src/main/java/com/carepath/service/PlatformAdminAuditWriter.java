@@ -26,6 +26,9 @@ public class PlatformAdminAuditWriter {
     private static final java.util.Set<PlatformAdminAuditAction> SESSION_ACTIONS = java.util.EnumSet.of(
             PlatformAdminAuditAction.LOGIN_SUCCEEDED, PlatformAdminAuditAction.LOGIN_FAILED,
             PlatformAdminAuditAction.LOGOUT, PlatformAdminAuditAction.REFRESH_REUSE);
+    private static final java.util.Set<PlatformAdminAuditAction> LICENCE_ACTIONS = java.util.EnumSet.of(
+            PlatformAdminAuditAction.DOCTOR_VERIFY, PlatformAdminAuditAction.DOCTOR_REJECT,
+            PlatformAdminAuditAction.DOCTOR_WITHDRAW);
 
     private final PlatformAdminAuditLogRepository auditLogs;
 
@@ -35,10 +38,20 @@ public class PlatformAdminAuditWriter {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordDecision(PlatformAdminAuditAction action, long platformAdminId, long facilityId, String reason) {
-        if (SESSION_ACTIONS.contains(action)) {
+        if (SESSION_ACTIONS.contains(action) || LICENCE_ACTIONS.contains(action)) {
             throw new IllegalArgumentException("Not a facility decision: " + action);
         }
         auditLogs.save(new PlatformAdminAuditLog(platformAdminId, facilityId, action, reason));
+    }
+
+    /** A decision on a doctor's licence request, at the clinic it came from (LIC-13). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordLicenceDecision(PlatformAdminAuditAction action, long platformAdminId, long clinicId,
+                                      long licenceId, String reason) {
+        if (!LICENCE_ACTIONS.contains(action)) {
+            throw new IllegalArgumentException("Not a licence decision: " + action);
+        }
+        auditLogs.save(new PlatformAdminAuditLog(platformAdminId, clinicId, action, reason, licenceId));
     }
 
     /**

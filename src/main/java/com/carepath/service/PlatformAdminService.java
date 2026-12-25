@@ -272,7 +272,7 @@ public class PlatformAdminService {
                 .map(row -> new FacilityDetail.FirstAdmin((String) row[1], (String) row[2], status,
                         status == FirstAdminStatus.INVITED ? toOffsetDateTime(row[4]) : null))
                 .orElse(null);
-        List<FacilityDetail.HistoryEntry> history = auditLog.findByFacilityIdOrderByCreatedAtDescIdDesc(facilityId)
+        List<FacilityDetail.HistoryEntry> history = auditLog.findClinicDecisions(facilityId)
                 .stream()
                 .map(entry -> new FacilityDetail.HistoryEntry(entry.getAction(), entry.getCreatedAt(), entry.getReason()))
                 .toList();
