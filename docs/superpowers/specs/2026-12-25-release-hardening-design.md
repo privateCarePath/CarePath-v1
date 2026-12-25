@@ -1,6 +1,6 @@
 # Release hardening (A11): design
 
-The owner chose "Fix and prove it" on 2026-12-25. This document waits for their approval.
+The owner chose "Fix and prove it" on 2026-12-25 and approved this design the same day.
 
 ## Why
 
