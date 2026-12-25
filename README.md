@@ -36,7 +36,8 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   made. The link works once, for 24 hours (`PASSWORD_LINK_TTL`, default `PT24H`), and
   signs that person out everywhere else when it is used.
 - `/staff/account`, from the name in the top bar: everyone's own details at the clinic,
-  changing their password, and confirming their email with a 6-digit code.
+  changing their password, and confirming their email with a 6-digit code. A doctor also
+  sends their syndicate registration number here, and reads what CarePath decided.
 - `/staff/forgot-password` and `/reset-password`: staff whose email is confirmed get a
   new-password link by email. It works once, for one hour. The answer is the same for an
   email nobody has. Only when the server can send email: see "Email" in
@@ -50,11 +51,14 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   number) or by passport, with a duplicate warning that can be confirmed past.
   `/staff/patients/{id}` opens the file: details, an edit form and, for
   doctors, the visits. A doctor can print one visit for the patient, unless it is
-  hidden from them or withdrawn. Patients under 21 are refused in this version.
+  hidden from them or withdrawn. A doctor whose licence isn't verified can read, but not
+  record or correct a visit, reply to a report as a doctor, give a portal link or link two
+  files (`403 DOCTOR_NOT_VERIFIED`). Patients under 21 are refused in this version.
 - `/staff/team`: for a clinic admin, the staff list (active people, open invites and
   former staff; invite by link, WhatsApp or QR code, resend, cancel, remove with a
   reason, invite someone who left again with the same email). `/staff/team/{personId}`
-  opens one person: their roles, how many visits they recorded, and a new password link. Removing a person
+  opens one person: their roles, a doctor's licence state (never the number), how many visits
+  they recorded, and a new password link. Removing a person
   is one step on the server: all their roles and any open invite go together or
   not at all, and it is refused (`409 LAST_ADMIN`) if no other active admin
   would remain, even when two admins remove each other at the same moment.
@@ -67,6 +71,10 @@ check, patients and the access log (A3, A4), and the screens a live build serves
 - Every patient read and write leaves an append-only access-log row; a clinic
   admin reads a file's log, by its number, at `/staff/access`
   (`GET /api/v1/clinic/access-log`).
+- `/platform/doctors`: the operator checks doctors' syndicate licences: who waits, a page for
+  each with the clinic's phone, the syndicate's search and any other login with the same number.
+  Verifying needs two ticks; rejecting and withdrawing need a reason, which the doctor reads.
+  How to do it: "Checking doctors" in [`deploy/server/README.md`](deploy/server/README.md).
 - `/platform`: the platform console (add a clinic and its first admin, check the
   licence, verify, reject, suspend, resend the first admin's invite). A clinic
   needs a licence number and a phone; a licence already held by a pending,

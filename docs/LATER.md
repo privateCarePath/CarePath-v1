@@ -17,7 +17,7 @@ it costs, and the sign that it's time.
 | **Cloudflare Pro** | Full Managed WAF ruleset (`plan = "pro"` in `deploy/cloudflare`) | ~$20+/month | Real traffic, or a security review asks for it |
 | **Cloudflare BAA / data-processing agreement** | Legal cover for patient data passing through Cloudflare | Enterprise plan | Before real patient data, if your legal review requires it |
 | **Startup guard for the trusted proxy** (A11) | The app refuses to start if `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` is unset in prod. `deploy/server` already sets it. | Free | Before a second deployment layout exists |
-| **Purge job for expired tokens** (A11) | Deletes old `refresh_token`, `invite_token`, `login_attempt` rows | Free | Tables reach a few hundred thousand rows |
+| **Purge job for expired tokens** (A11) | Deletes old `refresh_token`, `invite_token`, `login_attempt` rows, as the old `CredentialCleanupService` did | Free | Tables reach a few hundred thousand rows |
 
 ## Outside services
 
@@ -45,5 +45,8 @@ sees it and can confirm or dispute it. These wait until that loop is live:
   operator can't either: the console sends a new link only while the first admin hasn't accepted. Until then:
   ask every administrator to confirm their email, and every clinic to have two administrators.
 - **An email that says "your password was changed".** Today the person sees it on My account.
-- **Changing a staff member's name or email.** A login keeps its person, so a wrong name or an old
-  email stays as it was typed in the invite.
+- **Changing a staff member's name, email or specialty.** A login keeps its person, so a wrong name, an old
+  email or a doctor's wrong specialty stays as it was typed in the invite. The operator compares the name and
+  the specialty with the syndicate's list (D27), so a mistake there costs a call to the clinic.
+- **An email to the operator when a doctor sends a licence number.** Today they see the count when they open the
+  console.
