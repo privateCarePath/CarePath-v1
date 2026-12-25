@@ -8,10 +8,15 @@ CarePath is about to hold real patients' records. Two things have to be true fir
 and the promises the project makes (a clinic sees only its own patients, nothing private in the logs, a
 backup really comes back) are checked by a machine, not remembered by a person.
 
-A scan on 2026-12-25 found one hole that matters today. `POST /api/v1/facilities/search` needs no sign-in and
-takes `lat`, `lng` and `radius_km`. Sent as a very long text, one of them costs jackson-core 2.21.4 over a
-minute of processor time (CVE-2026-89407): 125,000 characters took 77 seconds on this project's own request
-class, and nginx lets 128 KB through. The server has two cores. With jackson-core 2.21.10 it took 9 ms.
+A scan on 2026-12-25 found one hole that a visitor can reach. `POST /api/v1/facilities/search` needs no sign-in
+and takes `lat`, `lng` and `radius_km`. Sent as a very long text, one of them makes jackson-core 2.21.4 slow
+(CVE-2026-89407), in a time that grows with the square of its length: 8,000 characters took half a second on this
+project's own request class, and 125,000 took 77 seconds. With jackson-core 2.21.10, 125,000 took 9 ms.
+
+*Corrected while building:* the first version of this page said that nginx lets 128 KB through, as if the 77
+seconds could be reached. They can't. `RateLimitFilter` has refused bodies over 8 KB on the public addresses since
+2026-11-30, and limits how often one address may ask. One request could cost about half a second, so the hole
+is a small one: many addresses together could keep the server's two cores busy. It is still worth closing.
 
 ## Goals
 
