@@ -57,6 +57,7 @@ jobs:
     timeout-minutes: 20
     env:
       # Pinned by digest: what a scanner's tag points at can change. gitleaks 8.30.1, trivy 0.77.0.
+      # Dependabot doesn't read these, so they move by hand. Trivy's list of holes updates by itself.
       GITLEAKS: ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
       TRIVY: ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
     steps:
@@ -64,9 +65,18 @@ jobs:
         with:
           fetch-depth: 0
       # A value that isn't a secret goes in .gitleaksignore. A real one must be replaced at its source:
-      # taking it out of the file doesn't take it out of the history.
-      - name: No secret in any commit
-        run: docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS" git /repo --redact --verbose --no-banner
+      # taking it out of the file doesn't take it out of the history. gitleaks doesn't look inside merge
+      # commits, and it also says "no leaks" when it couldn't read the history, so that is checked here.
+      - name: No secret in the history
+        run: |
+          set -o pipefail
+          docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS" git /repo --redact --verbose --no-banner --no-color 2>&1 \
+            | tee "$RUNNER_TEMP/gitleaks.log"
+          if grep -q " ERR " "$RUNNER_TEMP/gitleaks.log" \
+              || ! grep -qE " [1-9][0-9]* commits scanned" "$RUNNER_TEMP/gitleaks.log"; then
+            echo "gitleaks could not read the history" >&2
+            exit 1
+          fi
       - name: Build the backend image
         run: docker build -f deploy/server/backend.Dockerfile -t carepath-backend:ci .
       - name: Build the web image

@@ -25,7 +25,8 @@ public class JsonLimits {
         return builder -> builder.postConfigurer(mapper -> {
             mapper.getFactory().setStreamReadConstraints(mapper.getFactory().streamReadConstraints().rebuild()
                     .maxStringLength(MAX_TEXT).build());
-            // A decimal must be sent as a number. Whole numbers stay lenient: an id may be sent as text.
+            // A decimal must be sent as a number. Jackson still takes the words "NaN" and "Infinity" as text;
+            // they are read without parsing. Whole numbers stay lenient: an id may be sent as text.
             mapper.coercionConfigFor(LogicalType.Float)
                     .setCoercion(CoercionInputShape.String, CoercionAction.Fail)
                     .setCoercion(CoercionInputShape.EmptyString, CoercionAction.Fail);

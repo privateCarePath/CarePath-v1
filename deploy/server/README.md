@@ -161,7 +161,8 @@ There is no switch to turn the check off.
 | Logs | `docker compose logs -f backend` (or `web`, `db`) |
 | Restart one service | `docker compose restart backend` |
 | Check a backup restores | `./restore-test.sh` (monthly) |
-| Free disk from old images | `docker image prune -f` |
+| System updates in a month without a new version | `docker compose build --pull --no-cache && docker compose up -d` |
+| Free disk from old images and builds | `docker image prune -f && docker builder prune -f` |
 
 If the build check on GitHub ("No known serious hole in the images") turns red without a change of yours, a new
 hole was published. Update the library it names, or read about the hole and add it to `.trivyignore.yaml` with

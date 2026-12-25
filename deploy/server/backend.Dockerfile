@@ -17,8 +17,9 @@ RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin care
 WORKDIR /app
 COPY --from=build /build/app.jar /app/app.jar
 # Security updates the base image doesn't have yet. After the jar, so that every new version of the app
-# fetches them again instead of reusing an old layer. pebble is a service manager nothing here starts.
-RUN apt-get update -qq \
+# fetches them again instead of reusing an old layer. Without a mirror the build stops (apt only warns, unless
+# told otherwise). pebble is a service manager nothing here starts.
+RUN apt-get update -qq -o APT::Update::Error-Mode=any \
  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -qq --no-install-recommends \
  && rm -rf /var/lib/apt/lists/* /usr/bin/pebble
 USER 10001

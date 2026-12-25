@@ -50,7 +50,7 @@ is a small one: many addresses together could keep the server's two cores busy. 
   Tomcat 10.1.62, Netty 4.1.137, the Postgres driver 42.7.12, Log4j 2.25.5. For each, the newest release that is at least
   two weeks old, as the file already does for others. Each line says it goes away with Spring Boot 4.
 - **REL-2. A number is a number.** Text sent for a decimal field answers 400 without being read as a number,
-  whatever the library does. The sign-in page sends only the clinic's name, so nobody notices. No JSON text may be longer than 20,000 characters
+  whatever the library does (except the words "NaN" and "Infinity", which Jackson knows by sight). The sign-in page sends only the clinic's name, so nobody notices. No JSON text may be longer than 20,000 characters
   (the longest field allowed is 10,000); longer answers 400.
 - **REL-3. The build fails on known holes.** CI scans the two images it already builds, with Trivy:
   - serious or critical, in any library, fixed or not;
