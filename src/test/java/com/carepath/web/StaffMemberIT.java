@@ -22,6 +22,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -79,7 +81,24 @@ class StaffMemberIT extends IntegrationTest {
         List<String> fields = new ArrayList<>();
         page.fieldNames().forEachRemaining(fields::add);
         assertThat(fields).as("no national ID, password or login id")
-                .containsExactlyInAnyOrder("person_id", "full_name", "email", "self", "roles", "visits_recorded");
+                .containsExactlyInAnyOrder("person_id", "full_name", "email", "self", "roles", "visits_recorded",
+                        "licence_status");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PENDING", "VERIFIED", "REJECTED", "WITHDRAWN"})
+    void theAdministrator_seesTheStateButNeverTheNumberOrReason(String state) throws Exception {
+        Member unchecked = staff.uncheckedDoctor(clinic);
+        assertThat(json(person(admin.auth(), unchecked.personId())).get("licence_status").asText()).isEqualTo("NOT_SENT");
+
+        staff.licence(unchecked, state, "204417");
+        String page = person(admin.auth(), unchecked.personId()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("\"licence_status\":\"" + state + "\"").doesNotContain("204417", "card is not theirs");
+    }
+
+    @Test
+    void someoneWhoIsNoDoctor_hasNoLicenceLine() throws Exception {
+        assertThat(json(person(admin.auth(), admin.personId())).has("licence_status")).isFalse();
     }
 
     @Test

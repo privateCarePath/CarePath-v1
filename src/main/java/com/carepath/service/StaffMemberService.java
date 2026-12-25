@@ -6,7 +6,10 @@ import java.util.List;
 import com.carepath.domain.AppUser;
 import com.carepath.domain.StaffRole;
 import com.carepath.domain.StaffRoleStatus;
+import com.carepath.domain.StaffType;
+import com.carepath.licence.LicenceStatus;
 import com.carepath.repository.AppUserRepository;
+import com.carepath.repository.DoctorLicenceRepository;
 import com.carepath.repository.FacilityRepository;
 import com.carepath.repository.StaffRoleRepository;
 import com.carepath.repository.VisitRepository;
@@ -32,14 +35,17 @@ public class StaffMemberService {
     private final FacilityRepository facilities;
     private final VisitRepository visits;
     private final InviteService invites;
+    private final DoctorLicenceRepository licences;
 
     public StaffMemberService(StaffRoleRepository staffRoles, AppUserRepository users, FacilityRepository facilities,
-                              VisitRepository visits, InviteService invites) {
+                              VisitRepository visits, InviteService invites,
+                              DoctorLicenceRepository licences) {
         this.staffRoles = staffRoles;
         this.users = users;
         this.facilities = facilities;
         this.visits = visits;
         this.invites = invites;
+        this.licences = licences;
     }
 
     @Transactional(readOnly = true)
@@ -48,7 +54,7 @@ public class StaffMemberService {
         AppUser login = loginOf(roles);
         VisitRepository.Recorded recorded = visits.recordedBy(login.getId());
         return new StaffMemberResponse(personId, login.getFullName(), login.getEmail(), isCaller(personId),
-                views(roles), recorded.getTotal(), recorded.getLastAt());
+                views(roles), recorded.getTotal(), recorded.getLastAt(), licenceStatus(roles, login));
     }
 
     /**
@@ -66,6 +72,12 @@ public class StaffMemberService {
         }
         IssuedInvite link = invites.issuePasswordLink(clinicId, login.getId(), CurrentStaff.caller().userId());
         return new InviteLinkResponse(link.inviteUrl(), link.expiresAt());
+    }
+
+    /** Null for someone who is no doctor here. */
+    private LicenceStatus licenceStatus(List<StaffRole> roles, AppUser login) {
+        boolean doctor = roles.stream().anyMatch(role -> role.type() == StaffType.DOCTOR);
+        return doctor ? LicenceStatus.of(licences.findLatest(login.getId())) : null;
     }
 
     /** In the order the screens show roles, which is that of {@link com.carepath.domain.StaffType}. */

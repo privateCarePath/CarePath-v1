@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 /**
  * The calls a PENDING clinic's admin may make while the platform reviews the clinic
  * (disadvantage #4): its status, the team list, inviting and taking back invites, and
- * the admin's own profile. Everything else stays refused by {@link FacilityVerificationFilter}.
+ * the admin's own profile and licence. Everything else stays refused by {@link FacilityVerificationFilter}.
  *
  * <p>An allowlist of exact method + path pairs, matched against the raw request path
  * within the context: no trailing slash, no extra or empty segments, ids are digits.
@@ -32,6 +32,8 @@ public final class PendingClinicSetup {
             new Entry("POST", Pattern.compile("/api/v1/users/" + ID + "/invite")),
             new Entry("GET", Pattern.compile("/api/v1/users/" + ID)),
             new Entry("GET", Pattern.compile("/api/v1/me/profile")),
+            new Entry("GET", Pattern.compile("/api/v1/me/licence")),
+            new Entry("PUT", Pattern.compile("/api/v1/me/licence")),
             new Entry("POST", Pattern.compile("/api/v1/me/email-code")),
             new Entry("POST", Pattern.compile("/api/v1/me/email-code/confirm")),
             new Entry("POST", Pattern.compile("/api/v1/auth/change-password")));
