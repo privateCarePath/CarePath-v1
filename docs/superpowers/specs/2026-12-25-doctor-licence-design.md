@@ -1,6 +1,6 @@
 # Doctor licence check: design
 
-Draft of 2026-12-25. The owner chose "CarePath checks". Not approved yet.
+Approved by the owner on 2026-12-25 ("CarePath checks", then "Approve design").
 
 Roadmap phase A10. It replaces the old project's doctor-credential gate (rules STF-R13 to R23).
 
@@ -181,7 +181,7 @@ or "Not sent". Never the number, and never the reason.
 - `{id}` is the request, not the doctor. An unknown one is 404.
 - `GET /api/v1/clinic/staff/people/{personId}` gains `licence_status` for a doctor.
 - New codes: `DOCTOR_NOT_VERIFIED` (403), `LICENCE_VERIFIED` (409, the doctor changes a verified one),
-  `LICENCE_CHANGED` (409), `LICENCE_CHECKS_REQUIRED` (400).
+  `LICENCE_CHANGED` (409), `LICENCE_CHECKS_REQUIRED` (400), `LICENCE_NOT_FOUND` (404).
 - Answers with a number are `no-store`.
 
 ## Data: migration V19
