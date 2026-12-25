@@ -65,7 +65,7 @@ These items came out of the A0 task reviews and the final review. Each phase's p
 | Phase | Item |
 |---|---|
 | **A7** | **Portal auth (D16):** patient realm token, portal register/login/refresh/logout, portal rate-limit buckets and Turnstile paths, `refresh_token` PATIENT branch, `JwtPatientTokenTest`, the portal cases of `RefreshCookieIT` and `LoginFailureUniformityIT`, and the portal chain's JWT/revalidation/rate-limit/Turnstile filters (marked `A7 restores` in `SecurityConfig`). |
-| **Email provider phase** | **Password reset (D15):** AUTH-R16…R18, reset token in the URL fragment; and a real `EmailNotifier` (invites today are handed over by the admin). |
+| **Email provider phase** | ✅ **Password reset done for staff (D26):** AUTH-R16…R18 and `MailSender` (Resend). Left: invites by email (handed over by the admin today). |
 | **A11** | Purge expired `refresh_token`, `invite_token` and old `login_attempt` rows with a `@SchedulerLock` job under a role that may DELETE (the app role has no DELETE). |
 | **B1/B3** | Turnstile paths for the Track B routes (`/auth/recovery/request`, `/signup/start`), and the identifier login + facility picker that replace `POST /api/v1/auth/login {email, password, facility_id}`. |
 | **Ops** | ✅ **Done** (`deploy/server`: `.env.example`, `gen-secrets.sh`, README). `APP_BASE_URL` (https) and, when Turnstile is on, `TURNSTILE_SECRET_KEY` are now required secrets; `RATE_LIMIT_KEY_SECRET` also keys lockout rows. Add them to the deployment docs. |

@@ -44,7 +44,9 @@ identifier for 15 minutes. Recovery and signup SMS codes are `123456`.
 **Live build: staff and platform screens.** `src/screens/staff/` and `src/screens/platform/`
 talk to the backend as it is today (A2): `/invite` accepts an invite link, `/staff/login` signs in
 to one clinic (`POST /auth/login` with `facility_id`), and `/staff/team` shows a clinic admin the
-staff list; `/new-password` takes a password link, `/staff/account` is everyone's own page. A
+staff list; `/new-password` takes a password link, `/staff/account` is everyone's own page.
+`/staff/forgot-password` asks for a link by email and `/reset-password` takes it, when the server says it can
+send email (`GET /auth/options`). A
 reload restores the session through the refresh cookie. `/platform` is the platform console. Its
 token lives in memory only, so a reload asks
 the operator to sign in again. A live build mounts only these and sends every other path to
@@ -92,7 +94,9 @@ filter is in, every protected call is refused.
 
 - `src/components/Turnstile.tsx` (`useTurnstile`) renders one explicit widget per form, removes it
   on unmount (StrictMode-safe) and gates the submit button until a token arrives.
-- The token goes in `X-Turnstile-Token` on the three entry points: `POST /auth/login`,
+- The live staff forms send a token under their own action: `staff-login`, `accept-invite`,
+  `staff-forgot` and `staff-reset`.
+- The token goes in `X-Turnstile-Token` on the three entry points of the design preview: `POST /auth/login`,
   `/auth/recovery/request` and `/signup/start`. The two resend buttons call the same endpoints, so
   they get a widget too.
 - Tokens are single-use and expire after 5 minutes: the widget is reset after every request, and an

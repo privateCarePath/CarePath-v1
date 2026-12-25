@@ -12,6 +12,7 @@ import java.net.URI;
 import com.carepath.security.TurnstileVerifier.Verdict;
 import com.carepath.service.AuthService;
 import com.carepath.service.MyAccountService;
+import com.carepath.service.PasswordResetService;
 import com.carepath.service.RefreshTokenService;
 import com.carepath.web.AuthController;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(AuthController.class)
 @Import(SecurityConfig.class)
 @MockitoBean(types = {SessionRevalidator.class, RateLimitPolicy.class, RefreshTokenService.class,
-        RefreshCookie.class, MyAccountService.class})
+        RefreshCookie.class, MyAccountService.class, PasswordResetService.class})
 @TestPropertySource(properties = "carepath.security.turnstile.enabled=true")
 class EncodedAuthPathTest {
 

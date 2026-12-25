@@ -10,24 +10,29 @@ import { codeOf, genericErrorKey } from '../../lib/apiErrors';
 import { formatDate } from '../../lib/dates';
 import { passwordTooLong } from '../../lib/linkToken';
 import { checkPassword } from '../../lib/normalize';
+import { useStaffSession } from '../../state/staffSession';
 import { useAuthLost } from '../patients/shared';
+import { ConfirmEmail } from './ConfirmEmail';
 import { sortRoles } from './people';
 
 /** Everyone's own page: their details as the clinic has them, and their password. */
 export function MyAccount() {
   const { t, locale } = useI18n();
   const onAuthLost = useAuthLost();
+  const { emailConfirmed } = useStaffSession();
   const [me, setMe] = useState<MyProfile | null>(null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      setMe(await myAccountApi.profile());
+      const profile = await myAccountApi.profile();
+      setMe(profile);
+      if (profile.emailConfirmed) emailConfirmed();
     } catch (err) {
       if (!onAuthLost(err)) setFailed(true);
     }
-  }, [onAuthLost]);
+  }, [onAuthLost, emailConfirmed]);
   useEffect(() => void load(), [load]);
 
   if (!me) {
@@ -72,6 +77,8 @@ export function MyAccount() {
             ))}
           </dl>
         </section>
+
+        {me.emailConfirmed === false && <ConfirmEmail email={me.email} onAuthLost={onAuthLost} onConfirmed={emailConfirmed} />}
 
         <section className="panel" aria-labelledby="account-password">
           <h2 id="account-password" className="panel-title">

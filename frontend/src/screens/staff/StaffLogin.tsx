@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { searchFacilities, StaffApiError, type FacilitySearchResult } from '../../api/staff';
+import { Link, useNavigate } from 'react-router-dom';
+import { StaffApiError, type FacilitySearchResult } from '../../api/staff';
 import { Alert, AuthFrame, BRAND, BrandBar, Field, PasswordField, PrimaryButton, Title } from '../../components/auth';
 import { useTurnstile } from '../../components/Turnstile';
 import { T, useI18n } from '../../i18n/I18n';
 import { formatCountdown } from '../../lib/normalize';
 import { useCountdown } from '../../lib/useCountdown';
+import { usePasswordReset } from '../../lib/usePasswordReset';
 import { recallLastClinic, useStaffSession } from '../../state/staffSession';
+import { ClinicPicker } from './ClinicPicker';
 
 /*
  * Staff sign-in against the A2 backend (roadmap A9; legacy auth/Login.tsx and
@@ -18,7 +20,6 @@ import { recallLastClinic, useStaffSession } from '../../state/staffSession';
 
 type Failure = 'invalid' | 'notVerified' | 'challenge' | 'validation' | 'network' | 'server' | null;
 
-const SEARCH_DEBOUNCE_MS = 220;
 /** Used when a 429 arrives without Retry-After. */
 const DEFAULT_PAUSE_SECONDS = 60;
 
@@ -27,14 +28,10 @@ export function StaffLogin() {
   const navigate = useNavigate();
   const { signIn } = useStaffSession();
   const turnstile = useTurnstile('staff-login');
+  const passwordReset = usePasswordReset();
 
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<FacilitySearchResult[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searchFailed, setSearchFailed] = useState(false);
   // Opens with the last clinic used on this device, if any (disadvantage #6).
   const [facility, setFacility] = useState<FacilitySearchResult | null>(recallLastClinic);
-  const [focusSearch, setFocusSearch] = useState(false);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,38 +41,6 @@ export function StaffLogin() {
   const pauseLeft = useCountdown(pause);
   const paused = pauseLeft > 0;
   const passwordRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const term = query.trim();
-    if (!term || facility) {
-      setResults([]);
-      setSearching(false);
-      setSearchFailed(false);
-      return;
-    }
-    setSearching(true);
-    let current = true;
-    const timer = setTimeout(() => {
-      searchFacilities(term)
-        .then((hits) => {
-          if (!current) return;
-          setResults(hits);
-          setSearchFailed(false);
-        })
-        .catch(() => {
-          if (!current) return;
-          setResults([]);
-          setSearchFailed(true);
-        })
-        .finally(() => {
-          if (current) setSearching(false);
-        });
-    }, SEARCH_DEBOUNCE_MS);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [query, facility]);
 
   useEffect(() => {
     if (failure === 'invalid') passwordRef.current?.focus();
@@ -115,11 +80,9 @@ export function StaffLogin() {
     }
   }
 
-  function changeFacility() {
-    setFacility(null);
-    setFocusSearch(true);
-    setQuery('');
-    setFailure(null);
+  function pick(next: FacilitySearchResult | null) {
+    setFacility(next);
+    if (!next) setFailure(null);
   }
 
   const invalid = failure === 'invalid';
@@ -151,67 +114,7 @@ export function StaffLogin() {
           <Alert>{t('staff.error.generic')}</Alert>
         ) : null}
 
-        {facility ? (
-          <div className="auth-field">
-            <div className="auth-field__head">
-              <span>{t('staff.login.facilityLabel')}</span>
-              <button type="button" className="auth-linkbtn" onClick={changeFacility} disabled={busy}>
-                {t('staff.login.change')}
-              </button>
-            </div>
-            <div className="card auth-facility auth-facility--picked">
-              <span className="auth-facility__name">{facility.name}</span>
-              {facility.address && <span className="auth-facility__meta">{facility.address}</span>}
-              {facility.verification_status === 'PENDING' && (
-                <span className="tag tag-accent auth-facility__tag">{t('staff.login.pendingTag')}</span>
-              )}
-            </div>
-          </div>
-        ) : (
-          <>
-            <Field
-              label={t('staff.login.facilityLabel')}
-              help={query.trim() ? undefined : t('staff.login.chooseFacility')}
-              live={
-                query.trim() ? (
-                  searching ? (
-                    <div className="auth-help">{t('staff.login.searching')}</div>
-                  ) : searchFailed ? (
-                    <div className="auth-help auth-help--error">{t('staff.login.searchFailed')}</div>
-                  ) : results.length === 0 ? (
-                    <div className="auth-help">{t('staff.login.noMatch')}</div>
-                  ) : undefined
-                ) : undefined
-              }
-              input={{
-                name: 'facility',
-                value: query,
-                onChange: (e) => {
-                  setQuery(e.target.value);
-                  setFailure(null);
-                },
-                placeholder: t('staff.login.facilityPlaceholder'),
-                autoComplete: 'off',
-                dir: 'auto',
-                // Only after "Change", so a fresh page does not jump the focus.
-                autoFocus: focusSearch,
-              }}
-            />
-            {!searching && results.length > 0 && (
-              <div className="auth-facilities">
-                {results.map((f) => (
-                  <button key={f.id} type="button" className="card auth-facility" onClick={() => setFacility(f)}>
-                    <span className="auth-facility__name">{f.name}</span>
-                    {f.address && <span className="auth-facility__meta">{f.address}</span>}
-                    {f.verification_status === 'PENDING' && (
-                      <span className="tag tag-accent auth-facility__tag">{t('staff.login.pendingTag')}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        )}
+        <ClinicPicker facility={facility} onChange={pick} disabled={busy} />
 
         <Field
           label={t('staff.login.emailLabel')}
@@ -255,7 +158,16 @@ export function StaffLogin() {
         ) : (
           <p className="auth-note">{t('auth.login.lockNotice')}</p>
         )}
-        <p className="auth-note">{t('staff.login.forgot')}</p>
+        <p className="auth-note">
+          {passwordReset ? (
+            // In the page's state, never in the address: an email doesn't belong in a log.
+            <Link to="/staff/forgot-password" state={{ facility, email: email.trim() }}>
+              {t('staff.forgot.title')}
+            </Link>
+          ) : (
+            t('staff.login.forgot')
+          )}
+        </p>
       </form>
     </AuthFrame>
   );

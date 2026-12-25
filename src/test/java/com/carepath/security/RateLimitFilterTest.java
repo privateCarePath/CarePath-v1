@@ -36,9 +36,12 @@ class RateLimitFilterTest {
 
     private final RateLimitKeys keys = new RateLimitKeys("unit-test-rate-limit-key-secret-0123456789",
             new ClientAddressResolver());
-    private final RateLimitFilter filter = new RateLimitFilter(
-            new RateLimitPolicy(factory, keys, new CarePathSecurityProperties.RateLimit(), new ObjectMapper()),
-            new ObjectMapper().findAndRegisterModules());
+    private final RateLimitPolicy policy = new RateLimitPolicy(factory, keys,
+            new CarePathSecurityProperties.RateLimit(), new ObjectMapper());
+    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final RateLimitFilter filter = new RateLimitFilter(policy, mapper);
+    /** Runs after the robot check, which is not under test here. */
+    private final AccountRateLimitFilter accountFilter = new AccountRateLimitFilter(policy, mapper);
 
     @Test
     void login_isLimitedPerAccount_andPerIp() throws Exception {
@@ -119,6 +122,48 @@ class RateLimitFilterTest {
         assertThat(post("/api/v1/auth/accept-invite", "{\"token\":\"t\"}", "203.0.113.30").getStatus()).isEqualTo(429);
     }
 
+    /** SER-8: 3 emails an hour to one person, and 10 requests in 10 minutes from one address. */
+    @Test
+    void forgotPassword_isLimitedPerAccount_andPerIp() throws Exception {
+        String path = "/api/v1/auth/forgot-password";
+        for (int i = 0; i < 3; i++) {
+            assertThat(login(path, "a@b.test", 7, "203.0.113.5" + i).getStatus()).isEqualTo(200);
+        }
+        MockHttpServletResponse refused = login(path, "A@b.test", 7, "203.0.113.54");
+        assertThat(refused.getStatus()).isEqualTo(429);
+        assertThat(refused.getHeader("Retry-After")).isEqualTo("3600");
+        assertThat(login(path, "a@b.test", 8, "203.0.113.55").getStatus()).isEqualTo(200);
+        // Signing in has its own allowance.
+        assertThat(login("/api/v1/auth/login", "a@b.test", 7, "203.0.113.56").getStatus()).isEqualTo(200);
+
+        for (int i = 0; i < 10; i++) {
+            assertThat(login(path, "u" + i + "@b.test", 1, "203.0.113.57").getStatus()).isEqualTo(200);
+        }
+        assertThat(login(path, "fresh@b.test", 1, "203.0.113.57").getStatus()).isEqualTo(429);
+        storeDown = true;
+        assertThat(login(path, "down@b.test", 1, "203.0.113.58").getStatus()).isEqualTo(503);
+    }
+
+    /** The controller reads "7" as 7, so the limiter must too: quoting the number is no way around it. */
+    @Test
+    void aClinicNumberInQuotes_drawsOnTheSameBucket() throws Exception {
+        for (String clinic : List.of("7", "\"7\"", "\" 07 \"")) {
+            assertThat(post("/api/v1/auth/forgot-password", "{\"email\":\"q@b.test\",\"facility_id\":" + clinic + "}",
+                    "203.0.113.60").getStatus()).as(clinic).isEqualTo(200);
+        }
+        assertThat(post("/api/v1/auth/forgot-password", "{\"email\":\"q@b.test\",\"facility_id\":\"7\"}",
+                "203.0.113.61").getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    void resetPassword_isLimitedPerIp() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            assertThat(post("/api/v1/auth/reset-password", "{\"token\":\"t" + i + "\"}", "203.0.113.62").getStatus())
+                    .isEqualTo(200);
+        }
+        assertThat(post("/api/v1/auth/reset-password", "{\"token\":\"t\"}", "203.0.113.62").getStatus()).isEqualTo(429);
+    }
+
     @Test
     void facilitySearch_isLimitedPerIp() throws Exception {
         for (int i = 0; i < 30; i++) {
@@ -191,11 +236,28 @@ class RateLimitFilterTest {
         assertThat(used.keySet()).noneMatch(k -> k.contains("clinic"));
     }
 
+    /** Never passed on uncounted: the controller could read what the limiter could not. */
     @Test
-    void aMalformedBody_isStillLimitedByIp_andReachesTheController() throws Exception {
-        assertThat(post("/api/v1/auth/login", "{not json", "203.0.113.70").getStatus()).isEqualTo(200);
-        assertThat(used.keySet()).anyMatch(k -> k.startsWith("staff-login-ip|"))
-                .noneMatch(k -> k.startsWith("staff-login-account|"));
+    void aBodyTheLimiterCannotRead_isLimitedByIp_andRefused() throws Exception {
+        for (String body : List.of("{not json", "[]", "", "{\"email\":\"a@b.test\",\"email\":\"c@b.test\"}")) {
+            MockHttpServletResponse refused = post("/api/v1/auth/login", body, "203.0.113.70");
+            assertThat(refused.getStatus()).as(body).isEqualTo(400);
+            assertThat(refused.getContentAsString()).contains("\"code\":\"MALFORMED_REQUEST\"");
+        }
+        assertThat(used).containsValue(4);
+        assertThat(used.keySet()).allMatch(k -> k.startsWith("staff-login-ip|"));
+    }
+
+    /** An address that is refused spends nothing more of the accounts it names. */
+    @Test
+    void anAddressOverItsLimit_doesNotSpendTheAccount() throws Exception {
+        for (int i = 0; i < 60; i++) {
+            login("/api/v1/auth/login", "u" + i + "@b.test", 1, "203.0.113.71");
+        }
+        for (int i = 0; i < 6; i++) {
+            assertThat(login("/api/v1/auth/login", "victim@b.test", 1, "203.0.113.71").getStatus()).isEqualTo(429);
+        }
+        assertThat(login("/api/v1/auth/login", "victim@b.test", 1, "203.0.113.72").getStatus()).isEqualTo(200);
     }
 
     @Test
@@ -215,7 +277,7 @@ class RateLimitFilterTest {
     private MockHttpServletResponse post(String path, String body, String ip) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain ok = (req, res) -> ((jakarta.servlet.http.HttpServletResponse) res).setStatus(200);
-        filter.doFilter(request("POST", path, body, ip), response, ok);
+        filter.doFilter(request("POST", path, body, ip), response, (req, res) -> accountFilter.doFilter(req, res, ok));
         return response;
     }
 

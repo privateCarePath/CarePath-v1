@@ -14,6 +14,8 @@ export interface MyProfile {
   passwordChangedAt: string | null;
   /** The administrator whose link last changed the password; null when nobody's did. */
   passwordLinkBy: string | null;
+  /** Null when the server can't send email, so there is nothing to confirm it with. */
+  emailConfirmed: boolean | null;
 }
 
 type Raw = Record<string, unknown>;
@@ -28,6 +30,16 @@ export const myAccountApi = {
       roles: readRoles(r.roles as Raw[]),
       passwordChangedAt: (r.password_changed_at as string | undefined) ?? null,
       passwordLinkBy: (r.password_link_by as string | undefined) ?? null,
+      emailConfirmed: (r.email_confirmed as boolean | undefined) ?? null,
     };
+  },
+
+  /** Sends a code to the caller's own email. */
+  async sendEmailCode(): Promise<void> {
+    await request('POST', '/me/email-code', { token: staffAuth.get, refresh: staffAuth.restore });
+  },
+
+  async confirmEmail(code: string): Promise<void> {
+    await request('POST', '/me/email-code/confirm', { body: { code }, token: staffAuth.get, refresh: staffAuth.restore });
   },
 };

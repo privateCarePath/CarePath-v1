@@ -6,15 +6,24 @@ POST /api/v1/auth/accept-invite
 POST /api/v1/auth/change-password
   request ChangePasswordRequest
   response TokenPairResponse
+POST /api/v1/auth/forgot-password
+  request ForgotPasswordRequest
+  response none
 POST /api/v1/auth/login
   request LoginRequest
   response AuthResponse
 POST /api/v1/auth/logout
   cookie carepath_refresh
   response map<string,string>
+GET /api/v1/auth/options
+  response AuthOptionsResponse
 POST /api/v1/auth/refresh
   cookie carepath_refresh
   response TokenPairResponse
+POST /api/v1/auth/reset-password
+  cookie carepath_refresh
+  request ResetPasswordRequest
+  response none
 GET /api/v1/clinic/access-log
   query file_no integer required
   query day date
@@ -63,6 +72,11 @@ POST /api/v1/facilities/search
   response list<FacilitySearchResult>
 GET /api/v1/health
   response map<string,any>
+POST /api/v1/me/email-code
+  response none
+POST /api/v1/me/email-code/confirm
+  request ConfirmEmailRequest
+  response none
 GET /api/v1/me/profile
   response MyProfileResponse
 POST /api/v1/patients
@@ -264,6 +278,8 @@ Amendment
   voided VisitVoidView
 AnswerDisputeRequest
   body string required
+AuthOptionsResponse
+  password_reset boolean
 AuthResponse
   token string
   expires_in integer
@@ -276,6 +292,8 @@ ChangePasswordRequest
 ClinicStatusResponse
   verification_status string
   created_at datetime
+ConfirmEmailRequest
+  code string required
 DisputeAnswerView
   id integer
   kind AnswerKind
@@ -349,6 +367,9 @@ FacilitySearchResult
   type string
   address string
   verification_status string
+ForgotPasswordRequest
+  facility_id integer required
+  email string required
 FormerStaffEntry
   person_id integer
   full_name string
@@ -385,6 +406,7 @@ MyProfileResponse
   roles list<StaffMemberResponse.Role>
   password_changed_at datetime
   password_link_by string
+  email_confirmed boolean
 OnboardFacilityRequest
   type FacilityType required
   name string required
@@ -562,6 +584,9 @@ RejectFacilityRequest
   reason string required
 RemovePortalAccessRequest
   reason string required
+ResetPasswordRequest
+  token string required
+  password string required
 RevokeStaffRequest
   reason string required
 SetupLinkResponse
@@ -692,6 +717,8 @@ DISPUTE_DETAIL_REQUIRED 400
 DISPUTE_NOT_FOUND 404
 DOCTOR_GRANT_REQUIRED 403
 DOCTOR_SPECIALTY_REQUIRED 400
+EMAIL_CODE_WRONG 400
+EMAIL_NOT_SENT 503
 EMAIL_TAKEN 409
 FACILITY_DETAILS_INCOMPLETE 422
 FACILITY_LICENSE_EXISTS 409
@@ -746,6 +773,7 @@ PORTAL_VISITS_RATE_LIMITED 429
 POSSIBLE_DUPLICATE 409
 RATE_LIMITED 429
 RATE_LIMIT_UNAVAILABLE 503
+RESET_LINK_INVALID 400
 SELF_VISIT 409
 SERVICE_UNAVAILABLE 503
 SESSION_REVOKED 401

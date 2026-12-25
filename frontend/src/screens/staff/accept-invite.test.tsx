@@ -14,6 +14,7 @@ import { openAs } from '../patients/testKit';
 // must not linger in the address bar once read.
 
 const ACCEPT = '/api/v1/auth/accept-invite';
+const RESET = '/api/v1/auth/reset-password';
 const LOGOUT = '/api/v1/auth/logout';
 const ISSUED = {
   token: 'access-from-accept',
@@ -245,7 +246,7 @@ describe('the page of a password link', () => {
   });
 
   // Review Focus 5: the link opened on the desk PC, where a colleague is signed in.
-  it.each(['/new-password', '/invite'])('%s ends the session of whoever was signed in here', async (page) => {
+  it.each(['/new-password', '/invite', '/reset-password'])('%s ends the session of whoever was signed in here', async (page) => {
     const b64 = (v: unknown) => btoa(JSON.stringify(v)).replace(/=+$/, '');
     localStorage.setItem('carepath.staff.facility', JSON.stringify({ id: 3, name: 'Nile Family Clinic', type: 'CLINIC', address: null }));
     let signedOut = false;
@@ -257,6 +258,11 @@ describe('the page of a password link', () => {
       '/api/v1/clinic/status': () => json(200, { verification_status: 'VERIFIED', created_at: '2026-11-01T09:00:00Z' }),
       '/api/v1/users/7': () => json(200, { id: 7, facility_id: 3, full_name: 'Mona Adel', email: 'mona@nile.test', active: true }),
       [ACCEPT]: () => json(200, ISSUED),
+      // This one ends the colleague's session itself; an invite's needs the sign-out below.
+      [RESET]: () => {
+        signedOut = true;
+        return new Response(null, { status: 204 });
+      },
       [LOGOUT]: () => {
         signedOut = true;
         return json(200, { message: 'Logged out' });
@@ -264,6 +270,7 @@ describe('the page of a password link', () => {
     });
     const view = renderAt(`${page}#token=t-pw`, { live: true, locale: 'en' });
     await waitFor(() => expect(staffAuth.hasSession()).toBe(true));
+    expect(await screen.findByText(/signed in on this browser/i)).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('New password'), GOOD_PASSWORD);
     await userEvent.type(screen.getByLabelText('Type it again'), GOOD_PASSWORD);
     await userEvent.click(screen.getByRole('button', { name: /Change password|Activate account/ }));
@@ -419,4 +426,102 @@ it('says the slow words in Arabic too', async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe('the page of a link that came by email', () => {
+  const DEAD = 'This link no longer works. Ask for a new one.';
+  async function choose() {
+    await userEvent.type(screen.getByLabelText('New password'), GOOD_PASSWORD);
+    await userEvent.type(screen.getByLabelText('Type it again'), GOOD_PASSWORD);
+    await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
+  }
+
+  it('empties the address, sets the password, and leads to the sign-in', async () => {
+    const fetchMock = backend({ [RESET]: () => new Response(null, { status: 204 }) });
+    const view = renderAt('/reset-password#token=t-mail', { live: true, locale: 'en' });
+    expect(screen.getByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument();
+    expect(view.path()).toBe('/reset-password');
+    expect(view.hash()).toBe('');
+    await choose();
+
+    expect(await screen.findByRole('heading', { name: 'Your password is changed. Sign in with it now.' })).toBeInTheDocument();
+    expect(JSON.parse(String(requestsTo(fetchMock, RESET)[0].body))).toEqual({ token: 't-mail', password: GOOD_PASSWORD });
+    // The server signs out whoever was here with that same request, so it can't half happen.
+    expect(requestsTo(fetchMock, LOGOUT)).toHaveLength(0);
+    expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/staff/login');
+  });
+
+  it.each([
+    ['used or expired', () => refusal(400, 'RESET_LINK_INVALID')],
+    ['cut short', () => refusal(400, 'VALIDATION_ERROR', { field_errors: { token: 'size must be between 0 and 200' } })],
+  ])('says that a link that is %s is dead, and leads to a new one', async (_, answer) => {
+    backend({ [RESET]: answer, '/api/v1/auth/options': () => json(200, { password_reset: true }) });
+    const view = renderAt('/reset-password#token=t-used', { live: true, locale: 'en' });
+    await choose();
+    // The form is gone, and the focus with it: it goes to the words that say why.
+    await waitFor(() => expect(screen.getByRole('heading', { name: DEAD })).toHaveFocus());
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Forgot your password?' }));
+    expect(view.path()).toBe('/staff/forgot-password');
+  });
+
+  it('says so too when part of the link is missing', () => {
+    renderAt('/reset-password', { live: true, locale: 'en' });
+    expect(screen.getByRole('heading', { name: DEAD })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Forgot your password?' })).toHaveAttribute('href', '/staff/forgot-password');
+  });
+
+  // Only the part after # changes then, so the browser doesn't load the page anew.
+  it.each(['/reset-password', '/new-password', '/invite'])('%s takes a fresh link opened in the tab of a dead one', async (page) => {
+    const view = renderAt(page, { live: true, locale: 'en' });
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
+    await view.go(`${page}#token=t-fresh`);
+    expect(screen.getByLabelText('New password')).toBeInTheDocument();
+    expect(view.hash()).toBe('');
+  });
+
+  it('sends the fresh link, not the dead one', async () => {
+    const sent: unknown[] = [];
+    backend({
+      [RESET]: (body) => {
+        sent.push(body?.token);
+        return sent.length === 1 ? refusal(400, 'RESET_LINK_INVALID') : new Response(null, { status: 204 });
+      },
+      [LOGOUT]: () => json(200, {}),
+    });
+    const view = renderAt('/reset-password#token=t-used', { live: true, locale: 'en' });
+    await choose();
+    await screen.findByRole('heading', { name: DEAD });
+    await view.go('/reset-password#token=t-fresh');
+    expect(screen.getByLabelText('New password')).toHaveValue('');
+    await choose();
+    await screen.findByRole('heading', { name: 'Your password is changed. Sign in with it now.' });
+    expect(sent).toEqual(['t-used', 't-fresh']);
+  });
+
+  it('keeps the form when the server is out of reach', async () => {
+    backend({ [RESET]: () => Promise.reject(new TypeError('Failed to fetch')) });
+    renderAt('/reset-password#token=t', { live: true, locale: 'en' });
+    await choose();
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't reach the server.");
+    expect(screen.getByLabelText('New password')).toHaveValue(GOOD_PASSWORD);
+  });
+
+  it("solves the challenge under the backend's staff-reset action", async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '1x00000000000000000000AA');
+    const actions: (string | undefined)[] = [];
+    window.turnstile = {
+      render: vi.fn((_el: HTMLElement, options: TurnstileRenderOptions) => `w${actions.push(options.action)}`),
+      reset: vi.fn(),
+      remove: vi.fn(),
+    };
+    renderAt('/reset-password#token=t', { live: true, locale: 'en' });
+    await waitFor(() => expect(actions.at(-1)).toBe('staff-reset'));
+  });
+
+  it('reads right in Arabic', () => {
+    renderAt('/reset-password', { live: true, locale: 'ar' });
+    expect(screen.getByRole('heading', { name: 'الرابط ده مبقاش شغال. اطلب رابط جديد.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'نسيت كلمة المرور؟' })).toBeInTheDocument();
+  });
 });

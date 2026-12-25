@@ -88,6 +88,13 @@ carepath:
     # The frontend's origin; invite links are {base-url}/invite#token=... (D14).
     # Required, and https outside dev/test.
     base-url: ${APP_BASE_URL:}
+  mail:
+    # Email through Resend (staff reset a forgotten password). Without a key, email is off and
+    # the screens don't offer it. With one, MAIL_FROM is required: an address on a domain that
+    # Resend has verified, like "CarePath <no-reply@example.com>".
+    resend-api-key: ${RESEND_API_KEY:}
+    from: ${MAIL_FROM:}
+    timeout: ${MAIL_TIMEOUT:5s}
   # The platform admin seeded on startup (PlatformAdminSeeder), once per email.
   # The password is a required secret (min 12): no working default.
   platform-admin:
@@ -109,6 +116,10 @@ carepath:
     invite-ttl: ${INVITE_TTL:PT72H}
     # How long a staff member's link to set a new password stays valid (STP-5).
     password-link-ttl: ${PASSWORD_LINK_TTL:PT24H}
+    # How long a reset link sent by email works (SER-5). The email and the page say one hour.
+    password-reset-ttl: ${PASSWORD_RESET_TTL:PT1H}
+    # How long the code that confirms a staff email works (SER-2). The email says 15 minutes.
+    email-code-ttl: ${EMAIL_CODE_TTL:PT15M}
     platform:
       # The operator's refresh cookie: at most this long without use...
       refresh-idle: ${PLATFORM_REFRESH_IDLE:PT30M}

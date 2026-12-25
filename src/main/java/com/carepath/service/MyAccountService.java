@@ -6,6 +6,7 @@ import com.carepath.config.RateLimitConfig;
 import com.carepath.domain.AppUser;
 import com.carepath.domain.Facility;
 import com.carepath.domain.StaffRoleStatus;
+import com.carepath.mail.MailSender;
 import com.carepath.repository.AppUserRepository;
 import com.carepath.repository.FacilityRepository;
 import com.carepath.repository.StaffRoleRepository;
@@ -34,20 +35,21 @@ public class MyAccountService {
     private final InviteService invites;
     private final SessionStates sessionStates;
     private final AuthService auth;
+    private final MailSender mail;
     private final RateLimiter limiter;
 
     @Autowired
     public MyAccountService(AppUserRepository users, StaffRoleRepository staffRoles, FacilityRepository facilities,
                             PasswordEncoder passwordEncoder, RefreshTokenService refreshTokens, InviteService invites,
-                            SessionStates sessionStates, AuthService auth, RateLimitConfig rateLimits,
-                            CarePathSecurityProperties properties) {
-        this(users, staffRoles, facilities, passwordEncoder, refreshTokens, invites, sessionStates, auth,
+                            SessionStates sessionStates, AuthService auth, MailSender mail,
+                            RateLimitConfig rateLimits, CarePathSecurityProperties properties) {
+        this(users, staffRoles, facilities, passwordEncoder, refreshTokens, invites, sessionStates, auth, mail,
                 limiter(rateLimits, properties));
     }
 
     MyAccountService(AppUserRepository users, StaffRoleRepository staffRoles, FacilityRepository facilities,
                      PasswordEncoder passwordEncoder, RefreshTokenService refreshTokens, InviteService invites,
-                     SessionStates sessionStates, AuthService auth, RateLimiter limiter) {
+                     SessionStates sessionStates, AuthService auth, MailSender mail, RateLimiter limiter) {
         this.users = users;
         this.staffRoles = staffRoles;
         this.facilities = facilities;
@@ -56,6 +58,7 @@ public class MyAccountService {
         this.invites = invites;
         this.sessionStates = sessionStates;
         this.auth = auth;
+        this.mail = mail;
         this.limiter = limiter;
     }
 
@@ -75,7 +78,7 @@ public class MyAccountService {
         return new MyProfileResponse(login.getFullName(), login.getEmail(), clinic,
                 StaffMemberService.views(staffRoles.findByPersonAndClinicAndStatus(login.getPersonId(), clinicId,
                         StaffRoleStatus.ACTIVE.name())),
-                login.getPasswordChangedAt(), linkBy);
+                login.getPasswordChangedAt(), linkBy, mail.enabled() ? login.isEmailConfirmed() : null);
     }
 
     /**

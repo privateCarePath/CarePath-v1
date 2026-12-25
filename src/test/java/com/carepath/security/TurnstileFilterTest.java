@@ -58,9 +58,10 @@ class TurnstileFilterTest {
     @Test
     void theChallengedFormsAreExactlyThePublicSignInAndSignUpPosts() {
         // A2: the staff and platform sign-ins and invite acceptance. A7: portal sign-in,
-        // setup and adding a clinic. The Track B recovery and signup routes arrive with B1/B3.
+        // setup and adding a clinic. Staff asking for a password link and using it.
         assertThat(TurnstileFilter.ACTIONS).containsOnlyKeys(
                 "/api/v1/auth/login", "/api/v1/platform/auth/login", "/api/v1/auth/accept-invite",
+                "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
                 "/api/v1/portal/auth/login", "/api/v1/portal/auth/setup", "/api/v1/portal/auth/link");
         // Widget actions: at most 32 characters of [A-Za-z0-9_-].
         assertThat(TurnstileFilter.ACTIONS.values()).allMatch(a -> a.matches("[A-Za-z0-9_-]{1,32}"));

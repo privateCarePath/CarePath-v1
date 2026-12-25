@@ -55,6 +55,28 @@ public class CarePathSecurityProperties {
         this.passwordLinkTtl = passwordLinkTtl;
     }
 
+    /** How long the code that confirms a staff email works ({@code EMAIL_CODE_TTL}, SER-2: 15 minutes). */
+    private Duration emailCodeTtl = Duration.ofMinutes(15);
+
+    public Duration getEmailCodeTtl() {
+        return emailCodeTtl;
+    }
+
+    public void setEmailCodeTtl(Duration emailCodeTtl) {
+        this.emailCodeTtl = emailCodeTtl;
+    }
+
+    /** How long a reset link sent by email works ({@code PASSWORD_RESET_TTL}, SER-5: one hour). */
+    private Duration passwordResetTtl = Duration.ofHours(1);
+
+    public Duration getPasswordResetTtl() {
+        return passwordResetTtl;
+    }
+
+    public void setPasswordResetTtl(Duration passwordResetTtl) {
+        this.passwordResetTtl = passwordResetTtl;
+    }
+
     public Lockout getLockout() {
         return lockout;
     }
@@ -315,6 +337,15 @@ public class CarePathSecurityProperties {
         /** Invite acceptance, per client address. */
         private Bucket acceptInviteIp = new Bucket(10, Duration.ofMinutes(10));
 
+        /** Asking for a reset link, per client address (SER-8). */
+        private Bucket forgotPasswordIp = new Bucket(10, Duration.ofMinutes(10));
+
+        /** Asking for a reset link, per clinic and email, whether or not anyone has it (SER-8). */
+        private Bucket forgotPasswordAccount = new Bucket(3, Duration.ofHours(1));
+
+        /** Using a reset link, per client address. */
+        private Bucket resetPasswordIp = new Bucket(10, Duration.ofMinutes(10));
+
         /** Refresh, per client address. Fails open. */
         private Bucket refreshIp = new Bucket(60, Duration.ofMinutes(1));
 
@@ -335,6 +366,9 @@ public class CarePathSecurityProperties {
 
         /** Tries at one's own current password, per login (STP-8). Fails closed. */
         private Bucket staffPasswordChange = new Bucket(5, Duration.ofMinutes(10));
+
+        /** Codes sent to confirm one's own email, per login (SER-2). Fails closed. */
+        private Bucket staffEmailCode = new Bucket(3, Duration.ofHours(1));
 
         /**
          * A patient's reads of their own visits, list and single visit together, per portal account
@@ -369,6 +403,18 @@ public class CarePathSecurityProperties {
             return acceptInviteIp;
         }
 
+        public Bucket getForgotPasswordIp() {
+            return forgotPasswordIp;
+        }
+
+        public Bucket getForgotPasswordAccount() {
+            return forgotPasswordAccount;
+        }
+
+        public Bucket getResetPasswordIp() {
+            return resetPasswordIp;
+        }
+
         public Bucket getRefreshIp() {
             return refreshIp;
         }
@@ -387,6 +433,10 @@ public class CarePathSecurityProperties {
 
         public Bucket getStaffPasswordChange() {
             return staffPasswordChange;
+        }
+
+        public Bucket getStaffEmailCode() {
+            return staffEmailCode;
         }
 
         public Bucket getPortalVisitsAccount() {

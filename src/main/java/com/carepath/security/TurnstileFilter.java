@@ -49,7 +49,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <p><b>Runs after {@link RateLimitFilter}.</b> Each check is an outbound call to
  * Cloudflare; throttling first means a flood of junk tokens is cut off locally
- * instead of being turned into a flood of Siteverify requests.
+ * instead of being turned into a flood of Siteverify requests. The per-account limits come after
+ * it ({@link AccountRateLimitFilter}).
  *
  * <p>Rejections are uniform and independent of the account named in the body, so
  * they reveal nothing about which accounts exist. The token is never logged.
@@ -63,13 +64,14 @@ public class TurnstileFilter extends OncePerRequestFilter {
 
     /**
      * The challenged routes and the widget action each token must carry: the three
-     * sign-ins, invite acceptance, portal setup and adding a clinic. Track B's recovery and signup routes
-     * arrive with B1/B3 (A0 carry).
+     * sign-ins, invite acceptance, asking for and using a staff reset link, portal setup and adding a clinic.
      */
     static final Map<String, String> ACTIONS = Map.of(
             "/api/v1/auth/login", "staff-login",
             "/api/v1/platform/auth/login", "platform-login",
             "/api/v1/auth/accept-invite", "accept-invite",
+            "/api/v1/auth/forgot-password", "staff-forgot",
+            "/api/v1/auth/reset-password", "staff-reset",
             "/api/v1/portal/auth/login", "portal-login",
             "/api/v1/portal/auth/setup", "portal-setup",
             "/api/v1/portal/auth/link", "portal-link");

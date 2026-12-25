@@ -281,6 +281,8 @@ class DenyByDefaultSecurityTest {
             "/api/v1/auth/refresh",
             "/api/v1/auth/logout",
             "/api/v1/auth/accept-invite",
+            "/api/v1/auth/forgot-password",
+            "/api/v1/auth/reset-password",
             "/api/v1/facilities/search",
             "/api/v1/platform/auth/login",
             "/api/v1/platform/auth/refresh",
@@ -295,6 +297,15 @@ class DenyByDefaultSecurityTest {
     void a2PublicRoutesArePostOnly() throws Exception {
         assertThat(statusOf(get("/api/v1/auth/login"))).isEqualTo(401);
         assertThat(statusOf(get("/api/v1/platform/auth/login"))).isEqualTo(401);
+        assertThat(statusOf(get("/api/v1/auth/forgot-password"))).isEqualTo(401);
+        assertThat(statusOf(get("/api/v1/auth/reset-password"))).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("the sign-in options are public to read, and only to read")
+    void signInOptionsAreGetOnly() throws Exception {
+        assertThat(statusOf(get("/api/v1/auth/options"))).isEqualTo(404);
+        assertThat(statusOf(post("/api/v1/auth/options"))).isEqualTo(401);
     }
 
     @Test

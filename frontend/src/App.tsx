@@ -23,6 +23,7 @@ import { PortalVisitPage } from './screens/portal/PortalVisitPage';
 import { ReportsPage } from './screens/reports/ReportsPage';
 import { AccessLogPage } from './screens/access/AccessLogPage';
 import { AcceptInvite } from './screens/staff/AcceptInvite';
+import { ForgotPassword } from './screens/staff/ForgotPassword';
 import { MyAccount } from './screens/staff/MyAccount';
 import { StaffAdmin } from './screens/staff/StaffAdmin';
 import { CLINICAL, StaffGate } from './screens/staff/StaffGate';
@@ -51,6 +52,8 @@ export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
       <Route path="/staff/patients/:id/visits/:visitId/print" element={<StaffGate allow={['DOCTOR']}><VisitPrintPage /></StaffGate>} />
       <Route path="/invite" element={<AcceptInvite />} />
       <Route path="/new-password" element={<AcceptInvite purpose="password" />} />
+      <Route path="/reset-password" element={<AcceptInvite purpose="reset" />} />
+      <Route path="/staff/forgot-password" element={<ForgotPassword />} />
 
       <Route path="/platform/login" element={<PlatformLogin />} />
       <Route path="/platform" element={<PlatformLayout><PlatformClinics /></PlatformLayout>} />

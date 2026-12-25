@@ -120,7 +120,7 @@
 .notice-accent { background: var(--color-accent-100); color: var(--color-accent-900); }
 .notice-warn { background: var(--color-accent-2-100); color: var(--color-accent-2-900); }
 .notice svg { flex-shrink: 0; margin-top: 1px; }
-.pending-banner { margin-bottom: var(--space-4); }
+.staff-banner { margin-bottom: var(--space-4); }
 .invite-pending-note { margin-bottom: var(--space-3); }
 .panel { background: var(--color-surface); border-radius: var(--radius-lg); padding: var(--space-4); }
 .panel-title { margin: 0 0 var(--space-3); font-family: var(--font-heading); font-size: 18px; font-weight: 700; }
@@ -199,9 +199,16 @@ textarea.input { min-height: 84px; resize: vertical; }
 .account-note, .account-done { margin: 0; font-size: 14px; }
 .account-done { min-height: 1.4em; }
 .account-submit { align-self: flex-start; }
+.account-email-help { margin-top: var(--space-4); }
+/* Empty until the email is confirmed: it takes no room, but stays there for a screen reader. */
+.email-line { margin: 0 0 calc(-1 * var(--space-4)); }
+.page-panels > .notice { margin: 0; }
 .signed-in-here p { margin: 0; }
 /* Empty, it takes no room, but stays there for screen readers. */
 .signed-in-here:empty { position: absolute; }
+.forgot-answer { display: flex; flex-direction: column; gap: var(--space-2); }
+.forgot-answer p { margin: 0; }
+.forgot-answer:empty { position: absolute; }
 
 /* — phone — */
 @media (max-width: 860px) {
@@ -354,7 +361,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 @page { margin: 16mm; }
 @media print {
   /* Staff pages only: the portal's header has the patient's name. */
-  .staff-shell > .app-header, .staff-shell .pending-banner, .print-tools { display: none; }
+  .staff-shell > .app-header, .staff-shell .staff-banner, .print-tools { display: none; }
   .staff-shell { display: block; min-height: 0; background: none; }
   .staff-shell > .admin-main { max-width: none; padding: 0; }
   .visit-sheet { max-width: none; margin: 0; padding: 0; border: 0; }

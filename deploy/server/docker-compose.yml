@@ -66,6 +66,12 @@ services:
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL in .env}
+      # Email: off while the key is empty.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      # How long the staff links last.
+      INVITE_TTL: ${INVITE_TTL:-PT72H}
+      PASSWORD_LINK_TTL: ${PASSWORD_LINK_TTL:-PT24H}
       PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:?set PLATFORM_ADMIN_EMAIL in .env}
       PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:?run gen-secrets.sh}
       MANAGEMENT_PASSWORD: ${MANAGEMENT_PASSWORD:?run gen-secrets.sh}
@@ -89,7 +95,7 @@ services:
       timeout: 5s
       retries: 30
       start_period: 60s
-    # egress: outbound HTTPS only (Turnstile Siteverify); nothing else joins it.
+    # egress: outbound HTTPS only (Turnstile Siteverify, Resend); nothing else joins it.
     networks: [data, app, egress]
 
   web:

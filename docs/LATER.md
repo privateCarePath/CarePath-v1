@@ -23,7 +23,7 @@ it costs, and the sign that it's time.
 
 | Item | Unblocks | Rough cost | Time to add it when… |
 |---|---|---|---|
-| **Email provider** (many have a free tier of a few thousand emails a month) | Password reset (D15, AUTH-R16…R18), invites sent by email instead of handed over | Free tier | Admins tire of passing invite links by hand |
+| **Invites by email** (the sending is built: D26, Resend) | Invites and an administrator's password links sent instead of handed over | Free tier | Admins tire of passing links by hand |
 | **SMS provider** (needs an approved Sender ID) | Login OTP (B2), recovery codes, signup verification, patient shares (B6) | Per message | Patients sign up on their own instead of at reception |
 | **File storage + virus scan** | Attachments (B5), doctor syndicate card upload (B4) | Storage is cheap; scanning is the work | Clinics ask to upload lab results or scans |
 | **Photo identity check** (method B): a provider with a data-processing agreement Egyptian law allows | Patients verify their national ID card by photo and selfie instead of at the desk; switch `carepath.identity.photo.enabled` ([spec 2026-12-08](superpowers/specs/2026-12-08-national-id-verification-design.md)) | Per check | Patients ask to verify without visiting a clinic |
@@ -40,8 +40,10 @@ sees it and can confirm or dispute it. These wait until that loop is live:
 - Attachments (B5), patient shares with other facilities (B6)
 - Settings: sessions, 2FA, notifications (B7)
 - Appointments and the visit queue (B8)
-- **A clinic's only administrator who forgot the password.** Nobody at the clinic can make them a
-  link, and the operator can't either: the console sends a new link only while the first admin
-  hasn't accepted. Until then: ask every clinic to have two administrators.
+- **A clinic's only administrator who forgot the password before confirming their email.** With a confirmed
+  email they get a link themselves (D26). Without one, nobody at the clinic can make them a link, and the
+  operator can't either: the console sends a new link only while the first admin hasn't accepted. Until then:
+  ask every administrator to confirm their email, and every clinic to have two administrators.
+- **An email that says "your password was changed".** Today the person sees it on My account.
 - **Changing a staff member's name or email.** A login keeps its person, so a wrong name or an old
   email stays as it was typed in the invite.

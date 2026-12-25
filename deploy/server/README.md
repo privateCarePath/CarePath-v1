@@ -45,7 +45,7 @@ needs no open inbound port at all (only SSH, which you can also put behind Cloud
    ```bash
    git clone <this repository> /opt/carepath && cd /opt/carepath/deploy/server
    cp .env.example .env
-   nano .env            # APP_BASE_URL, PLATFORM_ADMIN_EMAIL, TUNNEL_TOKEN (+ Turnstile)
+   nano .env            # APP_BASE_URL, PLATFORM_ADMIN_EMAIL, TUNNEL_TOKEN (+ Turnstile, + email)
    ./gen-secrets.sh     # every other secret
    ```
    Then **copy the finished `.env` into a password manager.** Without
@@ -68,6 +68,44 @@ needs no open inbound port at all (only SSH, which you can also put behind Cloud
    (Cloudflare R2 has 10 GB free) and set `BACKUP_RCLONE_REMOTE`.
 6. **Uptime alert (free).** Point UptimeRobot or similar at
    `https://<your host>/api/v1/health`; it returns `{"status":"UP"}`.
+
+## Email (optional): "Forgot your password?"
+
+Without email, a colleague who forgets their password asks a clinic administrator for a link. With it,
+staff help themselves: they confirm their email once with a code, and can then get a new-password link by
+email. The pages appear by themselves once the two settings below are in place.
+
+1. **Account.** Sign up at [resend.com](https://resend.com). The free plan allowed 100 emails a day and
+   3,000 a month when this was written; check their pricing page. Past the limit nothing is sent, and a
+   person who asks for a code is told so.
+2. **Prove the domain is yours.** In Resend: Domains, Add domain. Use a subdomain such as
+   `mail.example.com`, so that these emails can't harm the standing of your main address. Resend shows a few
+   DNS records (DKIM, SPF, MX). In Cloudflare: your domain, DNS, Records; copy each one exactly, as
+   "DNS only" where Cloudflare asks. Verifying usually takes minutes, and can take up to 72 hours.
+3. **Leave click and open tracking off** in that domain's settings. Tracking rewrites links, so the
+   one-time password link would pass through another address.
+4. **Key.** API Keys, Create API key: permission "Sending access", limited to that domain. It is shown once.
+   Put it straight into `.env` on the server, and in the password manager. Never in a chat, an email or Git.
+   ```
+   RESEND_API_KEY=<the key>
+   MAIL_FROM="CarePath <no-reply@mail.example.com>"
+   ```
+   Keep the quotes: without them `backup.sh` can't read `.env`, and the nightly backup stops.
+   Set both or neither: a key without a sender stops the backend from starting.
+5. **Start it:**
+   ```bash
+   docker compose up -d backend
+   ```
+6. **Try it with your own login.** Sign in to a clinic: a strip asks you to confirm your email. Send yourself
+   the code, type it, sign out, then use "Forgot your password?". If nothing arrives, look in spam, then in
+   `docker compose logs backend`: a failed email is logged with the login's number and a reason, never with
+   the address, the code or the link. Resend's own Emails page shows what it did with each one.
+
+Resend sees staff email addresses and clinic names (never patient data). Include it in your legal review of
+Law 151/2020. To switch email off, empty both settings and start the backend again.
+
+**Ask every administrator to confirm their email.** One who forgets the password before confirming, in a clinic with no
+other administrator, still can't get back in.
 
 ## Everyday tasks
 
@@ -143,6 +181,6 @@ the database.
 
 ## Not in this setup yet
 
-See `docs/LATER.md`. In short: no email or SMS provider, a single server (no
+See `docs/LATER.md`. In short: no SMS provider, a single server (no
 failover), and no metrics dashboard. All of these can be added without changing
 the application code.

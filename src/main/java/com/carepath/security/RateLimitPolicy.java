@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 
 import com.carepath.config.RateLimitConfig;
 import com.carepath.security.RedisRateLimiter.FailMode;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -20,7 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Which public routes are rate limited, and with which buckets (AUTH-R1…R4). Five
+ * Which public routes are rate limited, and with which buckets (AUTH-R1…R4). Six
  * more buckets live in services rather than here, because their keys are known only
  * after authentication; they are listed in the table for completeness.
  *
@@ -30,6 +31,8 @@ import org.springframework.stereotype.Component;
  *   <tr><td>{@code POST /api/v1/auth/login}</td><td>IP 60/min; account 5/min</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/platform/auth/login}</td><td>same budget, separate buckets</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/auth/accept-invite}</td><td>IP 10/10min</td><td>closed</td></tr>
+ *   <tr><td>{@code POST /api/v1/auth/forgot-password} (A9)</td><td>IP 10/10min; account 3/hour</td><td>closed</td></tr>
+ *   <tr><td>{@code POST /api/v1/auth/reset-password} (A9)</td><td>IP 10/10min</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/auth/refresh}</td><td>IP 60/min</td><td>open</td></tr>
  *   <tr><td>{@code POST /api/v1/platform/auth/refresh} and {@code /logout} (#6)</td><td>IP 60/min each</td><td>open</td></tr>
  *   <tr><td>{@code POST /api/v1/portal/auth/login} (A7)</td><td>same budget as the other sign-ins, separate
@@ -44,6 +47,8 @@ import org.springframework.stereotype.Component;
  *       <td>staff member 10/min ({@code patient-lookup-staff})</td><td>closed</td></tr>
  *   <tr><td>{@code POST /api/v1/auth/change-password} ({@code MyAccountService}, A9)</td>
  *       <td>login 5/10min ({@code staff-password-change})</td><td>closed</td></tr>
+ *   <tr><td>{@code POST /api/v1/me/email-code} ({@code EmailConfirmationService}, A9)</td>
+ *       <td>login 3/hour ({@code staff-email-code})</td><td>closed</td></tr>
  *   <tr><td>{@code GET /api/v1/portal/visits} and {@code /{id}} ({@code PortalVisitService}, A7),
  *       {@code POST /{id}/confirm} and {@code /{id}/dispute} ({@code PortalReviewService}, A6), and
  *       {@code GET /api/v1/portal/access-log} ({@code PortalAccessLogService}, A9)</td>
@@ -51,6 +56,9 @@ import org.springframework.stereotype.Component;
  *   <tr><td>{@code GET /api/v1/portal/history.pdf} ({@code PortalHistoryService}, A8)</td>
  *       <td>portal account 5/10min ({@code portal-pdf-account})</td><td>open</td></tr>
  * </table>
+ *
+ * <p>Address buckets are spent by {@link RateLimitFilter}, before the robot check; account buckets by
+ * {@link AccountRateLimitFilter}, after it, so a stranger who fails the check spends nobody's allowance.
  *
  * <p>Keys come from {@link RateLimitKeys}: the client address (Cloudflare-aware),
  * and for logins an HMAC of the account, so no bucket name ever holds an email.
@@ -108,6 +116,12 @@ public class RateLimitPolicy {
                                 KeyKind.PATIENT_ACCOUNT)),
                 route("/api/v1/auth/accept-invite",
                         limit(factory, "accept-invite-ip", config.getAcceptInviteIp(), FailMode.CLOSED, KeyKind.IP)),
+                route("/api/v1/auth/forgot-password",
+                        limit(factory, "forgot-password-ip", config.getForgotPasswordIp(), FailMode.CLOSED, KeyKind.IP),
+                        limit(factory, "forgot-password-account", config.getForgotPasswordAccount(), FailMode.CLOSED,
+                                KeyKind.STAFF_ACCOUNT)),
+                route("/api/v1/auth/reset-password",
+                        limit(factory, "reset-password-ip", config.getResetPasswordIp(), FailMode.CLOSED, KeyKind.IP)),
                 route("/api/v1/portal/auth/setup",
                         limit(factory, "portal-setup-ip", config.getAcceptInviteIp(), FailMode.CLOSED, KeyKind.IP)),
                 route("/api/v1/portal/auth/link",
@@ -148,26 +162,35 @@ public class RateLimitPolicy {
     }
 
     /**
-     * Consumes one token from every bucket of the route (all of them, so the
-     * strictest wins, AUTH-R2) and returns the first that refused, or {@code null}.
+     * Spends one token of the caller's address and returns the bucket that refused, or {@code null}.
      *
-     * @param body the request body, or {@code null} when it could not be parsed;
-     *             account buckets are skipped then, and the controller answers 400
      * @throws RateLimitUnavailableException when a fail-closed store is unreachable
      */
-    Limit consume(Route route, HttpServletRequest request, byte[] body) {
-        JsonNode json = parse(body);
-        Limit refused = null;
+    Limit consumeAddress(Route route, HttpServletRequest request) {
+        return consume(route, request, null, false);
+    }
+
+    /**
+     * Spends one token of the account the body names, and returns the bucket that refused, or {@code null}.
+     * A body without a field the key needs spends nothing: the controller refuses it.
+     *
+     * @throws RateLimitUnavailableException when a fail-closed store is unreachable
+     */
+    Limit consumeAccount(Route route, HttpServletRequest request, JsonNode body) {
+        return consume(route, request, body, true);
+    }
+
+    private Limit consume(Route route, HttpServletRequest request, JsonNode body, boolean account) {
         for (Limit limit : route.limits()) {
-            String key = key(limit.keyKind(), request, json);
-            if (key == null) {
+            if ((limit.keyKind() != KeyKind.IP) != account) {
                 continue;
             }
-            if (!limit.limiter().tryConsume(key) && refused == null) {
-                refused = limit;
+            String key = key(limit.keyKind(), request, body);
+            if (key != null && !limit.limiter().tryConsume(key)) {
+                return limit;
             }
         }
-        return refused;
+        return null;
     }
 
     private String key(KeyKind kind, HttpServletRequest request, JsonNode json) {
@@ -175,9 +198,9 @@ public class RateLimitPolicy {
             case IP -> "ip:" + keys.ip(request);
             case STAFF_ACCOUNT -> {
                 String email = text(json, "email");
-                JsonNode facility = json == null ? null : json.get("facility_id");
-                yield email == null || facility == null || !facility.canConvertToLong() ? null
-                        : keys.account(RateLimitKeys.Realm.STAFF, facility.asLong() + ":" + email);
+                Long facility = number(json, "facility_id");
+                yield email == null || facility == null ? null
+                        : keys.account(RateLimitKeys.Realm.STAFF, facility + ":" + email);
             }
             case PLATFORM_ACCOUNT -> {
                 String email = text(json, "email");
@@ -198,12 +221,27 @@ public class RateLimitPolicy {
         return value.isEmpty() ? null : value;
     }
 
-    private JsonNode parse(byte[] body) {
-        if (body == null || body.length == 0) {
+    /** As the controller reads it: a number, or a number in quotes, which must not be a way around the bucket. */
+    private static Long number(JsonNode json, String field) {
+        JsonNode value = json == null ? null : json.get(field);
+        if (value == null) {
             return null;
         }
+        if (!value.isTextual()) {
+            return value.canConvertToLong() ? value.asLong() : null;
+        }
         try {
-            JsonNode node = objectMapper.readTree(body);
+            return Long.valueOf(value.asText().trim());
+        } catch (NumberFormatException notANumber) {
+            return null;
+        }
+    }
+
+    /** The body as an object, or {@code null} when it is not one, or gives a field twice. */
+    JsonNode parse(byte[] body) {
+        try {
+            JsonNode node = objectMapper.reader().with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                    .readTree(body);
             return node != null && node.isObject() ? node : null;
         } catch (java.io.IOException malformed) {
             return null;

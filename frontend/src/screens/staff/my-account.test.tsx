@@ -101,9 +101,11 @@ describe('the page', () => {
   });
 
   it('offers to try again after an error', async () => {
-    let reads = 0;
-    open(['NURSE'], { [PROFILE]: () => (++reads === 1 ? json(500, { code: 'INTERNAL' }) : json(200, HANA)) });
-    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    let down = true;
+    open(['NURSE'], { [PROFILE]: () => (down ? json(500, { code: 'INTERNAL' }) : json(200, HANA)) });
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    down = false;
+    await userEvent.click(again);
     expect(await screen.findByText('Nile Clinic')).toBeInTheDocument();
   });
 });
