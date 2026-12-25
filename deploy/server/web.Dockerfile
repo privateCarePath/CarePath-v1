@@ -23,4 +23,9 @@ RUN csp="$(node scripts/print-shell-csp.mjs)" \
 FROM nginxinc/nginx-unprivileged:1.31-alpine
 COPY --from=build /build/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /build/dist /usr/share/nginx/html
+# Security updates the base image doesn't have yet. After the pages, so that every new version of the app
+# fetches them again instead of reusing an old layer.
+USER root
+RUN apk upgrade --no-cache
+USER 101
 EXPOSE 8080

@@ -16,6 +16,11 @@ FROM eclipse-temurin:21-jre
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin carepath
 WORKDIR /app
 COPY --from=build /build/app.jar /app/app.jar
+# Security updates the base image doesn't have yet. After the jar, so that every new version of the app
+# fetches them again instead of reusing an old layer. pebble is a service manager nothing here starts.
+RUN apt-get update -qq \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -qq --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* /usr/bin/pebble
 USER 10001
 ENV SPRING_PROFILES_ACTIVE=prod \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"

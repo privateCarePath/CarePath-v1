@@ -1,0 +1,21 @@
+# Findings of gitleaks that are not secrets, each looked at on 2026-12-25 (REL-4).
+# A line is commit:file:rule:line. Add one only after reading the value it points at.
+
+# Made-up passwords and keys in tests.
+ef1cc823af5fa10186b80effaa1d0dbd04aef55e:src/test/java/com/carepath/mail/ResendMailSenderTest.java:generic-api-key:33
+bf68ae6c76f372261b331c1598855bba6c8a8425:src/test/java/com/carepath/web/PendingClinicAdmissionIT.java:generic-api-key:37
+c55504b8a45f83c2e992d7ea2a0da5b8d463838c:src/test/java/com/carepath/web/PlatformFacilityDetailIT.java:generic-api-key:136
+fece2659b063378f2b4d8caa13a6f40c16494624:src/test/java/com/carepath/web/FacilityOnboardingIT.java:generic-api-key:255
+a2bdfff252d2a1ba50e94dabc79184e23dbe79f9:backend/src/test/java/eg/wmsolutions/hospital/SecurityFlowIT.java:generic-api-key:31
+a2bdfff252d2a1ba50e94dabc79184e23dbe79f9:backend/src/test/java/eg/wmsolutions/hospital/AdmissionFlowIT.java:generic-api-key:34
+d631f0eb2f159a97278479ff66b9fa9d1e656a27:src/test/java/com/carepath/web/dto/PasswordHandlingTest.java:generic-api-key:17
+de3f0a83bb2533c7385e7d8d4c165ac8b945adbb:src/test/java/com/carepath/security/RedisRateLimiterIT.java:generic-api-key:146
+e72b776feec5591066dc6df519ee2f6f0ffb117c:src/test/java/com/carepath/security/RedisRateLimiterFailureTest.java:generic-api-key:132
+d6158f7470ebd9e770d7afb22171e3cbb2abb5af:src/test/java/com/carepath/security/RedisRateLimiterIT.java:generic-api-key:87
+fecb779eb70bd5943ca7202e71e9faef6ae277f9:src/test/java/com/carepath/config/RequiredSecretsEnvironmentPostProcessorTest.java:generic-api-key:140
+fecb779eb70bd5943ca7202e71e9faef6ae277f9:src/test/java/com/carepath/config/RequiredSecretsEnvironmentPostProcessorTest.java:generic-api-key:142
+ee48cd0f5755f646c4a6be06ea5ef8af3e54b21b:src/test/resources/application-test.yml:generic-api-key:15
+ee48cd0f5755f646c4a6be06ea5ef8af3e54b21b:src/test/resources/application-test.yml:generic-api-key:17
+
+# A comment: "API at compile time".
+ee48cd0f5755f646c4a6be06ea5ef8af3e54b21b:pom.xml:generic-api-key:59
