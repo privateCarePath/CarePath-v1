@@ -20,7 +20,9 @@ import com.carepath.web.dto.LicenceTakenResponse;
 import com.carepath.service.GenericError;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
+import org.apache.catalina.connector.ClientAbortException;
 
 import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
@@ -44,6 +46,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.server.ResponseStatusException;
@@ -300,6 +303,15 @@ public class GlobalExceptionHandler {
         }
         log.warn("Data integrity violation [constraint={}]: {}", constraint, describe(ex));
         return build(HttpStatus.CONFLICT, GenericError.CONFLICT.code(), "The request conflicts with existing data");
+    }
+
+    /**
+     * The caller left before the answer: a closed tab, a lost network. There is nobody to answer and nothing to fix.
+     * Taking the response tells Spring that it is dealt with.
+     */
+    @ExceptionHandler({AsyncRequestNotUsableException.class, ClientAbortException.class})
+    public void handleCallerGone(HttpServletResponse response) {
+        log.debug("The caller left before the answer");
     }
 
     // ---- Everything else ------------------------------------------------------

@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Set;
 
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +16,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.logging.LogLevel;
+import org.springframework.boot.logging.LoggingSystem;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -122,6 +126,28 @@ class BrokenRequestIT extends IntegrationTest {
         assertNoErrorIn(output);
     }
 
+    /** The caller is gone in the middle of the body: a closed tab, a lost network, or on purpose. */
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/facilities/search", "/api/v1/auth/reset-password", "/api/v1/portal/auth/setup"})
+    void aCallerWhoLeaves_isNotAnError(String address, CapturedOutput output) throws Exception {
+        LoggingSystem logging = LoggingSystem.get(getClass().getClassLoader());
+        logging.setLogLevel(GlobalExceptionHandler.class.getName(), LogLevel.DEBUG);
+        try (Socket socket = new Socket("localhost", port)) {
+            socket.getOutputStream().write(("POST " + address + " HTTP/1.1\r\nHost: localhost\r\nContent-Type: "
+                    + "application/json\r\nTransfer-Encoding: chunked\r\n\r\n5\r\n{\"a\":\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            Thread.sleep(200);
+            socket.setSoLinger(true, 0); // closing now resets the connection
+        }
+        try {
+            Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(
+                    () -> assertThat(output.getAll()).contains("The caller left before the answer"));
+            assertNoErrorIn(output);
+        } finally {
+            logging.setLogLevel(GlobalExceptionHandler.class.getName(), null);
+        }
+    }
+
     private record Answer(int status, String head, String body) {
     }
 
@@ -148,6 +174,6 @@ class BrokenRequestIT extends IntegrationTest {
     }
 
     private static void assertNoErrorIn(CapturedOutput output) {
-        assertThat(output.getAll()).doesNotContain("Unhandled exception").doesNotContain("threw exception");
+        assertThat(output.getAll()).doesNotContain(" ERROR ").doesNotContain("threw exception");
     }
 }
