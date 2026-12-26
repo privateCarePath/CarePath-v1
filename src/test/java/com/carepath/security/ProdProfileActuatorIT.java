@@ -24,12 +24,13 @@ import org.springframework.test.web.servlet.MockMvc;
  * every profile (env, heapdump, loggers, ...), even to an authenticated monitor.
  *
  * <p>{@code test} stays active first for the secrets and the test migrations;
- * {@code prod} comes last so its settings win. The two overrides below are
- * deployment-only differences (Flyway is off by default in prod, Redis is TLS).
+ * {@code prod} comes last so its settings win. The overrides below are
+ * deployment-only differences (Flyway is off by default in prod, Redis is TLS, the proxy has an address).
  */
 @AutoConfigureMockMvc
 @ActiveProfiles({"test", "prod"})
-@TestPropertySource(properties = {"RUN_FLYWAY_ON_BOOT=true", "spring.data.redis.ssl.enabled=false"})
+@TestPropertySource(properties = {"RUN_FLYWAY_ON_BOOT=true", "spring.data.redis.ssl.enabled=false",
+        "server.tomcat.remoteip.internal-proxies=172\\.30\\.0\\.10"})
 class ProdProfileActuatorIT extends IntegrationTest {
 
     @Autowired

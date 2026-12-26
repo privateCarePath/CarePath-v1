@@ -57,5 +57,9 @@ class ScheduledLockProxyIT extends IntegrationTest {
         assertThat(job.runs()).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject(
                 "select count(*) from shedlock where name = 'ProbeJob.run'", Integer.class)).isEqualTo(1);
+        // Held for lockAtLeastFor by the database's clock, so another instance skips it too.
+        assertThat(jdbcTemplate.queryForObject(
+                "select lock_until > now() from shedlock where name = 'ProbeJob.run'",
+                Boolean.class)).isTrue();
     }
 }

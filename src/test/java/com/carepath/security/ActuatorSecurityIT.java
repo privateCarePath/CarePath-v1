@@ -1,15 +1,22 @@
 package com.carepath.security;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.net.URI;
 
 import com.carepath.support.IntegrationTest;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -54,5 +61,22 @@ class ActuatorSecurityIT extends IntegrationTest {
     @DisplayName("an unauthenticated write to an actuator path is refused")
     void writeIsRefused() throws Exception {
         mockMvc.perform(post("/actuator/loggers/ROOT")).andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/actuator", "/actuator/", "/actuator/info/", "/actuator/prometheus/",
+            "/actuator//info", "/actuator/env/", "/actuator/health/db"})
+    @DisplayName("the list of endpoints, and a path with a slash more, give nothing without the password")
+    void actuatorPathsWithASlash_giveNothing(String path) throws Exception {
+        var answer = mockMvc.perform(get(URI.create(path))).andReturn().getResponse();
+        assertThat(answer.getStatus()).as(path).isIn(400, 401, 403, 404);
+        assertThat(answer.getContentAsString()).doesNotContain("_links", "jvm_", "\"UP\"");
+    }
+
+    /** Health is open, so its probe with a slash more may answer: the same one word, and no component. */
+    @Test
+    void theHealthProbeWithASlash_saysNoMoreThanUp() throws Exception {
+        mockMvc.perform(get(URI.create("/actuator/health/liveness/")))
+                .andExpect(status().isOk()).andExpect(content().json("{\"status\":\"UP\"}", JsonCompareMode.STRICT));
     }
 }

@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Set;
 
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.env.EnvironmentPostProcessor;
 import org.springframework.core.env.ConfigurableEnvironment;
 
@@ -103,6 +105,29 @@ public class RequiredSecretsEnvironmentPostProcessor implements EnvironmentPostP
         String baseUrl = environment.getProperty("carepath.app.base-url");
         if (baseUrl != null && !baseUrl.isBlank() && !baseUrl.startsWith("https://")) {
             throw new MissingSecretException(List.of("APP_BASE_URL (carepath.app.base-url) must start with https://"));
+        }
+        validateNetwork(environment);
+    }
+
+    /** Settings the app runs without, but not safely (REL-7). */
+    private static void validateNetwork(ConfigurableEnvironment environment) {
+        List<String> problems = new ArrayList<>();
+        // Unset, Tomcat believes X-Forwarded-For from every private address. Behind Docker that is everyone,
+        // and whoever picks their own address picks their own rate limits.
+        String proxies = environment.getProperty("server.tomcat.remoteip.internal-proxies");
+        if (proxies == null || proxies.isBlank()) {
+            problems.add("SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (server.tomcat.remoteip.internal-proxies) "
+                    + "is not set: give the reverse proxy's address, as a regular expression");
+        }
+        // Bound as the app binds it, so a list set by index is seen too.
+        List<String> origins = Binder.get(environment)
+                .bind("carepath.security.cors.allowed-origins", Bindable.listOf(String.class)).orElse(List.of());
+        if (origins.stream().anyMatch(origin -> origin.contains("*"))) {
+            problems.add("CORS_ALLOWED_ORIGINS (carepath.security.cors.allowed-origins) must list exact addresses, "
+                    + "without *");
+        }
+        if (!problems.isEmpty()) {
+            throw new MissingSecretException(problems);
         }
     }
 

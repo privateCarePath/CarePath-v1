@@ -71,9 +71,9 @@ server:
   # X-Forwarded-* only on connections from a trusted internal proxy, where the
   # framework filter believed any client — which let a client that reached the
   # app directly pick its own IP for rate limiting (audit finding L1). Trusted
-  # proxies default to the private and loopback ranges; set
-  # SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (a regex) to the proxy's address if
-  # it is anywhere else.
+  # proxies default to the private and loopback ranges, which is too many: the
+  # app doesn't start outside dev and test until
+  # SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (a regex) is the proxy's address.
   forward-headers-strategy: native
   error:
     # Never leak internal details to clients. The global @RestControllerAdvice
