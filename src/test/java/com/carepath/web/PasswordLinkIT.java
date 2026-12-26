@@ -17,15 +17,15 @@ import com.carepath.support.IntegrationTest;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.TestAuthentication;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
@@ -72,7 +72,7 @@ class PasswordLinkIT extends IntegrationTest {
     @Test
     void forgottenPassword_theWholePath() throws Exception {
         var before = login(nurse, OLD).andExpect(status().isOk()).andReturn().getResponse();
-        String oldToken = mapper.readTree(before.getContentAsString()).get("token").asText();
+        String oldToken = mapper.readTree(before.getContentAsString()).get("token").asString();
         Cookie oldCookie = before.getCookie("carepath_refresh");
         assertThat(oldCookie).isNotNull();
 
@@ -96,12 +96,12 @@ class PasswordLinkIT extends IntegrationTest {
     @Test
     void theLink_worksOnce_forADay() throws Exception {
         JsonNode first = json(link(admin.auth(), nurse.personId()).andExpect(status().isCreated()));
-        assertThat(OffsetDateTime.parse(first.get("expires_at").asText()))
+        assertThat(OffsetDateTime.parse(first.get("expires_at").asString()))
                 .isBetween(OffsetDateTime.now().plusHours(23), OffsetDateTime.now().plusHours(25));
         String used = token(first);
         use(used, NEW).andExpect(status().isOk());
         JsonNode refusal = refused(used);
-        assertThat(refusal.get("code").asText()).isEqualTo("INVITE_INVALID");
+        assertThat(refusal.get("code").asString()).isEqualTo("INVITE_INVALID");
 
         String replaced = token(link(admin.auth(), nurse.personId()));
         String late = token(link(admin.auth(), nurse.personId()));
@@ -171,7 +171,7 @@ class PasswordLinkIT extends IntegrationTest {
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
         String token = token(made);
 
-        assertThat(json(made).get("invite_url").asText()).matches(URL_PATTERN);
+        assertThat(json(made).get("invite_url").asString()).matches(URL_PATTERN);
         use(token, NEW).andExpect(status().isOk());
         assertThat(output.getAll()).doesNotContain(token).doesNotContain(NEW);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM invite_token WHERE token_hash = ?", Integer.class, token))

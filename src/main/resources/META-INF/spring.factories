@@ -5,7 +5,10 @@
 # error ("JWT_SECRET is not set") rather than whatever downstream bean happens to
 # fail first, and the process gives up before opening a datasource or starting a
 # scheduled job. See RequiredSecretsEnvironmentPostProcessor.
-org.springframework.boot.env.EnvironmentPostProcessor=\
+#
+# Spring Boot skips a name it doesn't know without a word, so a wrong one here
+# switches the check off. SecretsAtStartupTest holds that.
+org.springframework.boot.EnvironmentPostProcessor=\
 com.carepath.config.RequiredSecretsEnvironmentPostProcessor
 
 # Refuses to start a real environment whose logging would write request or

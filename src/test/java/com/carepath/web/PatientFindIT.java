@@ -17,14 +17,14 @@ import com.carepath.support.IntegrationTest;
 import com.carepath.support.PatientFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -98,7 +98,7 @@ class PatientFindIT extends IntegrationTest {
         JsonNode unknown = body(lookup(desk.auth(), PatientFixtures.nationalId(1976)).andExpect(status().isNotFound()));
         JsonNode otherClinics = body(lookup(desk.auth(), elsewhere).andExpect(status().isNotFound()));
 
-        assertThat(unknown.path("code").asText()).isEqualTo("PATIENT_NOT_FOUND");
+        assertThat(unknown.path("code").asString()).isEqualTo("PATIENT_NOT_FOUND");
         ((ObjectNode) unknown).remove("timestamp");
         ((ObjectNode) otherClinics).remove("timestamp");
         assertThat(otherClinics).isEqualTo(unknown);
@@ -314,7 +314,7 @@ class PatientFindIT extends IntegrationTest {
         JsonNode missing = body(mockMvc.perform(get("/api/v1/patients/{id}", Long.MAX_VALUE).with(desk.auth()))
                 .andExpect(status().isNotFound()));
 
-        assertThat(foreign.path("code").asText()).isEqualTo("PATIENT_NOT_FOUND");
+        assertThat(foreign.path("code").asString()).isEqualTo("PATIENT_NOT_FOUND");
         ((ObjectNode) foreign).remove("timestamp");
         ((ObjectNode) missing).remove("timestamp");
         assertThat(foreign).isEqualTo(missing);

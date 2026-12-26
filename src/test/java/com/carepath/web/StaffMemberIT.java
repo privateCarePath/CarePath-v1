@@ -19,15 +19,15 @@ import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.TestAuthentication;
 import com.carepath.support.VisitFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -74,14 +74,14 @@ class StaffMemberIT extends IntegrationTest {
         JsonNode page = json(person(admin.auth(), doctor.personId()).andExpect(status().isOk()));
 
         assertThat(page.get("person_id").asLong()).isEqualTo(doctor.personId());
-        assertThat(page.get("full_name").asText()).isEqualTo("Staff Person");
-        assertThat(page.get("email").asText()).isEqualTo(staff.email(doctor));
+        assertThat(page.get("full_name").asString()).isEqualTo("Staff Person");
+        assertThat(page.get("email").asString()).isEqualTo(staff.email(doctor));
         assertThat(types(page)).containsExactly("ADMIN", "DOCTOR", "RECEPTIONIST");
-        assertThat(page.at("/roles/1/specialty").asText()).isEqualTo("General Practice");
-        assertThat(OffsetDateTime.parse(page.at("/roles/1/joined_at").asText()))
+        assertThat(page.at("/roles/1/specialty").asString()).isEqualTo("General Practice");
+        assertThat(OffsetDateTime.parse(page.at("/roles/1/joined_at").asString()))
                 .isAfter(OffsetDateTime.now().minusMinutes(5));
         List<String> fields = new ArrayList<>();
-        page.fieldNames().forEachRemaining(fields::add);
+        page.propertyNames().forEach(fields::add);
         assertThat(fields).as("no national ID, password or login id")
                 .containsExactlyInAnyOrder("person_id", "full_name", "email", "self", "roles", "visits_recorded",
                         "licence_status");
@@ -91,7 +91,7 @@ class StaffMemberIT extends IntegrationTest {
     @ValueSource(strings = {"PENDING", "VERIFIED", "REJECTED", "WITHDRAWN"})
     void theAdministrator_seesTheStateButNeverTheNumberOrReason(String state) throws Exception {
         Member unchecked = staff.uncheckedDoctor(clinic);
-        assertThat(json(person(admin.auth(), unchecked.personId())).get("licence_status").asText()).isEqualTo("NOT_SENT");
+        assertThat(json(person(admin.auth(), unchecked.personId())).get("licence_status").asString()).isEqualTo("NOT_SENT");
 
         staff.licence(unchecked, state, "204417");
         String page = person(admin.auth(), unchecked.personId()).andReturn().getResponse().getContentAsString();
@@ -124,7 +124,7 @@ class StaffMemberIT extends IntegrationTest {
         JsonNode page = json(person(admin.auth(), doctor.personId()));
 
         assertThat(page.get("visits_recorded").asLong()).isEqualTo(2);
-        assertThat(OffsetDateTime.parse(page.get("last_visit_at").asText()).toInstant())
+        assertThat(OffsetDateTime.parse(page.get("last_visit_at").asString()).toInstant())
                 .isEqualTo("2026-04-02T10:00:00Z");
         assertThat(json(person(admin.auth(), admin.personId())).get("visits_recorded").asLong()).isZero();
     }
@@ -142,7 +142,7 @@ class StaffMemberIT extends IntegrationTest {
         Member invited = staff.pending(clinic, StaffType.NURSE);
         Member elsewhere = staff.active(staff.verifiedClinic(), StaffType.NURSE);
         JsonNode unknown = refused(person(admin.auth(), 999_999_999L));
-        assertThat(unknown.get("code").asText()).isEqualTo("STAFF_ROLE_NOT_FOUND");
+        assertThat(unknown.get("code").asString()).isEqualTo("STAFF_ROLE_NOT_FOUND");
         for (Member member : List.of(removed, invited, elsewhere)) {
             assertThat(refused(person(admin.auth(), member.personId()))).isEqualTo(unknown);
         }
@@ -191,7 +191,7 @@ class StaffMemberIT extends IntegrationTest {
 
     private static List<String> types(JsonNode page) {
         List<String> types = new ArrayList<>();
-        page.get("roles").forEach(role -> types.add(role.get("staff_type").asText()));
+        page.get("roles").forEach(role -> types.add(role.get("staff_type").asString()));
         return types;
     }
 

@@ -5,7 +5,7 @@ their facility; patients see their own history and can confirm or dispute it.
 
 | Part | Stack | Where |
 |---|---|---|
-| Backend | Java 21, Spring Boot 3.5, PostgreSQL 16 (Flyway), Redis | `src/`, `pom.xml` |
+| Backend | Java 21, Spring Boot 4.2, PostgreSQL 16 (Flyway), Redis | `src/`, `pom.xml` |
 | Frontend | React 18, TypeScript, Vite | `frontend/` |
 | Edge | Cloudflare free plan (WAF, Tunnel, Turnstile) as Terraform | `deploy/cloudflare/` |
 | Server | Docker Compose on one small VPS | `deploy/server/` |

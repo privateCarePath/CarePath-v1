@@ -22,8 +22,8 @@ import com.carepath.support.IntegrationTest;
 import com.carepath.support.PlatformFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,7 +32,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
@@ -94,11 +94,11 @@ class PlatformDoctorIT extends IntegrationTest {
         assertThat(fields(row)).containsExactlyInAnyOrder("id", "full_name", "clinic_id", "clinic_name", "specialty",
                 "syndicate", "number", "sent_at");
         assertThat(row.get("id").asLong()).isEqualTo(id);
-        assertThat(row.get("full_name").asText()).isEqualTo("Hana Adel");
-        assertThat(row.get("clinic_name").asText()).isEqualTo("Fixture clinic");
-        assertThat(row.get("specialty").asText()).isEqualTo("General Practice");
-        assertThat(row.get("syndicate").asText()).isEqualTo("DOCTORS");
-        assertThat(row.get("number").asText()).isEqualTo("204417");
+        assertThat(row.get("full_name").asString()).isEqualTo("Hana Adel");
+        assertThat(row.get("clinic_name").asString()).isEqualTo("Fixture clinic");
+        assertThat(row.get("specialty").asString()).isEqualTo("General Practice");
+        assertThat(row.get("syndicate").asString()).isEqualTo("DOCTORS");
+        assertThat(row.get("number").asString()).isEqualTo("204417");
         assertThat(page.get("waiting").asLong()).isEqualTo(1);
         assertThat(page.has("next_cursor")).isFalse();
     }
@@ -112,7 +112,7 @@ class PlatformDoctorIT extends IntegrationTest {
 
         JsonNode first = list(state);
         assertThat(first.get("items")).hasSize(50);
-        JsonNode second = json(call(get(DOCTORS).param("status", state).param("cursor", first.get("next_cursor").asText())));
+        JsonNode second = json(call(get(DOCTORS).param("status", state).param("cursor", first.get("next_cursor").asString())));
         assertThat(second.has("next_cursor")).isFalse();
         List<Long> read = new ArrayList<>(ids(first));
         read.addAll(ids(second));
@@ -163,17 +163,17 @@ class PlatformDoctorIT extends IntegrationTest {
 
         assertThat(fields(page)).containsExactlyInAnyOrder("id", "state", "full_name", "email", "specialty", "clinic",
                 "syndicate", "number", "sent_at", "same_number", "history");
-        assertThat(page.get("state").asText()).isEqualTo("PENDING");
-        assertThat(page.get("email").asText()).isEqualTo(staff.email(doctor));
-        assertThat(page.at("/clinic/name").asText()).isEqualTo("Fixture clinic");
-        assertThat(page.at("/clinic/phone").asText()).isEqualTo("0862345561");
-        assertThat(page.at("/clinic/status").asText()).isEqualTo("VERIFIED");
+        assertThat(page.get("state").asString()).isEqualTo("PENDING");
+        assertThat(page.get("email").asString()).isEqualTo(staff.email(doctor));
+        assertThat(page.at("/clinic/name").asString()).isEqualTo("Fixture clinic");
+        assertThat(page.at("/clinic/phone").asString()).isEqualTo("0862345561");
+        assertThat(page.at("/clinic/status").asString()).isEqualTo("VERIFIED");
         assertThat(page.get("same_number")).isEmpty();
-        assertThat(page.get("history").findValuesAsText("action")).containsExactlyInAnyOrder("SENT", "DOCTOR_REJECT", "SENT");
-        assertThat(page.get("history").get(2).get("number").asText()).isEqualTo("204416");
-        JsonNode decision = page.get("history").get(page.at("/history/0/action").asText().equals("SENT") ? 1 : 0);
-        assertThat(decision.get("reason").asText()).isEqualTo("Not in the register");
-        assertThat(decision.get("number").asText()).isEqualTo("204416");
+        assertThat(page.get("history").findValuesAsString("action")).containsExactlyInAnyOrder("SENT", "DOCTOR_REJECT", "SENT");
+        assertThat(page.get("history").get(2).get("number").asString()).isEqualTo("204416");
+        JsonNode decision = page.get("history").get(page.at("/history/0/action").asString().equals("SENT") ? 1 : 0);
+        assertThat(decision.get("reason").asString()).isEqualTo("Not in the register");
+        assertThat(decision.get("number").asString()).isEqualTo("204416");
         assertThat(fields(decision)).containsExactlyInAnyOrder("action", "at", "syndicate", "number", "reason");
     }
 
@@ -193,8 +193,8 @@ class PlatformDoctorIT extends IntegrationTest {
         assertThat(same).hasSize(1);
         assertThat(fields(same.get(0))).containsExactlyInAnyOrder("id", "full_name", "clinic_name", "status");
         assertThat(same.get(0).get("id").asLong()).isEqualTo(twins);
-        assertThat(same.get(0).get("full_name").asText()).isEqualTo("H. Adel");
-        assertThat(same.get(0).get("status").asText()).isEqualTo("VERIFIED");
+        assertThat(same.get(0).get("full_name").asString()).isEqualTo("H. Adel");
+        assertThat(same.get(0).get("status").asString()).isEqualTo("VERIFIED");
     }
 
     @Test
@@ -405,7 +405,7 @@ class PlatformDoctorIT extends IntegrationTest {
 
     private static List<String> fields(JsonNode node) {
         List<String> names = new ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
+        node.propertyNames().forEach(names::add);
         return names;
     }
 

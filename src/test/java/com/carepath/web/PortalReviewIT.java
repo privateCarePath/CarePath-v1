@@ -26,12 +26,12 @@ import com.carepath.support.PortalFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.VisitFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.AopTestUtils;
@@ -88,10 +88,10 @@ class PortalReviewIT extends IntegrationTest {
 
         JsonNode review = portal.json(confirm(visit).andExpect(status().isCreated()));
 
-        assertThat(review.path("state").asText()).isEqualTo("CONFIRMED");
+        assertThat(review.path("state").asString()).isEqualTo("CONFIRMED");
         assertThat(review.has("reason")).isFalse();
         assertThat(review.has("detail")).isFalse();
-        assertThat(review.path("reviewed_at").asText()).endsWith("Z");
+        assertThat(review.path("reviewed_at").asString()).endsWith("Z");
         assertThat(review.path("answers").isArray()).isTrue();
         assertThat(review.path("answers")).isEmpty();
         assertThat(reviews(visit)).isOne();
@@ -357,10 +357,10 @@ class PortalReviewIT extends IntegrationTest {
     private String notFound(long visit) throws Exception {
         JsonNode body = portal.json(confirm(visit).andExpect(status().isNotFound()));
         JsonNode disputed = portal.json(dispute(visit, "NOT_THIS_DOCTOR", null).andExpect(status().isNotFound()));
-        assertThat(body.path("code").asText()).isEqualTo("VISIT_NOT_FOUND");
+        assertThat(body.path("code").asString()).isEqualTo("VISIT_NOT_FOUND");
         assertThat(disputed.path("code")).isEqualTo(body.path("code"));
         assertThat(disputed.path("message")).isEqualTo(body.path("message"));
-        return body.path("code").asText() + " " + body.path("message").asText();
+        return body.path("code").asString() + " " + body.path("message").asString();
     }
 
     private void assertNothingWritten(long visit) {

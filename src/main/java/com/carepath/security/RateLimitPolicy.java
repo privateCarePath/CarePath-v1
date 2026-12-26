@@ -5,15 +5,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.carepath.config.RateLimitConfig;
 import com.carepath.security.RedisRateLimiter.FailMode;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -216,24 +218,26 @@ public class RateLimitPolicy {
     }
 
     private static String text(JsonNode json, String field) {
-        if (json == null || !json.hasNonNull(field) || !json.get(field).isTextual()) {
+        if (json == null || !json.hasNonNull(field) || !json.get(field).isString()) {
             return null;
         }
-        String value = json.get(field).asText().trim().toLowerCase(Locale.ROOT);
+        String value = json.get(field).asString().trim().toLowerCase(Locale.ROOT);
         return value.isEmpty() ? null : value;
     }
 
-    /** As the controller reads it: a number, or a number in quotes, which must not be a way around the bucket. */
+    /** As the controller reads it: a number, or one in quotes. Neither may be a way around the bucket. */
     private static Long number(JsonNode json, String field) {
         JsonNode value = json == null ? null : json.get(field);
         if (value == null) {
             return null;
         }
-        if (!value.isTextual()) {
-            return value.canConvertToLong() ? value.asLong() : null;
+        if (!value.isString()) {
+            // 7.5 counts as 7, as in the controller; a number too large for an id is none.
+            OptionalLong whole = value.isNumber() ? value.asLongOpt() : OptionalLong.empty();
+            return whole.isPresent() ? whole.getAsLong() : null;
         }
         try {
-            return Long.valueOf(value.asText().trim());
+            return Long.valueOf(value.asString().trim());
         } catch (NumberFormatException notANumber) {
             return null;
         }
@@ -245,7 +249,7 @@ public class RateLimitPolicy {
             JsonNode node = objectMapper.reader().with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
                     .readTree(body);
             return node != null && node.isObject() ? node : null;
-        } catch (java.io.IOException malformed) {
+        } catch (JacksonException malformed) {
             return null;
         }
     }

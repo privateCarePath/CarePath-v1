@@ -20,12 +20,12 @@ import com.carepath.support.PortalFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.VisitFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -84,21 +84,21 @@ class ClinicReportIT extends IntegrationTest {
 
         JsonNode page = list("");
 
-        assertThat(page.fieldNames()).toIterable().containsExactly("items");
+        assertThat(page.propertyNames()).containsExactly("items");
         assertThat(ids(page)).containsExactly(second, first);
         JsonNode newest = page.path("items").get(0);
-        assertThat(newest.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "visit_id", "file_no",
+        assertThat(newest.propertyNames()).containsExactlyInAnyOrder("id", "visit_id", "file_no",
                 "visit_datetime", "doctor_name", "reason", "detail", "reported_at", "answered", "answers",
                 "link_undone");
         assertThat(newest.path("file_no").asLong()).isEqualTo(
                 jdbc.queryForObject("SELECT file_no FROM patient WHERE id = ?", Long.class, patient));
-        assertThat(OffsetDateTime.parse(newest.path("visit_datetime").asText()).toInstant()).isEqualTo(
+        assertThat(OffsetDateTime.parse(newest.path("visit_datetime").asString()).toInstant()).isEqualTo(
                 jdbc.queryForObject("SELECT visit_datetime FROM visit WHERE id = ?", OffsetDateTime.class, second)
                         .toInstant());
-        assertThat(newest.path("doctor_name").asText()).isEqualTo("Dr Hany");
-        assertThat(newest.path("reason").asText()).isEqualTo("OTHER");
-        assertThat(newest.path("detail").asText()).isEqualTo("That was my sister");
-        assertThat(newest.path("reported_at").asText()).isNotBlank();
+        assertThat(newest.path("doctor_name").asString()).isEqualTo("Dr Hany");
+        assertThat(newest.path("reason").asString()).isEqualTo("OTHER");
+        assertThat(newest.path("detail").asString()).isEqualTo("That was my sister");
+        assertThat(newest.path("reported_at").asString()).isNotBlank();
         assertThat(newest.path("answered").asBoolean(true)).isFalse();
         assertThat(newest.path("answers")).isEmpty();
     }
@@ -133,8 +133,8 @@ class ClinicReportIT extends IntegrationTest {
         assertThat(all.path("items")).extracting(r -> r.path("answered").asBoolean())
                 .containsExactly(false, true, true);
         JsonNode answer = all.path("items").get(2).path("answers").get(0);
-        assertThat(answer.path("body").asText()).isEqualTo("We are checking");
-        assertThat(answer.path("author_name").asText()).isEqualTo("Nadia Admin");
+        assertThat(answer.path("body").asString()).isEqualTo("We are checking");
+        assertThat(answer.path("author_name").asString()).isEqualTo("Nadia Admin");
     }
 
     /** REV-5: the answer goes with the correction that wrote it. */
@@ -162,8 +162,8 @@ class ClinicReportIT extends IntegrationTest {
         assertThat(count()).isZero();
         JsonNode report = list("?unanswered=false").path("items").get(0);
         assertThat(report.path("visit_id").asLong()).isEqualTo(visit);
-        assertThat(report.path("withdrawn_at").asText()).isNotBlank();
-        assertThat(report.path("answers").get(0).path("kind").asText()).isEqualTo("WITHDRAWAL");
+        assertThat(report.path("withdrawn_at").asString()).isNotBlank();
+        assertThat(report.path("answers").get(0).path("kind").asString()).isEqualTo("WITHDRAWAL");
     }
 
     @Test
@@ -175,10 +175,10 @@ class ClinicReportIT extends IntegrationTest {
         JsonNode report = list("").path("items").get(0);
 
         assertThat(report.path("visit_id").asLong()).isEqualTo(correction);
-        assertThat(OffsetDateTime.parse(report.path("corrected_at").asText()).toInstant()).isEqualTo(
+        assertThat(OffsetDateTime.parse(report.path("corrected_at").asString()).toInstant()).isEqualTo(
                 jdbc.queryForObject("SELECT created_at FROM visit WHERE id = ?", OffsetDateTime.class, correction)
                         .toInstant());
-        assertThat(OffsetDateTime.parse(report.path("visit_datetime").asText()).toInstant()).isEqualTo(
+        assertThat(OffsetDateTime.parse(report.path("visit_datetime").asString()).toInstant()).isEqualTo(
                 jdbc.queryForObject("SELECT visit_datetime FROM visit WHERE id = ?", OffsetDateTime.class, visit)
                         .toInstant());
     }
@@ -195,7 +195,7 @@ class ClinicReportIT extends IntegrationTest {
             long shown = ids(first).get(1);
             reported("Late");
 
-            JsonNode second = list("?size=2&" + filter + "&cursor=" + first.path("next_cursor").asText());
+            JsonNode second = list("?size=2&" + filter + "&cursor=" + first.path("next_cursor").asString());
 
             List<Long> rest = new ArrayList<>(List.of(newest, middle, oldest));
             rest.removeIf(id -> id >= shown);
@@ -218,7 +218,7 @@ class ClinicReportIT extends IntegrationTest {
                 WHERE v.patient_id = ? ORDER BY v.id""", patient);
 
         JsonNode first = list("?size=2");
-        JsonNode second = list("?size=2&cursor=" + first.path("next_cursor").asText());
+        JsonNode second = list("?size=2&cursor=" + first.path("next_cursor").asString());
 
         List<Long> seen = new ArrayList<>(ids(first));
         seen.addAll(ids(second));
@@ -288,7 +288,7 @@ class ClinicReportIT extends IntegrationTest {
 
     private int count() throws Exception {
         JsonNode body = portal.json(visits.get(admin.auth(), LIST + "/count").andExpect(status().isOk()));
-        assertThat(body.fieldNames()).toIterable().containsExactly("unanswered");
+        assertThat(body.propertyNames()).containsExactly("unanswered");
         return body.path("unanswered").asInt(-1);
     }
 

@@ -18,10 +18,11 @@ import com.carepath.web.dto.DuplicatePatientResponse;
 import com.carepath.web.dto.ErrorResponse;
 import com.carepath.web.dto.LicenceTakenResponse;
 import com.carepath.service.GenericError;
-import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 import jakarta.validation.ConstraintViolationException;
 
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -156,6 +157,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException ex) {
         return build(HttpStatus.BAD_REQUEST, GenericError.MISSING_PARAMETER.code(), "A required request parameter is missing");
+    }
+
+    /** An address Tomcat can't take apart: a broken "%" code, or far too many values. It names the status. */
+    @ExceptionHandler(InvalidParameterException.class)
+    public ResponseEntity<ErrorResponse> handleBrokenAddress(InvalidParameterException ex) {
+        HttpStatus status = ErrorCodes.statusOrInternal(ex.getErrorCode());
+        return build(status, ErrorCodes.codeFor(status.value()), ErrorCodes.messageFor(status.value()));
     }
 
     // ---- Routing (404, 405, 415) --------------------------------------------

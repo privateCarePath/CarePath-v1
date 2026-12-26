@@ -24,14 +24,14 @@ import com.carepath.domain.StaffRole;
 import com.carepath.repository.StaffRoleRepository;
 import com.carepath.support.IntegrationTest;
 import com.carepath.support.PlatformFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
@@ -117,8 +117,8 @@ class FacilityOnboardingIT extends IntegrationTest {
                         .string("Cache-Control", org.hamcrest.Matchers.containsString("no-store"))));
         long facilityId = body.get("facility_id").asLong();
 
-        assertThat(body.get("invite_url").asText()).matches("^https://app\\.carepath\\.test/invite#token=[A-Za-z0-9_-]{43}$");
-        assertThat(body.get("expires_at").asText()).isNotBlank();
+        assertThat(body.get("invite_url").asString()).matches("^https://app\\.carepath\\.test/invite#token=[A-Za-z0-9_-]{43}$");
+        assertThat(body.get("expires_at").asString()).isNotBlank();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM invite_token WHERE facility_id = ? AND used_at IS NULL",
                 Integer.class, facilityId)).isEqualTo(1);
     }
@@ -283,7 +283,7 @@ class FacilityOnboardingIT extends IntegrationTest {
             for (Future<MockHttpServletResponse> call : calls) {
                 MockHttpServletResponse response = call.get();
                 JsonNode json = response.getStatus() == 201 ? null : objectMapper.readTree(response.getContentAsString());
-                outcomes.add(json == null ? "201" : response.getStatus() + " " + json.path("code").asText()
+                outcomes.add(json == null ? "201" : response.getStatus() + " " + json.path("code").asString()
                         + (json.path("existing").path("id").isNumber() ? " with existing" : ""));
             }
             assertThat(outcomes).containsExactlyInAnyOrder("201", "409 FACILITY_LICENSE_EXISTS with existing");
@@ -311,7 +311,7 @@ class FacilityOnboardingIT extends IntegrationTest {
         assertThat(grants.get(1).get("specialty")).isEqualTo("Pediatrics");
 
         verify(facilityId);
-        accept(body.get("invite_url").asText()).andExpect(status().isOk());
+        accept(body.get("invite_url").asString()).andExpect(status().isOk());
         assertThat(jdbc.queryForList("SELECT status FROM staff_role WHERE clinic_id = ?", String.class, facilityId))
                 .containsOnly("ACTIVE").hasSize(2);
     }
@@ -346,7 +346,7 @@ class FacilityOnboardingIT extends IntegrationTest {
 
         jdbc.update("UPDATE invite_token SET expires_at = now() + interval '1 hour' WHERE facility_id = ?", facilityId);
         verify(facilityId);
-        accept(body.get("invite_url").asText()).andExpect(status().isOk());
+        accept(body.get("invite_url").asString()).andExpect(status().isOk());
         assertThat(firstAdminStatus(facilityId)).isEqualTo("JOINED");
     }
 
@@ -355,7 +355,7 @@ class FacilityOnboardingIT extends IntegrationTest {
                 .andExpect(status().isOk()));
         for (JsonNode facility : list) {
             if (facility.get("id").asLong() == facilityId) {
-                return facility.get("first_admin_status").asText();
+                return facility.get("first_admin_status").asString();
             }
         }
         throw new AssertionError("facility " + facilityId + " not listed");

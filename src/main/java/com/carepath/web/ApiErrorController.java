@@ -7,7 +7,7 @@ import com.carepath.service.GenericError;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 
-import org.springframework.boot.web.servlet.error.ErrorController;
+import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -33,7 +33,7 @@ public class ApiErrorController implements ErrorController {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ApiErrorController.class);
 
-    @RequestMapping("${server.error.path:${error.path:/error}}")
+    @RequestMapping("${spring.web.error.path:${error.path:/error}}")
     @ResponseBody
     public ResponseEntity<ErrorResponse> error(HttpServletRequest request) {
         if (isRateLimitUnavailable(request.getAttribute(RequestDispatcher.ERROR_EXCEPTION))) {

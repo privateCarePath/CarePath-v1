@@ -25,12 +25,12 @@ import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.TestAuthentication;
 import com.carepath.support.VisitFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -83,8 +83,8 @@ class FormerStaffIT extends IntegrationTest {
 
         JsonNode entry = former().get(0);
         assertThat(entry.get("person_id").asLong()).isEqualTo(doctor.personId());
-        assertThat(entry.get("full_name").asText()).isEqualTo("Staff Person");
-        assertThat(entry.get("email").asText()).isEqualTo(staff.email(doctor));
+        assertThat(entry.get("full_name").asString()).isEqualTo("Staff Person");
+        assertThat(entry.get("email").asString()).isEqualTo(staff.email(doctor));
         assertThat(entry.get("roles").toString()).isEqualTo("[\"DOCTOR\"]");
         assertThat(entry.size()).isEqualTo(4);
 
@@ -100,7 +100,7 @@ class FormerStaffIT extends IntegrationTest {
         login(doctor, OLD).andExpect(status().isUnauthorized());
         login(doctor, NEW).andExpect(status().isOk());
         JsonNode page = json(call(admin.auth(), "/api/v1/clinic/staff/people/" + doctor.personId()));
-        assertThat(page.get("roles").findValuesAsText("staff_type")).containsExactly("ADMIN", "DOCTOR");
+        assertThat(page.get("roles").findValuesAsString("staff_type")).containsExactly("ADMIN", "DOCTOR");
         assertThat(page.get("visits_recorded").asLong()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT password_link_by FROM app_user WHERE id = ?", Long.class, doctor.userId()))
                 .isEqualTo(admin.userId());

@@ -22,14 +22,14 @@ import com.carepath.support.PortalFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.VisitFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.AopTestUtils;
@@ -96,11 +96,11 @@ class PortalVisitsIT extends IntegrationTest {
 
         assertThat(ids(list)).containsExactly(newer, older);
         JsonNode first = list.get(0);
-        assertThat(first.path("clinic").asText()).isEqualTo("Alexandria Clinic");
-        assertThat(first.path("doctor_name").asText()).isEqualTo("Dr Salma");
-        assertThat(first.path("doctor_specialty").asText()).isEqualTo("Dermatology");
-        assertThat(first.path("diagnosis").asText()).isEqualTo("Eczema");
-        assertThat(first.path("visit_datetime").asText()).isEqualTo("2026-11-20T09:00:00Z");
+        assertThat(first.path("clinic").asString()).isEqualTo("Alexandria Clinic");
+        assertThat(first.path("doctor_name").asString()).isEqualTo("Dr Salma");
+        assertThat(first.path("doctor_specialty").asString()).isEqualTo("Dermatology");
+        assertThat(first.path("diagnosis").asString()).isEqualTo("Eczema");
+        assertThat(first.path("visit_datetime").asString()).isEqualTo("2026-11-20T09:00:00Z");
         assertThat(first.path("has_notes").asBoolean()).isFalse();
         assertThat(first.path("corrections")).isEmpty();
         assertThat(list.get(1).path("has_notes").asBoolean()).isTrue();
@@ -117,9 +117,9 @@ class PortalVisitsIT extends IntegrationTest {
         assertThat(ids(list)).containsExactly(visit);
         JsonNode nested = list.get(0).path("corrections");
         assertThat(ids(nested)).containsExactly(correction);
-        assertThat(nested.get(0).path("reason").asText()).isEqualTo("X-ray came back");
-        assertThat(nested.get(0).path("diagnosis").asText()).isEqualTo("Bronchitis");
-        assertThat(nested.get(0).path("doctor_name").asText()).isEqualTo("Dr Hany");
+        assertThat(nested.get(0).path("reason").asString()).isEqualTo("X-ray came back");
+        assertThat(nested.get(0).path("diagnosis").asString()).isEqualTo("Bronchitis");
+        assertThat(nested.get(0).path("doctor_name").asString()).isEqualTo("Dr Hany");
         assertThat(nested.get(0).path("has_notes").asBoolean()).isTrue();
         assertThat(list.toString()).doesNotContain("Rest for a week");
         read(LIST + "/" + correction).andExpect(status().isNotFound())
@@ -134,7 +134,7 @@ class PortalVisitsIT extends IntegrationTest {
 
         JsonNode list = portal.json(read(LIST).andExpect(status().isOk()));
         assertThat(ids(list)).containsExactly(correction);
-        assertThat(list.get(0).path("correction_reason").asText()).isEqualTo("X-ray came back");
+        assertThat(list.get(0).path("correction_reason").asString()).isEqualTo("X-ray came back");
         read(LIST + "/" + correction).andExpect(status().isOk())
                 .andExpect(jsonPath("$.notes").value("Rest for a week"));
     }
@@ -303,22 +303,22 @@ class PortalVisitsIT extends IntegrationTest {
         for (JsonNode entry : List.of(list.get(0), mapper.readTree(visitBody))) {
             assertThat(entry.path("withdrawn").asBoolean()).isFalse();
             JsonNode review = entry.path("review");
-            assertThat(review.path("state").asText()).isEqualTo("DISPUTED");
-            assertThat(review.path("reason").asText()).isEqualTo("OTHER");
-            assertThat(review.path("detail").asText()).isEqualTo("Wrong dose");
-            assertThat(review.path("reviewed_at").asText()).endsWith("Z");
+            assertThat(review.path("state").asString()).isEqualTo("DISPUTED");
+            assertThat(review.path("reason").asString()).isEqualTo("OTHER");
+            assertThat(review.path("detail").asString()).isEqualTo("Wrong dose");
+            assertThat(review.path("reviewed_at").asString()).endsWith("Z");
             JsonNode answers = review.path("answers");
             assertThat(answers).hasSize(2);
-            assertThat(answers.get(0).path("kind").asText()).isEqualTo("REPLY");
-            assertThat(answers.get(0).path("body").asText()).isEqualTo("We are checking");
-            assertThat(answers.get(0).path("created_at").asText()).isEqualTo("2026-12-01T10:00:00Z");
-            assertThat(answers.get(1).path("kind").asText()).isEqualTo("CORRECTION");
-            assertThat(answers.get(1).path("body").asText()).isEqualTo("X-ray came back");
-            assertThat(answers.get(1).path("created_at").asText()).endsWith("Z");
-            answers.forEach(a -> assertThat(a.fieldNames()).toIterable()
+            assertThat(answers.get(0).path("kind").asString()).isEqualTo("REPLY");
+            assertThat(answers.get(0).path("body").asString()).isEqualTo("We are checking");
+            assertThat(answers.get(0).path("created_at").asString()).isEqualTo("2026-12-01T10:00:00Z");
+            assertThat(answers.get(1).path("kind").asString()).isEqualTo("CORRECTION");
+            assertThat(answers.get(1).path("body").asString()).isEqualTo("X-ray came back");
+            assertThat(answers.get(1).path("created_at").asString()).endsWith("Z");
+            answers.forEach(a -> assertThat(a.propertyNames())
                     .containsExactlyInAnyOrder("kind", "body", "created_at"));
             JsonNode corrected = entry.path("corrections").get(0).path("review");
-            assertThat(corrected.path("state").asText()).isEqualTo("CONFIRMED");
+            assertThat(corrected.path("state").asString()).isEqualTo("CONFIRMED");
             assertThat(corrected.path("answers")).isEmpty();
         }
         assertThat(listBody + visitBody).doesNotContain("Nadia").doesNotContain("responding")
@@ -342,13 +342,13 @@ class PortalVisitsIT extends IntegrationTest {
         assertThat(ids(list)).containsExactly(newer, withdrawn, older);
         for (JsonNode entry : List.of(list.get(1), mapper.readTree(visitBody))) {
             assertThat(entry.path("withdrawn").asBoolean()).isTrue();
-            assertThat(entry.path("clinic").asText()).isEqualTo("Zamalek Clinic");
-            assertThat(entry.path("visit_datetime").asText()).isEqualTo("2026-11-10T09:00:00Z");
+            assertThat(entry.path("clinic").asString()).isEqualTo("Zamalek Clinic");
+            assertThat(entry.path("visit_datetime").asString()).isEqualTo("2026-11-10T09:00:00Z");
             assertThat(entry.has("diagnosis")).isFalse();
             assertThat(entry.has("notes")).isFalse();
             assertThat(entry.path("has_notes").asBoolean()).isFalse();
-            assertThat(entry.path("review").path("reason").asText()).isEqualTo("I_DID_NOT_ATTEND");
-            assertThat(entry.path("review").path("answers").get(0).path("body").asText())
+            assertThat(entry.path("review").path("reason").asString()).isEqualTo("I_DID_NOT_ATTEND");
+            assertThat(entry.path("review").path("answers").get(0).path("body").asString())
                     .isEqualTo("Entered for another person");
         }
         assertThat(listBody + visitBody).doesNotContain("Hypertension").doesNotContain("Less salt");
@@ -372,7 +372,7 @@ class PortalVisitsIT extends IntegrationTest {
             JsonNode nested = entry.path("corrections").get(0);
             assertThat(nested.path("id").asLong()).isEqualTo(correction);
             assertThat(nested.path("has_notes").asBoolean()).isFalse();
-            assertThat(nested.path("review").path("reason").asText()).isEqualTo("ATTENDED_BUT_CONTENT_WRONG");
+            assertThat(nested.path("review").path("reason").asString()).isEqualTo("ATTENDED_BUT_CONTENT_WRONG");
             assertThat(body).doesNotContain("Flu").doesNotContain("Bronchitis").doesNotContain("Rest for a week")
                     .doesNotContain("X-ray came back");
         }
@@ -398,7 +398,7 @@ class PortalVisitsIT extends IntegrationTest {
             JsonNode entry = mapper.readTree(body);
             entry = entry.isArray() ? entry(entry, visit) : entry;
             JsonNode answers = entry.path("review").path("answers");
-            assertThat(answers).extracting(a -> a.path("kind").asText()).containsExactly("REPLY", "WITHDRAWAL");
+            assertThat(answers).extracting(a -> a.path("kind").asString()).containsExactly("REPLY", "WITHDRAWAL");
             assertThat(body).doesNotContain("X-ray came back");
         }
     }
@@ -471,7 +471,7 @@ class PortalVisitsIT extends IntegrationTest {
         JsonNode original = entry(list, visit);
         assertThat(original.path("withdrawn").asBoolean()).isFalse();
         assertThat(original.path("corrections")).isEmpty();
-        assertThat(original.path("diagnosis").asText()).isEqualTo("Flu");
+        assertThat(original.path("diagnosis").asString()).isEqualTo("Flu");
         JsonNode gone = entry(list, correction);
         assertThat(gone.path("withdrawn").asBoolean()).isTrue();
         assertThat(gone.has("correction_reason")).isFalse();
@@ -632,9 +632,9 @@ class PortalVisitsIT extends IntegrationTest {
 
     private static List<String> answersOf(JsonNode visit) {
         List<String> answers = new ArrayList<>();
-        assertThat(visit.path("review").path("state").asText()).isEqualTo("DISPUTED");
+        assertThat(visit.path("review").path("state").asString()).isEqualTo("DISPUTED");
         visit.path("review").path("answers")
-                .forEach(a -> answers.add(a.path("kind").asText() + ": " + a.path("body").asText()));
+                .forEach(a -> answers.add(a.path("kind").asString() + ": " + a.path("body").asString()));
         return answers;
     }
 

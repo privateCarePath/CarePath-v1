@@ -14,13 +14,13 @@ import com.carepath.support.IntegrationTest;
 import com.carepath.support.PatientFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -69,6 +69,17 @@ class JsonLimitsIT extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
     }
 
+    @Test
+    void textAfterTheJson_is400Malformed() throws Exception {
+        String search = "{\"lat\":30,\"lng\":31.2,\"radius_km\":5}";
+        send(SEARCH, search + " \n").andExpect(status().isOk());
+        for (String extra : new String[] {" {}", "x", "]"}) {
+            send(SEARCH, search + extra)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+        }
+    }
+
     /** The longest note the product allows, in the script it is written in, is far from the limit. */
     @Test
     void theLongestArabicNote_isSaved() throws Exception {
@@ -89,8 +100,8 @@ class JsonLimitsIT extends IntegrationTest {
 
         JsonNode visit = mapper.readTree(answer);
         assertThat(notes).hasSize(10_000);
-        assertThat(visit.path("diagnosis").asText()).isEqualTo(diagnosis);
-        assertThat(visit.path("notes").asText()).isEqualTo(notes);
+        assertThat(visit.path("diagnosis").asString()).isEqualTo(diagnosis);
+        assertThat(visit.path("notes").asString()).isEqualTo(notes);
     }
 
     /** Only decimals are strict: an id a client sends as text is still read. */

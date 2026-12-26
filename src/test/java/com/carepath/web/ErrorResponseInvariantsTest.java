@@ -12,8 +12,9 @@ import java.util.Set;
 import com.carepath.security.RateLimitUnavailableException;
 import com.carepath.tenant.TenantIsolationException;
 import com.carepath.web.dto.ErrorResponse;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.json.JsonMapper;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -27,7 +28,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
@@ -50,16 +51,17 @@ class ErrorResponseInvariantsTest {
     static final String MARKER = "29001011234567";
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
-    private final ObjectMapper mapper = new ObjectMapper()
-            .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
-            .findAndRegisterModules();
+    private final JsonMapper mapper = JsonMapper.builder()
+            .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new ErrorProbeController())
                 .setControllerAdvice(handler)
-                .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper))
+                .setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
                 .build();
     }
 
@@ -180,7 +182,7 @@ class ErrorResponseInvariantsTest {
                 new AccessDeniedException(MARKER)).getBody()));
         bodies.add(mapper.writeValueAsString(handler.handleNoHandler(
                 new org.springframework.web.servlet.resource.NoResourceFoundException(
-                        org.springframework.http.HttpMethod.GET, "nope-" + MARKER)).getBody()));
+                        org.springframework.http.HttpMethod.GET, "/", "nope-" + MARKER)).getBody()));
         bodies.add(mapper.writeValueAsString(handler.handleTenantIsolation(
                 new TenantIsolationException(MARKER)).getBody()));
         bodies.add(mapper.writeValueAsString(handler.handleRateLimitUnavailable(

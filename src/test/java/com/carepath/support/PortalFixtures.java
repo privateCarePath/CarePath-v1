@@ -6,8 +6,8 @@ import java.util.UUID;
 
 import com.carepath.domain.StaffType;
 import com.carepath.support.StaffFixtures.Member;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -60,7 +60,7 @@ public final class PortalFixtures {
             throw new IllegalStateException("The card check was refused: " + check.path("code"));
         }
         JsonNode json = json(giveLink(new StaffFixtures(jdbc).active(desk.facilityId(), StaffType.DOCTOR), patientId));
-        String link = json.path("setup_link").asText("");
+        String link = json.path("setup_link").asString("");
         if (!link.contains("#token=")) {
             throw new IllegalStateException("No setup link was given: " + json.path("code"));
         }

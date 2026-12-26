@@ -35,7 +35,11 @@ class ProductionLoggingGuardTest {
 
     @AfterEach
     void restoreDevLogging() {
-        LoggingSystem system = LoggingSystem.get(getClass().getClassLoader());
+        putDevLoggingBack();
+    }
+
+    static void putDevLoggingBack() {
+        LoggingSystem system = LoggingSystem.get(ProductionLoggingGuardTest.class.getClassLoader());
         for (String logger : ProductionLoggingGuard.BODY_LOGGERS) {
             system.setLogLevel(logger, null);
         }

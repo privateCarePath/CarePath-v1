@@ -3,7 +3,7 @@ package com.carepath.config;
 import com.carepath.repository.FacilityRepository;
 import com.carepath.security.FacilityVerificationFilter;
 import com.carepath.tenant.TenantFilter;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;

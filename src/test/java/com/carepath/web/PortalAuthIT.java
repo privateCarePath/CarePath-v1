@@ -30,13 +30,13 @@ import com.carepath.support.PatientFixtures;
 import com.carepath.support.PortalFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
@@ -216,7 +216,7 @@ class PortalAuthIT extends IntegrationTest {
     @Test
     void link_addsTheClinic_keepsTheOthers_andUsesTheLinkUp() throws Exception {
         MvcResult first = finishSetup(deskA, atA, card, email, PASSWORD);
-        String before = mapper.readTree(first.getResponse().getContentAsString()).path("token").asText();
+        String before = mapper.readTree(first.getResponse().getContentAsString()).path("token").asString();
         long atB = atB();
         String link = portal.setupToken(deskB, atB, card);
 
@@ -310,7 +310,7 @@ class PortalAuthIT extends IntegrationTest {
         while (login(email, "Wrong-Password-1").andReturn().getResponse().getStatus() == 401 && tries++ < 20) {
             signInFrom(link, email, "Wrong-Password-1");
         }
-        String locked = portal.json(login(email, PASSWORD)).path("code").asText();
+        String locked = portal.json(login(email, PASSWORD)).path("code").asString();
         assertThat(locked).isEqualTo("ACCOUNT_LOCKED");
         assertThat(tries).as("sign-in alone would have allowed more").isLessThan(5);
         signInFrom(link, email, PASSWORD).andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
@@ -480,7 +480,7 @@ class PortalAuthIT extends IntegrationTest {
     }
 
     private String token(ResultActions result) throws Exception {
-        return portal.json(result.andExpect(status().isOk())).path("token").asText();
+        return portal.json(result.andExpect(status().isOk())).path("token").asString();
     }
 
     private ResultActions me(String token) throws Exception {

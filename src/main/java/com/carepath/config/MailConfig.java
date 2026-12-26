@@ -3,7 +3,7 @@ package com.carepath.config;
 import com.carepath.mail.LoggingMailSender;
 import com.carepath.mail.MailSender;
 import com.carepath.mail.ResendMailSender;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;

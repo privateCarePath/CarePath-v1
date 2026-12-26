@@ -31,14 +31,14 @@ import com.carepath.support.PortalFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.VisitFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -101,12 +101,12 @@ class ClinicAccessLogIT extends IntegrationTest {
 
         assertThat(page.path("items")).hasSize(3);
         JsonNode newest = page.path("items").get(0);
-        assertThat(newest.path("action").asText()).isEqualTo("UPDATE_PATIENT");
-        assertThat(newest.path("actor_name").asText()).isEqualTo("Dr Hany");
-        assertThat(newest.path("actor_staff_types").asText()).isEqualTo("DOCTOR,NURSE");
-        assertThat(OffsetDateTime.parse(newest.path("at").asText()).toInstant()).isEqualTo(base.plusSeconds(120));
-        assertThat(page.path("items").get(1).path("actor_name").asText()).isEqualTo("Nurse Salma");
-        assertThat(page.path("items").get(2).path("action").asText()).isEqualTo("REGISTER_PATIENT");
+        assertThat(newest.path("action").asString()).isEqualTo("UPDATE_PATIENT");
+        assertThat(newest.path("actor_name").asString()).isEqualTo("Dr Hany");
+        assertThat(newest.path("actor_staff_types").asString()).isEqualTo("DOCTOR,NURSE");
+        assertThat(OffsetDateTime.parse(newest.path("at").asString()).toInstant()).isEqualTo(base.plusSeconds(120));
+        assertThat(page.path("items").get(1).path("actor_name").asString()).isEqualTo("Nurse Salma");
+        assertThat(page.path("items").get(2).path("action").asString()).isEqualTo("REGISTER_PATIENT");
         assertThat(page.path("next_cursor").isMissingNode() || page.path("next_cursor").isNull()).isTrue();
     }
 
@@ -128,9 +128,9 @@ class ClinicAccessLogIT extends IntegrationTest {
             JsonNode page = json(page(cursor, 10).andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString());
             sizes.add(page.path("items").size());
-            page.path("items").forEach(item -> seen.add(item.path("action").asText()));
+            page.path("items").forEach(item -> seen.add(item.path("action").asString()));
             JsonNode next = page.path("next_cursor");
-            cursor = next.isMissingNode() || next.isNull() ? null : next.asText();
+            cursor = next.isMissingNode() || next.isNull() ? null : next.asString();
         } while (cursor != null);
 
         assertThat(sizes).containsExactly(10, 10, 10, 1);
@@ -190,7 +190,7 @@ class ClinicAccessLogIT extends IntegrationTest {
             answers.add(answer);
         }
         assertThat(answers.getFirst()).isEqualTo(answers.getLast());
-        assertThat(answers.getFirst().path("code").asText()).isEqualTo("PATIENT_NOT_FOUND");
+        assertThat(answers.getFirst().path("code").asString()).isEqualTo("PATIENT_NOT_FOUND");
     }
 
     @Test
@@ -274,9 +274,9 @@ class ClinicAccessLogIT extends IntegrationTest {
         JsonNode ours = log(Map.of("file_no", "" + fileNo(mona))).path("items");
 
         assertThat(ours).hasSize(3);
-        assertThat(ours).extracting(line -> line.path("at").asText())
-                .containsExactlyElementsOf(theirs.findValuesAsText("at"));
-        assertThat(ours).extracting(line -> line.path("action").asText())
+        assertThat(ours).extracting(line -> line.path("at").asString())
+                .containsExactlyElementsOf(theirs.findValuesAsString("at"));
+        assertThat(ours).extracting(line -> line.path("action").asString())
                 .containsExactly("CREATE_VISIT", "VIEW_PROFILE", "REGISTER_PATIENT");
     }
 
@@ -292,13 +292,13 @@ class ClinicAccessLogIT extends IntegrationTest {
         visits.get(doctor.auth(), "/api/v1/patients/" + mona + "/visits").andExpect(status().isOk());
         visits.get(nurse.auth(), "/api/v1/patients/" + emergency).andExpect(status().isOk());
 
-        Set<String> ours = new TreeSet<>(log(Map.of("file_no", "" + fileNo(mona))).path("items").findValuesAsText("at"));
-        ours.addAll(log(Map.of("file_no", "" + fileNo(emergency))).path("items").findValuesAsText("at"));
+        Set<String> ours = new TreeSet<>(log(Map.of("file_no", "" + fileNo(mona))).path("items").findValuesAsString("at"));
+        ours.addAll(log(Map.of("file_no", "" + fileNo(emergency))).path("items").findValuesAsString("at"));
 
         JsonNode theirs = json(mockMvc.perform(get("/api/v1/portal/access-log").with(bearer(token)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("items");
         assertThat(theirs).hasSizeGreaterThan(3);
-        assertThat(ours).containsExactlyInAnyOrderElementsOf(theirs.findValuesAsText("at"));
+        assertThat(ours).containsExactlyInAnyOrderElementsOf(theirs.findValuesAsString("at"));
     }
 
     @Test
@@ -312,9 +312,9 @@ class ClinicAccessLogIT extends IntegrationTest {
         while (next != null) {
             JsonNode page = log(next);
             sizes.add(page.path("items").size());
-            times.addAll(page.path("items").findValuesAsText("at"));
+            times.addAll(page.path("items").findValuesAsString("at"));
             next = page.hasNonNull("next_cursor")
-                    ? Map.of("size", "5", "cursor", page.path("next_cursor").asText()) : null;
+                    ? Map.of("size", "5", "cursor", page.path("next_cursor").asString()) : null;
         }
         assertThat(sizes).containsExactly(5, 5, 2);
         assertThat(times).doesNotHaveDuplicates().hasSize(12);
@@ -355,11 +355,11 @@ class ClinicAccessLogIT extends IntegrationTest {
                 "2026-12-24T08:00:00Z", "2026-12-24T09:00:00Z", "2026-12-24T10:00:00Z");
 
         JsonNode first = log(Map.of("size", "2", "day", "2026-12-23"));
-        JsonNode second = log(Map.of("size", "2", "cursor", first.path("next_cursor").asText()));
+        JsonNode second = log(Map.of("size", "2", "cursor", first.path("next_cursor").asString()));
 
-        assertThat(first.path("items").findValuesAsText("at"))
+        assertThat(first.path("items").findValuesAsString("at"))
                 .containsExactly("2026-12-23T10:00:00Z", "2026-12-23T09:00:00Z");
-        assertThat(second.path("items").findValuesAsText("at")).containsExactly("2026-12-23T08:00:00Z");
+        assertThat(second.path("items").findValuesAsString("at")).containsExactly("2026-12-23T08:00:00Z");
         assertThat(second.hasNonNull("next_cursor")).isFalse();
     }
 
@@ -408,7 +408,7 @@ class ClinicAccessLogIT extends IntegrationTest {
 
         assertThat(body).doesNotContain("Logged Patient", "01001234567");
         List<String> fields = new ArrayList<>();
-        json(body).path("items").get(0).fieldNames().forEachRemaining(fields::add);
+        json(body).path("items").get(0).propertyNames().forEach(fields::add);
         assertThat(fields)
                 .containsExactlyInAnyOrder("at", "actor_type", "action", "actor_name", "actor_staff_types");
     }
@@ -455,11 +455,11 @@ class ClinicAccessLogIT extends IntegrationTest {
     }
 
     private List<String> actions(Map<String, String> params) throws Exception {
-        return log(params).path("items").findValuesAsText("action");
+        return log(params).path("items").findValuesAsString("action");
     }
 
     private List<String> times(String day) throws Exception {
-        return log(Map.of("day", day)).path("items").findValuesAsText("at");
+        return log(Map.of("day", day)).path("items").findValuesAsString("at");
     }
 
     private void refused(Map<String, String> params, String code) throws Exception {

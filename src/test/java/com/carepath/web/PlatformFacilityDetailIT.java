@@ -15,13 +15,13 @@ import java.util.UUID;
 
 import com.carepath.support.IntegrationTest;
 import com.carepath.support.PlatformFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -55,18 +55,18 @@ class PlatformFacilityDetailIT extends IntegrationTest {
         JsonNode detail = json(mockMvc.perform(get("/api/v1/platform/facilities/{id}", facilityId)
                 .with(platformAdmin(adminId))).andExpect(status().isOk()));
 
-        assertThat(detail.at("/facility/verification_status").asText()).isEqualTo("VERIFIED");
-        assertThat(detail.at("/facility/license_number").asText()).isEqualTo(licence);
-        assertThat(detail.at("/first_admin/email").asText()).isEqualTo(email);
-        assertThat(detail.at("/first_admin/full_name").asText()).isEqualTo("Dr. Hossam");
-        assertThat(detail.at("/first_admin/status").asText()).isEqualTo("INVITED");
-        assertThat(detail.at("/first_admin/invite_expires_at").asText()).isNotBlank();
+        assertThat(detail.at("/facility/verification_status").asString()).isEqualTo("VERIFIED");
+        assertThat(detail.at("/facility/license_number").asString()).isEqualTo(licence);
+        assertThat(detail.at("/first_admin/email").asString()).isEqualTo(email);
+        assertThat(detail.at("/first_admin/full_name").asString()).isEqualTo("Dr. Hossam");
+        assertThat(detail.at("/first_admin/status").asString()).isEqualTo("INVITED");
+        assertThat(detail.at("/first_admin/invite_expires_at").asString()).isNotBlank();
         List<String> actions = new ArrayList<>();
         detail.get("history").forEach(entry -> {
-            actions.add(entry.get("action").asText());
+            actions.add(entry.get("action").asString());
             assertThat(entry.has("platform_admin_id")).isFalse();
             assertThat(entry.has("email")).isFalse();
-            assertThat(entry.get("at").asText()).isNotBlank();
+            assertThat(entry.get("at").asString()).isNotBlank();
         });
         assertThat(actions).containsExactly("VERIFY", "ONBOARD");
     }
@@ -88,11 +88,11 @@ class PlatformFacilityDetailIT extends IntegrationTest {
                         .with(platformAdmin(adminId)))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Cache-Control", Matchers.containsString("no-store"))));
-        assertThat(reinvite.get("invite_url").asText()).contains("/invite#token=");
+        assertThat(reinvite.get("invite_url").asString()).contains("/invite#token=");
 
-        accept(onboarded.get("invite_url").asText()).andExpect(status().isBadRequest())
+        accept(onboarded.get("invite_url").asString()).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVITE_INVALID"));
-        accept(reinvite.get("invite_url").asText()).andExpect(status().isOk());
+        accept(reinvite.get("invite_url").asString()).andExpect(status().isOk());
 
         assertThat(jdbc.queryForList("SELECT action FROM platform_admin_audit_log WHERE facility_id = ? "
                 + "ORDER BY id", String.class, facilityId)).containsExactly("ONBOARD", "VERIFY", "REINVITE");
@@ -103,7 +103,7 @@ class PlatformFacilityDetailIT extends IntegrationTest {
         JsonNode onboarded = json(onboard("owner-" + UUID.randomUUID() + "@example.test"));
         long facilityId = onboarded.get("facility_id").asLong();
         verify(facilityId);
-        accept(onboarded.get("invite_url").asText()).andExpect(status().isOk());
+        accept(onboarded.get("invite_url").asString()).andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/platform/facilities/{id}/first-admin/invite", facilityId).with(platformAdmin(adminId)))
                 .andExpect(status().isConflict())

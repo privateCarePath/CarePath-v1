@@ -20,11 +20,11 @@ import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.VisitFixtures;
 import com.carepath.tenant.TenantScope;
 import com.carepath.visit.Visit;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -108,7 +108,7 @@ class VisitRecordIT extends IntegrationTest {
     void record_withNoDatetime_defaultsToNow() throws Exception {
         String json = record(doctor, body("Flu", null)).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        OffsetDateTime at = OffsetDateTime.parse(mapper.readTree(json).path("visit_datetime").asText());
+        OffsetDateTime at = OffsetDateTime.parse(mapper.readTree(json).path("visit_datetime").asString());
         assertThat(Duration.between(at, OffsetDateTime.now()).abs()).isLessThan(Duration.ofMinutes(1));
     }
 
@@ -118,7 +118,7 @@ class VisitRecordIT extends IntegrationTest {
         body.put("visit_datetime", "2026-12-01T23:30:00+02:00");
         String json = record(doctor, body).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(OffsetDateTime.parse(mapper.readTree(json).path("visit_datetime").asText()).toInstant())
+        assertThat(OffsetDateTime.parse(mapper.readTree(json).path("visit_datetime").asString()).toInstant())
                 .isEqualTo(OffsetDateTime.parse("2026-12-01T23:30:00+02:00").toInstant());
     }
 
