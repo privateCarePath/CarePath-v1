@@ -140,7 +140,7 @@ class ProductionLoggingGuardTest {
                 .run();
     }
 
-    /** A prod environment with every required secret present, so only logging can fail it. */
+    /** A prod environment with every required setting present, so only logging can fail it. */
     private static StandardEnvironment prodEnvironment() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.setActiveProfiles("prod");
@@ -151,6 +151,7 @@ class ProductionLoggingGuardTest {
         secrets.put("carepath.actuator.password", "guard-test-actuator");
         secrets.put("carepath.security.rate-limit.key-secret", "guard-test-rate-limit-key-0123456789abcdef");
         secrets.put("spring.data.redis.password", "guard-test-redis");
+        secrets.put("server.tomcat.remoteip.internal-proxies", "172\\.30\\.0\\.10");
         environment.getPropertySources().addFirst(
                 new org.springframework.core.env.MapPropertySource("guardTestSecrets", secrets));
         return environment;
