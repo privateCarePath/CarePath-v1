@@ -183,6 +183,18 @@ class SiteverifyTurnstileVerifierTest {
     }
 
     @Test
+    void anAnswerWithOddValues_isNoError_andNeverPasses() {
+        body = "{\"success\":true,\"action\":{},\"hostname\":[]}";
+        assertThat(verifier().verify("token", null, "staff-login").outcome()).isNotEqualTo(Outcome.PASSED);
+
+        body = "{\"success\":false,\"error-codes\":[{},[1],null,7]}";
+        assertThat(verifier().verify("token", null, "staff-login").outcome()).isEqualTo(Outcome.FAILED);
+
+        body = "";
+        assertThat(verifier().verify("token", null, "staff-login").outcome()).isEqualTo(Outcome.UNAVAILABLE);
+    }
+
+    @Test
     void aMissingOrOversizedToken_failsWithoutCallingCloudflare() {
         assertThat(verifier().verify(null, null, "staff-login").reasons()).containsExactly("missing-token");
         assertThat(verifier().verify("  ", null, "staff-login").reasons()).containsExactly("missing-token");
