@@ -139,4 +139,4 @@ spring:
 - [ ] **Step 3: Start time and memory.** Read both for the two images from Step 2. Expected: within the container's limit in `deploy/server/docker-compose.yml`. Write them down.
 - [ ] **Step 4: The full suites**, backend and frontend, as in `CLAUDE.md`. Expected: PASS.
 - [ ] **Step 5: Dates** (BOOT-8). Look up the publish date of every version that `pom.xml` names. Any that is under 14 days old goes in the pull request, with the day it is old enough.
-- [ ] **Step 6: Fresh review, then a draft pull request** as `CLAUDE.md` says. Its first line says not to merge before 2026-12-31.
+- [ ] **Step 6: Fresh review, then a draft pull request** as `CLAUDE.md` says. Its first line says not to merge before 2027-01-03.

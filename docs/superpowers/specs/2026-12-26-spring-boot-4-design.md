@@ -59,8 +59,9 @@ These change without a build error:
   gets stricter. CarePath's own screens never send it.
 - **BOOT-6.** `docs/api/contract.txt` doesn't change, and no migration is added.
 - **BOOT-7.** The version before still runs on the database after 4.2 has used it, so an update can be undone.
-- **BOOT-8.** Every version is at least 14 days old on the day of the merge. 4.2.1 is from 2026-12-17, so the merge
-  is on 2026-12-31 or later.
+- **BOOT-8.** Every version is at least 14 days old on the day of the merge. 4.2.1 is from 2026-12-17, and
+  ShedLock 7.13.0 from 2026-12-20, so the merge is on 2027-01-03 or later. ShedLock 7.12.0 is older but has a
+  known hole.
 - **BOOT-9.** `.trivyignore.yaml` keeps only the token library's entry, and the scan passes.
 
 ## Proof before the merge
