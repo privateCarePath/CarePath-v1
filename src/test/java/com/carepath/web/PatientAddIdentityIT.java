@@ -25,8 +25,10 @@ import com.carepath.patient.Patient;
 import com.carepath.repository.PatientRepository;
 import com.carepath.security.NationalIdHasher;
 import com.carepath.support.IntegrationTest;
+import com.carepath.support.PatientFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
+import com.carepath.support.VisitFixtures;
 import com.carepath.tenant.TenantContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -114,11 +116,11 @@ class PatientAddIdentityIT extends IntegrationTest {
 
     @Test
     void aPassport_makesItANormalFile_andKeepsTheSexStaffSaw() throws Exception {
-        add(nurse, file, PatientRegisterIT.byPassport("AB1234567", "Mona Ali", "01001234567", null))
+        add(nurse, file, PatientFixtures.byPassport("AB1234567", "Mona Ali", "01001234567", null))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ADULT_ATTESTATION_REQUIRED"));
 
-        add(nurse, file, PatientRegisterIT.byPassport("AB1234567", "Mona Ali", "01001234567", true))
+        add(nurse, file, PatientFixtures.byPassport("AB1234567", "Mona Ali", "01001234567", true))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.identifier_type").value("PASSPORT"))
                 .andExpect(jsonPath("$.passport_number").value("AB1234567"))
@@ -143,9 +145,9 @@ class PatientAddIdentityIT extends IntegrationTest {
     @Test
     void under21_isRefused_andTheFileStays() throws Exception {
         long visit = visits.record(doctor.auth(), file, "Head injury");
-        String young = PatientRegisterIT.nationalId(LocalDate.now().minusYears(20), "01", true);
+        String young = PatientFixtures.nationalId(LocalDate.now().minusYears(20), "01", true);
 
-        add(desk, file, PatientRegisterIT.byNationalId(young, "Mona Ali", "01001234567"))
+        add(desk, file, PatientFixtures.byNationalId(young, "Mona Ali", "01001234567"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("MINOR_NOT_SUPPORTED_IN_BETA"));
 
@@ -163,7 +165,7 @@ class PatientAddIdentityIT extends IntegrationTest {
         add(desk, file, byNationalId()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PATIENT_EXISTS"))
                 .andExpect(jsonPath("$.match.id").value(known));
-        add(desk, file, PatientRegisterIT.byPassport("AB1234567", "Omar Said", "01009998888", true))
+        add(desk, file, PatientFixtures.byPassport("AB1234567", "Omar Said", "01009998888", true))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.match.id").value(byPassport));
 
@@ -179,7 +181,7 @@ class PatientAddIdentityIT extends IntegrationTest {
         long named = patients.openWithoutId(nurse.auth(), Map.of("full_name", "Mona Ali", "phone", "01001234567"));
         add(desk, named, byNationalId()).andExpect(status().isOk());
 
-        Map<String, Object> other = PatientRegisterIT.byNationalId(PatientFixtures.nationalId(1981), "Mona Ali",
+        Map<String, Object> other = PatientFixtures.byNationalId(PatientFixtures.nationalId(1981), "Mona Ali",
                 "01001234567");
         add(desk, file, other).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("POSSIBLE_DUPLICATE"))
@@ -194,13 +196,13 @@ class PatientAddIdentityIT extends IntegrationTest {
         long known = patients.register(desk.auth(), PatientFixtures.nationalId(1975), "Omar Said", "01009998888");
         add(desk, known, byNationalId()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PATIENT_HAS_ID"));
-        add(desk, file, PatientRegisterIT.byNationalId("12345678901234", "Mona Ali", "01001234567"))
+        add(desk, file, PatientFixtures.byNationalId("12345678901234", "Mona Ali", "01001234567"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("NATIONAL_ID_INVALID"));
-        add(desk, file, PatientRegisterIT.byNationalId(nationalId, null, "01001234567"))
+        add(desk, file, PatientFixtures.byNationalId(nationalId, null, "01001234567"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field_errors.full_name").exists());
-        add(desk, file, PatientRegisterIT.byNationalId(nationalId, nationalId, "01001234567"))
+        add(desk, file, PatientFixtures.byNationalId(nationalId, nationalId, "01001234567"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field_errors.full_name").exists());
-        add(desk, file, PatientRegisterIT.byNationalId(nationalId, "Mona Ali", null))
+        add(desk, file, PatientFixtures.byNationalId(nationalId, "Mona Ali", null))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field_errors.phone").exists());
 
         Member elsewhere = staff.active(staff.verifiedClinic(), StaffType.DOCTOR);
@@ -216,7 +218,7 @@ class PatientAddIdentityIT extends IntegrationTest {
         List<String> answers = new ArrayList<>();
         answers.add(body(add(desk, file, byNationalId())));
         String fresh = PatientFixtures.nationalId(1981);
-        Map<String, Object> request = PatientRegisterIT.byNationalId(fresh, "Mona Ali", "01001234567");
+        Map<String, Object> request = PatientFixtures.byNationalId(fresh, "Mona Ali", "01001234567");
         answers.add(body(add(desk, file, request)));
         request.put("acknowledge_duplicate_warning", true);
         answers.add(body(add(desk, file, request).andExpect(status().isOk())));
@@ -246,8 +248,8 @@ class PatientAddIdentityIT extends IntegrationTest {
                 patients.register(elsewhere.auth(), number, "Round " + round, "01001234567");
             }
             Map<String, Object> request = byPassport
-                    ? PatientRegisterIT.byPassport(passport, "Round " + round, "01001234567", true)
-                    : PatientRegisterIT.byNationalId(number, "Round " + round, "01001234567");
+                    ? PatientFixtures.byPassport(passport, "Round " + round, "01001234567", true)
+                    : PatientFixtures.byNationalId(number, "Round " + round, "01001234567");
             long first = patients.openWithoutId(nurse.auth(), Map.of());
             long second = patients.openWithoutId(nurse.auth(), Map.of());
             boolean registering = round >= 6;
@@ -335,7 +337,7 @@ class PatientAddIdentityIT extends IntegrationTest {
     // ------------------------------------------------------------------ helpers
 
     private Map<String, Object> byNationalId() {
-        return PatientRegisterIT.byNationalId(nationalId, "Mona Ali", "01001234567");
+        return PatientFixtures.byNationalId(nationalId, "Mona Ali", "01001234567");
     }
 
     private ResultActions add(Member who, long patientId, Map<String, Object> body) throws Exception {

@@ -10,10 +10,11 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.env.YamlPropertySourceLoader;
-import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -25,6 +26,8 @@ import org.springframework.mock.env.MockEnvironment;
  * the committed JWT signing key.
  */
 class RequiredSecretsEnvironmentPostProcessorTest {
+
+    private static final String PROXY = "172\\.30\\.0\\.10";
 
     private final RequiredSecretsEnvironmentPostProcessor processor = new RequiredSecretsEnvironmentPostProcessor();
 
@@ -151,6 +154,8 @@ class RequiredSecretsEnvironmentPostProcessorTest {
                 .load("test", new ClassPathResource("application-test.yml"))) {
             environment.getPropertySources().addLast(source);
         }
+        // Not in application-test.yml: the forwarded-header tests need Tomcat's own default.
+        environment.setProperty("server.tomcat.remoteip.internal-proxies", PROXY);
         environment.setActiveProfiles("prod");
 
         assertThatCode(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
@@ -208,13 +213,15 @@ class RequiredSecretsEnvironmentPostProcessorTest {
             "REDIS_PASSWORD", "env-redis-password",
             "RATE_LIMIT_KEY_SECRET", "env-rate-limit-key-secret-0123456789-abcdef",
             "PLATFORM_ADMIN_PASSWORD", "env-platform-admin-password",
-            "APP_BASE_URL", "https://app.example.test");
+            "APP_BASE_URL", "https://app.example.test",
+            "SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES", PROXY);
 
     /** application.yml resolved against the given env vars, as a real environment would see it. */
     private static StandardEnvironment baseYmlWith(Map<String, Object> envVars) throws Exception {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
-        environment.getPropertySources().addFirst(new MapPropertySource("env", envVars));
+        environment.getPropertySources().addFirst(new SystemEnvironmentPropertySource(
+                StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, envVars));
         for (org.springframework.core.env.PropertySource<?> source : new YamlPropertySourceLoader()
                 .load("application", new ClassPathResource("application.yml"))) {
             environment.getPropertySources().addLast(source);
@@ -271,5 +278,60 @@ class RequiredSecretsEnvironmentPostProcessorTest {
                 .isInstanceOf(MissingSecretException.class)
                 .satisfies(ex -> assertThat(ex.getMessage())
                         .doesNotContain("TURNSTILE"));
+    }
+
+    /** Without it the server believes X-Forwarded-For from every private address, so the rate limits can be dodged. */
+    @Test
+    void withoutTheProxyAddress_refusesToStart() throws Exception {
+        for (String proxy : new String[] {null, "", "  "}) {
+            Map<String, Object> env = new HashMap<>(ENV_VARS);
+            if (proxy == null) {
+                env.remove("SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES");
+            } else {
+                env.put("SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES", proxy);
+            }
+            StandardEnvironment environment = baseYmlWith(env);
+            assertThatThrownBy(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
+                    .as("proxy '%s'", proxy)
+                    .isInstanceOf(MissingSecretException.class)
+                    .hasMessageContaining("SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES")
+                    .hasMessageContaining("deploy/server/README.md");
+
+            environment.setActiveProfiles("dev");
+            assertThatCode(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
+                    .doesNotThrowAnyException();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"*", "https://*.example.com", "https://app.example.test, https://*.example.com"})
+    void aWildcardOrigin_refusesToStart(String origins) throws Exception {
+        Map<String, Object> env = new HashMap<>(ENV_VARS);
+        env.put("CORS_ALLOWED_ORIGINS", origins);
+        StandardEnvironment environment = baseYmlWith(env);
+        assertThatThrownBy(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining("CORS_ALLOWED_ORIGINS");
+    }
+
+    /** The other way Spring reads a list from the environment. */
+    @Test
+    void aWildcardOriginSetByItsIndex_refusesToStart() throws Exception {
+        Map<String, Object> env = new HashMap<>(ENV_VARS);
+        env.put("CAREPATH_SECURITY_CORS_ALLOWED_ORIGINS_0", "https://app.example.test");
+        env.put("CAREPATH_SECURITY_CORS_ALLOWED_ORIGINS_1", "*");
+        StandardEnvironment environment = baseYmlWith(env);
+        assertThatThrownBy(() -> processor.postProcessEnvironment(environment, new SpringApplication()))
+                .isInstanceOf(MissingSecretException.class)
+                .hasMessageContaining("CORS_ALLOWED_ORIGINS");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "http://localhost:8080", "https://a.example.test,https://b.example.test"})
+    void noOriginOrExactOnes_start(String origins) throws Exception {
+        Map<String, Object> env = new HashMap<>(ENV_VARS);
+        env.put("CORS_ALLOWED_ORIGINS", origins);
+        assertThatCode(() -> processor.postProcessEnvironment(baseYmlWith(env), new SpringApplication()))
+                .doesNotThrowAnyException();
     }
 }

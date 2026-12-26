@@ -1,0 +1,27 @@
+# The release check's changes to the real setup (deploy/server/docker-compose.yml). Used by release-check.sh.
+services:
+  backend:
+    image: carepath-backend:check
+    environment:
+      # The check makes thousands of requests from one address, and the tokens must outlive the attack.
+      CAREPATH_SECURITY_RATELIMIT_ENABLED: "false"
+      JWT_TTL: PT2H
+  web:
+    image: carepath-web:check
+    ports:
+      - "127.0.0.1:18080:8080"
+
+  # The attack tool, next to the web server like cloudflared. Pinned by digest (ZAP 2.17.1); moved by hand.
+  zap:
+    image: ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    profiles: [attack]
+    # Its programming interface has no key, so it is on this machine's own address only.
+    command: >-
+      zap.sh -daemon -silent -host 0.0.0.0 -port 8090
+      -config api.disablekey=true -config api.addrs.addr.name=.* -config api.addrs.addr.regex=true
+      -config scanner.injectable=23
+    volumes:
+      - ${CHECK_WORK:?set by release-check.sh}:/zap/wrk
+    ports:
+      - "127.0.0.1:18090:8090"
+    networks: [edge]

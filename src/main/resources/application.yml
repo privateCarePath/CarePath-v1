@@ -51,6 +51,8 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      # With an address instead (spring.data.redis.url), the password in the address counts and this one is ignored,
+      # yet REDIS_PASSWORD must still be set for the app to start.
       password: ${REDIS_PASSWORD:}
       database: ${REDIS_DATABASE:0}
       ssl:
@@ -71,9 +73,9 @@ server:
   # X-Forwarded-* only on connections from a trusted internal proxy, where the
   # framework filter believed any client — which let a client that reached the
   # app directly pick its own IP for rate limiting (audit finding L1). Trusted
-  # proxies default to the private and loopback ranges; set
-  # SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (a regex) to the proxy's address if
-  # it is anywhere else.
+  # proxies default to the private and loopback ranges, which is too many: the
+  # app doesn't start outside dev and test until
+  # SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (a regex) is the proxy's address.
   forward-headers-strategy: native
   error:
     # Never leak internal details to clients. The global @RestControllerAdvice

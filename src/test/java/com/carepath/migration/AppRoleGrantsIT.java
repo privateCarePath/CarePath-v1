@@ -33,4 +33,29 @@ class AppRoleGrantsIT extends IntegrationTest {
                 .as("tables and sequences without carepath_app grants: add the conditional GRANT block")
                 .isEmpty();
     }
+
+    /** Nothing the app is tricked into can remove a record. */
+    @Test
+    void theAppRole_canDeleteFromNoTable() {
+        assertThat(jdbc.queryForList("""
+                SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'f') AND c.relname <> 'tenant_probe'
+                  AND (has_table_privilege('carepath_app', c.oid, 'DELETE')
+                       OR has_table_privilege('carepath_app', c.oid, 'TRUNCATE'))
+                """, String.class)).isEmpty();
+    }
+
+    /** A function that runs as its owner does what the app may not, so each one is named here. */
+    @Test
+    void theAppRole_runsOneFunctionAsTheOwner() {
+        assertThat(jdbc.queryForList("""
+                SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                  AND has_function_privilege('carepath_app', p.oid, 'EXECUTE')
+                """, String.class)).containsExactly("purge_spent_credentials()");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM pg_proc p, aclexplode(p.proacl) a
+                WHERE p.proname = 'purge_spent_credentials' AND a.grantee = 0
+                """, Integer.class)).as("granted to everyone").isZero();
+    }
 }

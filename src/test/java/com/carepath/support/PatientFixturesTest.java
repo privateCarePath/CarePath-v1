@@ -1,4 +1,4 @@
-package com.carepath.web;
+package com.carepath.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

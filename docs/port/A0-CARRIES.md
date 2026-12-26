@@ -35,15 +35,16 @@ These items came out of the A0 task reviews and the final review. Each phase's p
 - **A4:**
   - Empty `fieldErrors {}` is returned for global-only errors.
   - DispatcherServlet logs the resolved exception at DEBUG; handle with SEC-R11.
-- **A10:** `ScheduledLockProxyIT` should assert `lock_until > now()`.
-- **A11:**
-  - Set `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` in prod and add a startup guard. Tomcat's default trusts RFC1918 and 100.64/10. *Half done:* `deploy/server` sets it to nginx's fixed address; the startup guard is still open.
-  - Reject a wildcard CORS origin at startup.
-  - Add `ActuatorSecurityIT` probe and `/actuator` discovery cases.
-  - Add alerting on "Rate-limit store rejected credentials".
-  - Document Redis-URL deployments against `REDIS_PASSWORD` validation.
-  - Fix the DEPLOYMENT.md reference.
-  - Add CI `timeout-minutes` and report upload.
+- **A10:** ✅ Done in A11: `ScheduledLockProxyIT` asserts `lock_until > now()`.
+- **A11:** all cleared, one of them put off.
+  - ✅ The app doesn't start outside dev and test until `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` is set
+    (`RequiredSecretsEnvironmentPostProcessorTest`).
+  - ✅ A wildcard CORS origin stops the start (the same test).
+  - ✅ `ActuatorSecurityIT` tries the probes and the `/actuator` list.
+  - Alerting on "Rate-limit store rejected credentials" waits for metrics: `docs/LATER.md`, "Metrics and dashboards".
+  - ✅ `application.yml` says what a Redis address means for `REDIS_PASSWORD`.
+  - ✅ The message about missing settings names `deploy/server/README.md`.
+  - ✅ CI has `timeout-minutes`. The test report isn't uploaded: the log says which test failed and why.
 - **B1:** move to code-only errors, which removes the `safeValue`/`safeKey` heuristics.
 
 ## Carries from A1
@@ -66,6 +67,6 @@ These items came out of the A0 task reviews and the final review. Each phase's p
 |---|---|
 | **A7** | **Portal auth (D16):** patient realm token, portal register/login/refresh/logout, portal rate-limit buckets and Turnstile paths, `refresh_token` PATIENT branch, `JwtPatientTokenTest`, the portal cases of `RefreshCookieIT` and `LoginFailureUniformityIT`, and the portal chain's JWT/revalidation/rate-limit/Turnstile filters (marked `A7 restores` in `SecurityConfig`). |
 | **Email provider phase** | ✅ **Password reset done for staff (D26):** AUTH-R16…R18 and `MailSender` (Resend). Left: invites by email (handed over by the admin today). |
-| **A11** | Purge expired `refresh_token`, `invite_token` and old `login_attempt` rows with a `@SchedulerLock` job under a role that may DELETE (the app role has no DELETE). |
+| **A11** | ✅ **Done in A11** (`CredentialCleanupJob`, V20: one function that runs as the owner; the app role still has no DELETE). Purge expired `refresh_token`, `invite_token` and old `login_attempt` rows with a `@SchedulerLock` job under a role that may DELETE (the app role has no DELETE). |
 | **B1/B3** | Turnstile paths for the Track B routes (`/auth/recovery/request`, `/signup/start`), and the identifier login + facility picker that replace `POST /api/v1/auth/login {email, password, facility_id}`. |
 | **Ops** | ✅ **Done** (`deploy/server`: `.env.example`, `gen-secrets.sh`, README). `APP_BASE_URL` (https) and, when Turnstile is on, `TURNSTILE_SECRET_KEY` are now required secrets; `RATE_LIMIT_KEY_SECRET` also keys lockout rows. Add them to the deployment docs. |

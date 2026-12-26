@@ -26,6 +26,8 @@ import com.carepath.security.NationalIdHasher;
 import com.carepath.security.Tokens;
 import com.carepath.service.DomainException;
 import com.carepath.support.IntegrationTest;
+import com.carepath.support.PatientFixtures;
+import com.carepath.support.PortalFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.fasterxml.jackson.databind.ObjectMapper;

@@ -14,6 +14,7 @@ import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
 import com.carepath.security.NationalIdHasher;
 import com.carepath.support.IntegrationTest;
+import com.carepath.support.PatientFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -130,7 +131,7 @@ class PatientUpdateIT extends IntegrationTest {
      */
     @Test
     void update_withTheSameNationalId_isRefusedLikeAnyOther() throws Exception {
-        update(patient, Map.of("national_id", PatientRegisterIT.toArabicDigits(nationalId), "occupation", "Nurse"))
+        update(patient, Map.of("national_id", PatientFixtures.toArabicDigits(nationalId), "occupation", "Nurse"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("IMMUTABLE_FIELD"));
         update(patient, Map.of("national_id", nationalId)).andExpect(status().isBadRequest())

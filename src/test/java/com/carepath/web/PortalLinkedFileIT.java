@@ -15,8 +15,11 @@ import com.carepath.patient.ArabicNameNormalizer;
 import com.carepath.security.JwtService;
 import com.carepath.security.NationalIdHasher;
 import com.carepath.support.IntegrationTest;
+import com.carepath.support.PatientFixtures;
+import com.carepath.support.PortalFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
+import com.carepath.support.VisitFixtures;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -276,7 +279,7 @@ class PortalLinkedFileIT extends IntegrationTest {
                     .andExpect(status().isOk());
             return sara;
         }
-        visits.post(doctor.auth(), "/api/v1/patients/" + emergency + "/identity", PatientRegisterIT.byNationalId(
+        visits.post(doctor.auth(), "/api/v1/patients/" + emergency + "/identity", PatientFixtures.byNationalId(
                 PatientFixtures.nationalId(1983), "Hana Nabil", "01001234588")).andExpect(status().isOk());
         return emergency;
     }

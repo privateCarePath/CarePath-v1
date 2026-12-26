@@ -76,6 +76,9 @@ services:
       # cloudflared is the only peer. Trust CF-Connecting-IP from its fixed address
       # only, so per-IP rate limits key on the real visitor.
       CLOUDFLARE_IP_RANGES: "172.30.0.10/32"
+      # The same address for X-Forwarded-*, as a regular expression. The app does
+      # not start without it.
+      SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES: "172\\.30\\.0\\.10"
     networks: [edge]
     # no "ports:" — the API must not be reachable except through the tunnel
 
@@ -101,11 +104,10 @@ cloudflared, not from Cloudflare's public edge ranges. With the built-in list,
 `ClientAddressResolver` would ignore `CF-Connecting-IP`, and every visitor would
 share cloudflared's rate-limit bucket.
 
-**Check before go-live:** `forward-headers-strategy: native` trusts
-`X-Forwarded-For` from private addresses, which includes cloudflared. Confirm on
-staging that the address the rate limiter logs is the real visitor IP. Then confirm
-that a spoofed `X-Forwarded-For` or `CF-Connecting-IP` sent by the client doesn't
-change it.
+**Check before go-live:** with `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` set,
+`X-Forwarded-For` is believed only from cloudflared. Confirm on staging that the
+address the rate limiter logs is the real visitor IP. Then confirm that a
+spoofed `X-Forwarded-For` or `CF-Connecting-IP` sent by the client doesn't change it.
 
 ## Patient data (PHI)
 
