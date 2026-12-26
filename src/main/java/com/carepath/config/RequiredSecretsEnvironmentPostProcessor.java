@@ -109,7 +109,7 @@ public class RequiredSecretsEnvironmentPostProcessor implements EnvironmentPostP
         validateNetwork(environment);
     }
 
-    /** Settings the app runs without, but not safely (REL-7). */
+    /** Settings the app runs without, but not safely (REL-8). */
     private static void validateNetwork(ConfigurableEnvironment environment) {
         List<String> problems = new ArrayList<>();
         // Unset, Tomcat believes X-Forwarded-For from every private address. Behind Docker that is everyone,

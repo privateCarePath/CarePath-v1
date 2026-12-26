@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Staff refresh tokens. Unscoped: found by hash on a request with no tenant. */
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
@@ -45,4 +46,21 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Query("UPDATE RefreshToken t SET t.revokedAt = :now, t.revokedReason = :reason "
             + "WHERE t.tokenHash = :hash AND t.revokedAt IS NULL")
     int revokeByHash(@Param("hash") String hash, @Param("now") OffsetDateTime now, @Param("reason") String reason);
+
+    /** How many rows the nightly clean-up deleted. */
+    interface Purged {
+        long getSessions();
+
+        long getLinks();
+
+        long getLockouts();
+    }
+
+    /**
+     * Deletes the spent sign-in rows of every realm (REL-9). The app's database user can't delete, so the
+     * function of V20 does it. In a transaction of its own that may write, unlike a query's default.
+     */
+    @Transactional
+    @Query(value = "SELECT sessions, links, lockouts FROM purge_spent_credentials()", nativeQuery = true)
+    Purged purgeSpent();
 }
