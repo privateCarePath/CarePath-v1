@@ -30,6 +30,7 @@ needs no open inbound port at all (only SSH, which you can also put behind Cloud
 | `.env.example` | Every setting; copy to `.env` |
 | `gen-secrets.sh` | Fills every empty secret in `.env` with a random value |
 | `backup.sh`, `restore-test.sh` | Encrypted nightly backup, and a restore check that never touches the live database |
+| `restore.sh` | Puts a backup in the place of the live database |
 | `docker-compose.local.yml` | Try it on your own machine at http://localhost:8080 |
 
 ## First install
@@ -161,6 +162,7 @@ There is no switch to turn the check off.
 | Logs | `docker compose logs -f backend` (or `web`, `db`) |
 | Restart one service | `docker compose restart backend` |
 | Check a backup restores | `./restore-test.sh` (monthly) |
+| Restore a backup for real | `./restore.sh <file>`: see below first |
 | System updates in a month without a new version | `docker compose build --pull --no-cache && docker compose up -d` |
 | Free disk from old images and builds | `docker image prune -f && docker builder prune -f` |
 
@@ -173,24 +175,39 @@ owner role). The app itself connects as `carepath_app`.
 
 ## Restoring for real (disaster recovery)
 
-Only when the live database is lost or damaged. Stop the app, restore the newest
-backup into a fresh database, start again:
+Only when the live database is lost or damaged: everything recorded after the backup was made is lost.
 
 ```bash
-docker compose stop backend web
-docker compose exec -T db psql -U carepath_owner -d postgres \
-  -c "DROP DATABASE carepath WITH (FORCE);" -c "CREATE DATABASE carepath;"
-docker compose exec -T db psql -U carepath_owner -d postgres \
-  -c "REVOKE ALL ON DATABASE carepath FROM PUBLIC;" -c "GRANT CONNECT ON DATABASE carepath TO carepath_app;"
-set -a; . ./.env; set +a
-gpg --batch --pinentry-mode loopback --decrypt --passphrase-fd 3 backups/<file>.dump.gpg \
-    3< <(printf '%s' "$BACKUP_PASSPHRASE") \
-  | docker compose exec -T db pg_restore -U carepath_owner -d carepath --exit-on-error
-docker compose up -d
+./restore.sh backups/carepath-<time>.dump.gpg
 ```
 
-On a brand-new server, copy `.env` back from the password manager first; the
-backup is useless without the same `NATIONAL_ID_*` keys.
+It shows the file and asks you to type `restore`. The backup is unpacked next to the live database first, so a
+wrong passphrase, a damaged file or a full disk changes nothing, and the app keeps running. Then the app stops for
+about a minute while the two change places. If the app can't start on the backup, they change back. The old
+database is deleted only once the app runs. Everyone signs in again if their session is newer than the backup.
+
+It needs free disk for a second copy of the database, plus 1 GB.
+
+- **A new server.** Do steps 1 and 3 of "First install", but copy `.env` back from the password manager instead of
+  running `gen-secrets.sh`: without the same `BACKUP_PASSPHRASE` the backup can't be opened, and without the same
+  `NATIONAL_ID_PEPPER` no ID card matches again. Copy the backup file to `backups/`, then run `./restore.sh`. It
+  starts everything.
+- **The database doesn't start at all** (`docker compose logs db`). Copy its files somewhere safe, give Postgres
+  an empty volume, and restore into it:
+  ```bash
+  docker compose down
+  docker run --rm -v carepath_pgdata:/from -v "$PWD":/to postgres:16 tar czf /to/damaged-pgdata.tgz -C /from .
+  docker volume rm carepath_pgdata
+  ./restore.sh backups/carepath-<time>.dump.gpg
+  ```
+  `damaged-pgdata.tgz` holds patient data and isn't encrypted: delete it when you no longer need it.
+- **"An earlier restore was cut off."** The server went off in the middle. `carepath` is then the backup, and
+  `carepath_before_restore` is the database from before. If the app runs and the backup is what you want, delete
+  the old one, and that's all:
+  ```bash
+  docker compose up -d
+  docker compose exec db psql -U carepath_owner -d postgres -c "DROP DATABASE carepath_before_restore"
+  ```
 
 ## Try it locally
 
