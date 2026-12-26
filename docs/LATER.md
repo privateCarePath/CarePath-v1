@@ -16,7 +16,6 @@ it costs, and the sign that it's time.
 | **Central logs** | Search logs from outside the server | Free tier | Debugging over SSH gets painful |
 | **Cloudflare Pro** | Full Managed WAF ruleset (`plan = "pro"` in `deploy/cloudflare`) | ~$20+/month | Real traffic, or a security review asks for it |
 | **Cloudflare BAA / data-processing agreement** | Legal cover for patient data passing through Cloudflare | Enterprise plan | Before real patient data, if your legal review requires it |
-| **Spring Boot 4** | Security fixes again. The free ones for 3.5 ended on 2026-06-30; five libraries are updated by hand in `pom.xml` until then, and seven holes only 4.x fixes (or nobody has) are listed in `.trivyignore.yaml` until 2027-03-31 | Free (work only) | **Straight after the release hardening (A11)** |
 | **Load test** | How many people one small server carries, and what gives way first | Free | Before the third or fourth clinic |
 
 ## Outside services

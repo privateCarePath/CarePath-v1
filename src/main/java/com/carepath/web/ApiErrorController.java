@@ -33,7 +33,7 @@ public class ApiErrorController implements ErrorController {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ApiErrorController.class);
 
-    @RequestMapping("${server.error.path:${error.path:/error}}")
+    @RequestMapping("${spring.web.error.path:${error.path:/error}}")
     @ResponseBody
     public ResponseEntity<ErrorResponse> error(HttpServletRequest request) {
         if (isRateLimitUnavailable(request.getAttribute(RequestDispatcher.ERROR_EXCEPTION))) {

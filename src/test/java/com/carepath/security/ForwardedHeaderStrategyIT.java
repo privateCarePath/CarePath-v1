@@ -20,7 +20,7 @@ import org.springframework.test.context.TestPropertySource;
 
 /**
  * Audit finding L1 over real HTTP (RANDOM_PORT; MockMvc bypasses Tomcat, so it
- * would never exercise {@code server.forward-headers-strategy: native}).
+ * would never exercise {@code server.request.header.forwarded.strategy: web-server}).
  *
  * <p>Tomcat's RemoteIpValve believes {@code X-Forwarded-For} only from a trusted
  * internal proxy, and by default that set includes loopback, which is where a test
