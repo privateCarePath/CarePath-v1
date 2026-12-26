@@ -154,6 +154,22 @@ who recorded visits yesterday. They can still sign in and read files. To keep th
 
 There is no switch to turn the check off.
 
+## Before each release
+
+1. On GitHub: Actions, "Release check", Run workflow. Wait for green
+   ([what it does](../check/README.md)). If it is red, don't release.
+2. Tell the clinics what changes for them, a few days before if they have to do something.
+3. Outside clinic hours: `./backup.sh`, and copy the file off the server.
+4. `git pull && docker compose build --pull && docker compose up -d`
+5. Open the sign-in page, sign in, and look at `docker compose logs --since 10m backend` for errors.
+
+If the new version is broken and can't wait for a fix, go back. An older version doesn't start on a newer database,
+so build it first, and then restore the backup of step 3. What was recorded in between is lost.
+
+```bash
+git checkout <the commit before> && docker compose build && ./restore.sh backups/carepath-<time>.dump.gpg
+```
+
 ## Everyday tasks
 
 | Task | Command (in `deploy/server`) |

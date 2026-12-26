@@ -33,6 +33,8 @@
   stored.
 - Another clinic's record answers 404, never 403.
 - Every endpoint is named in `AuthorizationCoverageTest`. Anything not named is denied.
+- A new endpoint also gets a row in `EndpointRules` (who may call it, written from the design, not from the code)
+  and a call in `deploy/check/journey.py`.
 - Request bodies are DTOs with `@Valid` and size limits. No entity is ever bound from JSON.
 - Flyway migrations are never edited once merged. Add a new one.
 - Every new table and sequence gets the conditional `carepath_app` grants (no DELETE).
