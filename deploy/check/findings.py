@@ -8,6 +8,8 @@ import json
 import re
 import sys
 
+# Log4Shell: it needs a server on the internet to call back to. CarePath ships only Log4j's interface, not its core.
+CANNOT_RUN = {"40043"}
 RISKS = ["information", "low", "medium", "high"]
 
 
@@ -35,9 +37,10 @@ def main():
             answers[code.rsplit(".", 1)[1]] += count
     print("Requests: %d. Answers: %s" % (sum(answers.values()),
                                          ", ".join("%s: %d" % pair for pair in sorted(answers.items()))))
-    if answers["500"]:
-        # A 500 is a case nobody thought of, even when no rule calls it a hole.
-        problems.append("%d requests were answered 500: see the backend's log" % answers["500"])
+    for code in sorted(answers):
+        # A case nobody thought of, even when no rule calls it a hole. 503 is the answer while email is off.
+        if code.startswith("5") and code != "503":
+            problems.append("%d requests were answered %s: see the backend's log" % (answers[code], code))
 
     # ZAP's list alternates: a host's name, then its rules as [name, number, quality, state, ...].
     tried = [rule["Plugin"] for host in rules["scanProgress"][1::2] for rule in host["HostProcess"]]
@@ -45,8 +48,9 @@ def main():
     for rule in tried:
         if rule[3] != "Complete":
             print("    %s (%s): %s" % (rule[0], rule[1], rule[3]))
-    if not any(rule[3] == "Complete" for rule in tried):
-        problems.append("no attack rule ran")
+    cut = [rule for rule in tried if rule[3] != "Complete" and rule[1] not in CANNOT_RUN]
+    if cut or not tried:
+        problems.append("the attack was cut short: %d of its %d rules didn't run to their end" % (len(cut), len(tried)))
 
     allowed = {(a["rule"], a["method"], a["address"], a["param"]): a["reason"] for a in accepted}
     used = set()
