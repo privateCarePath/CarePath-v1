@@ -14,6 +14,7 @@ import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
 import com.carepath.security.NationalIdHasher;
 import com.carepath.support.IntegrationTest;
+import com.carepath.support.PatientFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -82,7 +83,7 @@ class PatientFindIT extends IntegrationTest {
         String id = PatientFixtures.nationalId(1981);
         long patient = patients.register(desk.auth(), id, "Mona Ali", "01001234567");
 
-        lookup(desk.auth(), PatientRegisterIT.toArabicDigits(id.substring(0, 5)) + " " + id.substring(5))
+        lookup(desk.auth(), PatientFixtures.toArabicDigits(id.substring(0, 5)) + " " + id.substring(5))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(patient));
     }
@@ -186,7 +187,7 @@ class PatientFindIT extends IntegrationTest {
 
     @Test
     void search_byNameAndPhone_birthDate_orGender() throws Exception {
-        long mona = patients.register(desk.auth(), PatientRegisterIT.nationalId(
+        long mona = patients.register(desk.auth(), PatientFixtures.nationalId(
                 java.time.LocalDate.of(1984, 5, 6), "01", false), "Mona Ali", "01001234567");
 
         search("q", "mon", "phone", "0100 123 4567").andExpect(jsonPath("$.items[0].id").value(mona));

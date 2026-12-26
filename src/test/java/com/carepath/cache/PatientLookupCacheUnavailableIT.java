@@ -10,6 +10,7 @@ import java.util.Map;
 
 import com.carepath.domain.StaffType;
 import com.carepath.support.IntegrationTest;
+import com.carepath.support.PatientFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -43,8 +44,8 @@ class PatientLookupCacheUnavailableIT extends IntegrationTest {
         StaffFixtures staff = new StaffFixtures(jdbc);
         long clinic = staff.verifiedClinic();
         Member desk = staff.active(clinic, StaffType.RECEPTIONIST);
-        String nationalId = com.carepath.web.PatientRegisterIT.nationalId(LocalDate.of(1980, 2, 2), "01", true);
-        Map<String, Object> body = com.carepath.web.PatientRegisterIT.byNationalId(nationalId, "Mona Ali", "01001234567");
+        String nationalId = PatientFixtures.nationalId(LocalDate.of(1980, 2, 2), "01", true);
+        Map<String, Object> body = PatientFixtures.byNationalId(nationalId, "Mona Ali", "01001234567");
         String created = mockMvc.perform(post("/api/v1/patients").with(desk.auth())
                         .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();

@@ -16,8 +16,10 @@ import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
 import com.carepath.security.NationalIdHasher;
 import com.carepath.support.IntegrationTest;
+import com.carepath.support.PatientFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
+import com.carepath.support.VisitFixtures;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -136,7 +138,7 @@ class PatientWithoutIdIT extends IntegrationTest {
         open(nurse, Map.of("full_name", typed)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.field_errors.full_name").exists());
         send(post("/api/v1/patients").with(desk.auth()),
-                PatientRegisterIT.byNationalId(PatientFixtures.nationalId(1980), typed, "01001234567"))
+                PatientFixtures.byNationalId(PatientFixtures.nationalId(1980), typed, "01001234567"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.field_errors.full_name").exists());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM patient WHERE facility_id = ?", Integer.class, clinic))

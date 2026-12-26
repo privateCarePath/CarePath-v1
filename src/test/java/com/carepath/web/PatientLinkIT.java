@@ -19,8 +19,10 @@ import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
 import com.carepath.security.NationalIdHasher;
 import com.carepath.support.IntegrationTest;
+import com.carepath.support.PatientFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
+import com.carepath.support.VisitFixtures;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -161,7 +163,7 @@ class PatientLinkIT extends IntegrationTest {
 
         refused(visits.post(doctor.auth(), "/api/v1/patients/" + emergency + "/visits", Map.of("diagnosis", "Flu")),
                 "PATIENT_FILE_LINKED");
-        refused(send(emergency + "/identity", desk, PatientRegisterIT.byNationalId(PatientFixtures.nationalId(1981),
+        refused(send(emergency + "/identity", desk, PatientFixtures.byNationalId(PatientFixtures.nationalId(1981),
                 "Omar Said", "01009998888")), "PATIENT_FILE_LINKED");
         refused(link(doctor, emergency, main), "PATIENT_FILE_LINKED");
         amend(doctor, visit);
@@ -276,7 +278,7 @@ class PatientLinkIT extends IntegrationTest {
     void linkingAndAddingTheIdAtOnce_oneWins() throws Exception {
         for (int round = 0; round < 10; round++) {
             long file = patients.openWithoutId(nurse.auth(), Map.of());
-            Map<String, Object> id = PatientRegisterIT.byNationalId(PatientFixtures.nationalId(1982),
+            Map<String, Object> id = PatientFixtures.byNationalId(PatientFixtures.nationalId(1982),
                     "Round " + round, "01001234567");
 
             List<String> answers = atOnce(() -> outcome(link(doctor, file, main)),

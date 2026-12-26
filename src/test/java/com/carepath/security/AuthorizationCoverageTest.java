@@ -2,27 +2,14 @@ package com.carepath.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.lang.annotation.Annotation;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
-import jakarta.annotation.security.RolesAllowed;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.config.BeanDefinition;
-import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
-import org.springframework.core.annotation.AnnotatedElementUtils;
-import org.springframework.core.type.filter.AnnotationTypeFilter;
-import org.springframework.security.access.annotation.Secured;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.RequestMapping;
 
 /**
  * Every HTTP endpoint in this application either states its own authorization
@@ -42,25 +29,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
  * rather than as one more {@code permitAll()} in a configuration class. The list
  * is also checked in the other direction: an entry that no longer names a real
  * endpoint fails, so it cannot rot into a permission for something that moved.
- *
- * <h2>Classpath scan, not a running context</h2>
- * Endpoints are enumerated by scanning {@code com.carepath} for
- * {@code @Controller} (which {@code @RestController} is meta-annotated with),
- * rather than by reading {@code RequestMappingHandlerMapping} out of a started
- * application context. Two reasons: a started context here needs PostgreSQL and
- * would confine this check to {@code mvn verify} on a machine with Docker, when
- * it should run on every {@code mvn test}; and a context also serves framework
- * controllers ({@code BasicErrorController}, springdoc's resources) whose
- * authorization is the filter chain's business, not this one's. Every controller
- * in this codebase is component-scanned, so the two enumerations agree.
  */
-class AuthorizationCoverageTest {
+public class AuthorizationCoverageTest {
 
     /** The prefix every route carries: {@code /api} plus the API version (ADR-003). */
     private static final String API_PREFIX = "/api/v1";
-
-    /** The package scanned for controllers — the whole application. */
-    private static final String BASE_PACKAGE = "com.carepath";
 
     /**
      * The complete set of endpoints that may be reached without authorization,
@@ -73,7 +46,7 @@ class AuthorizationCoverageTest {
      * one of them is a step someone must take <em>before</em> they can hold a
      * credential, plus the liveness probe.
      */
-    private static final Set<String> PUBLIC_ENDPOINTS = Set.of(
+    public static final Set<String> PUBLIC_ENDPOINTS = Set.of(
             // Liveness. Returns {status, time} and nothing else.
             "GET /api/v1/health",
             // A2: staff sign-in, refresh (cookie) and logout (cookie). Each takes a
@@ -113,16 +86,12 @@ class AuthorizationCoverageTest {
     //   A4 (checklist 4): persons/preview.
     //   OUT of Beta scope, do not restore: auth/register-facility, staff/signup.
 
-    /** The annotations that count as a method stating its own rule. */
-    private static final List<Class<? extends Annotation>> AUTHORIZATION_ANNOTATIONS =
-            List.of(PreAuthorize.class, Secured.class, RolesAllowed.class);
-
     @Test
     @DisplayName("every request-mapped controller method is annotated or explicitly public")
     void everyEndpointIsAuthorizedOrExplicitlyPublic() {
         List<String> unprotected = new ArrayList<>();
 
-        for (Endpoint endpoint : endpoints()) {
+        for (EndpointScan.Endpoint endpoint : EndpointScan.endpoints()) {
             if (endpoint.hasAuthorizationAnnotation() || PUBLIC_ENDPOINTS.contains(endpoint.key())) {
                 continue;
             }
@@ -144,7 +113,7 @@ class AuthorizationCoverageTest {
     @DisplayName("the public allowlist names only endpoints that still exist")
     void publicAllowlistHasNoStaleEntries() {
         Set<String> live = new TreeSet<>();
-        endpoints().forEach(endpoint -> live.add(endpoint.key()));
+        EndpointScan.endpoints().forEach(endpoint -> live.add(endpoint.key()));
 
         Set<String> stale = new LinkedHashSet<>(PUBLIC_ENDPOINTS);
         stale.removeAll(live);
@@ -160,10 +129,10 @@ class AuthorizationCoverageTest {
     @Test
     @DisplayName("no endpoint is both annotated and allowlisted as public")
     void noEndpointIsBothAnnotatedAndPublic() {
-        List<String> contradictory = endpoints().stream()
+        List<String> contradictory = EndpointScan.endpoints().stream()
                 .filter(endpoint -> endpoint.hasAuthorizationAnnotation()
                         && PUBLIC_ENDPOINTS.contains(endpoint.key()))
-                .map(Endpoint::describe)
+                .map(EndpointScan.Endpoint::describe)
                 .toList();
 
         assertThat(contradictory)
@@ -184,9 +153,9 @@ class AuthorizationCoverageTest {
     @Test
     @DisplayName("every endpoint is mapped under /api/v1")
     void everyEndpointIsVersioned() {
-        List<String> unversioned = endpoints().stream()
+        List<String> unversioned = EndpointScan.endpoints().stream()
                 .filter(endpoint -> !endpoint.path().startsWith(API_PREFIX + "/"))
-                .map(Endpoint::describe)
+                .map(EndpointScan.Endpoint::describe)
                 .toList();
 
         assertThat(unversioned)
@@ -205,15 +174,15 @@ class AuthorizationCoverageTest {
     @Test
     @DisplayName("the scan actually finds the application's endpoints")
     void theScanFindsEndpoints() {
-        List<Endpoint> endpoints = endpoints();
+        List<EndpointScan.Endpoint> endpoints = EndpointScan.endpoints();
 
         assertThat(endpoints)
                 .as("controller scan of %s returned nothing; the enumeration is broken, "
-                        + "not the application", BASE_PACKAGE)
+                        + "not the application", EndpointScan.BASE_PACKAGE)
                 .isNotEmpty();
         // Each phase adds its routes here as they arrive (R11); the legacy "> 50
         // endpoints" and POST /api/v1/patients/lookup assertions return in A4.
-        assertThat(endpoints).extracting(Endpoint::key)
+        assertThat(endpoints).extracting(EndpointScan.Endpoint::key)
                 .contains("GET /api/v1/health")
                 // A1, Task 6 (platform facilities, D10 onboarding):
                 .contains("GET /api/v1/platform/facilities",
@@ -264,121 +233,5 @@ class AuthorizationCoverageTest {
                 .doesNotContain("GET /api/v1/patients/{id}/access-log")
                 .doesNotContain("POST /api/v1/clinic/staff/{roleId}/approve",
                         "POST /api/v1/clinic/staff/{roleId}/reject");
-    }
-
-    // ------------------------------------------------------------------
-    // Enumeration
-    // ------------------------------------------------------------------
-
-    private static List<Endpoint> endpoints() {
-        ClassPathScanningCandidateComponentProvider scanner =
-                new ClassPathScanningCandidateComponentProvider(false);
-        // considerMetaAnnotations is on by default, which is what makes this match
-        // @RestController (meta-annotated @Controller) as well as @Controller.
-        scanner.addIncludeFilter(new AnnotationTypeFilter(Controller.class));
-
-        List<Endpoint> endpoints = new ArrayList<>();
-        for (BeanDefinition candidate : scanner.findCandidateComponents(BASE_PACKAGE)) {
-            Class<?> controller = resolve(candidate.getBeanClassName());
-            if (!isApplicationClass(controller)) {
-                continue;
-            }
-            // The container's error fallback (/error) is framework plumbing, not an API
-            // endpoint: the filter chains permit the ERROR dispatch so it can render, and
-            // it is reachable only by an internal dispatch from a failed request. Like
-            // Boot's BasicErrorController it is not subject to this per-method rule or to
-            // the /api/v1 prefix; its own IT (ContainerErrorShapeIT) covers its behaviour.
-            if (controller == com.carepath.web.ApiErrorController.class) {
-                continue;
-            }
-            for (Method method : controller.getDeclaredMethods()) {
-                RequestMapping mapping = AnnotatedElementUtils.findMergedAnnotation(method, RequestMapping.class);
-                if (mapping == null) {
-                    continue;
-                }
-                for (String path : paths(controller, mapping)) {
-                    for (String httpMethod : httpMethods(mapping)) {
-                        endpoints.add(new Endpoint(controller, method, httpMethod, path));
-                    }
-                }
-            }
-        }
-        endpoints.sort(Comparator.comparing(Endpoint::key));
-        return endpoints;
-    }
-
-    /**
-     * Whether this class is application code rather than a test fixture.
-     *
-     * <p>The scan walks the whole classpath, which under Surefire includes
-     * {@code target/test-classes} — and the test sources do define controllers
-     * ({@code LoadSheddingResponseTest.ThrowingController}, for one). Those are
-     * scaffolding: they are never registered in the running application, never
-     * reachable over HTTP in production, and requiring them to carry an
-     * authorization annotation would teach the next person to satisfy this test by
-     * annotating a fixture. Filtering on the code source keeps the subject of this
-     * test exactly the endpoints the application actually serves.
-     */
-    private static boolean isApplicationClass(Class<?> type) {
-        var codeSource = type.getProtectionDomain().getCodeSource();
-        if (codeSource == null || codeSource.getLocation() == null) {
-            return false;
-        }
-        String location = codeSource.getLocation().getPath();
-        return !location.contains("test-classes");
-    }
-
-    private static Class<?> resolve(String className) {
-        try {
-            return Class.forName(className);
-        } catch (ClassNotFoundException e) {
-            throw new IllegalStateException("Scanned a controller that will not load: " + className, e);
-        }
-    }
-
-    /** Class-level prefix joined to each method-level path, normalised. */
-    private static List<String> paths(Class<?> controller, RequestMapping mapping) {
-        RequestMapping typeMapping = AnnotatedElementUtils.findMergedAnnotation(controller, RequestMapping.class);
-        List<String> prefixes = typeMapping == null || typeMapping.path().length == 0
-                ? List.of("")
-                : List.of(typeMapping.path());
-
-        List<String> suffixes = mapping.path().length == 0 ? List.of("") : List.of(mapping.path());
-
-        List<String> combined = new ArrayList<>();
-        for (String prefix : prefixes) {
-            for (String suffix : suffixes) {
-                String joined = (prefix + suffix).replaceAll("//+", "/");
-                if (joined.length() > 1 && joined.endsWith("/")) {
-                    joined = joined.substring(0, joined.length() - 1);
-                }
-                combined.add(joined.isEmpty() ? "/" : joined);
-            }
-        }
-        return combined;
-    }
-
-    /** The HTTP methods a mapping answers; {@code ANY} when it names none. */
-    private static List<String> httpMethods(RequestMapping mapping) {
-        if (mapping.method().length == 0) {
-            return List.of("ANY");
-        }
-        return List.of(mapping.method()).stream().map(Enum::name).toList();
-    }
-
-    private record Endpoint(Class<?> controller, Method method, String httpMethod, String path) {
-
-        String key() {
-            return httpMethod + " " + path;
-        }
-
-        boolean hasAuthorizationAnnotation() {
-            return AUTHORIZATION_ANNOTATIONS.stream()
-                    .anyMatch(annotation -> AnnotatedElementUtils.hasAnnotation(method, annotation));
-        }
-
-        String describe() {
-            return key() + "  ->  " + controller.getSimpleName() + "." + method.getName() + "()";
-        }
     }
 }

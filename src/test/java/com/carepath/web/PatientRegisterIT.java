@@ -1,5 +1,9 @@
 package com.carepath.web;
 
+import static com.carepath.support.PatientFixtures.byNationalId;
+import static com.carepath.support.PatientFixtures.byPassport;
+import static com.carepath.support.PatientFixtures.nationalId;
+import static com.carepath.support.PatientFixtures.toArabicDigits;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -435,50 +439,5 @@ public class PatientRegisterIT extends IntegrationTest {
 
     private long personOf(long patientId) {
         return jdbc.queryForObject("SELECT person_id FROM patient WHERE id = ?", Long.class, patientId);
-    }
-
-    public static Map<String, Object> byNationalId(String nationalId, String name, String phone) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("identifier_type", "NATIONAL_ID");
-        body.put("national_id", nationalId);
-        body.put("full_name", name);
-        body.put("phone", phone);
-        return body;
-    }
-
-    static Map<String, Object> byPassport(String passport, String name, String phone, Boolean adult) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("identifier_type", "PASSPORT");
-        body.put("passport_number", passport);
-        body.put("full_name", name);
-        body.put("phone", phone);
-        if (adult != null) {
-            body.put("adult_attested", adult);
-        }
-        return body;
-    }
-
-    /** Counts through the 50,000 numbers one birth date, governorate and sex can have, from a random start. */
-    private static final AtomicInteger NEXT_ID = new AtomicInteger(ThreadLocalRandom.current().nextInt(50_000));
-
-    /**
-     * A valid 14-digit national ID for the given birth date, governorate and sex, new in this run:
-     * the tests share one database, where a repeated number is the same person.
-     */
-    public static String nationalId(LocalDate born, String governorate, boolean male) {
-        int century = born.getYear() >= 2000 ? 3 : 2;
-        int next = Math.floorMod(NEXT_ID.getAndIncrement(), 50_000);
-        int serial = next % 1000;
-        int sex = next / 1000 % 5 * 2 + (male ? 1 : 0);
-        return String.format("%d%02d%02d%02d%s%03d%d%d", century, born.getYear() % 100, born.getMonthValue(),
-                born.getDayOfMonth(), governorate, serial, sex, next / 5000);
-    }
-
-    public static String toArabicDigits(String digits) {
-        StringBuilder out = new StringBuilder();
-        for (char c : digits.toCharArray()) {
-            out.append(Character.isDigit(c) ? (char) ('٠' + (c - '0')) : c);
-        }
-        return out.toString();
     }
 }

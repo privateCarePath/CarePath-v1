@@ -1,4 +1,4 @@
-package com.carepath.web;
+package com.carepath.support;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -11,18 +11,18 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** Visits through the API, for the visit tests. */
-final class VisitFixtures {
+public final class VisitFixtures {
 
     private final MockMvc mockMvc;
     private final ObjectMapper mapper;
 
-    VisitFixtures(MockMvc mockMvc, ObjectMapper mapper) {
+    public VisitFixtures(MockMvc mockMvc, ObjectMapper mapper) {
         this.mockMvc = mockMvc;
         this.mapper = mapper;
     }
 
     /** Records a visit with this diagnosis and returns its id. */
-    long record(RequestPostProcessor doctor, long patientId, String diagnosis) throws Exception {
+    public long record(RequestPostProcessor doctor, long patientId, String diagnosis) throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("diagnosis", diagnosis);
         String json = post(doctor, "/api/v1/patients/" + patientId + "/visits", body)
@@ -34,12 +34,12 @@ final class VisitFixtures {
         return id;
     }
 
-    ResultActions post(RequestPostProcessor auth, String path, Map<String, Object> body) throws Exception {
+    public ResultActions post(RequestPostProcessor auth, String path, Map<String, Object> body) throws Exception {
         return mockMvc.perform(MockMvcRequestBuilders.post(path).with(auth)
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body)));
     }
 
-    ResultActions get(RequestPostProcessor auth, String path) throws Exception {
+    public ResultActions get(RequestPostProcessor auth, String path) throws Exception {
         return mockMvc.perform(MockMvcRequestBuilders.get(path).with(auth));
     }
 }
