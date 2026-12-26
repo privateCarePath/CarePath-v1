@@ -57,6 +57,8 @@ These change without a build error:
 - **BOOT-4.** The JSON limits stay: 20,000 characters, decimals as numbers only, unknown fields refused.
 - **BOOT-5.** Text after the end of the JSON is refused with 400 `MALFORMED_REQUEST`. This is the one rule that
   gets stricter. CarePath's own screens never send it.
+  Found while building: an address with a broken `%` code is refused too (400). Tomcat 11 no longer drops such a
+  value silently.
 - **BOOT-6.** `docs/api/contract.txt` doesn't change, and no migration is added.
 - **BOOT-7.** The version before still runs on the database after 4.2 has used it, so an update can be undone.
 - **BOOT-8.** Every version is at least 14 days old on the day of the merge. 4.2.1 is from 2026-12-17, and

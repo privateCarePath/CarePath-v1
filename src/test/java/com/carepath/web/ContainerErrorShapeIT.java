@@ -3,11 +3,13 @@ package com.carepath.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Set;
 
 import com.carepath.domain.StaffType;
@@ -91,7 +93,14 @@ class ContainerErrorShapeIT extends IntegrationTest {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    private record Answer(int statusCode, String body) {
+    }
+
     private void assertShape(HttpResponse<String> response, int status, String code) throws Exception {
+        assertShape(new Answer(response.statusCode(), response.body()), status, code);
+    }
+
+    private void assertShape(Answer response, int status, String code) throws Exception {
         assertThat(response.statusCode()).isEqualTo(status);
         JsonNode body = mapper.readTree(response.body());
         assertThat(body.get("code").asString()).isEqualTo(code);
@@ -150,6 +159,32 @@ class ContainerErrorShapeIT extends IntegrationTest {
         for (String header : new String[] {"X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy",
                 "Content-Security-Policy"}) {
             assertThat(response.headers().firstValue(header)).as(header).isPresent();
+        }
+    }
+
+    /** Tomcat 11 throws when it reads such an address; the versions before dropped the value without a word. */
+    @Test
+    void anAddressWithABrokenValue_is400_andNoErrorInTheLog(CapturedOutput output) throws Exception {
+        StaffFixtures staff = new StaffFixtures(jdbc);
+        StaffFixtures.Member nurse = staff.active(staff.verifiedClinic(), StaffType.NURSE);
+        String token = jwtService.issueStaff(nurse.userId(), nurse.facilityId(), nurse.personId(), Set.of(StaffType.NURSE), 0);
+        String tooMany = "a=1&".repeat(1_001);
+
+        for (String query : new String[] {"q=" + MARKER + "%zz", "q=" + MARKER + "%", "q=Mona&" + MARKER + "=%f", tooMany}) {
+            assertShape(getAsWritten("/api/v1/patients/search?" + query, token), 400, "MALFORMED_REQUEST");
+        }
+        assertThat(output.getAll()).doesNotContain(MARKER).doesNotContain("Unhandled exception");
+    }
+
+    /** {@link URI} refuses a broken address, so it goes over a plain socket. */
+    private Answer getAsWritten(String address, String token) throws IOException {
+        try (Socket socket = new Socket("localhost", port)) {
+            socket.setSoTimeout(10_000);
+            socket.getOutputStream().write(("GET " + address + " HTTP/1.0\r\nHost: localhost\r\nAuthorization: Bearer "
+                    + token + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            String[] answer = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8)
+                    .split("\r\n\r\n", 2);
+            return new Answer(Integer.parseInt(answer[0].split(" ")[1]), answer[1]);
         }
     }
 
