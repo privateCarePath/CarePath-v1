@@ -1,3 +1,5 @@
 .env
 .env.bak
 backups/
+restore.log
+damaged-pgdata.tgz

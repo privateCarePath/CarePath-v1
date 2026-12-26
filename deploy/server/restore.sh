@@ -5,7 +5,7 @@
 # The backup is restored next to the live database first, so a wrong passphrase, a cut-off
 # file or a full disk changes nothing and the app keeps running. The app then stops for
 # about a minute while the two change places. If it doesn't start on the restored database,
-# they change back. Exit 0 means: the app runs on the backup.
+# they change back. Exit 0 means: everything runs, on the backup.
 set -euo pipefail
 
 file="${1:-}"
@@ -30,28 +30,37 @@ exists() { [ "$(psql -d postgres -c "SELECT count(*) FROM pg_database WHERE datn
 hang_up() { psql -d postgres -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname IN ('$live', '$new', '$old')" >/dev/null; }
 
 # Whatever went wrong: the database from before is the live one again, and the app runs if it ran.
+# Nothing stops this part, not even another Ctrl-C. What it does goes to restore.log, because the screen may be
+# gone: with "./restore.sh ... | tee file", Ctrl-C ends tee too, and a command that writes to it would die.
 put_back() {
   code=$?
-  trap - EXIT; trap '' INT TERM HUP
+  trap - EXIT; trap '' INT TERM HUP PIPE
   [ "$code" = 0 ] && exit 0
   set +e
-  echo "The restore did not finish." >&2
+  docker() { setsid -w docker "$@"; } # out of reach of the terminal's Ctrl-C
+  exec 4>&2 >>restore.log 2>&1
+  say() { echo "$*"; echo "$*" >&4 || echo "$*" >/dev/tty; }
+  echo "--- $(date -u '+%F %H:%M UTC'), $file"
+  say "The restore did not finish. Putting everything back: this can take some minutes."
   if ! docker compose up -d --wait db || ! kept=$(psql -d postgres -c "SELECT count(*) FROM pg_database WHERE datname = '$old'"); then
-    echo "The database server doesn't answer: see 'docker compose logs db'. Nothing was deleted." >&2
+    say "The database server doesn't answer: see 'docker compose logs db'. Nothing was deleted."
     exit 1
   fi
   if [ "$kept" = 1 ]; then
-    docker compose logs --tail 40 backend >&2 # why the app didn't start, if that was it
+    docker compose logs --tail 40 backend # why the app didn't start, if that was it
     docker compose stop backend web redis
     hang_up
     if ! psql -d postgres --single-transaction -c "ALTER DATABASE $live RENAME TO $new" -c "ALTER DATABASE $old RENAME TO $live"; then
-      echo "The database from before is kept as $old. Nothing was deleted: see README.md." >&2
+      say "The app is stopped, and the database from before is kept as $old. Nothing was deleted: see \"Back to the database from before\" in README.md."
       exit 1
     fi
   fi
   psql -d postgres -c "DROP DATABASE IF EXISTS $new WITH (FORCE)"
-  if [ "$stopped" = yes ]; then docker compose up -d --wait backend web; docker compose up -d; fi
-  echo "The database is the one from before." >&2
+  say "The database is the one from before."
+  if [ "$stopped" = yes ] && ! { docker compose up -d --wait backend web && docker compose up -d; }; then
+    say "But the app is NOT running. Try 'docker compose up -d', and see 'docker compose logs backend'."
+  fi
+  say "What happened is in restore.log."
   exit 1
 }
 
@@ -76,6 +85,7 @@ if exists "$old"; then
 fi
 trap put_back EXIT
 trap 'exit 130' INT TERM HUP
+trap '' PIPE # a closed screen is an error like any other, and goes through put_back
 
 # Room for a second copy and for what Postgres writes meanwhile: a full disk would stop the live database too.
 live_kb=0
@@ -92,6 +102,11 @@ fi
 psql -d postgres -c "DROP DATABASE IF EXISTS $new WITH (FORCE)" -c "CREATE DATABASE $new"
 psql -d postgres -c "REVOKE ALL ON DATABASE $new FROM PUBLIC" -c "GRANT CONNECT ON DATABASE $new TO carepath_app"
 decrypt | docker compose exec -T db pg_restore -U carepath_owner -d "$new" --exit-on-error
+if [ "$(psql -d "$new" -c 'SELECT count(*) FROM facility')" = 0 ] && exists "$live" \
+    && [ "$(psql -d "$live" -c 'SELECT count(*) FROM facility' || echo 0)" != 0 ]; then
+  echo "This backup has no clinic in it, and the live database has: it is the wrong file." >&2
+  exit 1
+fi
 echo "In the backup: $(psql -d "$new" -c "SELECT count(*) || ' clinics, ' || (SELECT count(*) FROM patient) || ' patients, ' || (SELECT count(*) FROM visit) || ' visits' FROM facility")"
 
 # 3. The two change places. Redis too: what it remembers belongs to the other database.
@@ -107,6 +122,10 @@ fi
 # 4. The app starts on it, and only then is the database from before deleted.
 docker compose up -d --wait --wait-timeout 420 backend web
 trap - EXIT INT TERM HUP
-docker compose up -d
 psql -d postgres -c "DROP DATABASE IF EXISTS $old WITH (FORCE)"
+if ! docker compose up -d; then
+  echo "Restored, and the app runs on the backup. But something beside it didn't start: see the error above." >&2
+  echo "Nobody may be able to reach the app until 'docker compose up -d' works." >&2
+  exit 1
+fi
 echo "Restored. The app runs on the backup."

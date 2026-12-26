@@ -163,12 +163,25 @@ There is no switch to turn the check off.
 4. `git pull && docker compose build --pull && docker compose up -d`
 5. Open the sign-in page, sign in, and look at `docker compose logs --since 10m backend` for errors.
 
-If the new version is broken and can't wait for a fix, go back. An older version doesn't start on a newer database,
-so build it first, and then restore the backup of step 3. What was recorded in between is lost.
+### Going back to the version before
 
-```bash
-git checkout <the commit before> && docker compose build && ./restore.sh backups/carepath-<time>.dump.gpg
-```
+When the new version is broken and can't wait for a fix. Look first at "Database migration?" in the release's pull
+requests: did it only **add** things to the database, or did it change or remove something?
+
+- **It only added things, or has no migration.** The version before runs on the new database, and nothing recorded
+  is lost:
+  ```bash
+  git checkout <the commit before> && docker compose build && docker compose up -d
+  ```
+- **It changed or removed something, or the version before doesn't work on the new database.** Build the version
+  before, and restore the backup of step 3 with it. What was recorded in between is lost. The second command takes
+  `restore.sh` from the new version, because an old one may not have it:
+  ```bash
+  git checkout <the commit before> && docker compose build
+  git checkout main -- restore.sh && ./restore.sh backups/carepath-<time>.dump.gpg
+  ```
+
+The server then stays on that commit. Before the next update: `git checkout main`.
 
 ## Everyday tasks
 
@@ -201,6 +214,11 @@ It shows the file and asks you to type `restore`. The backup is unpacked next to
 wrong passphrase, a damaged file or a full disk changes nothing, and the app keeps running. Then the app stops for
 about a minute while the two change places. If the app can't start on the backup, they change back. The old
 database is deleted only once the app runs. Everyone signs in again if their session is newer than the backup.
+If you stop it, or it fails, it puts everything back by itself; `restore.log` says what happened.
+
+**After a restore, access that was taken away since the backup is back:** staff who were removed, licences and
+portal access that were withdrawn, clinics that were suspended, and old passwords. Withdraw those licences and
+suspend those clinics again yourself, and ask each clinic the same day whom they removed since the backup's time.
 
 It needs free disk for a second copy of the database, plus 1 GB.
 
@@ -218,10 +236,19 @@ It needs free disk for a second copy of the database, plus 1 GB.
   ```
   `damaged-pgdata.tgz` holds patient data and isn't encrypted: delete it when you no longer need it.
 - **"An earlier restore was cut off."** The server went off in the middle. `carepath` is then the backup, and
-  `carepath_before_restore` is the database from before. If the app runs and the backup is what you want, delete
-  the old one, and that's all:
+  `carepath_before_restore` is the database from before. Nothing is deleted until you choose. Start the app
+  (`docker compose up -d`), sign in and look which one you want.
+
+  **Back to the database from before:**
   ```bash
+  docker compose stop backend web redis
+  docker compose exec db psql -U carepath_owner -d postgres -c "ALTER DATABASE carepath RENAME TO carepath_restore" -c "ALTER DATABASE carepath_before_restore RENAME TO carepath"
   docker compose up -d
+  ```
+  `carepath_restore` is then the backup. The next restore deletes it, or you do.
+
+  **Keep the backup:** this deletes the database from before, for good.
+  ```bash
   docker compose exec db psql -U carepath_owner -d postgres -c "DROP DATABASE carepath_before_restore"
   ```
 
