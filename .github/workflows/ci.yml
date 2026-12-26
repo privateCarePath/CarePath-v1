@@ -6,9 +6,13 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -21,6 +25,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend
@@ -46,15 +51,51 @@ jobs:
       - run: npm run check:no-mock
 
   # The server images (deploy/server). Built, not pushed: this only proves the
-  # Dockerfiles and the nginx config still work.
+  # Dockerfiles and the nginx config still work, and that no known serious hole is in them.
   images:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Pinned by digest: what a scanner's tag points at can change. gitleaks 8.30.1, trivy 0.77.0.
+      # Dependabot doesn't read these, so they move by hand. Trivy's list of holes updates by itself.
+      GITLEAKS: ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+      TRIVY: ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # A value that isn't a secret goes in .gitleaksignore. A real one must be replaced at its source:
+      # taking it out of the file doesn't take it out of the history. gitleaks doesn't look inside merge
+      # commits, and it also says "no leaks" when it couldn't read the history, so that is checked here.
+      - name: No secret in the history
+        run: |
+          set -o pipefail
+          docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS" git /repo --redact --verbose --no-banner --no-color 2>&1 \
+            | tee "$RUNNER_TEMP/gitleaks.log"
+          if grep -q " ERR " "$RUNNER_TEMP/gitleaks.log" \
+              || ! grep -qE " [1-9][0-9]* commits scanned" "$RUNNER_TEMP/gitleaks.log"; then
+            echo "gitleaks could not read the history" >&2
+            exit 1
+          fi
       - name: Build the backend image
         run: docker build -f deploy/server/backend.Dockerfile -t carepath-backend:ci .
       - name: Build the web image
         run: docker build -f deploy/server/web.Dockerfile -t carepath-web:ci .
+      # Libraries: every serious hole, fixed or not. System packages: those that have an update, which a new
+      # build of the image fetches. A hole that can't reach CarePath goes in .trivyignore.yaml, with why.
+      - name: No known serious hole in the images
+        run: |
+          scan() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache/trivy \
+              -v "$PWD/.trivyignore.yaml:/ignore.yaml:ro" "$TRIVY" image --quiet --scanners vuln \
+              --severity HIGH,CRITICAL --exit-code 1 --ignorefile /ignore.yaml "$@"
+          }
+          found=0
+          for image in carepath-backend:ci carepath-web:ci; do
+            scan --pkg-types library "$image" || found=1
+            scan --pkg-types os --ignore-unfixed "$image" || found=1
+          done
+          exit $found
       - name: nginx config is valid and carries the shell CSP
         run: |
           docker run --rm --add-host backend:127.0.0.1 --entrypoint nginx carepath-web:ci -t
