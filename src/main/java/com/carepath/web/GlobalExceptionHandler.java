@@ -34,6 +34,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -166,6 +167,12 @@ public class GlobalExceptionHandler {
         return build(status, ErrorCodes.codeFor(status.value()), ErrorCodes.messageFor(status.value()));
     }
 
+    /** Spring Security refuses a form field or header it finds unsafe, such as a name with a control character. */
+    @ExceptionHandler(RequestRejectedException.class)
+    public ResponseEntity<ErrorResponse> handleRejected(RequestRejectedException ex) {
+        return build(HttpStatus.BAD_REQUEST, ErrorCodes.codeFor(400), ErrorCodes.messageFor(400));
+    }
+
     // ---- Routing (404, 405, 415) --------------------------------------------
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -243,6 +250,7 @@ public class GlobalExceptionHandler {
         long seconds = Math.max(1, ex.retryAfter().toSeconds());
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ErrorResponse.withCode(HttpStatus.TOO_MANY_REQUESTS.value(),
                         HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(),
                         "Too many failed sign-in attempts. Please try again later.", GenericError.ACCOUNT_LOCKED.code()));
@@ -386,9 +394,12 @@ public class GlobalExceptionHandler {
         return lastDot >= 0 ? propertyPath.substring(lastDot + 1) : propertyPath;
     }
 
-    /** No field errors: {@code error} is the reason phrase, {@code code} the machine-readable tag. */
+    /**
+     * No field errors: {@code error} is the reason phrase, {@code code} the machine-readable tag. The type is set
+     * because Spring otherwise looks for one the Accept header allows, finds none, and answers 500.
+     */
     private static ResponseEntity<ErrorResponse> build(HttpStatus status, String code, String message) {
-        return ResponseEntity.status(status)
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
                 .body(ErrorResponse.withCode(status.value(), status.getReasonPhrase(), message, code));
     }
 
@@ -398,7 +409,7 @@ public class GlobalExceptionHandler {
      */
     private static ResponseEntity<ErrorResponse> build(HttpStatus status, String code, String message,
                                                        Map<String, String> fieldErrors) {
-        return ResponseEntity.status(status)
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
                 .body(ErrorResponse.withCode(status.value(), code, message, code, fieldErrors));
     }
 }

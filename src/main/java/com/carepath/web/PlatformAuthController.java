@@ -2,6 +2,7 @@ package com.carepath.web;
 
 import java.util.Map;
 
+import jakarta.servlet.http.Cookie;
 import jakarta.validation.Valid;
 
 import com.carepath.security.PlatformRefreshCookie;
@@ -54,14 +55,14 @@ public class PlatformAuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<PlatformSessionResponse> refresh(
-            @CookieValue(name = PlatformRefreshCookie.NAME, required = false) String refreshToken) {
-        return withCookie(sessions.refresh(refreshToken));
+            @CookieValue(name = PlatformRefreshCookie.NAME, required = false) Cookie sent) {
+        return withCookie(sessions.refresh(Cookies.value(sent)));
     }
 
     @PostMapping("/logout")
     public ResponseEntity<Map<String, String>> logout(
-            @CookieValue(name = PlatformRefreshCookie.NAME, required = false) String refreshToken) {
-        sessions.revoke(refreshToken);
+            @CookieValue(name = PlatformRefreshCookie.NAME, required = false) Cookie sent) {
+        sessions.revoke(Cookies.value(sent));
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie.clear().toString()).body(LOGGED_OUT);
     }
 
@@ -69,7 +70,7 @@ public class PlatformAuthController {
     @ExceptionHandler(InvalidRefreshTokenException.class)
     public ResponseEntity<ErrorResponse> refused(InvalidRefreshTokenException ex) {
         ResponseEntity<ErrorResponse> response = errors.handleDomain(ex);
-        return ResponseEntity.status(response.getStatusCode())
+        return ResponseEntity.status(response.getStatusCode()).headers(response.getHeaders())
                 .header(HttpHeaders.SET_COOKIE, cookie.clear().toString())
                 .body(response.getBody());
     }
