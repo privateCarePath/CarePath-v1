@@ -1,0 +1,40 @@
+name: Release check
+
+# Press "Run workflow" before each release: the whole product on the real setup, then the attack.
+# See deploy/check/README.md.
+on:
+  workflow_dispatch:
+  # Without the attack, when the setup or the database changes.
+  pull_request:
+    paths:
+      - 'deploy/**'
+      - 'src/main/resources/db/migration/**'
+      - '.github/workflows/release-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: The journey, the backup and the attack
+        if: github.event_name == 'workflow_dispatch'
+        run: deploy/check/release-check.sh
+      - name: The journey and the backup
+        if: github.event_name == 'pull_request'
+        run: deploy/check/release-check.sh --no-attack
+      - name: Keep the attack's report
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-report
+          path: deploy/check/report/
+          if-no-files-found: ignore
+          retention-days: 30

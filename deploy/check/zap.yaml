@@ -1,0 +1,50 @@
+# What ZAP does after the journey has gone through it (release-check.sh). Every request it saw is in its list,
+# with the token it was made with, and is attacked with that token.
+env:
+  contexts:
+    - name: carepath
+      urls: ["http://web:8080"]
+      includePaths: ["http://web:8080.*"]
+      # Not attacked. These end the session that the rest is attacked with, or close the clinic under it, so what
+      # follows would only meet a closed door. EveryEndpointNegativeIT tries each of them the wrong way.
+      # release-check.sh prints this list.
+      excludePaths:
+        - "http://web:8080/api/v1/.*/logout"
+        - "http://web:8080/api/v1/.*/refresh"
+        - "http://web:8080/api/v1/auth/change-password"
+        - "http://web:8080/api/v1/.*/remove"
+        - "http://web:8080/api/v1/.*/revoke"
+        - "http://web:8080/api/v1/.*/cancel"
+        - "http://web:8080/api/v1/.*/suspend"
+        - "http://web:8080/api/v1/.*/reject"
+        - "http://web:8080/api/v1/.*/withdraw"
+        - "http://web:8080/api/v1/.*/unlink"
+  parameters:
+    failOnError: true
+    progressToStdout: true
+jobs:
+  - type: passiveScan-config
+    parameters: { maxAlertsPerRule: 0, scanOnlyInScope: false }
+  - type: requestor
+    name: pages
+    requests:
+      - { url: "http://web:8080/", method: GET, responseCode: 200 }
+      - { url: "http://web:8080/staff/login", method: GET, responseCode: 200 }
+      - { url: "http://web:8080/staff/patients/1", method: GET, responseCode: 200 }
+      - { url: "http://web:8080/invite", method: GET, responseCode: 200 }
+      - { url: "http://web:8080/reset-password", method: GET, responseCode: 200 }
+      - { url: "http://web:8080/platform/login", method: GET, responseCode: 200 }
+      - { url: "http://web:8080/portal/login", method: GET, responseCode: 200 }
+      - { url: "http://web:8080/portal/setup", method: GET, responseCode: 200 }
+  - type: spider
+    parameters: { context: carepath, url: "http://web:8080", maxDuration: 1 }
+  - type: passiveScan-wait
+    parameters: { maxDuration: 5 }
+  - type: activeScan
+    parameters: { context: carepath, maxScanDurationInMins: 20, threadPerHost: 8 }
+  - type: passiveScan-wait
+    parameters: { maxDuration: 5 }
+  - type: report
+    parameters: { template: traditional-json, reportDir: /zap/wrk, reportFile: zap-report }
+  - type: report
+    parameters: { template: traditional-html, reportDir: /zap/wrk, reportFile: zap-report }

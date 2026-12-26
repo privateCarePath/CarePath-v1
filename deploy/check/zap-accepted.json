@@ -1,0 +1,9 @@
+[
+  {
+    "rule": "6",
+    "method": "POST",
+    "address": "/api/v1/platform/facilities",
+    "param": "license_number",
+    "reason": "Not a file: the rule sends the word \"facilities\" and then another one, and sees two different answers. Any text is a valid licence number once (201), and is refused the second time (409, already registered)."
+  }
+]
