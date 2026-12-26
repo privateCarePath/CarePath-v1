@@ -23,15 +23,15 @@ import com.carepath.support.PlatformFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.TestAuthentication;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
@@ -97,9 +97,9 @@ class MyAccountIT extends IntegrationTest {
             JsonNode profile = profile(member.auth());
 
             assertThat(fields(profile)).containsExactlyInAnyOrder("full_name", "email", "clinic_name", "roles");
-            assertThat(profile.get("email").asText()).isEqualTo(staff.email(member));
-            assertThat(profile.get("clinic_name").asText()).isEqualTo(clinicName);
-            assertThat(profile.get("roles").findValuesAsText("staff_type")).containsExactly(type.name());
+            assertThat(profile.get("email").asString()).isEqualTo(staff.email(member));
+            assertThat(profile.get("clinic_name").asString()).isEqualTo(clinicName);
+            assertThat(profile.get("roles").findValuesAsString("staff_type")).containsExactly(type.name());
             assertThat(fields(profile.get("roles").get(0))).isSubsetOf("staff_type", "specialty", "joined_at");
         }
         mockMvc.perform(get(PROFILE).with(TestAuthentication.platformAdmin(1))).andExpect(status().isForbidden());
@@ -111,18 +111,18 @@ class MyAccountIT extends IntegrationTest {
         assertThat(profile(nurse.auth()).has("password_changed_at")).as("a login from before the dates were kept").isFalse();
 
         accept(link(nurse), NEW);
-        assertThat(profile(nurse.auth()).get("password_link_by").asText()).isEqualTo("Amira Admin");
+        assertThat(profile(nurse.auth()).get("password_link_by").asString()).isEqualTo("Amira Admin");
 
         change(login(NEW).auth(), NEW, OLD).andExpect(status().isOk());
         JsonNode own = profile(nurse.auth());
         assertThat(own.has("password_link_by")).isFalse();
-        assertThat(OffsetDateTime.parse(own.get("password_changed_at").asText()))
+        assertThat(OffsetDateTime.parse(own.get("password_changed_at").asString()))
                 .isAfter(OffsetDateTime.now().minusMinutes(1));
 
         send(admin.auth(), "/api/v1/clinic/staff/people/" + nurse.personId() + "/remove", Map.of("reason", "left"));
         accept(json(send(admin.auth(), "/api/v1/clinic/staff/people/" + nurse.personId() + "/invite",
                 Map.of("staff_types", List.of("NURSE")))), NEW);
-        assertThat(profile(nurse.auth()).get("password_link_by").asText()).isEqualTo("Amira Admin");
+        assertThat(profile(nurse.auth()).get("password_link_by").asString()).isEqualTo("Amira Admin");
     }
 
     @Test
@@ -147,7 +147,7 @@ class MyAccountIT extends IntegrationTest {
                 .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
                 .andExpect(jsonPath("$.expires_in").isNumber()));
 
-        assertThat(profile(fresh.auth()).get("email").asText()).isEqualTo(staff.email(nurse));
+        assertThat(profile(fresh.auth()).get("email").asString()).isEqualTo(staff.email(nurse));
         for (Session ended : List.of(here, elsewhere)) {
             mockMvc.perform(get(PROFILE).with(ended.auth())).andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
@@ -298,7 +298,7 @@ class MyAccountIT extends IntegrationTest {
 
     private Session session(ResultActions actions) throws Exception {
         JsonNode body = json(actions);
-        return new Session(body.get(body.has("token") ? "token" : "access_token").asText(),
+        return new Session(body.get(body.has("token") ? "token" : "access_token").asString(),
                 actions.andReturn().getResponse().getCookie("carepath_refresh").getValue());
     }
 
@@ -313,7 +313,7 @@ class MyAccountIT extends IntegrationTest {
 
     private static List<String> fields(JsonNode node) {
         List<String> names = new ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
+        node.propertyNames().forEach(names::add);
         return names;
     }
 

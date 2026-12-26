@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.carepath.security.RedisRateLimiter.FailMode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -38,7 +38,7 @@ class RateLimitFilterTest {
             new ClientAddressResolver());
     private final RateLimitPolicy policy = new RateLimitPolicy(factory, keys,
             new CarePathSecurityProperties.RateLimit(), new ObjectMapper());
-    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper mapper = new ObjectMapper();
     private final RateLimitFilter filter = new RateLimitFilter(policy, mapper);
     /** Runs after the robot check, which is not under test here. */
     private final AccountRateLimitFilter accountFilter = new AccountRateLimitFilter(policy, mapper);

@@ -10,8 +10,8 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 
 import com.carepath.security.TurnstileVerifier.Verdict;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
@@ -24,7 +24,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
  */
 class TurnstileFilterTest {
 
-    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final TurnstileVerifier verifier = mock(TurnstileVerifier.class);
 
     private TurnstileFilter filter(boolean enabled) {
@@ -77,7 +77,7 @@ class TurnstileFilterTest {
 
         assertThat(response.getStatus()).isEqualTo(403);
         JsonNode body = objectMapper.readTree(response.getContentAsString());
-        assertThat(body.path("code").asText()).isEqualTo("CHALLENGE_FAILED");
+        assertThat(body.path("code").asString()).isEqualTo("CHALLENGE_FAILED");
         assertThat(body.path("status").asInt()).isEqualTo(403);
         assertThat(response.getContentAsString()).doesNotContain("invalid-input-response");
         assertThat(chain.getRequest()).isNull();
@@ -113,7 +113,7 @@ class TurnstileFilterTest {
         filter(true).doFilter(post("/api/v1/auth/accept-invite"), response, chain);
 
         assertThat(response.getStatus()).isEqualTo(503);
-        assertThat(objectMapper.readTree(response.getContentAsString()).path("code").asText())
+        assertThat(objectMapper.readTree(response.getContentAsString()).path("code").asString())
                 .isEqualTo("CHALLENGE_UNAVAILABLE");
         assertThat(chain.getRequest()).isNull();
     }

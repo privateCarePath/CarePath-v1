@@ -6,10 +6,10 @@ import java.lang.reflect.Method;
 import java.util.Set;
 
 import com.carepath.web.dto.ErrorResponse;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
+import tools.jackson.databind.json.JsonMapper;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -21,6 +21,7 @@ import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -86,9 +87,10 @@ class ValidationErrorShapeTest {
 
     @Test
     void unrecognisedField_errorMatchesCode() throws Exception {
-        ObjectMapper strict = new ObjectMapper();
-        strict.setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
-        strict.enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        JsonMapper strict = JsonMapper.builder()
+                .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .build();
 
         UnrecognizedPropertyException cause;
         try {
@@ -97,7 +99,8 @@ class ValidationErrorShapeTest {
         } catch (UnrecognizedPropertyException e) {
             cause = e;
         }
-        HttpMessageNotReadableException ex = new HttpMessageNotReadableException("could not read body", cause);
+        HttpMessageNotReadableException ex = new HttpMessageNotReadableException("could not read body", cause,
+                new MockHttpInputMessage(new byte[0]));
 
         ResponseEntity<ErrorResponse> response = handler.handleUnreadable(ex);
 

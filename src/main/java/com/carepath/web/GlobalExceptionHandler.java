@@ -18,7 +18,7 @@ import com.carepath.web.dto.DuplicatePatientResponse;
 import com.carepath.web.dto.ErrorResponse;
 import com.carepath.web.dto.LicenceTakenResponse;
 import com.carepath.service.GenericError;
-import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 import jakarta.validation.ConstraintViolationException;
 

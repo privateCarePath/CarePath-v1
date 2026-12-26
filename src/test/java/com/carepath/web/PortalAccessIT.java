@@ -25,12 +25,12 @@ import com.carepath.support.PatientFixtures;
 import com.carepath.support.PortalFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
@@ -109,8 +109,8 @@ class PortalAccessIT extends IntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("setup_link").doesNotContain("token=");
         var json = mapper.readTree(body);
-        assertThat(OffsetDateTime.parse(json.path("card_checked_until").asText()))
-                .isEqualTo(OffsetDateTime.parse(json.path("identity_verified_at").asText()).plusHours(24));
+        assertThat(OffsetDateTime.parse(json.path("card_checked_until").asString()))
+                .isEqualTo(OffsetDateTime.parse(json.path("identity_verified_at").asString()).plusHours(24));
         assertThat(portal.accounts(portal.personOf(atA))).isZero();
         assertThat(portal.auditRows(atA, "LINK_PATIENT_ACCOUNT")).isZero();
     }
@@ -123,7 +123,7 @@ class PortalAccessIT extends IntegrationTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(jsonPath("$.setup_link").value(containsString("/portal/setup#token=")))
                 .andExpect(jsonPath("$.expires_at").exists());
-        String link = portal.json(given).path("setup_link").asText();
+        String link = portal.json(given).path("setup_link").asString();
         String raw = link.substring(link.indexOf('=') + 1);
 
         String after = portal.status(deskA, atA)
@@ -247,7 +247,7 @@ class PortalAccessIT extends IntegrationTest {
         String body = portal.giveLink(doctorB, atB).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         List<String> fields = new ArrayList<>();
-        mapper.readTree(body).fieldNames().forEachRemaining(fields::add);
+        mapper.readTree(body).propertyNames().forEach(fields::add);
         assertThat(fields).containsExactlyInAnyOrder("setup_link", "expires_at");
         assertThat(body).doesNotContain(email.substring(email.indexOf('@')));
         assertThat(portal.activeLinks(atB)).isZero();

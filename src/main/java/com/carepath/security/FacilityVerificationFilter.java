@@ -11,7 +11,7 @@ import com.carepath.domain.Facility;
 import com.carepath.repository.FacilityRepository;
 import com.carepath.tenant.TenantContext;
 import com.carepath.web.dto.ErrorResponse;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

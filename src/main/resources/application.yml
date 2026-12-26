@@ -9,8 +9,17 @@ spring:
   jackson:
     property-naming-strategy: SNAKE_CASE
     default-property-inclusion: non_null
+    # The library's own defaults change between versions without a build error; these are the ones the API
+    # relies on (JsonRulesTest). See also JsonLimits.
     deserialization:
       fail-on-unknown-properties: true
+      fail-on-null-for-primitives: false # a yes/no or number left out is false or 0
+    mapper:
+      sort-properties-alphabetically: false
+    datatype:
+      enum: # by name, never by toString()
+        read-enums-using-to-string: false
+        write-enums-using-to-string: false
 
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/carepath}

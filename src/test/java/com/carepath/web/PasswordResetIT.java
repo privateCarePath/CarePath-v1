@@ -22,8 +22,8 @@ import com.carepath.support.IntegrationTest;
 import com.carepath.support.RecordingMail;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
@@ -91,7 +91,7 @@ class PasswordResetIT extends IntegrationTest {
     @Test
     void aConfirmedPerson_getsALink_andItSetsThePassword(CapturedOutput output) throws Exception {
         var before = login(nurse, OLD).andExpect(status().isOk()).andReturn().getResponse();
-        String oldToken = mapper.readTree(before.getContentAsString()).get("token").asText();
+        String oldToken = mapper.readTree(before.getContentAsString()).get("token").asString();
         Cookie oldCookie = before.getCookie("carepath_refresh");
         // In use, so the server remembers the session: the reset must reach that memory too.
         mockMvc.perform(get("/api/v1/me/profile").header("Authorization", "Bearer " + oldToken))
@@ -294,7 +294,7 @@ class PasswordResetIT extends IntegrationTest {
     void anyNewPassword_endsTheLink() throws Exception {
         String token = newLink(nurse);
         String session = mapper.readTree(login(nurse, OLD).andReturn().getResponse().getContentAsString())
-                .get("token").asText();
+                .get("token").asString();
         mockMvc.perform(MockMvcRequestBuilders
                 .post("/api/v1/auth/change-password").header("Authorization", "Bearer " + session)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -430,7 +430,7 @@ class PasswordResetIT extends IntegrationTest {
         var answer = use(token, "Another-Pass-3").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("RESET_LINK_INVALID")).andReturn().getResponse();
         ObjectNode body = (ObjectNode) mapper.readTree(answer.getContentAsString());
-        assertThat(body.get("message").asText()).isEqualTo("This link is invalid or has expired");
+        assertThat(body.get("message").asString()).isEqualTo("This link is invalid or has expired");
     }
 
     private ResultActions login(Member member, String password) throws Exception {

@@ -20,15 +20,15 @@ import com.carepath.support.PatientFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.VisitFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -78,9 +78,9 @@ class PatientWithoutIdIT extends IntegrationTest {
         ResultActions answer = open(nurse, Map.of()).andExpect(status().isCreated());
 
         JsonNode file = json(answer);
-        assertThat(file.fieldNames()).toIterable()
+        assertThat(file.propertyNames())
                 .containsExactlyInAnyOrder("id", "file_no", "identifier_type", "created_at");
-        assertThat(file.path("identifier_type").asText()).isEqualTo("NONE");
+        assertThat(file.path("identifier_type").asString()).isEqualTo("NONE");
         assertThat(file.path("file_no").asLong()).isEqualTo(2);
         long id = file.path("id").asLong();
         answer.andExpect(header().string("Location", "/api/v1/patients/" + id));
@@ -196,9 +196,9 @@ class PatientWithoutIdIT extends IntegrationTest {
         assertThat(page.path("total").asLong()).isEqualTo(2);
         assertThat(page.has("next_cursor")).isFalse();
         JsonNode unknown = page.path("items").get(1);
-        assertThat(unknown.fieldNames()).toIterable()
+        assertThat(unknown.propertyNames())
                 .containsExactlyInAnyOrder("id", "file_no", "gender", "description", "created_at");
-        assertThat(unknown.path("description").asText()).isEqualTo("blue jacket");
+        assertThat(unknown.path("description").asString()).isEqualTo("blue jacket");
         assertThat(actions(first)).containsExactly("REGISTER_PATIENT", "SEARCH_RESULT_SHOWN");
         assertThat(actions(second)).containsExactly("REGISTER_PATIENT", "SEARCH_RESULT_SHOWN");
     }
@@ -211,7 +211,7 @@ class PatientWithoutIdIT extends IntegrationTest {
 
         JsonNode one = json(list(desk, "?size=2"));
         opened(Map.of());
-        JsonNode two = json(list(desk, "?size=2&cursor=" + one.path("next_cursor").asText()));
+        JsonNode two = json(list(desk, "?size=2&cursor=" + one.path("next_cursor").asString()));
 
         assertThat(ids(one)).containsExactly(newest, middle);
         assertThat(one.path("total").asLong()).isEqualTo(3);

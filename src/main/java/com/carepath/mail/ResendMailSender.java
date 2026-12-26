@@ -14,8 +14,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import com.carepath.config.MailProperties;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Sends through Resend's HTTPS API (https://resend.com/docs/api-reference/emails/send-email). No retry: a
@@ -87,7 +87,7 @@ public class ResendMailSender implements MailSender {
         body.put("html", mail.html());
         try {
             return objectMapper.writeValueAsString(body);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             throw new MailNotSentException("json");
         }
     }

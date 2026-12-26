@@ -20,8 +20,8 @@ import com.carepath.support.PlatformFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.TestAuthentication;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,7 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
@@ -74,9 +74,9 @@ class MyLicenceIT extends IntegrationTest {
                 .andExpect(header().string("Cache-Control", "no-store")));
 
         assertThat(fields(sent)).containsExactlyInAnyOrder("status", "syndicate", "number", "sent_at");
-        assertThat(sent.get("status").asText()).isEqualTo("PENDING");
-        assertThat(sent.get("syndicate").asText()).isEqualTo("DENTISTS");
-        assertThat(sent.get("number").asText()).isEqualTo("204-417b");
+        assertThat(sent.get("status").asString()).isEqualTo("PENDING");
+        assertThat(sent.get("syndicate").asString()).isEqualTo("DENTISTS");
+        assertThat(sent.get("number").asString()).isEqualTo("204-417b");
         assertThat(json(mine(doctor).andExpect(header().string("Cache-Control", "no-store")))).isEqualTo(sent);
         assertThat(jdbc.queryForMap("SELECT clinic_id, app_user_id, number_key FROM doctor_licence WHERE app_user_id = ?",
                 doctor.userId())).containsEntry("clinic_id", clinic).containsEntry("number_key", "204417B");
@@ -115,7 +115,7 @@ class MyLicenceIT extends IntegrationTest {
         send(doctor, "DOCTORS", "204417").andExpect(status().isConflict());
         assertThat(states(doctor)).containsExactly("VERIFIED");
         JsonNode mine = json(mine(doctor));
-        assertThat(mine.get("status").asText()).isEqualTo("VERIFIED");
+        assertThat(mine.get("status").asString()).isEqualTo("VERIFIED");
         assertThat(fields(mine)).contains("decided_at").doesNotContain("reason");
     }
 
@@ -235,7 +235,7 @@ class MyLicenceIT extends IntegrationTest {
 
     private static List<String> fields(JsonNode node) {
         List<String> names = new ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
+        node.propertyNames().forEach(names::add);
         return names;
     }
 

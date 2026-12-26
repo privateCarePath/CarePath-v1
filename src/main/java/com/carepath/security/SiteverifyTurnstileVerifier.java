@@ -16,8 +16,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Checks a Turnstile token with Cloudflare's Siteverify API
@@ -121,7 +122,7 @@ public class SiteverifyTurnstileVerifier implements TurnstileVerifier {
         JsonNode body;
         try {
             body = objectMapper.readTree(response.body());
-        } catch (IOException ex) {
+        } catch (JacksonException ex) {
             return Verdict.unavailable(List.of("siteverify-malformed-response"));
         }
         if (body == null || !body.isObject()) {
@@ -136,11 +137,11 @@ public class SiteverifyTurnstileVerifier implements TurnstileVerifier {
 
         List<String> mismatches = new ArrayList<>();
         JsonNode action = body.get("action");
-        if (action != null && !action.isNull() && !expectedAction.equals(action.asText())) {
+        if (action != null && !action.isNull() && !expectedAction.equals(action.asString(""))) {
             mismatches.add("action-mismatch");
         }
         if (!allowedHostnames.isEmpty()) {
-            String hostname = body.path("hostname").asText("").toLowerCase(java.util.Locale.ROOT);
+            String hostname = body.path("hostname").asString("").toLowerCase(java.util.Locale.ROOT);
             if (!allowedHostnames.contains(hostname)) {
                 mismatches.add("hostname-not-allowed");
             }
@@ -152,7 +153,7 @@ public class SiteverifyTurnstileVerifier implements TurnstileVerifier {
         List<String> codes = new ArrayList<>();
         JsonNode node = body.get("error-codes");
         if (node != null && node.isArray()) {
-            node.forEach(code -> codes.add(code.asText()));
+            node.forEach(code -> codes.add(code.asString("")));
         }
         if (codes.isEmpty()) {
             codes.add("unsuccessful");

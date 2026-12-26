@@ -19,12 +19,12 @@ import com.carepath.support.PortalFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.VisitFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -79,19 +79,19 @@ class VisitDisputeIT extends IntegrationTest {
 
         JsonNode answer = portal.json(reply(doctor, visit, " \n We are checking \t ").andExpect(status().isCreated()));
 
-        assertThat(answer.fieldNames()).toIterable()
+        assertThat(answer.propertyNames())
                 .containsExactlyInAnyOrder("id", "kind", "body", "author_name", "created_at");
         assertThat(answer.path("id").asLong()).isPositive();
-        assertThat(answer.path("kind").asText()).isEqualTo("REPLY");
-        assertThat(answer.path("body").asText()).isEqualTo("We are checking");
-        assertThat(answer.path("author_name").asText()).isEqualTo("Dr Hany");
-        assertThat(answer.path("created_at").asText()).isNotBlank();
+        assertThat(answer.path("kind").asString()).isEqualTo("REPLY");
+        assertThat(answer.path("body").asString()).isEqualTo("We are checking");
+        assertThat(answer.path("author_name").asString()).isEqualTo("Dr Hany");
+        assertThat(answer.path("created_at").asString()).isNotBlank();
         assertThat(answers(visit)).containsExactly(row("DOCTOR", "REPLY", "We are checking", doctor));
 
         String read = patientReads();
         JsonNode shown = mapper.readTree(read).get(0).path("review").path("answers").get(0);
-        assertThat(shown.path("body").asText()).isEqualTo("We are checking");
-        assertThat(shown.fieldNames()).toIterable().containsExactlyInAnyOrder("kind", "body", "created_at");
+        assertThat(shown.path("body").asString()).isEqualTo("We are checking");
+        assertThat(shown.propertyNames()).containsExactlyInAnyOrder("kind", "body", "created_at");
     }
 
     @Test
@@ -101,9 +101,9 @@ class VisitDisputeIT extends IntegrationTest {
         String body = reply(admin, visit, "We are checking").andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(mapper.readTree(body).fieldNames()).toIterable()
+        assertThat(mapper.readTree(body).propertyNames())
                 .containsExactlyInAnyOrder("id", "kind", "body", "author_name", "created_at");
-        assertThat(mapper.readTree(body).path("author_name").asText()).isEqualTo("Nadia Admin");
+        assertThat(mapper.readTree(body).path("author_name").asString()).isEqualTo("Nadia Admin");
         assertThat(body).doesNotContain("Hypertension");
         assertThat(answers(visit)).containsExactly(row("ADMIN", "REPLY", "We are checking", admin));
     }
@@ -130,10 +130,10 @@ class VisitDisputeIT extends IntegrationTest {
 
         JsonNode history = portal.json(visits.get(doctor.auth(), "/api/v1/patients/" + patient + "/visits"));
 
-        assertThat(history.get(0).path("review").path("answers")).extracting(a -> a.path("body").asText())
+        assertThat(history.get(0).path("review").path("answers")).extracting(a -> a.path("body").asString())
                 .containsExactly("First", "Second", "Third");
         assertThat(mapper.readTree(patientReads()).get(0).path("review").path("answers"))
-                .extracting(a -> a.path("body").asText()).containsExactly("First", "Second", "Third");
+                .extracting(a -> a.path("body").asString()).containsExactly("First", "Second", "Third");
     }
 
     @Test
@@ -332,7 +332,7 @@ class VisitDisputeIT extends IntegrationTest {
 
         assertThat(history).hasSize(1);
         assertThat(history.get(0).path("id").asLong()).isEqualTo(visit);
-        assertThat(history.get(0).path("review").path("answers")).extracting(a -> a.path("body").asText())
+        assertThat(history.get(0).path("review").path("answers")).extracting(a -> a.path("body").asString())
                 .containsExactly("X-ray came back", "Second X-ray");
     }
 
@@ -451,7 +451,7 @@ class VisitDisputeIT extends IntegrationTest {
     private List<String> portalAnswers(long visit) throws Exception {
         for (JsonNode entry : mapper.readTree(patientReads())) {
             if (entry.path("id").asLong() == visit) {
-                return entry.path("review").path("answers").findValuesAsText("body");
+                return entry.path("review").path("answers").findValuesAsString("body");
             }
         }
         throw new AssertionError("no visit " + visit);

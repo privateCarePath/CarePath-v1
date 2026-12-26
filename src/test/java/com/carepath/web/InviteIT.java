@@ -22,13 +22,13 @@ import com.carepath.security.Tokens;
 import com.carepath.support.IntegrationTest;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
@@ -72,11 +72,11 @@ class InviteIT extends IntegrationTest {
 
         JsonNode accepted = json(accept(token(invite)).andExpect(status().isOk()));
 
-        assertThat(accepted.get("token").asText()).isNotBlank();
+        assertThat(accepted.get("token").asString()).isNotBlank();
         assertThat(jdbc.queryForObject("SELECT active FROM app_user WHERE id = ?", Boolean.class, userId)).isTrue();
         assertThat(jdbc.queryForObject("SELECT status FROM staff_role WHERE id = ?", String.class, grantId))
                 .isEqualTo("ACTIVE");
-        mockMvc.perform(get("/api/v1/users/{id}", userId).header("Authorization", "Bearer " + accepted.get("token").asText()))
+        mockMvc.perform(get("/api/v1/users/{id}", userId).header("Authorization", "Bearer " + accepted.get("token").asString()))
                 .andExpect(status().isOk());
 
         accept(token(invite)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVITE_INVALID"));
@@ -163,7 +163,7 @@ class InviteIT extends IntegrationTest {
     @Test
     void inviteUrl_isFragmentOnly_andNeverLogged(CapturedOutput output) throws Exception {
         JsonNode invite = json(invite("RECEPTIONIST", null));
-        String url = invite.get("invite_url").asText();
+        String url = invite.get("invite_url").asString();
 
         assertThat(url).matches(URL_PATTERN);
         assertThat(output.getAll()).doesNotContain(token(invite));
@@ -291,7 +291,7 @@ class InviteIT extends IntegrationTest {
             }
         }
         assertThat(mine).isNotNull();
-        java.time.OffsetDateTime expires = java.time.OffsetDateTime.parse(mine.get("invite_expires_at").asText());
+        java.time.OffsetDateTime expires = java.time.OffsetDateTime.parse(mine.get("invite_expires_at").asString());
         assertThat(expires).isBetween(java.time.OffsetDateTime.now().plusHours(71), java.time.OffsetDateTime.now().plusHours(73));
     }
 
@@ -315,8 +315,8 @@ class InviteIT extends IntegrationTest {
 
         accept(token(first)).andExpect(status().isBadRequest());
         JsonNode joined = json(accept(token(second)).andExpect(status().isOk()));
-        assertThat(joined.at("/user/full_name").asText()).isEqualTo("Hana Adel");
-        assertThat(joined.at("/user/specialty").asText()).isEqualTo("Cardiology");
+        assertThat(joined.at("/user/full_name").asString()).isEqualTo("Hana Adel");
+        assertThat(joined.at("/user/specialty").asString()).isEqualTo("Cardiology");
         JsonNode row = null;
         for (JsonNode entry : json(mockMvc.perform(get("/api/v1/clinic/staff").with(admin.auth())))) {
             if (entry.get("user_id").asLong() == joined.at("/user/id").asLong()) {
@@ -325,8 +325,8 @@ class InviteIT extends IntegrationTest {
             }
         }
         assertThat(row).isNotNull();
-        assertThat(row.get("full_name").asText()).isEqualTo("Hana Adel");
-        assertThat(row.get("staff_type").asText()).isEqualTo("DOCTOR");
+        assertThat(row.get("full_name").asString()).isEqualTo("Hana Adel");
+        assertThat(row.get("staff_type").asString()).isEqualTo("DOCTOR");
     }
 
     /** STP-10, Review Focus 3: past visits show the login's name, so a login never gets another one. */
@@ -376,7 +376,7 @@ class InviteIT extends IntegrationTest {
     }
 
     static String token(JsonNode invite) {
-        String url = invite.get("invite_url").asText();
+        String url = invite.get("invite_url").asString();
         return url.substring(url.indexOf("#token=") + "#token=".length());
     }
 
@@ -385,7 +385,7 @@ class InviteIT extends IntegrationTest {
     }
 
     private JsonNode withoutTimestamp(String body) throws Exception {
-        var node = (com.fasterxml.jackson.databind.node.ObjectNode) objectMapper.readTree(body);
+        var node = (tools.jackson.databind.node.ObjectNode) objectMapper.readTree(body);
         node.remove("timestamp");
         return node;
     }

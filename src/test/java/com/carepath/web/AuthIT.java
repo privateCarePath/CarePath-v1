@@ -14,13 +14,13 @@ import com.carepath.security.ParsedToken;
 import com.carepath.support.IntegrationTest;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -67,10 +67,10 @@ class AuthIT extends IntegrationTest {
                 .andExpect(jsonPath("$.expires_in").value(900))
                 .andExpect(jsonPath("$.user.id").value(admin.userId())));
 
-        ParsedToken parsed = jwtService.parse(body.get("token").asText());
+        ParsedToken parsed = jwtService.parse(body.get("token").asString());
         assertThat(parsed).isInstanceOf(ParsedToken.Staff.class);
         assertThat(((ParsedToken.Staff) parsed).user().staffTypes()).containsExactly(StaffType.ADMIN);
-        mockMvc.perform(get("/api/v1/clinic/staff").header("Authorization", "Bearer " + body.get("token").asText()))
+        mockMvc.perform(get("/api/v1/clinic/staff").header("Authorization", "Bearer " + body.get("token").asString()))
                 .andExpect(status().isOk());
     }
 
@@ -138,7 +138,7 @@ class AuthIT extends IntegrationTest {
     void tokenFromFacilityA_cannotReadFacilityBUser() throws Exception {
         Member a = member(staff.verifiedClinic(), StaffType.ADMIN);
         Member b = member(staff.verifiedClinic(), StaffType.ADMIN);
-        String token = json(login(staff.email(a), PASSWORD, a.facilityId())).get("token").asText();
+        String token = json(login(staff.email(a), PASSWORD, a.facilityId())).get("token").asString();
 
         mockMvc.perform(get("/api/v1/users/{id}", b.userId()).header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound());
@@ -158,7 +158,7 @@ class AuthIT extends IntegrationTest {
         jdbc.update("UPDATE staff_role SET status = 'REJECTED', rejected_reason = 'revoked' WHERE id = ?", doctorGrant);
 
         JsonNode body = json(mockMvc.perform(post("/api/v1/auth/refresh").cookie(refresh)).andExpect(status().isOk()));
-        ParsedToken parsed = jwtService.parse(body.get("access_token").asText());
+        ParsedToken parsed = jwtService.parse(body.get("access_token").asString());
         assertThat(((ParsedToken.Staff) parsed).user().staffTypes()).containsExactly(StaffType.ADMIN);
     }
 

@@ -49,9 +49,8 @@ class RateLimitClientAddressTest {
         Set<String> seen = new HashSet<>();
         RateLimitPolicy policy = new RateLimitPolicy((bucket, capacity, window, mode) -> key ->
                 !bucket.endsWith("-ip") || seen.add(bucket + key), keys, config,
-                new com.fasterxml.jackson.databind.ObjectMapper());
-        RateLimitFilter filter = new RateLimitFilter(policy, new com.fasterxml.jackson.databind.ObjectMapper()
-                .findAndRegisterModules());
+                new tools.jackson.databind.ObjectMapper());
+        RateLimitFilter filter = new RateLimitFilter(policy, new tools.jackson.databind.ObjectMapper());
 
         int[] statuses = new int[3];
         for (int i = 0; i < 3; i++) {
