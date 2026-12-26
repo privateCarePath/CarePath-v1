@@ -4,6 +4,7 @@ import static com.carepath.domain.StaffType.DOCTOR;
 import static com.carepath.domain.StaffType.RECEPTIONIST;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -133,6 +134,29 @@ class EveryEndpointNegativeIT extends IntegrationTest {
     void aSecondRecordOfAnotherClinic_is404() throws Exception {
         Rule link = rule("POST /api/v1/patients/{id}/link");
         refused(404, link, ours.token(DOCTOR), Request.to(ours.waitingFile).with(Map.of("main_patient_id", theirs.patient)));
+    }
+
+    /** A list names no record, so nothing above refuses it: it must hold the caller's own clinic, and only that. */
+    @Test
+    void noAnswerHasSomeoneOfAnotherClinic() throws Exception {
+        Set<String> withPeople = new TreeSet<>();
+        for (Arguments call : rightCallers().toList()) {
+            Rule rule = (Rule) call.get()[0];
+            if (!rule.endpoint().startsWith("GET ") || rule.realm() == Realm.OPERATOR) {
+                continue;
+            }
+            StaffType role = (StaffType) call.get()[1];
+            String answer = send(rule, role == null ? ours.patientToken() : ours.token(role), rule.request().apply(ours))
+                    .getContentAsString(StandardCharsets.UTF_8);
+            assertThat(answer).as("%s as %s", rule, role).doesNotContain(theirs.mark);
+            if (answer.contains(ours.mark)) {
+                withPeople.add(rule.endpoint());
+            }
+        }
+        assertThat(withPeople).as("the lists that showed the caller's own people, so that the above proves something")
+                .contains("GET /api/v1/clinic/disputes", "GET /api/v1/clinic/staff",
+                        "GET /api/v1/clinic/staff/former", "GET /api/v1/clinic/staff/pending",
+                        "GET /api/v1/patients/search", "GET /api/v1/patients/without-id");
     }
 
     /** All of the above again, between two readings of everything the clinic has. */

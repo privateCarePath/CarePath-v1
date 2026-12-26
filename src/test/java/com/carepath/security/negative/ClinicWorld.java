@@ -42,6 +42,8 @@ final class ClinicWorld {
     private final Map<StaffType, Member> members = new EnumMap<>(StaffType.class);
 
     final long clinic;
+    /** Stands in the name (or description) of everyone in this clinic, staff and patients, and nowhere else. */
+    final String mark;
     /** A patient with a national ID, a card check, a portal account and a link to this clinic. */
     final long patient;
     final String nationalId;
@@ -71,6 +73,7 @@ final class ClinicWorld {
         PortalFixtures portal = new PortalFixtures(tools.mockMvc(), tools.mapper(), jdbc);
 
         clinic = PlatformFixtures.completeFacility(jdbc, "VERIFIED");
+        mark = "World" + clinic + "x";
         for (StaffType type : StaffType.values()) {
             Member member = staff.active(clinic, type);
             members.put(type, member);
@@ -101,13 +104,18 @@ final class ClinicWorld {
                 .contentType("application/json").content("{\"reason\":\"I_DID_NOT_ATTEND\"}"))
                 .andReturn().getResponse().getStatus();
         require(reported == 201, "The report of a visit was refused: " + reported);
-        waitingFile = patients.openWithoutId(doctor.auth(), Map.of("description", "Unknown man"));
-        linkedFile = patients.openWithoutId(doctor.auth(), Map.of("description", "Unknown woman"));
+        waitingFile = patients.openWithoutId(doctor.auth(), Map.of("description", "Unknown man " + mark));
+        linkedFile = patients.openWithoutId(doctor.auth(), Map.of("description", "Unknown woman " + mark));
         int linked = visits.post(doctor.auth(), "/api/v1/patients/" + linkedFile + "/link", Map.of("main_patient_id", patient))
                 .andReturn().getResponse().getStatus();
         require(linked == 200, "Linking two files was refused: " + linked);
         fileNo = 1_000_000 + clinic;
         patients.insert(clinic, fileNo, "Samir Adel", "01001234568", "M");
+
+        jdbc.update("UPDATE app_user SET full_name = full_name || ' ' || ? WHERE facility_id = ?", mark, clinic);
+        jdbc.update("UPDATE person SET full_name = full_name || ' ' || ? WHERE id IN "
+                + "(SELECT person_id FROM app_user WHERE facility_id = ?)", mark, clinic);
+        jdbc.update("UPDATE patient SET full_name = full_name || ' ' || ? WHERE facility_id = ?", mark, clinic);
 
         waitingClinic = PlatformFixtures.completeFacility(jdbc, "PENDING");
         staff.openInvite(staff.pending(waitingClinic, StaffType.ADMIN));
