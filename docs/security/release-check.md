@@ -29,4 +29,5 @@ Log4j's core, which is where that hole was.
 
 - A changed diagnosis in what was remembered: "not the same as before: the visits".
 - A web server without its security policy: five pages "NOT ACCEPTED".
+- An attack stopped after a minute: "the attack was cut short".
 - A live setup on the machine (`.env`, backups, or CarePath running): it doesn't start, and touches nothing.
