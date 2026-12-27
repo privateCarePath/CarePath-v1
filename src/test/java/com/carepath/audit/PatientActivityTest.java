@@ -23,6 +23,8 @@ class PatientActivityTest {
             Map.entry(AuditAction.VOID_VISIT, PatientActivity.VISITS),
             Map.entry(AuditAction.DISPUTE_LIST_VIEWED, PatientActivity.VISITS),
             Map.entry(AuditAction.CLINIC_ANSWERED_DISPUTE, PatientActivity.VISITS),
+            Map.entry(AuditAction.VIEW_ALLERGIES, PatientActivity.ALLERGIES),
+            Map.entry(AuditAction.UPDATE_ALLERGIES, PatientActivity.ALLERGIES),
             Map.entry(AuditAction.PATIENT_FILES_LINKED, PatientActivity.FILES_LINKED),
             Map.entry(AuditAction.PATIENT_FILES_UNLINKED, PatientActivity.FILES_LINKED),
             Map.entry(AuditAction.LINK_PATIENT_ACCOUNT, PatientActivity.PORTAL_ACCESS),
@@ -37,7 +39,7 @@ class PatientActivityTest {
     void searchesAndThePatientsOwnActions_areLeftOut() {
         assertThat(Arrays.stream(AuditAction.values()).filter(a -> PatientActivity.of(a).equals(Optional.empty())))
                 .containsExactlyInAnyOrder(AuditAction.SEARCH_RESULT_SHOWN, AuditAction.PORTAL_VIEW_HISTORY,
-                        AuditAction.PORTAL_EXPORT_HISTORY, AuditAction.PORTAL_VIEW_VISIT,
+                        AuditAction.PORTAL_EXPORT_HISTORY, AuditAction.PORTAL_VIEW_VISIT, AuditAction.PORTAL_VIEW_ALLERGIES,
                         AuditAction.PATIENT_REVIEW_CONFIRMED, AuditAction.PATIENT_REVIEW_DISPUTED);
         assertThat(PatientActivity.shownActions())
                 .isEqualTo(SHOWN.keySet().stream().map(Enum::name).collect(Collectors.toSet()));

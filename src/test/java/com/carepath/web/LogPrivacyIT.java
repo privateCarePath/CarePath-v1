@@ -130,6 +130,15 @@ class LogPrivacyIT extends IntegrationTest {
                 "emergency_contact_name", secret("contact's name", "Wagdy Elshishtawy"),
                 "emergency_contact_phone", secret("contact's mobile", "01237394619"))));
 
+        // Allergies.
+        String allergies = "/patients/" + patient + "/allergies";
+        Map<String, Object> allergy = Map.of("substance", secret("allergy", "Sulfasalazine"),
+                "reaction", secret("reaction", "تورم في الوش"));
+        post(201, doctor, allergies, allergy);
+        post(409, doctor, allergies, allergy);
+        send(400, "POST", doctor, allergies, "{\"substance\": \"" + secret("unsaved allergy", "Carbamazepine") + "\", ");
+        get(200, doctor, allergies);
+
         // Visits.
         long visit = post(201, doctor, "/patients/" + patient + "/visits", Map.of(
                 "diagnosis", secret("diagnosis", "Psoriatic arthropathy"),

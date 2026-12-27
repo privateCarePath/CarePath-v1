@@ -136,6 +136,16 @@ POST /api/v1/patients/{id}/portal-access/unlink
 POST /api/v1/patients/{id}/unlink
   path id integer
   response PatientResponse
+GET /api/v1/patients/{patientId}/allergies
+  path patientId integer
+  response AllergyListResponse
+POST /api/v1/patients/{patientId}/allergies
+  path patientId integer
+  request AddAllergyRequest
+  response AllergyListResponse
+POST /api/v1/patients/{patientId}/allergies/none-known
+  path patientId integer
+  response AllergyListResponse
 GET /api/v1/patients/{patientId}/visits
   path patientId integer
   response list<VisitResponse>
@@ -273,6 +283,9 @@ AccessLogPage
   linked_files list<integer>
   items list<AccessLogEntry>
   next_cursor string
+AddAllergyRequest
+  substance string required
+  reaction string
 AddIdentityRequest
   identifier_type string required
   national_id string
@@ -282,6 +295,32 @@ AddIdentityRequest
   adult_attested boolean
   acknowledge_duplicate_warning boolean
   identifier_consistent boolean
+AllergyListResponse
+  state AllergyState
+  allergies list<AllergyListResponse.Line>
+  none_known AllergyListResponse.Line
+  earlier list<AllergyListResponse.Earlier>
+AllergyListResponse.Earlier
+  id integer
+  kind AllergyKind
+  substance string
+  reaction string
+  recorded_by string
+  recorded_as StaffType
+  recorded_at datetime
+  from_file PatientFileRef
+  ending AllergyEnding
+  ended_by string
+  ended_at datetime
+  reason string
+AllergyListResponse.Line
+  id integer
+  substance string
+  reaction string
+  recorded_by string
+  recorded_as StaffType
+  recorded_at datetime
+  from_file PatientFileRef
 AmendVisitRequest
   diagnosis string
   notes string
@@ -777,6 +816,9 @@ WaitingPatientPage
   next_cursor string
 
 ## enums
+AllergyEnding: CORRECTED, REMOVED, OUTDATED
+AllergyKind: ALLERGY, NONE_KNOWN
+AllergyState: LISTED, NONE_KNOWN, NOT_RECORDED
 AnswerKind: REPLY, CORRECTION, WITHDRAWAL
 DisputeReason: I_DID_NOT_ATTEND, ATTENDED_BUT_CONTENT_WRONG, NOT_THIS_DOCTOR, OTHER
 DoctorCheck: REGISTER, CARD
@@ -785,7 +827,7 @@ FacilityVerificationStatus: PENDING, VERIFIED, REJECTED, SUSPENDED
 FirstAdminStatus: INVITED, INVITE_EXPIRED, JOINED, NONE
 LicenceState: PENDING, VERIFIED, REJECTED, WITHDRAWN, REPLACED
 LicenceStatus: NOT_SENT, PENDING, VERIFIED, REJECTED, WITHDRAWN
-PatientActivity: REGISTERED, FILE, DETAILS, VISITS, FILES_LINKED, PORTAL_ACCESS
+PatientActivity: REGISTERED, FILE, DETAILS, VISITS, ALLERGIES, FILES_LINKED, PORTAL_ACCESS
 PdfLanguage: AR, EN
 ReviewState: CONFIRMED, DISPUTED
 StaffType: ADMIN, DOCTOR, NURSE, RECEPTIONIST
@@ -795,6 +837,12 @@ VerificationCheck: LICENCE, PHONE, ADDRESS
 ## error codes
 ACCOUNT_LOCKED 429
 ADULT_ATTESTATION_REQUIRED 400
+ALLERGY_CHANGED 409
+ALLERGY_LIMIT 409
+ALLERGY_LISTED 409
+ALLERGY_NOT_FOUND 404
+ALLERGY_STANDS 409
+CARE_GRANT_REQUIRED 403
 CHALLENGE_FAILED 403
 CHALLENGE_UNAVAILABLE 503
 CONFLICT 409
@@ -865,6 +913,7 @@ POSSIBLE_DUPLICATE 409
 RATE_LIMITED 429
 RATE_LIMIT_UNAVAILABLE 503
 RESET_LINK_INVALID 400
+SELF_ALLERGY 409
 SELF_VISIT 409
 SERVICE_UNAVAILABLE 503
 SESSION_REVOKED 401

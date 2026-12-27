@@ -154,7 +154,7 @@ class EveryEndpointNegativeIT extends IntegrationTest {
             }
         }
         assertThat(withPeople).as("the lists that showed the caller's own people, so that the above proves something")
-                .contains("GET /api/v1/clinic/disputes", "GET /api/v1/clinic/staff",
+                .contains("GET /api/v1/patients/{patientId}/allergies", "GET /api/v1/clinic/disputes", "GET /api/v1/clinic/staff",
                         "GET /api/v1/clinic/staff/former", "GET /api/v1/clinic/staff/pending",
                         "GET /api/v1/patients/search", "GET /api/v1/patients/without-id");
     }
@@ -165,7 +165,7 @@ class EveryEndpointNegativeIT extends IntegrationTest {
         Map<String, String> theirsBefore = everythingOf(theirs);
         Map<String, String> oursBefore = everythingOf(ours);
         assertThat(theirsBefore.keySet()).contains("visit", "patient", "staff_role", "doctor_licence", "facility",
-                "patient_account_link", "visit_review");
+                "patient_account_link", "visit_review", "allergy_entry");
 
         for (Rule rule : closed().toList()) {
             nobody_is401(rule);

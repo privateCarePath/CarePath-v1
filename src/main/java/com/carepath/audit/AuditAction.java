@@ -49,5 +49,11 @@ public enum AuditAction {
     /** A doctor linked a file without an ID to the patient's main file (one row on each). */
     PATIENT_FILES_LINKED,
     /** A doctor undid such a link (one row on each file). */
-    PATIENT_FILES_UNLINKED
+    PATIENT_FILES_UNLINKED,
+    /** The patient's allergies were read (one row per file they come from). */
+    VIEW_ALLERGIES,
+    /** Something was added to them, corrected or removed. It doesn't say what: whoever reads the log may not know. */
+    UPDATE_ALLERGIES,
+    /** The patient read their allergies in the portal (one row per file). */
+    PORTAL_VIEW_ALLERGIES
 }

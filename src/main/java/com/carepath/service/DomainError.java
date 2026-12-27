@@ -80,6 +80,17 @@ public enum DomainError {
             "Search by national ID, file number, or a name with a mobile number, birth date or sex"),
     PATIENT_LOOKUP_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many ID lookups; please wait and try again"),
     INVALID_PAGINATION(HttpStatus.BAD_REQUEST, "This page request is not valid"),
+    /** Another clinic's, or a line that isn't there; for a correction also a "none known", which has nothing to correct. */
+    ALLERGY_NOT_FOUND(HttpStatus.NOT_FOUND, "No such allergy"),
+    /** Somebody corrected or removed the line first, or an allergy written since outdated it (ALG-5). */
+    ALLERGY_CHANGED(HttpStatus.CONFLICT, "This line has changed; reload to see it"),
+    ALLERGY_LISTED(HttpStatus.CONFLICT, "This allergy is already on the list"),
+    ALLERGY_STANDS(HttpStatus.CONFLICT, "This patient has an allergy on the list"),
+    ALLERGY_LIMIT(HttpStatus.CONFLICT, "This list is full"),
+    /** ALG-9: about the caller's own person. */
+    SELF_ALLERGY(HttpStatus.CONFLICT, "Nobody can change the allergies in their own file"),
+    /** The token says doctor or nurse, but neither grant is active at this clinic any more. */
+    CARE_GRANT_REQUIRED(HttpStatus.FORBIDDEN, "Only an active doctor or nurse at this clinic can do this"),
     VISIT_NOT_FOUND(HttpStatus.NOT_FOUND, "No such visit"),
     /** VIS-R5: about the doctor's own person, for a visit and a correction alike. */
     SELF_VISIT(HttpStatus.CONFLICT, "A doctor cannot record or correct a visit about themselves"),

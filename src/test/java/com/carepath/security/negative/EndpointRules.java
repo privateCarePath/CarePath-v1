@@ -131,6 +131,14 @@ final class EndpointRules {
         rules.add(record("POST /api/v1/patients/{id}/portal-access/unlink", ADMINS,
                 w -> Request.to(w.patient).with(REASON)));
 
+        // Allergies: doctors and nurses read and add them. The file that says "none known" must hold no allergy.
+        rules.add(record("GET /api/v1/patients/{patientId}/allergies", EnumSet.of(DOCTOR, NURSE),
+                w -> Request.to(w.patient)));
+        rules.add(record("POST /api/v1/patients/{patientId}/allergies", EnumSet.of(DOCTOR, NURSE),
+                w -> Request.to(w.patient).with(Map.of("substance", "Dust", "reaction", "Sneezing"))));
+        rules.add(record("POST /api/v1/patients/{patientId}/allergies/none-known", EnumSet.of(DOCTOR, NURSE),
+                w -> Request.to(w.waitingFile)));
+
         // Visits: only doctors write and read them; an administrator withdraws one, or a report of one.
         rules.add(record("POST /api/v1/patients/{patientId}/visits", DOCTORS, w -> Request.to(w.patient).with(
                 Map.of("diagnosis", "Cough"))));

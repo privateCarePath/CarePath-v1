@@ -217,6 +217,9 @@ public class AuthorizationCoverageTest {
                 // A5: visits.
                 .contains("POST /api/v1/patients/{patientId}/visits", "GET /api/v1/patients/{patientId}/visits",
                         "POST /api/v1/visits/{id}/amend", "POST /api/v1/visits/{id}/void")
+                // Allergies.
+                .contains("GET /api/v1/patients/{patientId}/allergies", "POST /api/v1/patients/{patientId}/allergies",
+                        "POST /api/v1/patients/{patientId}/allergies/none-known")
                 // A6: a patient reviews a visit.
                 .contains("POST /api/v1/portal/visits/{id}/confirm", "POST /api/v1/portal/visits/{id}/dispute")
                 // A8: the patient's PDF.

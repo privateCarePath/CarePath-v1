@@ -1,6 +1,7 @@
 package com.carepath.patient;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import com.carepath.repository.PatientRepository;
 
@@ -22,6 +23,12 @@ public class PatientFiles {
     /** The files linked to this one, by file number. */
     public List<Patient> linkedTo(long patientId) {
         return patients.findByMainPatientIdOrderByFileNoAsc(patientId);
+    }
+
+    /** Every file of the same patient, whichever of them this is: the main one first, then the linked ones. */
+    public List<Patient> together(Patient file) {
+        Patient main = file.getMainPatientId() == null ? file : mainOf(file);
+        return Stream.concat(Stream.of(main), linkedTo(main.getId()).stream()).toList();
     }
 
     /** The person behind this file: its own, or its main file's. Null while nobody knows. */
