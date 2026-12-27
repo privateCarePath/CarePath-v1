@@ -8,6 +8,7 @@ import { CorrectVisitDialog } from './CorrectVisitDialog';
 import { RecordVisitDialog } from './RecordVisitDialog';
 import { ReplyDialog } from './ReplyDialog';
 import { useAuthLost } from './shared';
+import type { Allergies } from './useAllergies';
 import { VisitReport } from './VisitReport';
 import { printable, reportedVersion, standing } from './visitShared';
 
@@ -21,7 +22,7 @@ type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; visit
  * patient's own file, where the paper gets their name. Until a doctor's licence is verified they read,
  * and one line says why nothing can be written; an administrator among them still replies (LIC-1 to 3).
  */
-export function VisitsPanel({ patientId, closed = false }: { patientId: number; closed?: boolean }) {
+export function VisitsPanel({ patientId, closed, allergies }: { patientId: number; closed: boolean; allergies: Allergies }) {
   const { t, locale } = useI18n();
   const { staffTypes, isAdmin, doctorBlocked } = useStaffSession();
   const onAuthLost = useAuthLost();
@@ -168,6 +169,7 @@ export function VisitsPanel({ patientId, closed = false }: { patientId: number; 
       {recording && (
         <RecordVisitDialog
           patientId={patientId}
+          allergies={allergies}
           onClose={() => setRecording(false)}
           onSaved={() => {
             setRecording(false);

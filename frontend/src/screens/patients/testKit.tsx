@@ -39,6 +39,9 @@ export const UNKNOWN = {
 
 export const NO_ACCESS = { identity_verified: false, access: 'NONE' };
 
+/** Allergies nobody has written anything about. */
+export const NOTHING_WRITTEN = { state: 'NOT_RECORDED', allergies: [], earlier: [] };
+
 /** Someone with these roles reloads straight onto a path. */
 export function openAs(staffTypes: string[], path: string, handlers: Record<string, Handler> = {}, locale: Locale = 'en') {
   localStorage.setItem(STAFF_FACILITY_KEY, JSON.stringify(NILE));
@@ -51,9 +54,11 @@ export function openAs(staffTypes: string[], path: string, handlers: Record<stri
     [WAITING_PATH]: () => json(200, { items: [], total: 0 }),
     '/api/v1/patients/41': () => json(200, MONA),
     '/api/v1/patients/41/visits': () => json(200, []),
+    '/api/v1/patients/41/allergies': () => json(200, NOTHING_WRITTEN),
     '/api/v1/patients/41/portal-access': () => json(200, NO_ACCESS),
     '/api/v1/patients/61': () => json(200, UNKNOWN),
     '/api/v1/patients/61/visits': () => json(200, []),
+    '/api/v1/patients/61/allergies': () => json(200, NOTHING_WRITTEN),
     ...handlers,
   });
   const view = renderAt(path, { live: true, locale });
