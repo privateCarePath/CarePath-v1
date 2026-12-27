@@ -59,6 +59,7 @@ function open(path: string, handlers: Record<string, Handler> = {}, locale: Loca
     [REFRESH]: () => json(200, { token: 'pt-1', expires_in: 900 }),
     [ME]: () => json(200, PROFILE),
     [VISITS]: () => json(200, [FLU, NOTES_ONLY]),
+    '/api/v1/portal/allergies': () => json(200, []),
     [`${VISITS}/8`]: () => json(200, FLU_FULL),
     ...handlers,
   });

@@ -5,9 +5,10 @@ import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { formatDate } from '../../lib/dates';
 import { usePortalSession } from '../../state/portalSession';
+import { PortalAllergies } from './PortalAllergies';
 import { PortalVisits } from './PortalVisits';
 
-/** What the patient sees first: who they are, their identity check, the clinics linked to them, and their visits. */
+/** What the patient sees first: who they are, their identity check, the clinics linked to them, their allergies and their visits. */
 export function PortalHome() {
   const { t, locale } = useI18n();
   const { profile, loadProfile } = usePortalSession();
@@ -63,6 +64,7 @@ export function PortalHome() {
             </ul>
           )}
         </section>
+        {profile.clinics.length > 0 && <PortalAllergies />}
         <section className="panel" aria-labelledby="portal-visits">
           <h2 id="portal-visits" className="panel-title">
             {t('portal.home.visits')}

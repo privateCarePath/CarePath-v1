@@ -159,6 +159,7 @@ final class EndpointRules {
         rules.add(patient("GET /api/v1/portal/visits", w -> Request.plain(), false));
         rules.add(patient("GET /api/v1/portal/history.pdf", w -> Request.plain().asking("lang", "EN"), false));
         rules.add(patient("GET /api/v1/portal/access-log", w -> Request.plain(), false));
+        rules.add(patient("GET /api/v1/portal/allergies", w -> Request.plain(), false));
         rules.add(patient("GET /api/v1/portal/visits/{id}", w -> Request.to(w.visit), true));
         rules.add(patient("POST /api/v1/portal/visits/{id}/confirm", w -> Request.to(w.visit), true));
         rules.add(patient("POST /api/v1/portal/visits/{id}/dispute", w -> Request.to(w.visit).with(

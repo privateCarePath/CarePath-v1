@@ -166,6 +166,7 @@ class LogPrivacyIT extends IntegrationTest {
         signIn("/portal/auth/setup", Map.of("token", setup, "email", patientEmail, "password", patientPassword));
         Session portal = signIn("/portal/auth/login", Map.of("email", patientEmail, "password", patientPassword));
         for (String page : List.of("/portal/me", "/portal/visits", "/portal/visits/" + visit, "/portal/access-log",
+                "/portal/allergies",
                 "/portal/history.pdf?lang=AR")) {
             get(200, portal, page);
         }

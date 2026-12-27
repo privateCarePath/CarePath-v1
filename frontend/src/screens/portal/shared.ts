@@ -21,9 +21,9 @@ export function portalErrorKey(err: unknown): MessageKey {
   }
 }
 
-/** The patient's line for visits that didn't load. */
-export function readErrorKey(err: unknown): MessageKey {
-  return codeOf(err) === 'PORTAL_VISITS_RATE_LIMITED' ? 'portal.visits.rateLimited' : 'admin.loadError';
+/** The patient's line for something that didn't load: to wait after too many reads, else `otherwise`. */
+export function readErrorKey(err: unknown, otherwise: MessageKey = 'admin.loadError'): MessageKey {
+  return codeOf(err) === 'PORTAL_VISITS_RATE_LIMITED' ? 'portal.visits.rateLimited' : otherwise;
 }
 
 /** The patient's line for a check that wasn't saved, when the dialog stays open. */

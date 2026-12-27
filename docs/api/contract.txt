@@ -217,6 +217,8 @@ GET /api/v1/portal/access-log
   query cursor string
   query size integer
   response PortalAccessLogPage
+GET /api/v1/portal/allergies
+  response list<PortalAllergiesResponse>
 POST /api/v1/portal/auth/link
   request PortalLinkRequest
   response PortalAuthResponse
@@ -631,6 +633,15 @@ PortalAccessResponse
   access string
   setup_link_expires_at datetime
   card_checked_until datetime
+PortalAllergiesResponse
+  clinic string
+  state AllergyState
+  allergies list<PortalAllergiesResponse.Line>
+  none_known_at datetime
+PortalAllergiesResponse.Line
+  substance string
+  reaction string
+  recorded_at datetime
 PortalAnswer
   kind string
   body string

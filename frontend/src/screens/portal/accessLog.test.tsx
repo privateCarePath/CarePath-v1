@@ -27,6 +27,7 @@ function open(handlers: Record<string, Handler> = {}, locale: Locale = 'en', pat
     '/api/v1/portal/me': () =>
       json(200, { full_name: 'Mona', email: 'mona@x.test', identity_verified: false, clinics: [{ id: 3, name: 'Nile' }] }),
     '/api/v1/portal/visits': () => json(200, []),
+    '/api/v1/portal/allergies': () => json(200, []),
     [LOG]: () => json(200, FIRST),
     [NEXT]: () => json(200, LAST),
     ...handlers,

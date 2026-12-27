@@ -359,6 +359,9 @@ textarea.input { min-height: 84px; resize: vertical; }
 .allergy-earlier > .allergy-list { margin-top: var(--space-3); }
 .allergy-past { border-top: 1px solid var(--color-neutral-200); padding-top: var(--space-3); display: grid; gap: var(--space-1); }
 .allergy-past .visit-reason { margin: 0; }
+.portal-allergy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-3); margin: var(--space-1) 0 0; }
+.portal-allergy-date { font-size: 14px; }
+.portal-allergies-wrong { margin: var(--space-4) 0 0; font-size: 14px; }
 .visit-allergies { margin-bottom: var(--space-4); }
 .visit-allergies-title { margin: 0 0 var(--space-2); font-size: 15px; font-weight: 700; }
 
