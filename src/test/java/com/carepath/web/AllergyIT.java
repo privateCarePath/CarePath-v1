@@ -235,6 +235,7 @@ class AllergyIT extends IntegrationTest {
         JsonNode list = allergies.listed(nurse.auth(), patient);
         assertThat(list.path("none_known").path("id").asLong()).isEqualTo(newest);
         assertThat(list.path("earlier")).hasSize(100);
+        assertThat(list.path("earlier_total").asInt()).isEqualTo(102);
         assertThat(list.path("earlier").get(0).path("id").asLong()).isEqualTo(newest - 1);
     }
 

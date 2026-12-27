@@ -40,7 +40,7 @@ export const UNKNOWN = {
 export const NO_ACCESS = { identity_verified: false, access: 'NONE' };
 
 /** Allergies nobody has written anything about. */
-export const NOTHING_WRITTEN = { state: 'NOT_RECORDED', allergies: [], earlier: [] };
+export const NOTHING_WRITTEN = { state: 'NOT_RECORDED', allergies: [], earlier: [], earlier_total: 0 };
 
 /** Someone with these roles reloads straight onto a path. */
 export function openAs(staffTypes: string[], path: string, handlers: Record<string, Handler> = {}, locale: Locale = 'en') {

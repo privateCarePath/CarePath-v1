@@ -310,6 +310,7 @@ AllergyListResponse
   allergies list<AllergyListResponse.Line>
   none_known AllergyListResponse.Line
   earlier list<AllergyListResponse.Earlier>
+  earlier_total integer
 AllergyListResponse.Earlier
   id integer
   kind AllergyKind

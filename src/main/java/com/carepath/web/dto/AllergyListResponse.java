@@ -15,8 +15,10 @@ import com.carepath.domain.StaffType;
  * @param allergies those that stand, oldest first
  * @param noneKnown who wrote that the patient knows of none; only with that state
  * @param earlier   what was corrected, removed or outdated, newest first, 100 at most
+ * @param earlierTotal how many of those there are, sent or not
  */
-public record AllergyListResponse(AllergyState state, List<Line> allergies, Line noneKnown, List<Earlier> earlier) {
+public record AllergyListResponse(AllergyState state, List<Line> allergies, Line noneKnown, List<Earlier> earlier,
+                                  int earlierTotal) {
 
     /** @param fromFile the emergency file it was written in; null for the patient's own */
     public record Line(long id, String substance, String reaction, String recordedBy, StaffType recordedAs,

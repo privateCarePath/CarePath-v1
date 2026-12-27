@@ -64,7 +64,7 @@ function openFile(staffTypes: string[], handlers: Record<string, Handler> = {}, 
     '/api/v1/me/licence': () => json(200, { status: 'VERIFIED' }),
     '/api/v1/patients/41': () => json(200, PATIENT),
     '/api/v1/patients/41/visits': () => json(200, []),
-    '/api/v1/patients/41/allergies': () => json(200, { state: 'NOT_RECORDED', allergies: [], earlier: [] }),
+    '/api/v1/patients/41/allergies': () => json(200, { state: 'NOT_RECORDED', allergies: [], earlier: [], earlier_total: 0 }),
     [ACCESS]: () => json(200, state('NONE', NOT_VERIFIED)),
     ...handlers,
   });

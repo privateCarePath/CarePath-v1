@@ -17,9 +17,9 @@ const line = (id: number, substance: string | undefined, more: object = {}) => (
   id, substance, recorded_by: 'Hoda Samir', recorded_as: 'NURSE', recorded_at: '2026-12-03T10:00:00Z', ...more,
 });
 const PENICILLIN = line(5, 'Penicillin', { reaction: 'rash' });
-const listed = (...lines: object[]) => ({ state: 'LISTED', allergies: lines, earlier: [] });
+const listed = (...lines: object[]) => ({ state: 'LISTED', allergies: lines, earlier: [], earlier_total: 0 });
 const NONE = {
-  state: 'NONE_KNOWN', allergies: [], earlier: [],
+  state: 'NONE_KNOWN', allergies: [], earlier: [], earlier_total: 0,
   none_known: line(6, undefined, { recorded_by: 'Dr. Mona Adel', recorded_as: 'DOCTOR' }),
 };
 const refusal = (code: string, status = 409) => json(status, { status, error: 'x', message: 'x', code });
@@ -83,7 +83,7 @@ describe('what the file says about allergies', () => {
       { ...line(4, 'Penicilin'), kind: 'ALLERGY', ending: 'CORRECTED', ended_by: 'Dr. Mona Adel', ended_at: '2026-12-05T10:00:00Z', reason: 'Spelling' },
       { ...line(2, undefined), kind: 'NONE_KNOWN', ending: 'OUTDATED' },
     ];
-    open(['NURSE'], { [LIST]: () => json(200, { ...listed(PENICILLIN), earlier }) });
+    open(['NURSE'], { [LIST]: () => json(200, { ...listed(PENICILLIN), earlier, earlier_total: 2 }) });
 
     const summary = await screen.findByText('Earlier entries (2)');
     expect(screen.getByText('Penicilin')).not.toBeVisible();
@@ -96,8 +96,19 @@ describe('what the file says about allergies', () => {
     const old = screen.getByText('No longer counts: something else was written').closest('li')!;
     expect(old).toHaveTextContent('No known allergies');
     expect(old).not.toHaveTextContent('Reason');
+    expect(screen.queryByText(/These are the newest/)).not.toBeInTheDocument();
     await userEvent.click(summary);
     expect(screen.getByText('Penicilin')).not.toBeVisible();
+  });
+
+  it.each<[Locale, string, string]>([
+    ['en', 'Earlier entries (103)', 'These are the newest 2.'],
+    ['ar', 'المكتوب قبل كده (103)', 'دول أحدث 2 بس.'],
+  ])('says how many earlier entries there are when it shows only the newest (%s)', async (locale, summary, newest) => {
+    const earlier = [4, 2].map((id) => ({ ...line(id, undefined), kind: 'NONE_KNOWN', ending: 'OUTDATED' }));
+    open(['NURSE'], { [LIST]: () => json(200, { ...listed(PENICILLIN), earlier, earlier_total: 103 }) }, locale);
+    await userEvent.click(await screen.findByText(summary));
+    expect(screen.getByText(newest)).toBeVisible();
   });
 });
 
@@ -379,6 +390,91 @@ describe('correcting and removing', () => {
   });
 });
 
+describe('after a change', () => {
+  const answerBox = async () => (await block()).querySelector('.allergy-now');
+
+  it('"no known allergies": its button is gone, so the focus goes to the new answer', async () => {
+    open(['NURSE'], { [NONE_KNOWN]: () => json(200, NONE) });
+    await press('No known allergies');
+    await userEvent.click(dialog().getByRole('button', { name: 'No known allergies' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await answerBox()).toHaveFocus();
+    expect(await answerBox()).toHaveTextContent('Dr. Mona Adel');
+  });
+
+  it.each(['Correct', 'Remove'])('%s: the line is gone, so the focus goes to the new list', async (action) => {
+    open(['DOCTOR'], {
+      [LIST]: () => json(200, listed(PENICILLIN)),
+      [`/api/v1/allergies/5/${action.toLowerCase()}`]: () => json(200, listed(line(9, 'Amoxicillin'))),
+    });
+    await press(`${action} Penicillin`);
+    await userEvent.type(dialog().getByLabelText('Reason'), 'Spelling');
+    await userEvent.click(dialog().getByRole('button', { name: action === 'Correct' ? 'Save' : 'Remove' }));
+    await screen.findByText('Amoxicillin');
+    expect(await answerBox()).toHaveFocus();
+  });
+
+  it('someone was first: the focus waits where the new list will be', async () => {
+    const answers = [listed(PENICILLIN), listed(line(9, 'Amoxicillin'))];
+    open(['DOCTOR'], { [LIST]: () => json(200, answers.shift()), '/api/v1/allergies/5/remove': () => refusal('ALLERGY_CHANGED') });
+    await press('Remove Penicillin');
+    await userEvent.type(dialog().getByLabelText('Reason'), 'Mistake');
+    await userEvent.click(dialog().getByRole('button', { name: 'Remove' }));
+    await screen.findByText('Amoxicillin');
+    expect(await answerBox()).toHaveFocus();
+  });
+
+  it('adding, or closing without a change: the focus goes back to the button', async () => {
+    open(['NURSE'], { [LIST]: readsAndChanges(() => json(200, NOTHING_WRITTEN), () => json(201, listed(PENICILLIN))) });
+    await press('No known allergies');
+    await userEvent.click(dialog().getByRole('button', { name: 'Back' }));
+    expect(button('No known allergies')).toHaveFocus();
+    await press('Add allergy');
+    await userEvent.type(dialog().getByLabelText('Allergic to'), 'Penicillin');
+    await userEvent.click(dialog().getByRole('button', { name: 'Save' }));
+    await screen.findByText('Penicillin');
+    expect(button('Add allergy')).toHaveFocus();
+  });
+
+  it('a screen reader is told what the list says now, and a failed reading only once', async () => {
+    const answers = [() => json(200, listed(PENICILLIN)), () => json(500, {})];
+    open(['DOCTOR'], { [LIST]: () => answers.shift()!() });
+    await screen.findByText('Penicillin');
+    const box = await answerBox();
+    expect(box).toHaveAttribute('aria-live', 'polite');
+    expect(box).toHaveTextContent('Penicillin');
+    await press('Record visit');
+    await userEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+    expect(await within(await block()).findByRole('alert')).toHaveTextContent(NOT_LOADED);
+    expect(await answerBox()).toBe(box);
+    expect(box).toHaveAttribute('aria-live', 'off');
+  });
+
+  it('"this is the new list" goes away once the list is read again', async () => {
+    const answers = [listed(PENICILLIN), listed(line(9, 'Amoxicillin')), listed(line(9, 'Amoxicillin'), line(10, 'Latex'))];
+    open(['DOCTOR'], { [LIST]: () => json(200, answers.shift()), '/api/v1/allergies/5/remove': () => refusal('ALLERGY_CHANGED') });
+    await press('Remove Penicillin');
+    await userEvent.type(dialog().getByLabelText('Reason'), 'Mistake');
+    await userEvent.click(dialog().getByRole('button', { name: 'Remove' }));
+    await screen.findByText(/This is the new list/);
+    await press('Record visit');
+    await dialog().findByText('Latex');
+    expect(screen.queryByText(/This is the new list/)).not.toBeInTheDocument();
+  });
+
+  it('"this is the new list" waits for a list that could be read', async () => {
+    const answers = [() => json(200, listed(PENICILLIN)), () => json(500, {}), () => json(200, listed(line(9, 'Amoxicillin')))];
+    open(['DOCTOR'], { [LIST]: () => answers.shift()!(), '/api/v1/allergies/5/remove': () => refusal('ALLERGY_CHANGED') });
+    await press('Remove Penicillin');
+    await userEvent.type(dialog().getByLabelText('Reason'), 'Mistake');
+    await userEvent.click(dialog().getByRole('button', { name: 'Remove' }));
+    await press('Try again');
+    expect(await screen.findByText('Amoxicillin')).toBeInTheDocument();
+    expect(screen.getByText(/This is the new list/)).toBeInTheDocument();
+    expect(await answerBox()).toHaveFocus();
+  });
+});
+
 /** Review Focus 2. */
 describe('a file that changes while it is open', () => {
   const AT_61 = '/api/v1/patients/61/allergies';
@@ -435,6 +531,40 @@ describe('a file that changes while it is open', () => {
 });
 
 describe('the visit window', () => {
+  it.each<[Locale, string, string]>([
+    ['en', 'Record visit', 'Checking for changes…'],
+    ['ar', 'سجّل زيارة', 'بنشوف لو فيه تغيير…'],
+  ])('says that the last list is being checked, until the answer comes (%s)', async (locale, record, checking) => {
+    let answer: (r: Response) => void = () => undefined;
+    const second = new Promise<Response>((resolve) => { answer = resolve; });
+    const answers: (Response | Promise<Response>)[] = [json(200, listed(PENICILLIN)), second];
+    open(['DOCTOR'], { [LIST]: () => answers.shift()! }, locale);
+    await screen.findByText('Penicillin');
+    expect(screen.queryByText(checking)).not.toBeInTheDocument();
+    await press(record);
+    expect(dialog().getByText(checking)).toBeInTheDocument();
+    expect(dialog().getByText('Penicillin')).toBeInTheDocument();
+    await act(async () => answer(json(200, listed(PENICILLIN))));
+    expect(screen.queryByText(checking)).not.toBeInTheDocument();
+  });
+
+  it('stops saying so when the reading fails', async () => {
+    const answers = [() => json(200, listed(PENICILLIN)), () => json(500, {})];
+    open(['DOCTOR'], { [LIST]: () => answers.shift()!() });
+    await screen.findByText('Penicillin');
+    await press('Record visit');
+    await dialog().findByText(NOT_LOADED);
+    expect(screen.queryByText('Checking for changes…')).not.toBeInTheDocument();
+  });
+
+  it('opens on the date, also after a reading that failed', async () => {
+    open(['DOCTOR'], { [LIST]: () => json(500, {}) });
+    await screen.findByText(NOT_LOADED);
+    await press('Record visit');
+    expect(dialog().getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(dialog().getByLabelText('Date and time')).toHaveFocus();
+  });
+
   it('reads again when it opens, and shows the last list until then', async () => {
     let answer: (r: Response) => void = () => undefined;
     const second = new Promise<Response>((resolve) => { answer = resolve; });

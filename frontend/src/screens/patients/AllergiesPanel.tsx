@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AllergyEnding, AllergyLine, AllergyList, EarlierAllergy } from '../../api/allergies';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -39,10 +39,18 @@ export function AllergiesPanel({
   const { t } = useI18n();
   const { staffTypes, doctorBlocked } = useStaffSession();
   const [open, setOpen] = useState<Open | null>(null);
-  /** Why the list was read again under someone's hands. */
-  const [stale, setStale] = useState<MessageKey | null>(null);
-
   const list = typeof allergies.load === 'string' ? null : allergies.load;
+  /** Why the list was read again under someone's hands, and the list it is about once that one is here. */
+  const [stale, setStale] = useState<{ reason: MessageKey; list: AllergyList | null } | null>(null);
+  if (stale && !stale.list && list) setStale({ ...stale, list });
+
+  const answer = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    // The window gives the focus back to the button it came from. A change can take that button away.
+    if (wasOpen.current && !open && document.activeElement === document.body) answer.current?.focus();
+    wasOpen.current = open !== null;
+  }, [open]);
   const canChange = canRead && !closed && staffTypes.includes('DOCTOR') && !doctorBlocked;
 
   const show = (next: Open) => {
@@ -56,7 +64,12 @@ export function AllergiesPanel({
   };
   const readAgain = (reason: MessageKey) => {
     setOpen(null);
-    setStale(reason);
+    setStale({ reason, list: null });
+    void allergies.reload();
+  };
+
+  const tryAgain = () => {
+    answer.current?.focus();
     void allergies.reload();
   };
 
@@ -107,16 +120,20 @@ export function AllergiesPanel({
 
       {canRead ? (
         <>
-          {/* Only over the new list: it says that this is one. */}
-          {stale && list && (
+          {/* Only over the new list: it says that this is one. Read once more, it goes. */}
+          {stale && list && stale.list === list && (
             <p className="allergy-stale" role="alert">
-              {t(stale)}
+              {t(stale.reason)}
             </p>
           )}
-          <AllergyAnswer load={allergies.load} onRetry={() => void allergies.reload()} actions={canChange ? lineButtons : undefined} />
+          {/* What a change left is read out. The warning is an alert of its own, not to be said twice. */}
+          <div ref={answer} tabIndex={-1} className="allergy-now" aria-live={allergies.load === 'failed' ? 'off' : 'polite'}>
+            <AllergyAnswer load={allergies.load} onRetry={tryAgain} actions={canChange ? lineButtons : undefined} />
+          </div>
           {list && list.earlier.length > 0 && (
             <details className="allergy-earlier">
-              <summary>{t('allergies.earlier', { count: list.earlier.length })}</summary>
+              <summary>{t('allergies.earlier', { count: list.earlierTotal })}</summary>
+              {list.earlierTotal > list.earlier.length && <p className="text-muted">{t('allergies.newest', { count: list.earlier.length })}</p>}
               <ul className="allergy-list">
                 {list.earlier.map((entry) => (
                   <Earlier key={entry.id} entry={entry} />

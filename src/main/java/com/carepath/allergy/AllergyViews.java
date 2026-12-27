@@ -38,7 +38,7 @@ class AllergyViews {
         return new AllergyListResponse(picture.state(),
                 picture.allergies().stream().map(row -> line(row, names, emergency)).toList(),
                 noneKnown == null ? null : line(noneKnown, names, emergency),
-                earlier.stream().map(past -> earlier(past, names, emergency)).toList());
+                earlier.stream().map(past -> earlier(past, names, emergency)).toList(), picture.earlier().size());
     }
 
     private static Line line(AllergyRecord row, Map<Long, String> names, Map<Long, PatientFileRef> emergency) {
