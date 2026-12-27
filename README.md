@@ -53,7 +53,10 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   doctors, the visits. A doctor can print one visit for the patient, unless it is
   hidden from them or withdrawn. A doctor whose licence isn't verified can read, but not
   record or correct a visit, reply to a report as a doctor, give a portal link or link two
-  files (`403 DOCTOR_NOT_VERIFIED`). Patients under 21 are refused in this version.
+  files (`403 DOCTOR_NOT_VERIFIED`). At the top of the file, doctors and nurses see the
+  allergies: what the patient is allergic to, "No known allergies" once somebody asked, or
+  "Not recorded" while nobody has. Both add; only a verified doctor corrects or removes, with a
+  reason, and nothing written is lost. The window that records a visit shows them too. Patients under 21 are refused in this version.
 - `/staff/team`: for a clinic admin, the staff list (active people, open invites and
   former staff; invite by link, WhatsApp or QR code, resend, cancel, remove with a
   reason, invite someone who left again with the same email). `/staff/team/{personId}`
@@ -68,6 +71,9 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   review"). Everyone else, and every other page, waits for verification: other
   staff get `403 FACILITY_NOT_VERIFIED` and their link keeps working, and
   verifying gives each open invite a full 72 hours from then.
+- `/portal`: a patient reads what the clinics linked to their account have written: their visits,
+  and their allergies clinic by clinic (without who wrote them or why one changed), and who opened
+  their file. They can confirm or report a visit and download their visits as a PDF.
 - Every patient read and write leaves an append-only access-log row; a clinic
   admin reads a file's log, by its number, at `/staff/access`
   (`GET /api/v1/clinic/access-log`).
@@ -91,8 +97,7 @@ check, patients and the access log (A3, A4), and the screens a live build serves
 
 The Track B screens (one-identifier login, recovery, signup) appear only in mock
 mode, as the design preview, until the backend serves that contract (B1, B3).
-Next: visits, the patient portal. The plan and its decisions
-are in [`docs/superpowers/plans/2026-11-28-carepath-v1-roadmap.md`](docs/superpowers/plans/2026-11-28-carepath-v1-roadmap.md);
+The plan and its decisions are in [`docs/superpowers/plans/2026-11-28-carepath-v1-roadmap.md`](docs/superpowers/plans/2026-11-28-carepath-v1-roadmap.md);
 what is left out of the first version on purpose is in [`docs/LATER.md`](docs/LATER.md).
 
 Known gap: only the code and the link for a forgotten staff password are emailed. Invite links are

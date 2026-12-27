@@ -263,6 +263,15 @@ def run(api, operator_email, operator_password):
     api.post(200, "/visits/{id}/void", admin, {"reason": "Written in the wrong file"}, id=mistake["id"])
     third = api.post(201, visits, doctor["token"], {"diagnosis": "Common cold"}, patientId=patient["id"])
 
+    # --- Allergies.
+    allergies = "/patients/{patientId}/allergies"
+    api.post(201, allergies, nurse["token"], {"substance": "فول سوداني", "reaction": "طفح جلدي"}, patientId=patient["id"])
+    typo = api.post(201, allergies, doctor["token"], {"substance": "Penicilin"}, patientId=patient["id"])
+    api.post(201, "/allergies/{id}/correct", doctor["token"], {
+        "substance": "Penicillin", "reaction": "صعوبة في التنفس", "reason": "Spelling"}, id=typo["allergies"][-1]["id"])
+    dust = api.post(201, allergies, nurse["token"], {"substance": "Dust"}, patientId=patient["id"])
+    api.post(200, "/allergies/{id}/remove", doctor["token"], {"reason": "Tested: none"}, id=dust["allergies"][-1]["id"])
+
     # --- The portal, and the same person's file at the other clinic.
     portal = {"email": email("patient"), "password": "Check-patient-pass-1"}
     api.post(200, "/patients/{id}/portal-access/card-check", desk["token"], {"national_id": identity}, id=patient["id"])
@@ -272,6 +281,7 @@ def run(api, operator_email, operator_password):
     other_doctor = other.doctor(operator, "Mona Refaat")
     theirs = api.post(201, "/patients", other_doctor["token"], patient_body(identity, name))
     api.post(201, visits, other_doctor["token"], {"diagnosis": "Migraine"}, patientId=theirs["id"])
+    api.post(200, allergies + "/none-known", other_doctor["token"], patientId=theirs["id"])
     api.post(200, "/patients/{id}/portal-access/card-check", other.admin["token"], {"national_id": identity},
              id=theirs["id"])
     link = api.post(200, "/patients/{id}/portal-access/setup-link", other_doctor["token"], id=theirs["id"])
@@ -281,6 +291,9 @@ def run(api, operator_email, operator_password):
     api.get("/portal/me", portal["token"])
     api.get("/portal/visits/{id}", portal["token"], id=first["id"])
     api.get("/portal/access-log", portal["token"])
+    answers = sorted(clinic["state"] for clinic in api.get("/portal/allergies", portal["token"]))
+    if answers != ["LISTED", "NONE_KNOWN"]:
+        raise Wrong("the allergies, to the patient: %s" % answers)
     for language in ("AR", "EN"):
         if not api.get("/portal/history.pdf", portal["token"], {"lang": language}).startswith(b"%PDF"):
             raise Wrong("the history isn't a PDF")
@@ -318,9 +331,12 @@ def seen(api, state, staff, portal, operator):
                                                 {"national_id": state["national_id"]}),
         "the visits": api.get("/patients/{patientId}/visits", staff["doctor"], patientId=state["patient"]),
         "the visits, to the patient": api.get("/portal/visits", portal),
+        "the allergies": api.get("/patients/{patientId}/allergies", staff["nurse"], patientId=state["patient"]),
+        "the allergies, to the patient": api.get("/portal/allergies", portal),
     }
     for what, needle in (("the visits", "صداع من أسبوع"), ("the reports", "كانت ركبتي اليمين"),
-                         ("the visits, to the patient", "Stage 2 hypertension")):
+                         ("the visits, to the patient", "Stage 2 hypertension"),
+                         ("the allergies", "فول سوداني"), ("the allergies, to the patient", "صعوبة في التنفس")):
         if needle not in json.dumps(page[what], ensure_ascii=False):
             raise Wrong("%s: \"%s\" isn't there" % (what, needle))
     return page

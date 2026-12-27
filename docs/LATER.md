@@ -48,5 +48,11 @@ sees it and can confirm or dispute it. These wait until that loop is live:
   email stays as it was typed in the invite. A doctor's wrong specialty can be put right only by removing them
   and inviting them again, and their licence is then checked again (LIC-5). The operator compares the name and
   the specialty with the syndicate's list (D27), so a mistake there costs a call to the clinic.
+- **Long-term illnesses** (diabetes, blood pressure, pregnancy) beside the allergies. Allergies came first, alone
+  (D29): a list of illnesses needs its own rules for what ends one and who may say so.
+- **Asking about allergies again after some time.** "No known allergies" shows the day it was asked, however long
+  ago; nothing reminds anybody to ask again.
+- **Allergies in the patient's PDF and on the printed visit.** Both hold visits only. A paper copy goes stale
+  without saying so, so it needs its date beside it.
 - **An email to the operator when a doctor sends a licence number.** Today they see the count when they open the
   console.
