@@ -231,6 +231,8 @@ describe('a line', () => {
     ['VOID_VISIT', 'Withdrew a visit', 'سحب زيارة'],
     ['DISPUTE_LIST_VIEWED', "Opened the patient's report", 'فتح بلاغ المريض'],
     ['CLINIC_ANSWERED_DISPUTE', "Answered the patient's report", 'الرد على بلاغ المريض'],
+    ['VIEW_ALLERGIES', 'Opened the allergies', 'فتح الحساسية'],
+    ['UPDATE_ALLERGIES', 'Changed the allergies', 'تعديل الحساسية'],
     ['PATIENT_FILES_LINKED', 'Linked the file to another file', 'ربط الملف بملف تاني'],
     ['PATIENT_FILES_UNLINKED', 'Undid the link to another file', 'فك ربط الملف من ملف تاني'],
     ['LINK_PATIENT_ACCOUNT', 'Gave the patient portal access', 'تفعيل دخول المريض للبوابة'],
@@ -239,6 +241,7 @@ describe('a line', () => {
     ['PORTAL_VIEW_HISTORY', 'Opened their list of visits', 'فتح قايمة زياراته'],
     ['PORTAL_EXPORT_HISTORY', 'Downloaded their visits', 'تنزيل زياراته'],
     ['PORTAL_VIEW_VISIT', 'Opened a visit', 'فتح زيارة'],
+    ['PORTAL_VIEW_ALLERGIES', 'Opened their allergies', 'فتح الحساسية بتاعته'],
     ['PATIENT_REVIEW_CONFIRMED', 'Confirmed a visit', 'تأكيد زيارة'],
     ['PATIENT_REVIEW_DISPUTED', 'Reported a visit', 'التبليغ عن زيارة'],
   ];

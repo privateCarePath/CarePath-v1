@@ -131,6 +131,17 @@ final class EndpointRules {
         rules.add(record("POST /api/v1/patients/{id}/portal-access/unlink", ADMINS,
                 w -> Request.to(w.patient).with(REASON)));
 
+        // Allergies: doctors and nurses read and add them, a doctor corrects or removes a line. The file that says "none known" must hold no allergy.
+        rules.add(record("GET /api/v1/patients/{patientId}/allergies", EnumSet.of(DOCTOR, NURSE),
+                w -> Request.to(w.patient)));
+        rules.add(record("POST /api/v1/patients/{patientId}/allergies", EnumSet.of(DOCTOR, NURSE),
+                w -> Request.to(w.patient).with(Map.of("substance", "Dust", "reaction", "Sneezing"))));
+        rules.add(record("POST /api/v1/patients/{patientId}/allergies/none-known", EnumSet.of(DOCTOR, NURSE),
+                w -> Request.to(w.waitingFile)));
+        rules.add(record("POST /api/v1/allergies/{id}/correct", DOCTORS, w -> Request.to(w.allergy).with(
+                Map.of("substance", "Amoxicillin", "reason", "Wrong word"))));
+        rules.add(record("POST /api/v1/allergies/{id}/remove", DOCTORS, w -> Request.to(w.allergy).with(REASON)));
+
         // Visits: only doctors write and read them; an administrator withdraws one, or a report of one.
         rules.add(record("POST /api/v1/patients/{patientId}/visits", DOCTORS, w -> Request.to(w.patient).with(
                 Map.of("diagnosis", "Cough"))));
@@ -148,6 +159,7 @@ final class EndpointRules {
         rules.add(patient("GET /api/v1/portal/visits", w -> Request.plain(), false));
         rules.add(patient("GET /api/v1/portal/history.pdf", w -> Request.plain().asking("lang", "EN"), false));
         rules.add(patient("GET /api/v1/portal/access-log", w -> Request.plain(), false));
+        rules.add(patient("GET /api/v1/portal/allergies", w -> Request.plain(), false));
         rules.add(patient("GET /api/v1/portal/visits/{id}", w -> Request.to(w.visit), true));
         rules.add(patient("POST /api/v1/portal/visits/{id}/confirm", w -> Request.to(w.visit), true));
         rules.add(patient("POST /api/v1/portal/visits/{id}/dispute", w -> Request.to(w.visit).with(

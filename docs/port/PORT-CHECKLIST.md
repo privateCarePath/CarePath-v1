@@ -77,7 +77,7 @@
 | 10. PDF | 1 | 5 | 1 | 4 |
 | **المجموع** | **65** | **150** | **107 (+3)** | **853 (+22)** |
 
-برّه الـ scope: 66 endpoint (15 controller كاملين = 63، + `register-facility` و `staff/signup` و `me/wards`). مش محسومين (Unknowns): 8 endpoints (clinical facts 6، data export 2). 65 + 66 + 8 = 139.
+برّه الـ scope: 66 endpoint (15 controller كاملين = 63، + `register-facility` و `staff/signup` و `me/wards`). مش محسومين (Unknowns): 8 endpoints (clinical facts 6، data export 2). 65 + 66 + 8 = 139. — ✔ D29: الـ 6 بتوع clinical facts اتحسموا (§4.8)، فاضل الـ data export (2).
 
 ---
 
@@ -453,6 +453,28 @@ Redis (`PatientLookupCache` — concrete class، fail-open، ❌ مش interface)
 
 ### 4.7 Frontend
 `components/FindPatient.tsx` (lookup)، `components/PatientSearchBox.tsx` (search)، `components/NationalIdField.tsx` + `NationalIdReadout.tsx` + `api/nationalId.ts` (validation على الـ client: blocking checks + check digit advisory)، `staff/AddPatient.tsx` (create + preview — **وبينادي `patients.recordClinicalFact`**)، `staff/PatientProfile.tsx`، `staff/DetailsTab.tsx` (PATCH)، `staff/PatientHeader.tsx` (reveal)، `staff/Account.tsx` (self reveal).
+
+### 4.8 Allergies (the old "clinical facts", D29)
+
+Spec `2026-12-27-allergies-design.md`. Only allergies came over, one line each; long-term illnesses are in `docs/LATER.md`.
+
+| ✓ | Method | Legacy path | الجديد | مين | ✔ / why not |
+|---|---|---|---|---|---|
+| [x] | GET | `/api/v1/patients/{patientId}/clinical-facts` | `GET /api/v1/patients/{patientId}/allergies` | DOCTOR، NURSE | says `LISTED`, `NONE_KNOWN` or `NOT_RECORDED`: `AllergyIT`; `screens/patients/AllergiesPanel.tsx` |
+| [x] | POST | `/api/v1/patients/{patientId}/clinical-facts` | `POST …/allergies` and `POST …/allergies/none-known` | DOCTOR، NURSE | `AllergyIT` |
+| ~~[ ]~~ | POST | `/api/v1/patients/{patientId}/clinical-facts/{factId}/confirm` | — | DOCTOR | **not ported (D29)**: what a nurse wrote counts at once, and the line says who wrote it |
+| [x] | POST | `/api/v1/patients/{patientId}/clinical-facts/{factId}/deactivate` | `POST /api/v1/allergies/{id}/remove` | DOCTOR, verified (LIC-1) | `AllergyChangeIT` |
+| [x] | POST | `/api/v1/patients/{patientId}/clinical-facts/{factId}/supersede` | `POST /api/v1/allergies/{id}/correct` | DOCTOR, verified (LIC-1) | `AllergyChangeIT` |
+| [x] | GET | `/api/v1/patients/{patientId}/clinical-facts/history` | the `earlier` part of `GET …/allergies` | DOCTOR، NURSE | one read instead of two: `AllergyChangeIT.aCorrection_replacesTheLine` |
+| new | GET | — (part of the old profile) | `GET /api/v1/portal/allergies` | PATIENT | `PortalAllergiesIT`; `screens/portal/PortalAllergies.tsx` |
+
+| Legacy test | # | Here |
+|---|---:|---|
+| `web/ClinicalFactAppendOnlyIT` | 19 | the 11 on the database's own rules (no change, no delete, a reason, a real replacement, not itself): `V21AllergiesIT`. The 6 on the backfill and `theDroppedColumnsAreGone` go with it: there are no old rows here. `aNonBackfilledEventWithoutProvenance` too. |
+| `web/ClinicalFactLifecycleIT` | 13 | correcting, removing, the reasons, once only, a nurse can't: `AllergyChangeIT`. "None known" is never an allergy, and an allergy ends it: `AllergyIT`, `AllergyPictureTest`. Another clinic: both. The 2 on confirming and the 1 on a backfilled actor are dropped. |
+| `web/ClinicalFactAuditIT` | 5 | `AllergyIT.eachReadAndChange_isLogged`, `PortalAccessLogIT`. The history has no line of its own, as it is the same read. |
+| `web/PatientClinicalDemographicIT` | 9 of 13 | who may write, what stands, another clinic: `AllergyIT`, `AllergyChangeIT`. The 3 on "self-reported" and confirming are dropped (D29). |
+| — | | new: linked emergency files (`AllergyLinkedFilesIT`), the same allergy twice, 50 lines at most, two people at once, not in one's own file (`AllergyIT`) |
 
 ---
 
@@ -991,7 +1013,7 @@ Email (`notifyDuplicateRegistration`، `notifyPasswordReset` — stub). SMS (`Sm
 ## 13. Unknowns — مش متأكد منها من الكود، محتاجة قرار
 
 1. **Staging DB:** فيه بيانات حقيقية ولا لأ؟ مقدرش أوصلها.
-2. **Clinical facts** (`PatientClinicalFactController`، 6 endpoints، allergies): مش مذكورة لا في الـ in ولا الـ out scope. بس `PatientService.getProfile` و `MeProfileService` و `AddPatient.tsx` و `VisitWorkspace.tsx` و الـ gate في PR #117 كلهم معتمدين عليها.
+2. ✅ **Closed by D29:** allergies only, one line each (§4.8). **Clinical facts** (`PatientClinicalFactController`، 6 endpoints، allergies): مش مذكورة لا في الـ in ولا الـ out scope. بس `PatientService.getProfile` و `MeProfileService` و `AddPatient.tsx` و `VisitWorkspace.tsx` و الـ gate في PR #117 كلهم معتمدين عليها.
 3. **Data export** (`GET /api/v1/export/facility` و `/export/patients/{id}`، ADMIN): مش مذكورة. وكمان `HOW-IT-WORKS.md` بيقول إن الـ facility export بيرجّع diagnosis/notes لـ ADMIN — عكس قاعدة "ADMIN مالوش clinical read".
 4. **القُصّر والـ INTERDICTED في الـ Beta:** من غير guardianship مش هيتسجلوا (ID-R22)، ومن غير companion مالهمش visits (VIS-R13). نمنع القُصّر من الـ Beta، ولا ننقل جزء من الـ guardianship (attest + companion) من غير guardian portal access؟
 5. ✅ **Closed by D10 (A1):** one-call onboarding, `POST /api/v1/platform/facilities`. **Clinic onboarding:** `register-facility` (public admin self-signup) برّه الـ scope. يبقى الـ clinic والـ owner/admin الأول بيتعملوا إزاي في الـ Beta؟ seed؟ platform admin endpoint جديد؟ مفيش endpoint النهارده بيعمل كده.

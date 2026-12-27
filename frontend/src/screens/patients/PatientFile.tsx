@@ -9,12 +9,14 @@ import type { MessageKey } from '../../i18n/messages';
 import { codeOf } from '../../lib/apiErrors';
 import { useStaffSession } from '../../state/staffSession';
 import { AddIdDialog } from './AddIdDialog';
+import { AllergiesPanel } from './AllergiesPanel';
 import { EditDetailsDialog } from './EditDetailsDialog';
 import { LinkFileDialog } from './LinkFileDialog';
 import { PatientName } from './PatientName';
 import { PortalAccessPanel, PortalAwaitsId } from './PortalAccessPanel';
 import { sexKey, useAuthLost } from './shared';
 import { UndoLinkDialog } from './UndoLinkDialog';
+import { useAllergies } from './useAllergies';
 import { VisitsPanel } from './VisitsPanel';
 
 const TAGS: Record<IdentifierType, MessageKey> = {
@@ -27,8 +29,8 @@ type Load = { state: 'loading' } | { state: 'notFound' } | { state: 'failed' } |
 
 /**
  * One patient's file at this clinic: who they are, the two notes the design asks for (only this
- * clinic's records show; opening the file is logged under your name), Details with Edit, and the
- * Visits area. A national-ID patient shows the tag, never the number. A file opened without an ID says
+ * clinic's records show; opening the file is logged under your name), the allergies, Details with Edit,
+ * and the Visits area. A national-ID patient shows the tag, never the number. A file opened without an ID says
  * so and takes the ID here, or a doctor links it to the patient's own file; each of the two files then
  * leads to the other.
  */
@@ -45,13 +47,14 @@ export function PatientFile() {
   /** Why the file was read again under someone's hands. */
   const [stale, setStale] = useState<MessageKey | null>(null);
 
-  const fetchPatient = useCallback(async () => {
+  /** `quiet` keeps the page, and any window open on it, until the answer comes. */
+  const fetchPatient = useCallback(async (quiet = false) => {
     const patientId = Number(id);
     if (!Number.isInteger(patientId) || patientId <= 0) {
       setLoad({ state: 'notFound' });
       return;
     }
-    setLoad({ state: 'loading' });
+    if (!quiet) setLoad({ state: 'loading' });
     try {
       setLoad({ state: 'ready', patient: await patientsApi.get(patientId) });
     } catch (err) {
@@ -64,6 +67,12 @@ export function PatientFile() {
     setStale(null);
     void fetchPatient();
   }, [fetchPatient]);
+
+  const canReadAllergies = staffTypes.includes('DOCTOR') || staffTypes.includes('NURSE');
+  const opened = load.state === 'ready' ? load.patient : null;
+  // Linked files have one list, so linking, undoing it or adding the ID reads it again.
+  const together = opened && [opened.identifierType, opened.linkedTo?.id, ...opened.linkedFiles.map((file) => file.id)].join('/');
+  const allergies = useAllergies(canReadAllergies && opened ? opened.id : null, together ?? '');
 
   const saved = (patient: Patient) => {
     setOpen(null);
@@ -221,6 +230,8 @@ export function PatientFile() {
         )}
       </div>
 
+      <AllergiesPanel patientId={p.id} allergies={allergies} canRead={canReadAllergies} closed={p.linkedTo !== null} onFileChanged={() => void fetchPatient(true)} />
+
       <div className="file-layout">
         <section className="panel" aria-labelledby="patient-details-title">
           <div className="panel-head">
@@ -244,7 +255,7 @@ export function PatientFile() {
         <div className="file-side">
           {p.linkedTo === null && withoutId && <PortalAwaitsId />}
           {!withoutId && <PortalAccessPanel patientId={p.id} hasIdCard={p.identifierType === 'NATIONAL_ID'} />}
-          <VisitsPanel patientId={p.id} closed={p.linkedTo !== null} />
+          <VisitsPanel patientId={p.id} closed={p.linkedTo !== null} allergies={allergies} />
         </div>
       </div>
 

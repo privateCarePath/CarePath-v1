@@ -25,6 +25,7 @@ const ACTIVITIES: Partial<Record<string, MessageKey>> = {
   FILE: 'portal.access.activity.FILE',
   DETAILS: 'portal.access.activity.DETAILS',
   VISITS: 'portal.access.activity.VISITS',
+  ALLERGIES: 'portal.access.activity.ALLERGIES',
   FILES_LINKED: 'portal.access.activity.FILES_LINKED',
   PORTAL_ACCESS: 'portal.access.activity.PORTAL_ACCESS',
 };

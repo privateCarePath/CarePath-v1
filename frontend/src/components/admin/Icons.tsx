@@ -96,6 +96,28 @@ export const IconShieldCheck = () => (
   </Svg>
 );
 
+/** Something to look out for. */
+export const IconWarning = () => (
+  <Svg>
+    <path d="M12 3.5 2.5 20h19zM12 10v4.5M12 17.2v.01" />
+  </Svg>
+);
+
+export const IconCheck = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m8 12.3 2.8 2.8 5.2-5.6" />
+  </Svg>
+);
+
+/** Nobody knows yet. */
+export const IconQuestion = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.5 9.6a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.1.9-1.1 1.8M12 16.6v.01" />
+  </Svg>
+);
+
 export const IconPlus = () => (
   <Svg>
     <path d="M12 5v14M5 12h14" />

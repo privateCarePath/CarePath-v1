@@ -14,6 +14,7 @@ import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
 import com.carepath.security.JwtService;
 import com.carepath.security.NationalIdHasher;
+import com.carepath.support.AllergyFixtures;
 import com.carepath.support.IntegrationTest;
 import com.carepath.support.PatientFixtures;
 import com.carepath.support.PortalFixtures;
@@ -44,7 +45,7 @@ class DoctorGateIT extends IntegrationTest {
     private static final String PASSWORD = "a-long-test-password-1";
 
     /** Everything a doctor may do that writes. */
-    enum Gated { RECORD, CORRECT, ANSWER_REPORT, GIVE_LINK, LINK_FILE, UNLINK_FILE }
+    enum Gated { RECORD, CORRECT, ANSWER_REPORT, GIVE_LINK, LINK_FILE, UNLINK_FILE, CORRECT_ALLERGY, REMOVE_ALLERGY }
 
     @Autowired
     MockMvc mockMvc;
@@ -74,6 +75,7 @@ class DoctorGateIT extends IntegrationTest {
     private long emergency;
     private long linkedFile;
     private long visit;
+    private long allergy;
     private String patientToken;
 
     @BeforeEach
@@ -95,6 +97,7 @@ class DoctorGateIT extends IntegrationTest {
         visits.post(checked.auth(), "/api/v1/patients/" + linkedFile + "/link", Map.of("main_patient_id", patient))
                 .andExpect(status().isOk());
         visit = visits.record(checked.auth(), patient, "Flu");
+        allergy = new AllergyFixtures(mockMvc, mapper, jdbc).added(checked.auth(), patient, "Dust");
         portal.checkCard(desk, patient, card).andExpect(status().isOk());
         patientToken = jwt.issuePatient(portal.activeAccount(checked, patient, PortalFixtures.email(), "hash"), 0);
         mockMvc.perform(post("/api/v1/portal/visits/" + visit + "/dispute").header("Authorization", "Bearer " + patientToken)
@@ -273,6 +276,9 @@ class DoctorGateIT extends IntegrationTest {
             case LINK_FILE -> visits.post(as, "/api/v1/patients/" + emergency + "/link",
                     Map.of("main_patient_id", patient));
             case UNLINK_FILE -> visits.post(as, "/api/v1/patients/" + linkedFile + "/unlink", Map.of());
+            case CORRECT_ALLERGY -> visits.post(as, "/api/v1/allergies/" + allergy + "/correct",
+                    Map.of("substance", "Pollen", "reason", "typo"));
+            case REMOVE_ALLERGY -> visits.post(as, "/api/v1/allergies/" + allergy + "/remove", Map.of("reason", "typo"));
         };
     }
 
@@ -282,7 +288,8 @@ class DoctorGateIT extends IntegrationTest {
 
     private Map<String, Long> rows() {
         Map<String, Long> counts = new LinkedHashMap<>();
-        for (String table : List.of("visit", "visit_review_response", "patient_setup_token", "access_log")) {
+        for (String table : List.of("visit", "visit_review_response", "patient_setup_token", "allergy_entry",
+                "allergy_entry_end", "access_log")) {
             counts.put(table, jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class));
         }
         counts.put("links", jdbc.queryForObject("SELECT count(*) FROM patient WHERE main_patient_id IS NOT NULL", Long.class));

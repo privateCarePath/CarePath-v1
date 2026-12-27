@@ -27,6 +27,7 @@ function open(handlers: Record<string, Handler> = {}, locale: Locale = 'en', pat
     '/api/v1/portal/me': () =>
       json(200, { full_name: 'Mona', email: 'mona@x.test', identity_verified: false, clinics: [{ id: 3, name: 'Nile' }] }),
     '/api/v1/portal/visits': () => json(200, []),
+    '/api/v1/portal/allergies': () => json(200, []),
     [LOG]: () => json(200, FIRST),
     [NEXT]: () => json(200, LAST),
     ...handlers,
@@ -62,6 +63,7 @@ describe('who opened my record', () => {
         'Opened your file',
         'Changed your details',
         'Opened or changed your visits',
+        'Opened or changed your allergies',
         'Linked an emergency file to yours, or undid it',
         'Gave or removed your portal access',
       ],
@@ -74,15 +76,16 @@ describe('who opened my record', () => {
         'فتح ملفك',
         'تعديل بياناتك',
         'فتح زياراتك أو تعديلها',
+        'فتح الحساسية بتاعتك أو تعديلها',
         'ربط ملف طوارئ بملفك أو فك ربطه',
         'تفعيل دخولك للبوابة أو إلغاؤه',
       ],
     ],
   ])('a line shows when, where and what, in %s', async (locale, when, texts) => {
-    const groups = ['REGISTERED', 'FILE', 'DETAILS', 'VISITS', 'FILES_LINKED', 'PORTAL_ACCESS'];
+    const groups = ['REGISTERED', 'FILE', 'DETAILS', 'VISITS', 'ALLERGIES', 'FILES_LINKED', 'PORTAL_ACCESS'];
     open({ [LOG]: () => json(200, { items: groups.map((activity) => line({ activity })) }) }, locale);
     const shown = await lines();
-    expect(shown).toHaveLength(6);
+    expect(shown).toHaveLength(7);
     shown.forEach((article, i) => {
       expect(within(article).getByText(texts[i])).toBeInTheDocument();
       expect(within(article).getByText(when)).toBeInTheDocument();

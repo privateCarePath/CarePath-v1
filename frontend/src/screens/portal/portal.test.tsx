@@ -13,7 +13,7 @@ const LOGOUT = '/api/v1/portal/auth/logout';
 const ME = '/api/v1/portal/me';
 const PASSWORD = 'Patient-Pass-42';
 /** The home also asks for the visits; these tests are about the session, so there are none. */
-const backend = (handlers: Record<string, Handler>) => answers({ '/api/v1/portal/visits': () => json(200, []), ...handlers });
+const backend = (handlers: Record<string, Handler>) => answers({ '/api/v1/portal/visits': () => json(200, []), '/api/v1/portal/allergies': () => json(200, []), ...handlers });
 
 const PROFILE = {
   full_name: 'منى علي',

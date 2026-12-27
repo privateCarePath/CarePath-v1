@@ -337,6 +337,34 @@ textarea.input { min-height: 84px; resize: vertical; }
 .visit-review > .btn { margin-top: var(--space-2); }
 .visit-correction { margin-top: var(--space-3); padding-inline-start: var(--space-3); border-inline-start: 2px solid var(--color-accent-100); }
 
+/* Allergies: across the file, above the details, and at the top of the window that records a visit. */
+.allergies { margin-top: var(--space-4); }
+.allergies .panel-head { flex-wrap: wrap; }
+.allergy-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.allergy-stale { margin: 0 0 var(--space-3); font-weight: 600; }
+.allergy-keepers { margin: 0; }
+.allergy-answer { flex-wrap: wrap; }
+.allergy-answer > :nth-child(2) { flex: 1; min-width: 0; }
+.allergy-unknown { border: 1px dashed var(--color-neutral-400); }
+.allergy-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.allergy-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.allergy-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-3); min-width: 0; }
+.allergy-words, .allergy-removing { min-width: 0; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.allergy-words bdi { unicode-bidi: plaintext; }
+.allergy-removing { margin: 0; }
+.allergy-answer .allergy-byline { color: inherit; font-size: 13px; }
+.allergy-earlier { margin-top: var(--space-3); font-size: 14px; }
+.allergy-earlier > summary { cursor: pointer; width: fit-content; }
+.allergy-earlier > summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
+.allergy-earlier > .allergy-list { margin-top: var(--space-3); }
+.allergy-past { border-top: 1px solid var(--color-neutral-200); padding-top: var(--space-3); display: grid; gap: var(--space-1); }
+.allergy-past .visit-reason { margin: 0; }
+.portal-allergy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-3); margin: var(--space-1) 0 0; }
+.portal-allergy-date { font-size: 14px; }
+.portal-allergies-wrong { margin: var(--space-4) 0 0; font-size: 14px; }
+.visit-allergies { margin-bottom: var(--space-4); }
+.visit-allergies-title { margin: 0 0 var(--space-2); font-size: 15px; font-weight: 700; }
+
 /* One visit as a paper for the patient. On screen a preview; the print rules leave only the paper. */
 .print-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .visit-sheet { max-width: 760px; margin: var(--space-4) auto 0; padding: var(--space-8); box-sizing: border-box; border: 1px solid var(--color-divider); background: #fff; color: #000; }

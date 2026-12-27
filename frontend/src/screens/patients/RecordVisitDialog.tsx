@@ -1,17 +1,30 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { visitsApi } from '../../api/visits';
 import { Dialog } from '../../components/admin/Dialog';
 import { NoteBox } from '../../components/admin/NoteBox';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
+import { AllergyAnswer } from './AllergyAnswer';
 import { useAuthLost } from './shared';
+import type { Allergies } from './useAllergies';
 import { DIAGNOSIS_MAX, NOTES_MAX, localNow, visitErrorKey, withOffset } from './visitShared';
 
 /**
  * Records a visit under the signed-in doctor's name. Save stays disabled while the request is in
- * flight, so one press writes one visit.
+ * flight, so one press writes one visit. The allergies stand at its top, read again when it opens, because
+ * the file may have been open for a while; if that fails it says so, and the visit can still be saved.
  */
-export function RecordVisitDialog({ patientId, onClose, onSaved }: { patientId: number; onClose: () => void; onSaved: () => void }) {
+export function RecordVisitDialog({
+  patientId,
+  allergies,
+  onClose,
+  onSaved,
+}: {
+  patientId: number;
+  allergies: Allergies;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const { t } = useI18n();
   const onAuthLost = useAuthLost();
   const base = useId();
@@ -22,6 +35,9 @@ export function RecordVisitDialog({ patientId, onClose, onSaved }: { patientId: 
   const [hidden, setHidden] = useState(false);
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const { refresh } = allergies;
+  useEffect(() => void refresh(), [refresh]);
 
   const empty = diagnosis.trim() === '' && notes.trim() === '';
 
@@ -48,6 +64,12 @@ export function RecordVisitDialog({ patientId, onClose, onSaved }: { patientId: 
 
   return (
     <Dialog open onClose={() => !busy && onClose()} busy={busy} title={t('patients.visits.record')}>
+      <section className="visit-allergies" aria-labelledby={`${base}-allergies`}>
+        <h3 id={`${base}-allergies`} className="visit-allergies-title">
+          {t('allergies.title')}
+        </h3>
+        <AllergyAnswer load={allergies.load} onRetry={() => void allergies.reload()} />
+      </section>
       <form onSubmit={submit} noValidate className="form-grid" aria-busy={busy || undefined}>
         {failure && (
           <p className="form-error span-2" role="alert">

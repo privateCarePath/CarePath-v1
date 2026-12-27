@@ -130,6 +130,22 @@ class LogPrivacyIT extends IntegrationTest {
                 "emergency_contact_name", secret("contact's name", "Wagdy Elshishtawy"),
                 "emergency_contact_phone", secret("contact's mobile", "01237394619"))));
 
+        // Allergies.
+        String allergies = "/patients/" + patient + "/allergies";
+        Map<String, Object> allergy = Map.of("substance", secret("allergy", "Sulfasalazine"),
+                "reaction", secret("reaction", "تورم في الوش"));
+        post(201, doctor, allergies, allergy);
+        post(409, doctor, allergies, allergy);
+        send(400, "POST", doctor, allergies, "{\"substance\": \"" + secret("unsaved allergy", "Carbamazepine") + "\", ");
+        long line = get(200, doctor, allergies).json().get("allergies").get(0).get("id").asLong();
+        Map<String, Object> correction = Map.of("substance", secret("corrected allergy", "Trimethoprim"),
+                "reason", secret("correction's reason", "The box was in her bag"));
+        post(201, doctor, "/allergies/" + line + "/correct", correction);
+        post(409, doctor, "/allergies/" + line + "/correct", correction);
+        long newLine = get(200, doctor, allergies).json().get("allergies").get(0).get("id").asLong();
+        post(200, doctor, "/allergies/" + newLine + "/remove",
+                Map.of("reason", secret("removal's reason", "Tested at the allergy unit")));
+
         // Visits.
         long visit = post(201, doctor, "/patients/" + patient + "/visits", Map.of(
                 "diagnosis", secret("diagnosis", "Psoriatic arthropathy"),
@@ -150,6 +166,7 @@ class LogPrivacyIT extends IntegrationTest {
         signIn("/portal/auth/setup", Map.of("token", setup, "email", patientEmail, "password", patientPassword));
         Session portal = signIn("/portal/auth/login", Map.of("email", patientEmail, "password", patientPassword));
         for (String page : List.of("/portal/me", "/portal/visits", "/portal/visits/" + visit, "/portal/access-log",
+                "/portal/allergies",
                 "/portal/history.pdf?lang=AR")) {
             get(200, portal, page);
         }

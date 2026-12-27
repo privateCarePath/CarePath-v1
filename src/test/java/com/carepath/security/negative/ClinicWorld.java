@@ -8,6 +8,7 @@ import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
 import com.carepath.security.JwtService;
 import com.carepath.security.NationalIdHasher;
+import com.carepath.support.AllergyFixtures;
 import com.carepath.support.PatientFixtures;
 import com.carepath.support.PlatformFixtures;
 import com.carepath.support.PortalFixtures;
@@ -52,6 +53,8 @@ final class ClinicWorld {
     final long account;
     final long visit;
     final long disputedVisit;
+    /** An allergy of {@link #patient}, whose substance has the {@link #mark}. */
+    final long allergy;
     /** A file without an ID that waits, and one that is linked to {@link #patient}. */
     final long waitingFile;
     final long linkedFile;
@@ -104,6 +107,8 @@ final class ClinicWorld {
                 .contentType("application/json").content("{\"reason\":\"I_DID_NOT_ATTEND\"}"))
                 .andReturn().getResponse().getStatus();
         require(reported == 201, "The report of a visit was refused: " + reported);
+        allergy = new AllergyFixtures(tools.mockMvc(), tools.mapper(), jdbc)
+                .added(member(StaffType.NURSE).auth(), patient, "Penicillin " + mark);
         waitingFile = patients.openWithoutId(doctor.auth(), Map.of("description", "Unknown man " + mark));
         linkedFile = patients.openWithoutId(doctor.auth(), Map.of("description", "Unknown woman " + mark));
         int linked = visits.post(doctor.auth(), "/api/v1/patients/" + linkedFile + "/link", Map.of("main_patient_id", patient))

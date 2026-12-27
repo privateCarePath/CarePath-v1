@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.carepath.portal.PdfLanguage;
 import com.carepath.portal.PortalAccessLogService;
+import com.carepath.portal.PortalAllergyService;
 import com.carepath.portal.PortalHistoryService;
 import com.carepath.portal.PortalProfileService;
 import com.carepath.portal.PortalReviewService;
@@ -12,6 +13,7 @@ import com.carepath.portal.PortalVisitService;
 import com.carepath.security.PatientPrincipal;
 import com.carepath.web.dto.DisputeVisitRequest;
 import com.carepath.web.dto.PortalAccessLogPage;
+import com.carepath.web.dto.PortalAllergiesResponse;
 import com.carepath.web.dto.PortalProfileResponse;
 import com.carepath.web.dto.PortalReview;
 import com.carepath.web.dto.PortalVisitResponse;
@@ -43,14 +45,17 @@ public class PortalController {
     private final PortalHistoryService histories;
     private final PortalReviewService reviews;
     private final PortalAccessLogService accessLog;
+    private final PortalAllergyService allergies;
 
     public PortalController(PortalProfileService profile, PortalVisitService visits, PortalHistoryService histories,
-                            PortalReviewService reviews, PortalAccessLogService accessLog) {
+                            PortalReviewService reviews, PortalAccessLogService accessLog,
+                            PortalAllergyService allergies) {
         this.profile = profile;
         this.visits = visits;
         this.histories = histories;
         this.reviews = reviews;
         this.accessLog = accessLog;
+        this.allergies = allergies;
     }
 
     @GetMapping("/me")
@@ -104,6 +109,13 @@ public class PortalController {
     public PortalReview dispute(@AuthenticationPrincipal PatientPrincipal patient, @PathVariable("id") long id,
                                 @Valid @RequestBody DisputeVisitRequest request) {
         return reviews.dispute(patient.patientAccountId(), id, request);
+    }
+
+    /** What each linked clinic has written about their allergies. */
+    @GetMapping("/allergies")
+    @PreAuthorize("hasRole('PATIENT')")
+    public List<PortalAllergiesResponse> allergies(@AuthenticationPrincipal PatientPrincipal patient) {
+        return allergies.list(patient.patientAccountId());
     }
 
     /** When clinic staff opened or changed the patient's record, newest first. */

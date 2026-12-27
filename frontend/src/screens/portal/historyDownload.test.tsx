@@ -36,6 +36,7 @@ function open(handlers: Record<string, Handler> = {}, locale: Locale = 'en') {
       json(200, { full_name: 'Mona', email: 'mona@x.test', identity_verified: false, clinics: [{ id: 3, name: 'Nile Clinic' }] }),
     '/api/v1/portal/auth/logout': () => new Response(null, { status: 204 }),
     [VISITS]: () => json(200, [VISIT]),
+    '/api/v1/portal/allergies': () => json(200, []),
     [ENGLISH]: pdf,
     ...handlers,
   });

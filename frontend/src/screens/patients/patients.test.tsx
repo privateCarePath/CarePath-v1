@@ -77,6 +77,7 @@ function openAt(path: string, handlers: Record<string, Handler> = {}) {
     '/api/v1/users/7': () => json(200, USER),
     '/api/v1/patients/without-id': () => json(200, { items: [], total: 0 }),
     '/api/v1/patients/41/visits': () => json(200, []),
+    '/api/v1/patients/41/allergies': () => json(200, { state: 'NOT_RECORDED', allergies: [], earlier: [] }),
     '/api/v1/patients/41/portal-access': () =>
       json(200, { identity_verified: false, identity_verified_at: null, identity_verified_clinic: null, access: 'NONE', setup_link_expires_at: null }),
     '/api/v1/patients/50/portal-access': () =>

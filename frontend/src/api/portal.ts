@@ -4,6 +4,7 @@
 // scoped to /api/v1/portal/auth, so a reload restores the session (at most 14 days after the last
 // use and 30 days after sign-in; the server enforces both).
 
+import type { AllergyState } from './allergies';
 import { ApiError, request, requestFile } from './http';
 import type { Locale } from '../i18n/I18n';
 import { withTabLock } from '../lib/tabLock';
@@ -21,6 +22,14 @@ export interface PortalProfile {
   identityVerifiedAt: string | null;
   identityVerifiedClinic: string | null;
   clinics: LinkedClinic[];
+}
+
+/** One clinic's answer. `state` says what the list means: an empty one is not "none". */
+export interface PortalAllergies {
+  clinic: string;
+  state: AllergyState;
+  allergies: { substance: string; reaction: string | null; recordedAt: string }[];
+  noneKnownAt: string | null;
 }
 
 export type DisputeReason = 'I_DID_NOT_ATTEND' | 'ATTENDED_BUT_CONTENT_WRONG' | 'NOT_THIS_DOCTOR' | 'OTHER';
@@ -216,6 +225,20 @@ export const portalApi = {
   /** Every visit the patient may read, newest first, without notes. */
   async visits(): Promise<PortalVisit[]> {
     return (await request<Raw[]>('GET', '/portal/visits', auth)).map(toVisit);
+  },
+
+  /** What each linked clinic has written about their allergies, in the order `me` lists the clinics. */
+  async allergies(): Promise<PortalAllergies[]> {
+    return (await request<Raw[]>('GET', '/portal/allergies', auth)).map((r) => ({
+      clinic: r.clinic as string,
+      state: r.state as AllergyState,
+      allergies: (r.allergies as Raw[]).map((line) => ({
+        substance: line.substance as string,
+        reaction: text(line.reaction),
+        recordedAt: line.recorded_at as string,
+      })),
+      noneKnownAt: text(r.none_known_at),
+    }));
   },
 
   /** One visit with its notes; a 404 for any visit the patient may not read. */

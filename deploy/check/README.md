@@ -3,7 +3,7 @@
 Tries the whole product on a fresh copy of the real setup (`deploy/server`), with made-up people:
 
 1. **The journey.** Everything starts, and `journey.py` goes through the product by its API: clinics, staff, doctors'
-   licences, patients with and without an ID, visits, a report, the portal. It prints any endpoint of
+   licences, patients with and without an ID, visits, allergies, a report, the portal. It prints any endpoint of
    `docs/api/contract.txt` that it didn't call.
 2. **The backup.** Backed up, the database's disk deleted, restored with `restore.sh`. Then everyone signs in with
    the same password and must see exactly the same.
