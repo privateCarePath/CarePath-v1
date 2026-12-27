@@ -76,6 +76,12 @@ class V21AllergiesIT extends IntegrationTest {
     }
 
     @Test
+    void anEntryNeverReplacesItself() {
+        long entry = allergy("Dust");
+        assertRefused("ck_allergy_entry_end_replaced_by", () -> end(entry, "Spelling", entry));
+    }
+
+    @Test
     void anEndNeedsAReason() {
         long entry = allergy("Dust");
         assertRefused("ck_allergy_entry_end_reason", () -> end(entry, "  ", null));
