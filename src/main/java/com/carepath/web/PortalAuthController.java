@@ -12,6 +12,7 @@ import com.carepath.web.dto.PortalAuthResponse;
 import com.carepath.web.dto.PortalLinkRequest;
 import com.carepath.web.dto.PortalLoginRequest;
 import com.carepath.web.dto.PortalSetupRequest;
+import jakarta.servlet.http.Cookie;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -64,14 +65,14 @@ public class PortalAuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<PortalAuthResponse> refresh(
-            @CookieValue(name = PatientRefreshCookie.NAME, required = false) String refreshToken) {
-        return withCookie(sessions.refresh(refreshToken));
+            @CookieValue(name = PatientRefreshCookie.NAME, required = false) Cookie sent) {
+        return withCookie(sessions.refresh(Cookies.value(sent)));
     }
 
     @PostMapping("/logout")
     public ResponseEntity<Map<String, String>> logout(
-            @CookieValue(name = PatientRefreshCookie.NAME, required = false) String refreshToken) {
-        sessions.revoke(refreshToken);
+            @CookieValue(name = PatientRefreshCookie.NAME, required = false) Cookie sent) {
+        sessions.revoke(Cookies.value(sent));
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie.clear().toString()).body(LOGGED_OUT);
     }
 
@@ -79,7 +80,7 @@ public class PortalAuthController {
     @ExceptionHandler(InvalidRefreshTokenException.class)
     public ResponseEntity<ErrorResponse> refused(InvalidRefreshTokenException ex) {
         ResponseEntity<ErrorResponse> response = errors.handleDomain(ex);
-        return ResponseEntity.status(response.getStatusCode())
+        return ResponseEntity.status(response.getStatusCode()).headers(response.getHeaders())
                 .header(HttpHeaders.SET_COOKIE, cookie.clear().toString())
                 .body(response.getBody());
     }

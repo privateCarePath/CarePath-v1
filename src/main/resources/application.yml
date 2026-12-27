@@ -15,6 +15,16 @@ spring:
       include-stacktrace: never
       include-binding-errors: never
 
+  # The API takes JSON only. Without these two, Spring reads every upload and form before anything else, also from
+  # someone not signed in, and a broken one was answered 500.
+  servlet:
+    multipart:
+      enabled: false
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+
   jackson:
     property-naming-strategy: SNAKE_CASE
     default-property-inclusion: non_null

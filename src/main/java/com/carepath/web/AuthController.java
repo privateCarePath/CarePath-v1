@@ -2,6 +2,7 @@ package com.carepath.web;
 
 import java.util.Map;
 
+import jakarta.servlet.http.Cookie;
 import jakarta.validation.Valid;
 
 import com.carepath.security.RefreshCookie;
@@ -88,9 +89,9 @@ public class AuthController {
      */
     @PostMapping("/reset-password")
     public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request,
-            @CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {
+            @CookieValue(name = RefreshCookie.NAME, required = false) Cookie sent) {
         passwordReset.reset(request.token(), request.password());
-        refreshTokens.revoke(refreshToken, "password-reset-here");
+        refreshTokens.revoke(Cookies.value(sent), "password-reset-here");
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, refreshCookie.clear().toString()).build();
     }
 
@@ -103,14 +104,14 @@ public class AuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<TokenPairResponse> refresh(
-            @CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {
-        return withRefreshCookie(refreshTokens.refresh(refreshToken));
+            @CookieValue(name = RefreshCookie.NAME, required = false) Cookie sent) {
+        return withRefreshCookie(refreshTokens.refresh(Cookies.value(sent)));
     }
 
     @PostMapping("/logout")
     public ResponseEntity<Map<String, String>> logout(
-            @CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {
-        refreshTokens.revoke(refreshToken, "logout");
+            @CookieValue(name = RefreshCookie.NAME, required = false) Cookie sent) {
+        refreshTokens.revoke(Cookies.value(sent), "logout");
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, refreshCookie.clear().toString()).body(LOGGED_OUT);
     }
 
