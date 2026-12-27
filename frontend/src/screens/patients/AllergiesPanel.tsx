@@ -68,11 +68,6 @@ export function AllergiesPanel({
     void allergies.reload();
   };
 
-  const tryAgain = () => {
-    answer.current?.focus();
-    void allergies.reload();
-  };
-
   const lineButtons = (line: AllergyLine, wordsId: string) => (
     <div className="allergy-actions">
       {line.substance !== null && (
@@ -126,10 +121,7 @@ export function AllergiesPanel({
               {t(stale.reason)}
             </p>
           )}
-          {/* What a change left is read out. The warning is an alert of its own, not to be said twice. */}
-          <div ref={answer} tabIndex={-1} className="allergy-now" aria-live={allergies.load === 'failed' ? 'off' : 'polite'}>
-            <AllergyAnswer load={allergies.load} onRetry={tryAgain} actions={canChange ? lineButtons : undefined} />
-          </div>
+          <AllergyAnswer box={answer} load={allergies.load} onRetry={() => void allergies.reload()} actions={canChange ? lineButtons : undefined} />
           {list && list.earlier.length > 0 && (
             <details className="allergy-earlier">
               <summary>{t('allergies.earlier', { count: list.earlierTotal })}</summary>

@@ -393,6 +393,12 @@ describe('correcting and removing', () => {
 describe('after a change', () => {
   const answerBox = async () => (await block()).querySelector('.allergy-now');
 
+  it('nothing takes the focus when the file opens', async () => {
+    open(['DOCTOR'], { [LIST]: () => json(200, listed(PENICILLIN)) });
+    await screen.findByText('Penicillin');
+    expect(document.body).toHaveFocus();
+  });
+
   it('"no known allergies": its button is gone, so the focus goes to the new answer', async () => {
     open(['NURSE'], { [NONE_KNOWN]: () => json(200, NONE) });
     await press('No known allergies');
@@ -555,6 +561,25 @@ describe('the visit window', () => {
     await press('Record visit');
     await dialog().findByText(NOT_LOADED);
     expect(screen.queryByText('Checking for changes…')).not.toBeInTheDocument();
+  });
+
+  it('tells a screen reader what the check found, inside the window', async () => {
+    const answers = [listed(PENICILLIN), listed(PENICILLIN, line(9, 'Latex'))];
+    open(['DOCTOR'], { [LIST]: () => json(200, answers.shift()) });
+    await screen.findByText('Penicillin');
+    await press('Record visit');
+    expect((await dialog().findByText('Latex')).closest('[aria-live]')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('"Try again" is gone once pressed, so the focus waits where the list will be', async () => {
+    const answers = [() => json(500, {}), () => json(500, {}), () => json(200, listed(PENICILLIN))];
+    open(['DOCTOR'], { [LIST]: () => answers.shift()!() });
+    await screen.findByText(NOT_LOADED);
+    await press('Record visit');
+    await waitFor(() => expect(screen.queryByText('Checking for changes…')).not.toBeInTheDocument());
+    await userEvent.click(dialog().getByRole('button', { name: 'Try again' }));
+    await dialog().findByText('Penicillin');
+    expect(screen.getByRole('dialog').querySelector('.allergy-now')).toHaveFocus();
   });
 
   it('opens on the date, also after a reading that failed', async () => {

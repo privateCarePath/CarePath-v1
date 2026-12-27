@@ -140,10 +140,12 @@ off every "none known".
 - The same substance can't stand twice in one patient's list (capital letters and spaces ignored). This also
   catches a double press.
 - At most 50 standing allergies per patient (one more is refused with a message that says so), and the newest 100
-  earlier entries are shown. So the list needs no pages.
+  earlier entries are shown. So the list needs no pages. The answer also says how many earlier entries there are
+  (`earlier_total`), and the page says when it shows only the newest.
 - When two linked files both list penicillin, both lines show, each with its writer.
 - The visit window reads the list again when it opens, because the file may have been open for a while. That adds
-  one line to the log. A failed reading shows the warning and doesn't block the visit.
+  one line to the log. Until the answer comes, the last list stays and the window says that it is checking. A
+  failed reading shows the warning and doesn't block the visit.
 - Allergies can be added to a file without an ID: emergencies need them most.
 - The portal list shares the allowance of 30 readings a minute that visits and the access log use.
 - The block uses an icon and words as well as colour, for people who can't tell the colours apart.
@@ -170,6 +172,8 @@ off every "none known".
 | Correct / Remove | صحّح / شيل | Correct / Remove |
 | Reason | السبب | Reason |
 | Earlier entries | المكتوب قبل كده ({count}) | Earlier entries ({count}) |
+| Only the newest are shown | دول أحدث {count} بس. | These are the newest {count}. |
+| Reading the list again | بنشوف لو فيه تغيير… | Checking for changes… |
 | Not loaded | الحساسية ماتحمّلتش. ده مش معناه إن مفيش. | Allergies couldn't be loaded. Don't treat this as none. |
 | Reception | الحساسية بيكتبها الدكاترة والتمريض. لو المريض قالك على حاجة، بلّغهم. | Doctors and nurses keep the allergies. If the patient mentions one, tell them. |
 | Already on the list | الحساسية دي مكتوبة قبل كده. | This allergy is already on the list. |
