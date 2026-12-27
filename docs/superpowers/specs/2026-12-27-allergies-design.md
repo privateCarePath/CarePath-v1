@@ -1,7 +1,7 @@
 # Allergies: design
 
 **Date:** 2026-12-27
-**Status:** waiting for the owner's approval.
+**Status:** approved by the owner on 2026-12-27 ("Approved").
 
 The owner chose allergies only ("Allergies only") and a separate line for each one ("One line each"). The other
 points were suggested in the conversation; what I filled in while writing this down is under **My calls**.
