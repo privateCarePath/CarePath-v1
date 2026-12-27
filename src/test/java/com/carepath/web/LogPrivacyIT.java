@@ -137,7 +137,14 @@ class LogPrivacyIT extends IntegrationTest {
         post(201, doctor, allergies, allergy);
         post(409, doctor, allergies, allergy);
         send(400, "POST", doctor, allergies, "{\"substance\": \"" + secret("unsaved allergy", "Carbamazepine") + "\", ");
-        get(200, doctor, allergies);
+        long line = get(200, doctor, allergies).json().get("allergies").get(0).get("id").asLong();
+        Map<String, Object> correction = Map.of("substance", secret("corrected allergy", "Trimethoprim"),
+                "reason", secret("correction's reason", "The box was in her bag"));
+        post(201, doctor, "/allergies/" + line + "/correct", correction);
+        post(409, doctor, "/allergies/" + line + "/correct", correction);
+        long newLine = get(200, doctor, allergies).json().get("allergies").get(0).get("id").asLong();
+        post(200, doctor, "/allergies/" + newLine + "/remove",
+                Map.of("reason", secret("removal's reason", "Tested at the allergy unit")));
 
         // Visits.
         long visit = post(201, doctor, "/patients/" + patient + "/visits", Map.of(

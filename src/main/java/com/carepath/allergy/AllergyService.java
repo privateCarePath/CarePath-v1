@@ -8,10 +8,12 @@ import java.util.stream.Collectors;
 import com.carepath.audit.AccessLogWriter;
 import com.carepath.audit.AuditAction;
 import com.carepath.domain.StaffType;
+import com.carepath.licence.DoctorGate;
 import com.carepath.patient.ArabicNameNormalizer;
 import com.carepath.patient.Patient;
 import com.carepath.patient.PatientFileNumbers;
 import com.carepath.patient.PatientFiles;
+import com.carepath.repository.AllergyEntryEndRepository;
 import com.carepath.repository.AllergyEntryRepository;
 import com.carepath.repository.PatientRepository;
 import com.carepath.service.CurrentStaff;
@@ -40,22 +42,26 @@ public class AllergyService {
     static final int MAX_STANDING = 50;
 
     private final AllergyEntryRepository entries;
+    private final AllergyEntryEndRepository ends;
     private final PatientRepository patients;
     private final PatientFiles files;
     private final PatientFileNumbers fileNumbers;
     private final StaffGrants grants;
+    private final DoctorGate gate;
     private final ArabicNameNormalizer spelling;
     private final AllergyViews views;
     private final AccessLogWriter accessLog;
 
-    AllergyService(AllergyEntryRepository entries, PatientRepository patients, PatientFiles files,
-                   PatientFileNumbers fileNumbers, StaffGrants grants, ArabicNameNormalizer spelling,
-                   AllergyViews views, AccessLogWriter accessLog) {
+    AllergyService(AllergyEntryRepository entries, AllergyEntryEndRepository ends, PatientRepository patients,
+                   PatientFiles files, PatientFileNumbers fileNumbers, StaffGrants grants, DoctorGate gate,
+                   ArabicNameNormalizer spelling, AllergyViews views, AccessLogWriter accessLog) {
         this.entries = entries;
+        this.ends = ends;
         this.patients = patients;
         this.files = files;
         this.fileNumbers = fileNumbers;
         this.grants = grants;
+        this.gate = gate;
         this.spelling = spelling;
         this.views = views;
         this.accessLog = accessLog;
@@ -100,7 +106,67 @@ public class AllergyService {
         return answer(file, AuditAction.UPDATE_ALLERGIES);
     }
 
+    /** Replaces a line that stands with a new one in the same file (ALG-3, ALG-4). */
+    @PreAuthorize("hasRole('DOCTOR')")
+    @Transactional
+    public AllergyListResponse correct(long entryId, String substance, String reaction, String reason) {
+        Line line = lockLine(entryId);
+        if (line.entry().getKind() != AllergyKind.ALLERGY) {
+            throw new DomainException(DomainError.ALLERGY_NOT_FOUND);
+        }
+        AllergyPicture<AllergyRecord> picture = requireStanding(line);
+        String named = substance.trim();
+        requireNotListed(named, picture.allergies().stream().filter(row -> !line.is(row)).toList());
+        AllergyEntry corrected = write(line.file(), AllergyKind.ALLERGY, named, trimToNull(reaction), StaffType.DOCTOR);
+        end(line, reason, corrected.getId());
+        return answer(line.file(), AuditAction.UPDATE_ALLERGIES);
+    }
+
+    /** Takes a line that stands off the list: an allergy, or "none known" (ALG-3, ALG-6). */
+    @PreAuthorize("hasRole('DOCTOR')")
+    @Transactional
+    public AllergyListResponse remove(long entryId, String reason) {
+        Line line = lockLine(entryId);
+        requireStanding(line);
+        end(line, reason, null);
+        return answer(line.file(), AuditAction.UPDATE_ALLERGIES);
+    }
+
     // ------------------------------------------------------------------
+
+    /** A line to change, and the file it was written in. */
+    private record Line(AllergyEntry entry, Patient file) {
+
+        boolean is(AllergyRecord row) {
+            return row != null && row.entry().getId().equals(entry.getId());
+        }
+    }
+
+    /** The line, for a doctor whose licence is verified and who isn't its patient, once nobody else can change it. */
+    private Line lockLine(long entryId) {
+        grants.active(StaffType.DOCTOR).orElseThrow(() -> new DomainException(DomainError.DOCTOR_GRANT_REQUIRED));
+        gate.requireVerified(CurrentStaff.caller().userId());
+        fileNumbers.lock(CurrentStaff.clinicId());
+        AllergyEntry entry = entries.findById(entryId)
+                .orElseThrow(() -> new DomainException(DomainError.ALLERGY_NOT_FOUND));
+        Line line = new Line(entry, find(entry.getPatientId()));
+        rejectOwnFile(line.file());
+        return line;
+    }
+
+    /** ALG-5: whoever comes second is told. Also for a "none known" that an allergy outdated. */
+    private AllergyPicture<AllergyRecord> requireStanding(Line line) {
+        AllergyPicture<AllergyRecord> picture = picture(files.together(line.file()));
+        if (!line.is(picture.noneKnown()) && picture.allergies().stream().noneMatch(line::is)) {
+            throw new DomainException(DomainError.ALLERGY_CHANGED);
+        }
+        return picture;
+    }
+
+    private void end(Line line, String reason, Long replacedBy) {
+        ends.saveAndFlush(new AllergyEntryEnd(line.entry().getId(), CurrentStaff.caller().userId(), reason.trim(),
+                replacedBy));
+    }
 
     /** The job the caller works in here, doctor first. The token's role is not enough: the grant must still be active. */
     private StaffType requireCareGrant() {

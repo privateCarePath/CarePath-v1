@@ -5,6 +5,8 @@ import jakarta.validation.Valid;
 import com.carepath.allergy.AllergyService;
 import com.carepath.web.dto.AddAllergyRequest;
 import com.carepath.web.dto.AllergyListResponse;
+import com.carepath.web.dto.CorrectAllergyRequest;
+import com.carepath.web.dto.RemoveAllergyRequest;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -50,5 +52,20 @@ public class AllergyController {
     @PostMapping("/patients/{patientId}/allergies/none-known")
     public AllergyListResponse noneKnown(@PathVariable("patientId") long patientId) {
         return allergies.noneKnown(patientId);
+    }
+
+    /** Writes a new line in the place of the one at {id}, which stays among the earlier entries. */
+    @PreAuthorize("hasRole('DOCTOR')")
+    @PostMapping("/allergies/{id}/correct")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AllergyListResponse correct(@PathVariable("id") long id, @Valid @RequestBody CorrectAllergyRequest request) {
+        return allergies.correct(id, request.substance(), request.reaction(), request.reason());
+    }
+
+    /** Takes a line off the list, a "none known" too. It stays among the earlier entries. */
+    @PreAuthorize("hasRole('DOCTOR')")
+    @PostMapping("/allergies/{id}/remove")
+    public AllergyListResponse remove(@PathVariable("id") long id, @Valid @RequestBody RemoveAllergyRequest request) {
+        return allergies.remove(id, request.reason());
     }
 }
