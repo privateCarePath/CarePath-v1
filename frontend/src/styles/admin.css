@@ -343,6 +343,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 .allergy-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .allergy-stale { margin: 0 0 var(--space-3); font-weight: 600; }
 .allergy-keepers { margin: 0; }
+.allergy-now:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
 .allergy-answer { flex-wrap: wrap; }
 .allergy-answer > :nth-child(2) { flex: 1; min-width: 0; }
 .allergy-unknown { border: 1px dashed var(--color-neutral-400); }
@@ -363,7 +364,8 @@ textarea.input { min-height: 84px; resize: vertical; }
 .portal-allergy-date { font-size: 14px; }
 .portal-allergies-wrong { margin: var(--space-4) 0 0; font-size: 14px; }
 .visit-allergies { margin-bottom: var(--space-4); }
-.visit-allergies-title { margin: 0 0 var(--space-2); font-size: 15px; font-weight: 700; }
+.visit-allergies-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-3); min-height: 28px; margin-bottom: var(--space-1); font-size: 14px; }
+.visit-allergies-title { margin: 0; font-size: 15px; font-weight: 700; }
 
 /* One visit as a paper for the patient. On screen a preview; the print rules leave only the paper. */
 .print-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }

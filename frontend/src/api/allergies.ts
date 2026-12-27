@@ -37,6 +37,8 @@ export interface AllergyList {
   noneKnown: AllergyLine | null;
   /** Newest first, 100 at most. */
   earlier: EarlierAllergy[];
+  /** How many there are, sent or not. */
+  earlierTotal: number;
 }
 
 export interface AllergyInput {
@@ -79,6 +81,7 @@ function toList(r: Raw): AllergyList {
     allergies: (r.allergies as Raw[]).map(toLine),
     noneKnown: r.none_known ? toLine(r.none_known as Raw) : null,
     earlier: (r.earlier as Raw[]).map(toEarlier),
+    earlierTotal: r.earlier_total as number,
   };
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { visitsApi } from '../../api/visits';
 import { Dialog } from '../../components/admin/Dialog';
 import { NoteBox } from '../../components/admin/NoteBox';
@@ -39,6 +39,10 @@ export function RecordVisitDialog({
   const { refresh } = allergies;
   useEffect(() => void refresh(), [refresh]);
 
+  // Not on "Try again", which stands above the form after a reading that failed.
+  const date = useRef<HTMLInputElement>(null);
+  useEffect(() => date.current?.focus(), []);
+
   const empty = diagnosis.trim() === '' && notes.trim() === '';
 
   async function submit(e: FormEvent) {
@@ -65,9 +69,14 @@ export function RecordVisitDialog({
   return (
     <Dialog open onClose={() => !busy && onClose()} busy={busy} title={t('patients.visits.record')}>
       <section className="visit-allergies" aria-labelledby={`${base}-allergies`}>
-        <h3 id={`${base}-allergies`} className="visit-allergies-title">
-          {t('allergies.title')}
-        </h3>
+        <div className="visit-allergies-head">
+          <h3 id={`${base}-allergies`} className="visit-allergies-title">
+            {t('allergies.title')}
+          </h3>
+          <span role="status" className="text-muted">
+            {allergies.reading && allergies.load !== 'loading' && t('allergies.checking')}
+          </span>
+        </div>
         <AllergyAnswer load={allergies.load} onRetry={() => void allergies.reload()} />
       </section>
       <form onSubmit={submit} noValidate className="form-grid" aria-busy={busy || undefined}>
@@ -81,6 +90,7 @@ export function RecordVisitDialog({
             {t('patients.visits.datetime')}
           </label>
           <input
+            ref={date}
             id={`${base}-when`}
             className="input"
             type="datetime-local"

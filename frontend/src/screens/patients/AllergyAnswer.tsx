@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useRef, type ReactNode, type RefObject } from 'react';
 import type { AllergyLine } from '../../api/allergies';
 import { IconCheck, IconQuestion, IconWarning } from '../../components/admin/Icons';
 import { Skeleton } from '../../components/admin/StateViews';
@@ -42,19 +42,39 @@ export function AllergyWords({ line, id }: { line: AllergyLine; id?: string }) {
   );
 }
 
+type ActionsOf = (line: AllergyLine, wordsId: string) => ReactNode;
+
 /**
  * What the file says about allergies: those listed, none known, nothing written, or that it couldn't be read.
- * Each has an icon and words, not only a colour. `actions` adds the buttons of a line, where there are any.
+ * What changes is read out, and `box` can take the focus when a button is gone. The warning is an alert of its
+ * own, not to be said twice. `actions` adds the buttons of a line, where there are any.
  */
 export function AllergyAnswer({
   load,
   onRetry,
   actions,
+  box,
 }: {
   load: AllergyLoad;
   onRetry: () => void;
-  actions?: (line: AllergyLine, wordsId: string) => ReactNode;
+  actions?: ActionsOf;
+  box?: RefObject<HTMLDivElement>;
 }) {
+  const own = useRef<HTMLDivElement>(null);
+  const here = box ?? own;
+  const tryAgain = () => {
+    here.current?.focus();
+    onRetry();
+  };
+  return (
+    <div ref={here} tabIndex={-1} className="allergy-now" aria-live={load === 'failed' ? 'off' : 'polite'}>
+      <Answer load={load} onRetry={tryAgain} actions={actions} />
+    </div>
+  );
+}
+
+/** Each answer has an icon and words, not only a colour. */
+function Answer({ load, onRetry, actions }: { load: AllergyLoad; onRetry: () => void; actions?: ActionsOf }) {
   const { t } = useI18n();
   if (load === 'loading') return <Skeleton rows={1} />;
   if (load === 'failed') {

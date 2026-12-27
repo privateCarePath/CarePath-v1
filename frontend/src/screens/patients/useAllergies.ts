@@ -8,6 +8,8 @@ export type AllergyLoad = 'loading' | 'failed' | AllergyList;
 
 export interface Allergies {
   load: AllergyLoad;
+  /** A reading is on its way, so `load` may be old. */
+  reading: boolean;
   /** Reads again. The last list stays until the answer comes; a failure takes its place. */
   refresh(): Promise<void>;
   /** Reads again with nothing to show until the answer comes. */
@@ -25,11 +27,13 @@ export function useAllergies(patientId: number | null, version: string): Allergi
   const onAuthLost = useAuthLost();
   const key = `${patientId}/${version}`;
   const [kept, setKept] = useState<{ key: string; load: AllergyLoad }>({ key, load: 'loading' });
+  const [readingKey, setReadingKey] = useState<string | null>(null);
   const latestRead = useRef(0);
 
   const refresh = useCallback(async () => {
     if (patientId === null) return;
     const read = ++latestRead.current;
+    setReadingKey(key);
     let load: AllergyLoad;
     try {
       load = await allergiesApi.list(patientId);
@@ -37,7 +41,9 @@ export function useAllergies(patientId: number | null, version: string): Allergi
       if (read !== latestRead.current || onAuthLost(err)) return;
       load = 'failed';
     }
-    if (read === latestRead.current) setKept({ key, load });
+    if (read !== latestRead.current) return;
+    setKept({ key, load });
+    setReadingKey(null);
   }, [patientId, key, onAuthLost]);
 
   const reload = useCallback(() => {
@@ -49,6 +55,7 @@ export function useAllergies(patientId: number | null, version: string): Allergi
     (list: AllergyList) => {
       latestRead.current++;
       setKept({ key, load: list });
+      setReadingKey(null);
     },
     [key],
   );
@@ -60,7 +67,7 @@ export function useAllergies(patientId: number | null, version: string): Allergi
     };
   }, [reload]);
 
-  return { load: kept.key === key ? kept.load : 'loading', refresh, reload, set };
+  return { load: kept.key === key ? kept.load : 'loading', reading: readingKey === key, refresh, reload, set };
 }
 
 const CODES = ['ALLERGY_LISTED', 'ALLERGY_LIMIT', 'ALLERGY_CHANGED', 'ALLERGY_STANDS', 'SELF_ALLERGY'] as const;
