@@ -19,6 +19,7 @@ export function AllergyDialog({
   onSaved,
   onListed,
   onStale,
+  onFileChanged,
 }: {
   patientId: number;
   line?: AllergyLine | null;
@@ -28,6 +29,8 @@ export function AllergyDialog({
   onListed: () => void;
   /** Somebody changed the line first: say so, and read the list again. */
   onStale: (reason: MessageKey) => void;
+  /** The file was linked to another: read it again behind the window, which keeps what was typed. */
+  onFileChanged: () => void;
 }) {
   const { t } = useI18n();
   const onAuthLost = useAuthLost();
@@ -53,6 +56,7 @@ export function AllergyDialog({
       const code = codeOf(err);
       if (code === 'ALLERGY_CHANGED') return onStale(allergyErrorKey(err));
       if (code === 'ALLERGY_LISTED') onListed();
+      if (code === 'PATIENT_FILE_LINKED') onFileChanged();
       setFailure(allergyErrorKey(err));
       setBusy(false);
     }

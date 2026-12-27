@@ -54,8 +54,8 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   hidden from them or withdrawn. A doctor whose licence isn't verified can read, but not
   record or correct a visit, reply to a report as a doctor, give a portal link or link two
   files (`403 DOCTOR_NOT_VERIFIED`). At the top of the file, doctors and nurses see the
-  allergies: what the patient is allergic to, "No known allergies" once somebody asked, or
-  "Not recorded" while nobody has. Both add; only a verified doctor corrects or removes, with a
+  allergies: what the patient is allergic to, "No known allergies" once somebody asked, or that
+  nothing is written, which doesn't mean none. Both add; only a verified doctor corrects or removes, with a
   reason, and nothing written is lost. The window that records a visit shows them too. Patients under 21 are refused in this version.
 - `/staff/team`: for a clinic admin, the staff list (active people, open invites and
   former staff; invite by link, WhatsApp or QR code, resend, cancel, remove with a

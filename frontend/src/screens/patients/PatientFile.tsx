@@ -47,13 +47,14 @@ export function PatientFile() {
   /** Why the file was read again under someone's hands. */
   const [stale, setStale] = useState<MessageKey | null>(null);
 
-  const fetchPatient = useCallback(async () => {
+  /** `quiet` keeps the page, and any window open on it, until the answer comes. */
+  const fetchPatient = useCallback(async (quiet = false) => {
     const patientId = Number(id);
     if (!Number.isInteger(patientId) || patientId <= 0) {
       setLoad({ state: 'notFound' });
       return;
     }
-    setLoad({ state: 'loading' });
+    if (!quiet) setLoad({ state: 'loading' });
     try {
       setLoad({ state: 'ready', patient: await patientsApi.get(patientId) });
     } catch (err) {
@@ -229,7 +230,7 @@ export function PatientFile() {
         )}
       </div>
 
-      <AllergiesPanel patientId={p.id} allergies={allergies} canRead={canReadAllergies} closed={p.linkedTo !== null} />
+      <AllergiesPanel patientId={p.id} allergies={allergies} canRead={canReadAllergies} closed={p.linkedTo !== null} onFileChanged={() => void fetchPatient(true)} />
 
       <div className="file-layout">
         <section className="panel" aria-labelledby="patient-details-title">

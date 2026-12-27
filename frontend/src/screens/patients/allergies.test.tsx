@@ -93,7 +93,7 @@ describe('what the file says about allergies', () => {
     expect(entry).toHaveTextContent('Corrected');
     expect(entry).toHaveTextContent('Dr. Mona Adel · 5 December 2026');
     expect(entry).toHaveTextContent('Reason: Spelling');
-    const old = screen.getByText('An allergy was added after it').closest('li')!;
+    const old = screen.getByText('No longer counts: something else was written').closest('li')!;
     expect(old).toHaveTextContent('No known allergies');
     expect(old).not.toHaveTextContent('Reason');
     await userEvent.click(summary);
@@ -255,6 +255,31 @@ describe('adding', () => {
     await dialog().findByRole('alert');
     expect(await within(await block()).findByText('Penicillin')).toBeInTheDocument();
   });
+});
+
+/** Review Focus 2, for the colleague whose page is still open when a doctor links the file. */
+it.each(['Add allergy', 'No known allergies'])('%s: the file was linked meanwhile, so the page behind reads it again', async (name) => {
+  let linked = false;
+  const at61 = '/api/v1/patients/61/allergies';
+  const { fetchMock } = open(['NURSE'], {
+    '/api/v1/patients/61': () => json(200, linked ? { ...UNKNOWN, linked_to: { id: 41, file_no: 12 } } : UNKNOWN),
+    [at61]: readsAndChanges(
+      () => json(200, linked ? listed(PENICILLIN) : NOTHING_WRITTEN),
+      () => { linked = true; return refusal('PATIENT_FILE_LINKED'); },
+    ),
+    [`${at61}/none-known`]: () => { linked = true; return refusal('PATIENT_FILE_LINKED'); },
+  }, 'en', '/staff/patients/61');
+  await press(name);
+  if (name === 'Add allergy') await userEvent.type(dialog().getByLabelText('Allergic to'), 'Dust');
+  await userEvent.click(dialog().getByRole('button', { name: name === 'Add allergy' ? 'Save' : name }));
+
+  expect(await dialog().findByRole('alert')).toHaveTextContent('Someone changed this file. Check it and try again.');
+  expect(await within(await block()).findByText('Penicillin')).toBeInTheDocument();
+  expect(screen.queryByText(/No allergies written here/)).not.toBeInTheDocument();
+  if (name === 'Add allergy') expect(dialog().getByLabelText('Allergic to')).toHaveValue('Dust');
+  expect(reads(fetchMock, at61)).toBe(2);
+  await userEvent.click(dialog().getByRole('button', { name: /Cancel|Back/ }));
+  expect(button('Add allergy')).not.toBeInTheDocument();
 });
 
 describe('"no known allergies"', () => {

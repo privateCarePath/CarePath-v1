@@ -25,6 +25,7 @@ import com.carepath.web.dto.PatientFileRef;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -67,9 +68,12 @@ public class AllergyService {
         this.accessLog = accessLog;
     }
 
-    /** The list, with one access-log row on each file it comes from. */
+    /**
+     * The list, with one access-log row on each file it comes from. One snapshot: a link undone between reading the
+     * files and reading their lines would leave out an allergy.
+     */
     @PreAuthorize("hasAnyRole('DOCTOR','NURSE')")
-    @Transactional
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
     public AllergyListResponse list(long patientId) {
         requireCareGrant();
         return answer(find(patientId), AuditAction.VIEW_ALLERGIES);
@@ -116,7 +120,10 @@ public class AllergyService {
         }
         AllergyPicture<AllergyRecord> picture = requireStanding(line);
         String named = substance.trim();
-        requireNotListed(named, picture.allergies().stream().filter(row -> !line.is(row)).toList());
+        // Two linked files may each list it (ALG-8): the twin doesn't stop a correction of what happens.
+        if (!sameSubstance(named, line.entry().getSubstance())) {
+            requireNotListed(named, picture.allergies());
+        }
         AllergyEntry corrected = write(line.file(), AllergyKind.ALLERGY, named, trimToNull(reaction), StaffType.DOCTOR);
         end(line, reason, corrected.getId());
         return answer(line.file(), AuditAction.UPDATE_ALLERGIES);
@@ -201,12 +208,15 @@ public class AllergyService {
         }
     }
 
-    /** The same allergy in other capitals, spaces or Arabic spelling is the same allergy. */
     private void requireNotListed(String substance, List<AllergyRecord> standing) {
-        String key = spelling.normalize(substance);
-        if (standing.stream().anyMatch(row -> spelling.normalize(row.entry().getSubstance()).equals(key))) {
+        if (standing.stream().anyMatch(row -> sameSubstance(substance, row.entry().getSubstance()))) {
             throw new DomainException(DomainError.ALLERGY_LISTED);
         }
+    }
+
+    /** The same allergy in other capitals, spaces or Arabic spelling is the same allergy. */
+    private boolean sameSubstance(String one, String other) {
+        return spelling.normalize(one).equals(spelling.normalize(other));
     }
 
     private AllergyEntry write(Patient file, AllergyKind kind, String substance, String reaction, StaffType job) {

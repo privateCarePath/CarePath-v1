@@ -125,6 +125,28 @@ class AllergyLinkedFilesIT extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("ALLERGY_LIMIT"));
     }
 
+    /** Both files may list the same allergy (ALG-8), so its twin doesn't make a correction a second listing. */
+    @Test
+    void theSameAllergyInBothFiles_canBeCorrectedInEach() throws Exception {
+        long own = allergies.added(doctor.auth(), main, "Penicillin");
+        long theirs = allergies.added(nurse.auth(), emergency, "penicillin");
+        long dust = allergies.added(doctor.auth(), main, "Dust");
+        link(emergency, main);
+
+        for (long line : new long[] {own, theirs}) {
+            allergies.post(doctor.auth(), "/api/v1/allergies/" + line + "/correct",
+                            Map.of("substance", "Penicillin", "reaction", "Anaphylaxis", "reason", "They told us more"))
+                    .andExpect(status().isCreated());
+        }
+        JsonNode list = allergies.listed(doctor.auth(), main);
+        assertThat(list.path("allergies").valueStream().map(line -> line.path("reaction").asString("")))
+                .containsExactlyInAnyOrder("Anaphylaxis", "Anaphylaxis", "");
+
+        allergies.post(doctor.auth(), "/api/v1/allergies/" + dust + "/correct",
+                        Map.of("substance", "PENICILLIN", "reason", "Wrong word"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ALLERGY_LISTED"));
+    }
+
     @Test
     void aChange_isLoggedOnBothFiles() throws Exception {
         link(emergency, main);

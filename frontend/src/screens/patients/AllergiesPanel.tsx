@@ -22,7 +22,20 @@ type Open = { window: 'add' | 'noneKnown' } | { window: 'correct' | 'remove'; li
  * licence is verified corrects and removes. Anyone else sees one line, and nothing is read for them. A linked
  * emergency file (`closed`) shows the same list without buttons: new lines go into the patient's own file.
  */
-export function AllergiesPanel({ patientId, allergies, canRead, closed }: { patientId: number; allergies: Allergies; canRead: boolean; closed: boolean }) {
+export function AllergiesPanel({
+  patientId,
+  allergies,
+  canRead,
+  closed,
+  onFileChanged,
+}: {
+  patientId: number;
+  allergies: Allergies;
+  canRead: boolean;
+  closed: boolean;
+  /** The file was linked to another since it was read. */
+  onFileChanged: () => void;
+}) {
   const { t } = useI18n();
   const { staffTypes, doctorBlocked } = useStaffSession();
   const [open, setOpen] = useState<Open | null>(null);
@@ -117,13 +130,13 @@ export function AllergiesPanel({ patientId, allergies, canRead, closed }: { pati
       )}
 
       {open?.window === 'add' && (
-        <AllergyDialog patientId={patientId} onClose={close} onSaved={saved} onListed={() => void allergies.refresh()} onStale={readAgain} />
+        <AllergyDialog patientId={patientId} onClose={close} onSaved={saved} onListed={() => void allergies.refresh()} onStale={readAgain} onFileChanged={onFileChanged} />
       )}
       {open?.window === 'correct' && (
-        <AllergyDialog patientId={patientId} line={open.line} onClose={close} onSaved={saved} onListed={() => void allergies.refresh()} onStale={readAgain} />
+        <AllergyDialog patientId={patientId} line={open.line} onClose={close} onSaved={saved} onListed={() => void allergies.refresh()} onStale={readAgain} onFileChanged={onFileChanged} />
       )}
       {open?.window === 'remove' && <RemoveAllergyDialog line={open.line} onClose={close} onRemoved={saved} onStale={readAgain} />}
-      {open?.window === 'noneKnown' && <NoneKnownDialog patientId={patientId} onClose={close} onSaved={saved} onStale={readAgain} />}
+      {open?.window === 'noneKnown' && <NoneKnownDialog patientId={patientId} onClose={close} onSaved={saved} onStale={readAgain} onFileChanged={onFileChanged} />}
     </section>
   );
 }

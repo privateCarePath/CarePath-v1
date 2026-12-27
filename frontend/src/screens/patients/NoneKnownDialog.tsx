@@ -13,12 +13,15 @@ export function NoneKnownDialog({
   onClose,
   onSaved,
   onStale,
+  onFileChanged,
 }: {
   patientId: number;
   onClose: () => void;
   onSaved: (list: AllergyList) => void;
   /** Somebody has written an allergy since: say so, and read the list again. */
   onStale: (reason: MessageKey) => void;
+  /** The file was linked to another: read it again behind the window. */
+  onFileChanged: () => void;
 }) {
   const { t } = useI18n();
   const onAuthLost = useAuthLost();
@@ -33,7 +36,9 @@ export function NoneKnownDialog({
       onSaved(await allergiesApi.noneKnown(patientId));
     } catch (err) {
       if (onAuthLost(err)) return;
-      if (codeOf(err) === 'ALLERGY_STANDS') return onStale(allergyErrorKey(err));
+      const code = codeOf(err);
+      if (code === 'ALLERGY_STANDS') return onStale(allergyErrorKey(err));
+      if (code === 'PATIENT_FILE_LINKED') onFileChanged();
       setFailure(allergyErrorKey(err));
       setBusy(false);
     }
