@@ -4,7 +4,7 @@
 # (Settings → Code security).
 #
 # Minor and patch updates arrive as one grouped pull request per ecosystem.
-# Major versions of libraries and images (Spring Boot 4, a new JDK, Node,
+# Major versions of libraries and images (Spring Boot 5, a new JDK, Node,
 # TypeScript, Vite...) are skipped: each is a planned upgrade, done by hand.
 # GitHub's docs don't say whether an ignored major version also stops a
 # security-update pull request that needs that major; if it does, the

@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.carepath.security.RedisRateLimiter.FailMode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -38,7 +38,7 @@ class RateLimitFilterTest {
             new ClientAddressResolver());
     private final RateLimitPolicy policy = new RateLimitPolicy(factory, keys,
             new CarePathSecurityProperties.RateLimit(), new ObjectMapper());
-    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper mapper = new ObjectMapper();
     private final RateLimitFilter filter = new RateLimitFilter(policy, mapper);
     /** Runs after the robot check, which is not under test here. */
     private final AccountRateLimitFilter accountFilter = new AccountRateLimitFilter(policy, mapper);
@@ -153,6 +153,26 @@ class RateLimitFilterTest {
         }
         assertThat(post("/api/v1/auth/forgot-password", "{\"email\":\"q@b.test\",\"facility_id\":\"7\"}",
                 "203.0.113.61").getStatus()).isEqualTo(429);
+    }
+
+    /** The controller reads 7.5 and 7.0 as 7, so the limiter must too: a fraction is no way around it either. */
+    @Test
+    void aClinicNumberWithAFraction_drawsOnTheSameBucket() throws Exception {
+        for (String clinic : List.of("7", "7.5", "7.0")) {
+            assertThat(post("/api/v1/auth/forgot-password", "{\"email\":\"r@b.test\",\"facility_id\":" + clinic + "}",
+                    "203.0.113.70").getStatus()).as(clinic).isEqualTo(200);
+        }
+        assertThat(post("/api/v1/auth/forgot-password", "{\"email\":\"r@b.test\",\"facility_id\":7.25}",
+                "203.0.113.71").getStatus()).isEqualTo(429);
+    }
+
+    /** What is no clinic number is left to the controller, which refuses it. */
+    @Test
+    void aClinicNumberThatIsNone_isNoError() throws Exception {
+        for (String clinic : List.of("99999999999999999999", "1e400", "true", "{}", "[7]", "null")) {
+            assertThat(post("/api/v1/auth/forgot-password", "{\"email\":\"s@b.test\",\"facility_id\":" + clinic + "}",
+                    "203.0.113.72").getStatus()).as(clinic).isEqualTo(200);
+        }
     }
 
     @Test

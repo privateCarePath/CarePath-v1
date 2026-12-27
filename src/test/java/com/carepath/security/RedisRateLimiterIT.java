@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.testcontainers.containers.GenericContainer;
@@ -61,7 +61,7 @@ class RedisRateLimiterIT extends IntegrationTest {
     @Test
     void limitIsSharedAcrossTwoInstances() {
         String bucket = "it-shared-" + UUID.randomUUID();
-        RedisProperties props = redisProperties(redisHost, redisPort, REDIS_PASSWORD);
+        DataRedisProperties props = redisProperties(redisHost, redisPort, REDIS_PASSWORD);
         try (Node a = new Node(props); Node b = new Node(props)) {
             RateLimiter first = a.limiter(bucket, 5, FailMode.CLOSED);
             RateLimiter second = b.limiter(bucket, 5, FailMode.CLOSED);
@@ -85,7 +85,7 @@ class RedisRateLimiterIT extends IntegrationTest {
                 .withCommand("redis-server", "--requirepass", REDIS_PASSWORD)
                 .withExposedPorts(6379)) {
             redis.start();
-            RedisProperties props = redisProperties(redis.getHost(), redis.getMappedPort(6379), REDIS_PASSWORD);
+            DataRedisProperties props = redisProperties(redis.getHost(), redis.getMappedPort(6379), REDIS_PASSWORD);
             try (Node node = new Node(props)) {
                 String bucket = "it-down-" + UUID.randomUUID();
                 RateLimiter closed = node.limiter(bucket, 5, FailMode.CLOSED);
@@ -117,7 +117,7 @@ class RedisRateLimiterIT extends IntegrationTest {
         // A real failed-closed decision, then through the real exception handler.
         try (GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379)) {
             redis.start();
-            RedisProperties props = redisProperties(redis.getHost(), redis.getMappedPort(6379), null);
+            DataRedisProperties props = redisProperties(redis.getHost(), redis.getMappedPort(6379), null);
             try (Node node = new Node(props)) {
                 RateLimiter closed = node.limiter("it-503-" + UUID.randomUUID(), 5, FailMode.CLOSED);
                 redis.stop();
@@ -146,7 +146,7 @@ class RedisRateLimiterIT extends IntegrationTest {
         String key = "0123456789abcdef-secret-key-material";
         try (GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379)) {
             redis.start();
-            RedisProperties props = redisProperties(redis.getHost(), redis.getMappedPort(6379), null);
+            DataRedisProperties props = redisProperties(redis.getHost(), redis.getMappedPort(6379), null);
             redis.stop();
 
             RedisClient client = RateLimitConfig.newClient(RateLimitConfig.redisUri(props, Duration.ofMillis(500)));
@@ -175,8 +175,8 @@ class RedisRateLimiterIT extends IntegrationTest {
         return appender;
     }
 
-    private static RedisProperties redisProperties(String host, int port, String password) {
-        RedisProperties props = new RedisProperties();
+    private static DataRedisProperties redisProperties(String host, int port, String password) {
+        DataRedisProperties props = new DataRedisProperties();
         props.setHost(host);
         props.setPort(port);
         props.setPassword(password);
@@ -190,7 +190,7 @@ class RedisRateLimiterIT extends IntegrationTest {
         private final StatefulRedisConnection<String, byte[]> connection;
         private final LettuceBasedProxyManager<String> proxy;
 
-        Node(RedisProperties props) {
+        Node(DataRedisProperties props) {
             this.client = RateLimitConfig.newClient(RateLimitConfig.redisUri(props, Duration.ofMillis(500)));
             this.connection = RateLimitConfig.connect(client);
             this.proxy = RateLimitConfig.proxyManager(connection);

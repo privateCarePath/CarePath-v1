@@ -27,14 +27,14 @@ import com.carepath.support.PortalFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.VisitFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -96,12 +96,12 @@ class PortalAccessLogIT extends IntegrationTest {
 
         JsonNode line = mapper.readTree(body).path("items").get(0);
         List<String> fields = new ArrayList<>();
-        line.fieldNames().forEachRemaining(fields::add);
+        line.propertyNames().forEach(fields::add);
         assertThat(fields).containsExactlyInAnyOrder("at", "clinic", "roles", "activity");
-        assertThat(OffsetDateTime.parse(line.path("at").asText()).toInstant()).isEqualTo(base);
-        assertThat(line.path("clinic").asText()).isEqualTo(clinicName(clinic));
-        assertThat(line.path("roles")).extracting(JsonNode::asText).containsExactly("DOCTOR", "NURSE");
-        assertThat(line.path("activity").asText()).isEqualTo("FILE");
+        assertThat(OffsetDateTime.parse(line.path("at").asString()).toInstant()).isEqualTo(base);
+        assertThat(line.path("clinic").asString()).isEqualTo(clinicName(clinic));
+        assertThat(line.path("roles")).extracting(JsonNode::asString).containsExactly("DOCTOR", "NURSE");
+        assertThat(line.path("activity").asString()).isEqualTo("FILE");
         assertThat(body).doesNotContain("Hany", "VIEW_PROFILE");
     }
 
@@ -134,7 +134,7 @@ class PortalAccessLogIT extends IntegrationTest {
         assertThat(withoutTime(lines.get(1))).isEqualTo(reading);
         assertThat(withoutTime(lines.get(2))).isEqualTo(reading);
         ObjectNode withdrawn = withoutTime(lines.get(0));
-        assertThat(withdrawn.remove("roles")).extracting(JsonNode::asText).containsExactly("ADMIN");
+        assertThat(withdrawn.remove("roles")).extracting(JsonNode::asString).containsExactly("ADMIN");
         ObjectNode readingWithoutRoles = (ObjectNode) reading.deepCopy();
         readingWithoutRoles.remove("roles");
         assertThat(withdrawn).isEqualTo(readingWithoutRoles);
@@ -147,7 +147,7 @@ class PortalAccessLogIT extends IntegrationTest {
         row(doctor, patient, "DOCTOR", "REGISTER_PATIENT", Instant.parse("2020-01-01T08:00:00Z"));
 
         assertThat(lines()).singleElement()
-                .satisfies(line -> assertThat(line.path("activity").asText()).isEqualTo("REGISTERED"));
+                .satisfies(line -> assertThat(line.path("activity").asString()).isEqualTo("REGISTERED"));
     }
 
     @Test
@@ -274,7 +274,7 @@ class PortalAccessLogIT extends IntegrationTest {
             JsonNode page = portal.json(page(cursor, 10).andExpect(status().isOk()));
             sizes.add(page.path("items").size());
             page.path("items").forEach(line -> seen.add(key(line)));
-            cursor = page.path("next_cursor").asText(null);
+            cursor = page.path("next_cursor").asString(null);
         } while (cursor != null);
 
         assertThat(sizes).containsExactly(10, 10, 10, 1);
@@ -289,7 +289,7 @@ class PortalAccessLogIT extends IntegrationTest {
         }
         JsonNode first = portal.json(page(null, 2));
         row(doctor, patient, "DOCTOR", "VIEW_PROFILE", base.plusSeconds(60));
-        JsonNode second = portal.json(page(first.path("next_cursor").asText(), 2));
+        JsonNode second = portal.json(page(first.path("next_cursor").asString(), 2));
 
         List<Instant> times = new ArrayList<>();
         first.path("items").forEach(line -> times.add(at(line)));
@@ -310,9 +310,9 @@ class PortalAccessLogIT extends IntegrationTest {
         Member theirAdmin = staff.active(second.facilityId(), StaffType.ADMIN);
         portal.remove(theirAdmin, file, "Asked to leave").andExpect(status().is2xxSuccessful());
 
-        JsonNode next = portal.json(page(first.path("next_cursor").asText(), 10).andExpect(status().isOk()));
+        JsonNode next = portal.json(page(first.path("next_cursor").asString(), 10).andExpect(status().isOk()));
 
-        assertThat(next.path("items")).extracting(line -> line.path("clinic").asText())
+        assertThat(next.path("items")).extracting(line -> line.path("clinic").asString())
                 .containsExactly(clinicName(clinic), clinicName(clinic));
     }
 
@@ -334,7 +334,7 @@ class PortalAccessLogIT extends IntegrationTest {
     void theCursorTellsThePatientNothing_andServesOnlyTheirAccount() throws Exception {
         row(doctor, patient, "DOCTOR", "VIEW_PROFILE", base);
         row(doctor, patient, "DOCTOR", "VIEW_PROFILE", base.plusSeconds(1));
-        String cursor = portal.json(page(null, 1).andExpect(status().isOk())).path("next_cursor").asText();
+        String cursor = portal.json(page(null, 1).andExpect(status().isOk())).path("next_cursor").asString();
 
         byte[] raw = Base64.getUrlDecoder().decode(cursor);
         assertThat(new String(raw, StandardCharsets.ISO_8859_1)).doesNotContain("v1:", "" + base.getEpochSecond());
@@ -384,22 +384,22 @@ class PortalAccessLogIT extends IntegrationTest {
     private List<String> activities(String bearer) throws Exception {
         List<String> found = new ArrayList<>();
         portal.json(page(bearer, null, 100).andExpect(status().isOk())).path("items")
-                .forEach(line -> found.add(line.path("activity").asText()));
+                .forEach(line -> found.add(line.path("activity").asString()));
         return found;
     }
 
     private static ObjectNode withoutTime(JsonNode line) {
-        ObjectNode copy = line.deepCopy();
+        ObjectNode copy = (ObjectNode) line.deepCopy();
         copy.remove("at");
         return copy;
     }
 
     private static Instant at(JsonNode line) {
-        return OffsetDateTime.parse(line.path("at").asText()).toInstant();
+        return OffsetDateTime.parse(line.path("at").asString()).toInstant();
     }
 
     private static String key(JsonNode line) {
-        return line.path("clinic").asText() + at(line);
+        return line.path("clinic").asString() + at(line);
     }
 
     private String clinicName(long facilityId) {

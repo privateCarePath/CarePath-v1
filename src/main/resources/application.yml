@@ -6,11 +6,29 @@ spring:
   application:
     name: carepath-backend
 
+  web:
+    error:
+      # Never leak internal details to clients. The global @RestControllerAdvice
+      # renders structured errors; these settings ensure even a fallthrough to the
+      # container error page carries no message or stack trace.
+      include-message: never
+      include-stacktrace: never
+      include-binding-errors: never
+
   jackson:
     property-naming-strategy: SNAKE_CASE
     default-property-inclusion: non_null
+    # The library's own defaults change between versions without a build error; these are the ones the API
+    # relies on (JsonRulesTest). See also JsonLimits.
     deserialization:
       fail-on-unknown-properties: true
+      fail-on-null-for-primitives: false # a yes/no or number left out is false or 0
+    mapper:
+      sort-properties-alphabetically: false
+    datatype:
+      enum: # by name, never by toString()
+        read-enums-using-to-string: false
+        write-enums-using-to-string: false
 
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/carepath}
@@ -69,21 +87,17 @@ server:
   shutdown: graceful
   # The app runs behind a TLS-terminating reverse proxy; honour X-Forwarded-* so
   # request.isSecure()/scheme and the client IP reflect the original request.
-  # `native` (Tomcat's RemoteIpValve), not `framework`: the valve believes
+  # `web-server` (Tomcat's RemoteIpValve), not `framework`: the valve believes
   # X-Forwarded-* only on connections from a trusted internal proxy, where the
   # framework filter believed any client — which let a client that reached the
   # app directly pick its own IP for rate limiting (audit finding L1). Trusted
   # proxies default to the private and loopback ranges, which is too many: the
   # app doesn't start outside dev and test until
   # SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES (a regex) is the proxy's address.
-  forward-headers-strategy: native
-  error:
-    # Never leak internal details to clients. The global @RestControllerAdvice
-    # renders structured errors; these settings ensure even a fallthrough to the
-    # container error page carries no message or stack trace.
-    include-message: never
-    include-stacktrace: never
-    include-binding-errors: never
+  request:
+    header:
+      forwarded:
+        strategy: web-server
 
 carepath:
   app:

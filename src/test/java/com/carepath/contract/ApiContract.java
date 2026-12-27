@@ -25,11 +25,14 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.BeanDescription;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.BeanDescription;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.MapperConfig;
+import tools.jackson.databind.introspect.AnnotatedClass;
+import tools.jackson.databind.introspect.BeanPropertyDefinition;
+import tools.jackson.databind.introspect.ClassIntrospector;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -259,9 +262,12 @@ final class ApiContract {
         }
 
         private List<BeanPropertyDefinition> properties(JavaType type, boolean request) {
+            MapperConfig<?> config = request ? mapper.deserializationConfig() : mapper.serializationConfig();
+            ClassIntrospector introspector = config.classIntrospectorInstance().forOperation(config);
+            AnnotatedClass annotated = introspector.introspectClassAnnotations(type);
             BeanDescription description = request
-                    ? mapper.getDeserializationConfig().introspect(type)
-                    : mapper.getSerializationConfig().introspect(type);
+                    ? introspector.introspectForDeserialization(type, annotated)
+                    : introspector.introspectForSerialization(type, annotated);
             return description.findProperties();
         }
 
@@ -297,7 +303,7 @@ final class ApiContract {
             return java.util.Arrays.stream(type.getEnumConstants()).map(value -> {
                 try {
                     return mapper.writeValueAsString(value).replace("\"", "");
-                } catch (JsonProcessingException e) {
+                } catch (JacksonException e) {
                     return ((Enum<?>) value).name();
                 }
             }).collect(Collectors.joining(", "));

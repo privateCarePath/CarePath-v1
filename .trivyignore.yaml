@@ -1,27 +1,6 @@
 # Known holes that can't reach CarePath, so that the build doesn't stop on them (REL-3). Each has a reason
 # and an end date: after it the build fails again, and someone looks again. Never add one without both.
-# Most are fixed only in Spring 7, which comes with Spring Boot 4.
 vulnerabilities:
-  - id: CVE-2026-59414
-    statement: >-
-      Spring Boot matchers and a trailing slash. An address the actuator chain misses falls to the last
-      filter chain, which denies everything it doesn't know.
-    expired_at: 2027-03-31
-  - id: CVE-2026-59282
-    statement: Spring data binding to lists. No request is bound to an object from its parameters.
-    expired_at: 2027-03-31
-  - id: CVE-2026-47889
-    statement: SameSite cookies on Jetty. CarePath runs on Tomcat.
-    expired_at: 2027-03-31
-  - id: CVE-2026-47884
-    statement: XsltView. CarePath has no server-side views.
-    expired_at: 2027-03-31
-  - id: CVE-2026-47890
-    statement: Server-sent events. CarePath has none.
-    expired_at: 2027-03-31
-  - id: CVE-2026-59313
-    statement: Server-sent events. CarePath has none.
-    expired_at: 2027-03-31
   - id: CVE-2026-142242
     statement: >-
       JJWT and compressed encrypted tokens. JwtService accepts only signed tokens and has no key to

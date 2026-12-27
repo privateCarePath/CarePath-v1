@@ -12,13 +12,13 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.carepath.support.IntegrationTest;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
@@ -61,7 +61,7 @@ class PlatformAdminLoginIT extends IntegrationTest {
                 .andReturn().getResponse().getContentAsString());
 
         mockMvc.perform(get("/api/v1/platform/facilities").param("status", "REJECTED")
-                        .header("Authorization", "Bearer " + body.get("token").asText()))
+                        .header("Authorization", "Bearer " + body.get("token").asString()))
                 .andExpect(status().isOk());
         assertThat(audits()).containsExactly(Map.of("action", "LOGIN_SUCCEEDED", "reason", "-"));
     }
@@ -129,7 +129,7 @@ class PlatformAdminLoginIT extends IntegrationTest {
     }
 
     private String body(ResultActions actions) throws Exception {
-        var node = (com.fasterxml.jackson.databind.node.ObjectNode) objectMapper.readTree(
+        var node = (tools.jackson.databind.node.ObjectNode) objectMapper.readTree(
                 actions.andReturn().getResponse().getContentAsString());
         node.remove("timestamp");
         return node.toString();

@@ -20,15 +20,15 @@ import com.carepath.support.PortalFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.VisitFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -161,7 +161,7 @@ class PortalLinkedFileIT extends IntegrationTest {
         assertThat(reports.get(0).path("link_undone").asBoolean()).isFalse();
         assertThat(reports.get(0).path("answers")).isEmpty();
         assertThat(reports.get(1).path("link_undone").asBoolean()).isTrue();
-        assertThat(reports.get(1).path("detail").asText()).isEqualTo("Mona's own words");
+        assertThat(reports.get(1).path("detail").asString()).isEqualTo("Mona's own words");
         assertThat(reports.get(0).path("id").asLong()).isGreaterThan(reports.get(1).path("id").asLong());
 
         reply("An answer to the right patient").andExpect(status().isCreated());

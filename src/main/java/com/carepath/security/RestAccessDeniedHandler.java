@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import com.carepath.web.dto.ErrorResponse;
 import com.carepath.service.GenericError;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

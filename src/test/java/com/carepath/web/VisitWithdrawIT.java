@@ -26,12 +26,12 @@ import com.carepath.support.PortalFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.VisitFixtures;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -131,7 +131,7 @@ class VisitWithdrawIT extends IntegrationTest {
         assertThat(list).hasSize(1);
         assertThat(list.get(0).path("withdrawn").asBoolean()).isTrue();
         assertThat(list.get(0).path("version_only").asBoolean(true)).isFalse();
-        assertThat(list.get(0).path("review").path("answers")).extracting(a -> a.path("body").asText())
+        assertThat(list.get(0).path("review").path("answers")).extracting(a -> a.path("body").asString())
                 .containsExactly("Wrong patient");
     }
 

@@ -13,8 +13,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.carepath.config.MailProperties;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
@@ -67,11 +67,11 @@ class ResendMailSenderTest {
         assertThatCode(() -> sender().send(TO, MAIL)).doesNotThrowAnyException();
 
         assertThat(authorization.get()).isEqualTo("POST Bearer " + KEY);
-        assertThat(sent.get().get("from").asText()).isEqualTo("CarePath <no-reply@carepath.test>");
-        assertThat(sent.get().get("to").asText()).isEqualTo(TO);
-        assertThat(sent.get().get("subject").asText()).isEqualTo(MAIL.subject());
-        assertThat(sent.get().get("text").asText()).isEqualTo(MAIL.text());
-        assertThat(sent.get().get("html").asText()).isEqualTo(MAIL.html());
+        assertThat(sent.get().get("from").asString()).isEqualTo("CarePath <no-reply@carepath.test>");
+        assertThat(sent.get().get("to").asString()).isEqualTo(TO);
+        assertThat(sent.get().get("subject").asString()).isEqualTo(MAIL.subject());
+        assertThat(sent.get().get("text").asString()).isEqualTo(MAIL.text());
+        assertThat(sent.get().get("html").asString()).isEqualTo(MAIL.html());
         assertThat(sender().enabled()).isTrue();
     }
 

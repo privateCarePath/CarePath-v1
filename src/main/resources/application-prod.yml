@@ -7,11 +7,12 @@
 # silently weakened elsewhere. Only the settings A0 owns are here (error detail,
 # actuator surface, logging); the datasource, Redis TLS and Flyway posture arrive
 # with the deployment work.
-server:
-  error:
-    include-message: never
-    include-stacktrace: never
-    include-binding-errors: never
+spring:
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+      include-binding-errors: never
 
 management:
   endpoints:

@@ -27,13 +27,13 @@ import com.carepath.domain.StaffType;
 import com.carepath.support.IntegrationTest;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -312,7 +312,7 @@ public class PatientRegisterIT extends IntegrationTest {
             for (Future<MockHttpServletResponse> call : calls) {
                 MockHttpServletResponse response = call.get();
                 outcomes.add(response.getStatus() == 201 ? "201"
-                        : response.getStatus() + " " + mapper.readTree(response.getContentAsString()).path("code").asText());
+                        : response.getStatus() + " " + mapper.readTree(response.getContentAsString()).path("code").asString());
             }
             assertThat(outcomes).containsExactlyInAnyOrder("201", "409 PATIENT_EXISTS");
         } finally {

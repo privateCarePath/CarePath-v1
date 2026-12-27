@@ -7,10 +7,11 @@ import java.time.Duration;
 import java.util.List;
 
 import com.carepath.security.CarePathSecurityProperties;
+import io.lettuce.core.RedisCredentials;
 import io.lettuce.core.RedisURI;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 
 /** How {@code spring.data.redis.*} maps onto the limiter's own connection. */
 class RateLimitConfigTest {
@@ -19,7 +20,7 @@ class RateLimitConfigTest {
 
     @Test
     void hostPortPasswordAndDatabaseAreCarriedOver() {
-        RedisProperties props = new RedisProperties();
+        DataRedisProperties props = new DataRedisProperties();
         props.setHost("redis.internal");
         props.setPort(6380);
         props.setPassword("pw");
@@ -31,13 +32,33 @@ class RateLimitConfigTest {
         assertThat(uri.getPort()).isEqualTo(6380);
         assertThat(uri.getDatabase()).isEqualTo(3);
         assertThat(uri.isSsl()).isFalse();
-        assertThat(new String(uri.getPassword())).isEqualTo("pw");
+        assertThat(password(uri)).isEqualTo("pw");
         assertThat(uri.getTimeout()).isEqualTo(TIMEOUT);
     }
 
     @Test
+    void aUserNameAndPassword_areBothSent() {
+        DataRedisProperties props = new DataRedisProperties();
+        props.setUsername("carepath");
+        props.setPassword("pw");
+
+        RedisURI uri = RateLimitConfig.redisUri(props, TIMEOUT);
+
+        assertThat(credentials(uri).getUsername()).isEqualTo("carepath");
+        assertThat(password(uri)).isEqualTo("pw");
+    }
+
+    @Test
+    void aPasswordAlone_isSentWithoutAUserName() {
+        DataRedisProperties props = new DataRedisProperties();
+        props.setPassword("pw");
+
+        assertThat(credentials(RateLimitConfig.redisUri(props, TIMEOUT)).hasUsername()).isFalse();
+    }
+
+    @Test
     void sslEnabledUsesTls() {
-        RedisProperties props = new RedisProperties();
+        DataRedisProperties props = new DataRedisProperties();
         props.getSsl().setEnabled(true);
 
         assertThat(RateLimitConfig.redisUri(props, TIMEOUT).isSsl()).isTrue();
@@ -45,7 +66,7 @@ class RateLimitConfigTest {
 
     @Test
     void aUrlTakesPrecedence_includingRedissForTls() {
-        RedisProperties props = new RedisProperties();
+        DataRedisProperties props = new DataRedisProperties();
         props.setHost("ignored");
         props.setUrl("rediss://user:secret@cache.example:6390/2");
 
@@ -55,30 +76,30 @@ class RateLimitConfigTest {
         assertThat(uri.getPort()).isEqualTo(6390);
         assertThat(uri.getDatabase()).isEqualTo(2);
         assertThat(uri.isSsl()).isTrue();
-        assertThat(uri.getUsername()).isEqualTo("user");
-        assertThat(new String(uri.getPassword())).isEqualTo("secret");
+        assertThat(credentials(uri).getUsername()).isEqualTo("user");
+        assertThat(password(uri)).isEqualTo("secret");
         assertThat(uri.getTimeout()).isEqualTo(TIMEOUT);
     }
 
     @Test
     void aUrlWithoutCredentialsDoesNotPickUpThePasswordProperty() {
-        RedisProperties props = new RedisProperties();
+        DataRedisProperties props = new DataRedisProperties();
         props.setUrl("redis://cache.example:6379");
         props.setPassword("from-property");
 
-        assertThat(RateLimitConfig.redisUri(props, TIMEOUT).getPassword()).isNull();
+        assertThat(credentials(RateLimitConfig.redisUri(props, TIMEOUT)).hasPassword()).isFalse();
     }
 
     @Test
     void aUrlWithCredentialsKeepsThemAndSslEnabledStillAppliesToPlainRedis() {
-        RedisProperties props = new RedisProperties();
+        DataRedisProperties props = new DataRedisProperties();
         props.setUrl("redis://user:secret@cache.example:6379");
         props.setPassword("from-property");
         props.getSsl().setEnabled(true);
 
         RedisURI uri = RateLimitConfig.redisUri(props, TIMEOUT);
 
-        assertThat(new String(uri.getPassword())).isEqualTo("secret");
+        assertThat(password(uri)).isEqualTo("secret");
         assertThat(uri.isSsl()).isTrue();
     }
 
@@ -104,8 +125,8 @@ class RateLimitConfigTest {
 
     @Test
     void sentinelIsRefusedWithAClearMessage() {
-        RedisProperties props = new RedisProperties();
-        RedisProperties.Sentinel sentinel = new RedisProperties.Sentinel();
+        DataRedisProperties props = new DataRedisProperties();
+        DataRedisProperties.Sentinel sentinel = new DataRedisProperties.Sentinel();
         sentinel.setMaster("mymaster");
         sentinel.setNodes(List.of("s1:26379"));
         props.setSentinel(sentinel);
@@ -116,8 +137,8 @@ class RateLimitConfigTest {
 
     @Test
     void clusterIsRefusedWithAClearMessage() {
-        RedisProperties props = new RedisProperties();
-        RedisProperties.Cluster cluster = new RedisProperties.Cluster();
+        DataRedisProperties props = new DataRedisProperties();
+        DataRedisProperties.Cluster cluster = new DataRedisProperties.Cluster();
         cluster.setNodes(List.of("n1:6379"));
         props.setCluster(cluster);
 
@@ -127,7 +148,7 @@ class RateLimitConfigTest {
 
     @Test
     void anSslBundleIsRefusedWithAClearMessage() {
-        RedisProperties props = new RedisProperties();
+        DataRedisProperties props = new DataRedisProperties();
         props.getSsl().setEnabled(true);
         props.getSsl().setBundle("my-bundle");
 
@@ -137,6 +158,14 @@ class RateLimitConfigTest {
 
     @Test
     void plainStandaloneSettingsAreAccepted() {
-        RateLimitConfig.requireSupported(new RedisProperties());
+        RateLimitConfig.requireSupported(new DataRedisProperties());
+    }
+
+    private static RedisCredentials credentials(RedisURI uri) {
+        return uri.getCredentialsProvider().resolveCredentials().block();
+    }
+
+    private static String password(RedisURI uri) {
+        return new String(credentials(uri).getPassword());
     }
 }

@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import com.carepath.security.TurnstileVerifier.Outcome;
 import com.carepath.security.TurnstileVerifier.Verdict;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 
 import org.junit.jupiter.api.AfterEach;
@@ -180,6 +180,18 @@ class SiteverifyTurnstileVerifierTest {
         body = "{\"success\":\"yes\",\"error-codes\":[]}";
 
         assertThat(verifier().verify("token", null, "staff-login").outcome()).isEqualTo(Outcome.FAILED);
+    }
+
+    @Test
+    void anAnswerWithOddValues_isNoError_andNeverPasses() {
+        body = "{\"success\":true,\"action\":{},\"hostname\":[]}";
+        assertThat(verifier().verify("token", null, "staff-login").outcome()).isNotEqualTo(Outcome.PASSED);
+
+        body = "{\"success\":false,\"error-codes\":[{},[1],null,7]}";
+        assertThat(verifier().verify("token", null, "staff-login").outcome()).isEqualTo(Outcome.FAILED);
+
+        body = "";
+        assertThat(verifier().verify("token", null, "staff-login").outcome()).isEqualTo(Outcome.UNAVAILABLE);
     }
 
     @Test

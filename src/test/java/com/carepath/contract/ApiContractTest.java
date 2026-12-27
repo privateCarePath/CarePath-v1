@@ -16,7 +16,7 @@ import java.util.stream.Stream;
 import com.carepath.service.DomainError;
 import com.carepath.service.GenericError;
 import com.carepath.web.dto.ErrorResponse;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

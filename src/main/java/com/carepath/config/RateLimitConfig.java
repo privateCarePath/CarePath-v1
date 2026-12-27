@@ -23,7 +23,7 @@ import io.lettuce.core.codec.RedisCodec;
 import io.lettuce.core.codec.StringCodec;
 
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -52,7 +52,7 @@ public class RateLimitConfig {
 
     private final GuardedProxyManager proxyManager;
 
-    public RateLimitConfig(ObjectProvider<LettuceBasedProxyManager<String>> proxyManager, RedisProperties redis,
+    public RateLimitConfig(ObjectProvider<LettuceBasedProxyManager<String>> proxyManager, DataRedisProperties redis,
                            CarePathSecurityProperties properties) {
         // Fail at startup, with a clear message, rather than on the first limited request.
         requireSupported(redis);
@@ -98,7 +98,7 @@ public class RateLimitConfig {
 
     @Bean(destroyMethod = "shutdown")
     @Lazy
-    RedisClient rateLimitRedisClient(RedisProperties redis, CarePathSecurityProperties properties) {
+    RedisClient rateLimitRedisClient(DataRedisProperties redis, CarePathSecurityProperties properties) {
         Duration connectTimeout = redis.getConnectTimeout() != null ? redis.getConnectTimeout()
                 : Duration.ofMillis(500);
         return newClient(redisUri(redis, properties.getRateLimit().getCommandTimeout()), connectTimeout);
@@ -123,7 +123,7 @@ public class RateLimitConfig {
      * implement, so a deployment that configures one fails at startup rather than
      * silently limiting against the wrong (or an insecure) connection.
      */
-    public static void requireSupported(RedisProperties redis) {
+    public static void requireSupported(DataRedisProperties redis) {
         if (redis.getSentinel() != null) {
             throw new IllegalStateException("Rate limiting does not support spring.data.redis.sentinel; "
                     + "use a standalone Redis (host/port or url) or extend RateLimitConfig");
@@ -144,7 +144,7 @@ public class RateLimitConfig {
      * for TLS) takes precedence over host, port, user, password, database and
      * {@code ssl.enabled}, as in Spring Data Redis.
      */
-    public static RedisURI redisUri(RedisProperties redis, Duration commandTimeout) {
+    public static RedisURI redisUri(DataRedisProperties redis, Duration commandTimeout) {
         requireSupported(redis);
         RedisURI uri;
         if (StringUtils.hasText(redis.getUrl())) {
@@ -163,9 +163,10 @@ public class RateLimitConfig {
                     .build();
             if (StringUtils.hasText(redis.getPassword())) {
                 if (StringUtils.hasText(redis.getUsername())) {
-                    uri.setUsername(redis.getUsername());
+                    uri.setAuthentication(redis.getUsername(), redis.getPassword());
+                } else {
+                    uri.setAuthentication(redis.getPassword());
                 }
-                uri.setPassword(redis.getPassword().toCharArray());
             }
         }
         uri.setTimeout(commandTimeout);

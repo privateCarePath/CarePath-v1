@@ -1,10 +1,12 @@
 package com.carepath.config;
 
-import com.fasterxml.jackson.databind.cfg.CoercionAction;
-import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
-import com.fasterxml.jackson.databind.type.LogicalType;
+import tools.jackson.core.StreamReadConstraints;
+import tools.jackson.databind.cfg.CoercionAction;
+import tools.jackson.databind.cfg.CoercionInputShape;
+import tools.jackson.databind.type.LogicalType;
 
-import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
+import org.springframework.boot.jackson.autoconfigure.JsonFactoryBuilderCustomizer;
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -21,15 +23,19 @@ public class JsonLimits {
     public static final int MAX_TEXT = 20_000;
 
     @Bean
-    public Jackson2ObjectMapperBuilderCustomizer strictJson() {
-        return builder -> builder.postConfigurer(mapper -> {
-            mapper.getFactory().setStreamReadConstraints(mapper.getFactory().streamReadConstraints().rebuild()
-                    .maxStringLength(MAX_TEXT).build());
-            // A decimal must be sent as a number. Jackson still takes the words "NaN" and "Infinity" as text;
-            // they are read without parsing. Whole numbers stay lenient: an id may be sent as text.
-            mapper.coercionConfigFor(LogicalType.Float)
-                    .setCoercion(CoercionInputShape.String, CoercionAction.Fail)
-                    .setCoercion(CoercionInputShape.EmptyString, CoercionAction.Fail);
-        });
+    public JsonFactoryBuilderCustomizer shortText() {
+        return factory -> factory.streamReadConstraints(
+                StreamReadConstraints.builder().maxStringLength(MAX_TEXT).build());
+    }
+
+    /**
+     * A decimal must be sent as a number. Jackson still takes the words "NaN" and "Infinity" as text; they are
+     * read without parsing. Whole numbers stay lenient: an id may be sent as text.
+     */
+    @Bean
+    public JsonMapperBuilderCustomizer strictDecimals() {
+        return builder -> builder.withCoercionConfig(LogicalType.Float, decimals -> decimals
+                .setCoercion(CoercionInputShape.String, CoercionAction.Fail)
+                .setCoercion(CoercionInputShape.EmptyString, CoercionAction.Fail));
     }
 }

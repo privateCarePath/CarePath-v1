@@ -25,8 +25,8 @@ import com.carepath.support.IntegrationTest;
 import com.carepath.support.PatientFixtures;
 import com.carepath.support.PlatformFixtures;
 import com.carepath.support.RecordingMail;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -205,6 +205,7 @@ class LogPrivacyIT extends IntegrationTest {
         send(400, "POST", doctor, visits, "{\"diagnosis\": \"" + unsaved + "\", \"notes\": ");
         send(400, "POST", doctor, visits, "{\"diagnosis\": \"" + unsaved + "\", \"" + mobile + "\": \"" + unsaved + "\"}");
         send(400, "POST", doctor, visits, "{\"diagnosis\": \"Flu\", \"visit_datetime\": \"" + unsaved + "\"}");
+        send(400, "POST", doctor, visits, "{\"diagnosis\": \"Flu\"} \"" + unsaved + "\"");
         send(400, "GET", desk, "/patients/" + encode(name), null);
         // A file of another clinic, and an address that isn't there.
         long elsewhere = PlatformFixtures.completeFacility(jdbc, "VERIFIED");
@@ -256,7 +257,7 @@ class LogPrivacyIT extends IntegrationTest {
                 }
                 return answer;
             });
-            assertThat(waiting.get(30, TimeUnit.SECONDS).json().get("code").asText()).isEqualTo("PORTAL_EMAIL_TAKEN");
+            assertThat(waiting.get(30, TimeUnit.SECONDS).json().get("code").asString()).isEqualTo("PORTAL_EMAIL_TAKEN");
         } finally {
             browser.shutdownNow();
         }
@@ -282,7 +283,7 @@ class LogPrivacyIT extends IntegrationTest {
 
     private void accept(JsonNode invited, String password) throws Exception {
         signIn("/auth/accept-invite", Map.of("password", password,
-                "token", secret("invite token " + secrets.size(), invited.get("invite_url").asText().split("token=")[1])));
+                "token", secret("invite token " + secrets.size(), invited.get("invite_url").asString().split("token=")[1])));
     }
 
     private Session staffSignIn(String email, String password) throws Exception {
@@ -301,7 +302,7 @@ class LogPrivacyIT extends IntegrationTest {
                 secret("refresh cookie " + secrets.size(), value);
             }
         }
-        return new Session(secret("access token " + secrets.size(), mapper.readTree(text).get("token").asText()));
+        return new Session(secret("access token " + secrets.size(), mapper.readTree(text).get("token").asString()));
     }
 
     private String email(String who) {
@@ -316,7 +317,7 @@ class LogPrivacyIT extends IntegrationTest {
     }
 
     private String tokenIn(Answer answer, String field) {
-        return secret("link token " + secrets.size(), answer.json().get(field).asText().split("token=")[1]);
+        return secret("link token " + secrets.size(), answer.json().get(field).asString().split("token=")[1]);
     }
 
     private static String find(String pattern, String text) {

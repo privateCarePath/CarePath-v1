@@ -1,16 +1,24 @@
 package com.carepath.tenant;
 
 import static org.assertj.core.api.Assertions.assertThat;
-
-import java.util.UUID;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.carepath.domain.AppUser;
 import com.carepath.domain.Department;
+import com.carepath.patient.ArabicNameNormalizer;
+import com.carepath.patient.Patient;
 import com.carepath.repository.AppUserRepository;
 import com.carepath.repository.DepartmentRepository;
+import com.carepath.repository.PatientRepository;
+import com.carepath.support.PatientFixtures;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.jpa.domain.DeleteSpecification;
+import org.springframework.data.jpa.domain.UpdateSpecification;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The probe-entity isolation suite (inherited), plus the same guarantees for A1's
@@ -24,6 +32,12 @@ class TenantIsolationIT extends TenantIsolationTestBase {
     private DepartmentRepository departments;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private PatientRepository patients;
+    @Autowired
+    private ArabicNameNormalizer names;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Test
     void appUsers_areVisibleOnlyToTheirOwnFacility() {
@@ -54,6 +68,38 @@ class TenantIsolationIT extends TenantIsolationTestBase {
         }
         assertThat(jdbcTemplate.queryForObject("SELECT facility_id FROM app_user WHERE id = ?", Long.class, id))
                 .isEqualTo(a);
+    }
+
+    /** Changes to many rows at once, which Spring Data 4 offers on every repository with specifications. */
+    @Test
+    void bulkUpdateAndDelete_touchOnlyTheBoundTenantsRows() {
+        long a = newFacility();
+        long b = newFacility();
+        long patientA = patientFixtures().insert(a, 1, "Mona Ali", "01001234567", "F");
+        long patientB = patientFixtures().insert(b, 1, "Hany Samir", "01001234568", "M");
+        UpdateSpecification<Patient> rename = (root, update, criteria) -> {
+            update.set(root.<String>get("fullName"), "Changed");
+            return null;
+        };
+
+        assertThatThrownBy(() -> patients.update(rename)).isInstanceOf(TenantIsolationException.class);
+        assertThatThrownBy(() -> patients.delete(DeleteSpecification.unrestricted()))
+                .isInstanceOf(TenantIsolationException.class);
+        try (var scope = TenantScope.bind(b)) {
+            assertThat(transactions().<Long>execute(tx -> patients.update(rename))).isOne();
+            assertThat(transactions().<Long>execute(tx -> patients.delete(DeleteSpecification.unrestricted()))).isOne();
+        }
+
+        assertThat(jdbcTemplate.queryForList("SELECT full_name FROM patient WHERE id IN (?, ?)", String.class,
+                patientA, patientB)).containsExactly("Mona Ali");
+    }
+
+    private PatientFixtures patientFixtures() {
+        return new PatientFixtures(null, null, jdbcTemplate, names, null);
+    }
+
+    private TransactionTemplate transactions() {
+        return new TransactionTemplate(transactionManager);
     }
 
     @Test
