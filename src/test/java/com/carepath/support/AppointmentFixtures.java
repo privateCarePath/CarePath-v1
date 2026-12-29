@@ -62,19 +62,30 @@ public final class AppointmentFixtures {
         return read(book(by, body), 201).path("id").asLong();
     }
 
+    /** The next step of an appointment that is in this state now. */
     public ResultActions step(RequestPostProcessor by, long id, String from, String to) throws Exception {
-        return post(by, PATH + "/" + id + "/status", Map.of("from", from, "to", to));
+        return stepSeen(by, id, seen(id, from), to);
+    }
+
+    /** The step of someone who saw this version, which may be an old one. */
+    public ResultActions stepSeen(RequestPostProcessor by, long id, int version, String to) throws Exception {
+        return post(by, PATH + "/" + id + "/status", Map.of("version", version, "to", to));
     }
 
     /** Marks someone as arrived, with the file that was just found or made for them. */
     public ResultActions arrive(RequestPostProcessor by, long id, long patient) throws Exception {
-        return post(by, PATH + "/" + id + "/status", Map.of("from", "BOOKED", "to", "WAITING", "patient_id", patient));
+        return post(by, PATH + "/" + id + "/status", Map.of("version", seen(id, "BOOKED"), "to", "WAITING", "patient_id", patient));
     }
 
     public ResultActions move(RequestPostProcessor by, long id, String from, Member doctor, LocalDate day, String time)
             throws Exception {
+        return moveSeen(by, id, seen(id, from), doctor, day, time);
+    }
+
+    public ResultActions moveSeen(RequestPostProcessor by, long id, int version, Member doctor, LocalDate day, String time)
+            throws Exception {
         Map<String, Object> body = place(doctor, day);
-        body.put("from", from);
+        body.put("version", version);
         body.put("time", time);
         return post(by, PATH + "/" + id + "/move", body);
     }
@@ -110,6 +121,18 @@ public final class AppointmentFixtures {
     /** Puts it on another day, which the API lets nobody do for the past. */
     public void backdate(long id, LocalDate day) {
         jdbc.update("UPDATE appointment SET day = ? WHERE id = ?", day, id);
+    }
+
+    public int version(long id) {
+        return jdbc.queryForObject("SELECT version FROM appointment WHERE id = ?", Integer.class, id);
+    }
+
+    /** What a screen that is up to date sends; the state is the test's own claim. */
+    private int seen(long id, String state) {
+        if (!status(id).equals(state)) {
+            throw new AssertionError("It is " + status(id) + ", not " + state);
+        }
+        return version(id);
     }
 
     public String status(long id) {

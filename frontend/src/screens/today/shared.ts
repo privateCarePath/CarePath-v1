@@ -32,7 +32,7 @@ export function nextStep(row: Appointment, today: string): Step | null {
     case 'CANCELLED':
       return { label: 'today.restore', to: 'BOOKED' };
     case 'DONE':
-      return null;
+      return row.day === today ? { label: 'today.undoDone', to: 'WITH_DOCTOR' } : null;
   }
 }
 
@@ -60,6 +60,9 @@ export function otherSteps(row: Appointment, today: string): Step[] {
 
 export const canMove = (row: Appointment) =>
   row.status === 'BOOKED' || row.status === 'WAITING' || row.status === 'NO_SHOW';
+
+/** The desk took the file of somebody else with the same name. It is put right by arriving with the right one. */
+export const canSwapFile = (row: Appointment, today: string) => row.patientId !== null && row.day === today && canMove(row);
 
 /** The clinic's day ends at 05:00, so 00:30 comes after 23:00. Whoever has no time comes last. */
 const timeKey = (row: Appointment) => (row.time === null ? '9' : (row.time < '05:00' ? '1' : '0') + row.time);

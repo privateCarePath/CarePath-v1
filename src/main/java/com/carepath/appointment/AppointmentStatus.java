@@ -29,7 +29,8 @@ public enum AppointmentStatus {
             // They came late, or it was the wrong line.
             case NO_SHOW -> next == WAITING || next == BOOKED;
             case CANCELLED -> next == BOOKED;
-            case DONE -> false;
+            // Pressed by mistake, or for the wrong line.
+            case DONE -> next == WITH_DOCTOR;
         };
     }
 }

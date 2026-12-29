@@ -28,6 +28,8 @@ CREATE TABLE appointment (
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_by  BIGINT       NOT NULL REFERENCES app_user (id),
     updated_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    -- One more with every change, so whoever acts on an older reading is refused (APT-6).
+    version     INTEGER      NOT NULL DEFAULT 1,
 
     CONSTRAINT fk_appointment_doctor FOREIGN KEY (facility_id, doctor_id) REFERENCES app_user (facility_id, id),
     CONSTRAINT fk_appointment_patient FOREIGN KEY (facility_id, patient_id) REFERENCES patient (facility_id, id),

@@ -48,6 +48,8 @@ Today · Dr. Mona · Tue 29 Dec         [+ Book]
   that runs past midnight keeps its list.
 - **APT-5 Arrival.** Only on the day itself, and only with a patient's file. A new patient is registered then,
   with their ID; the typed name and mobile are dropped, because the file has them.
+  A file chosen by mistake is put right by arriving again with the right one: the turn stays, and both files' logs
+  say so.
 - **APT-6 Steps.**
 
   | From | To |
@@ -57,19 +59,22 @@ Today · Dr. Mona · Tue 29 Dec         [+ Book]
   | With doctor | Done, Waiting (undo) |
   | No-show | Waiting (came late), Booked (undo) |
   | Cancelled | Booked (undo) |
+  | Done | With doctor (undo, on the day itself) |
 
-  Each request says which state it saw. If somebody changed it first, it is refused and the list is read again.
+  Each request says which version of the appointment it saw; every change makes a new one. If somebody changed it
+  first, it is refused and the list is read again. The state alone isn't enough: a move leaves it Booked.
   A no-show can't be marked before the day.
 - **APT-7 The visit.** When a doctor records a visit, that patient's open appointment with that doctor on the
   visit's day becomes Done. The files linked to the patient's count as the patient's.
 - **APT-8 Moving.** To another day, doctor or time. Another day or doctor gives a new number. A waiting patient
   stays waiting if the day stays the same.
 - **APT-9 One each.** A patient has one open appointment for a doctor and day. For someone without a file that is
-  the same name and mobile.
+  the same name and mobile. Linked files are one patient.
 - **APT-10 Never deleted**, by the database's rules too.
 - **APT-11 A doctor who left** can't be booked, but while they have open bookings from today on, their list stays
   in the picker, so that reception can move them.
-- **APT-12 The access log.** Booking or changing an appointment writes a row on the patient's file. Seeing the
+- **APT-12 The access log.** Booking or changing an appointment writes a row on the patient's file; the visit
+  that closes one writes only its own row. Seeing the
   list writes "came up in a list" once for each patient, person and clinic day, however often the page refreshes.
 - **APT-13 Phones.** A patient with a file shows the last four digits, as in every list. A booking without a file
   shows the whole mobile: nobody could call them otherwise.
@@ -79,7 +84,8 @@ Today · Dr. Mona · Tue 29 Dec         [+ Book]
 1. Nurses can do what reception does, and a doctor can do all of it on their own list: many clinics have no desk.
 2. Clinic staff land on Today after signing in, not on Patients.
 3. The day ends at 05:00 (APT-4).
-4. "Done" can also be pressed by hand, for a patient who leaves without a visit being written.
+4. "Done" can also be pressed by hand, for a patient who leaves without a visit being written. It can be undone
+   the same day (added after the fresh review: a double press marked patients done, with no way back).
 5. The list can be ordered by number or by time. The browser remembers the choice.
 6. The page reads the list again every 30 seconds while it is on screen.
 7. The patient's portal says "Booked or changed your appointment" in its access log, and shows nothing else yet.

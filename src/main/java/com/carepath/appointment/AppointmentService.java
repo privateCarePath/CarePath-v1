@@ -14,6 +14,7 @@ import com.carepath.domain.AppUser;
 import com.carepath.domain.StaffRole;
 import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
+import com.carepath.patient.PatientFiles;
 import com.carepath.patient.Patient;
 import com.carepath.repository.AppUserRepository;
 import com.carepath.repository.AppointmentRepository;
@@ -40,7 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
  * The bound clinic's appointments (design 2026-12-29): booking, the day's list, its steps and moving.
  *
  * <p>Two bookings into one list wait for each other on its counter ({@link AppointmentNumbers}); two changes of
- * one appointment wait on its row. The caller names the state they saw, so the second of two is told (APT-6).
+ * one appointment wait on its row. The caller names the version they saw, so the second of two is told (APT-6).
  */
 @Service
 public class AppointmentService {
@@ -53,6 +54,7 @@ public class AppointmentService {
     private final AppointmentRepository appointments;
     private final AppointmentNumbers numbers;
     private final PatientRepository patients;
+    private final PatientFiles files;
     private final AppUserRepository users;
     private final StaffRoleRepository roles;
     private final StaffGrants grants;
@@ -62,12 +64,13 @@ public class AppointmentService {
     private final ClinicDay clinicDay;
 
     AppointmentService(AppointmentRepository appointments, AppointmentNumbers numbers, PatientRepository patients,
-                       AppUserRepository users, StaffRoleRepository roles, StaffGrants grants,
+                       PatientFiles files, AppUserRepository users, StaffRoleRepository roles, StaffGrants grants,
                        ArabicNameNormalizer spelling, AppointmentViews views, AccessLogWriter accessLog,
                        ClinicDay clinicDay) {
         this.appointments = appointments;
         this.numbers = numbers;
         this.patients = patients;
+        this.files = files;
         this.users = users;
         this.roles = roles;
         this.grants = grants;
@@ -135,29 +138,36 @@ public class AppointmentService {
     @PreAuthorize("hasAnyRole('DOCTOR','NURSE','RECEPTIONIST')")
     @Transactional
     public AppointmentResponse step(long id, AppointmentStatusRequest request) {
-        Appointment appointment = lock(reach(), id, request.from());
-        AppointmentStatus from = request.from();
+        Appointment appointment = lock(reach(), id, request.version());
+        AppointmentStatus from = appointment.getStatus();
         AppointmentStatus to = request.to();
         boolean arrives = to == AppointmentStatus.WAITING && from != AppointmentStatus.WITH_DOCTOR;
-        if (!from.canBecome(to) || (request.patientId() != null && !mayName(appointment, request.patientId(), arrives))) {
+        if (!from.canBecome(to) || (request.patientId() != null && !arrives)) {
             throw new DomainException(DomainError.APPOINTMENT_STEP_INVALID);
         }
         LocalDate today = clinicDay.today();
         if ((arrives && !appointment.getDay().equals(today))
+                || (from == AppointmentStatus.DONE && !appointment.getDay().equals(today))
                 || (to == AppointmentStatus.NO_SHOW && appointment.getDay().isAfter(today))) {
             throw new DomainException(DomainError.APPOINTMENT_NOT_TODAY);
         }
-        boolean newFile = appointment.getPatientId() == null && request.patientId() != null;
-        if (arrives && appointment.getPatientId() == null && !newFile) {
+        // Someone without a file gets one on arrival, and a file chosen by mistake is put right the same way.
+        Long before = appointment.getPatientId();
+        boolean newFile = request.patientId() != null && !request.patientId().equals(before);
+        if (arrives && before == null && !newFile) {
             throw new DomainException(DomainError.APPOINTMENT_NEEDS_FILE);
         }
         // The check comes before any change to the row: its query would write the change out first.
-        Long file = newFile ? requireFile(request.patientId()).getId() : appointment.getPatientId();
+        Long file = newFile ? requireFile(request.patientId()).getId() : before;
         if (to.isOpen() && (newFile || !from.isOpen())) {
             requireOnlyOne(appointment, file, appointment.getDoctorId(), appointment.getDay());
         }
         if (newFile) {
             appointment.nameFile(file);
+            if (before != null) {
+                // It leaves that file's appointments, so its log says so too (APT-12).
+                accessLog.recordStaffAccess(AuditAction.CHANGE_APPOINTMENT, List.of(before));
+            }
         }
         appointment.become(to, CurrentStaff.caller().userId());
         return saved(appointment);
@@ -168,8 +178,8 @@ public class AppointmentService {
     @Transactional
     public AppointmentResponse move(long id, MoveAppointmentRequest request) {
         Reach reach = reach();
-        Appointment appointment = lock(reach, id, request.from());
-        AppointmentStatus from = request.from();
+        Appointment appointment = lock(reach, id, request.version());
+        AppointmentStatus from = appointment.getStatus();
         if (from != AppointmentStatus.BOOKED && from != AppointmentStatus.WAITING && from != AppointmentStatus.NO_SHOW) {
             throw new DomainException(DomainError.APPOINTMENT_STEP_INVALID);
         }
@@ -207,12 +217,12 @@ public class AppointmentService {
         throw new DomainException(DomainError.DESK_GRANT_REQUIRED);
     }
 
-    /** The appointment, once nobody else can change it, in the state the caller saw. */
-    private Appointment lock(Reach reach, long id, AppointmentStatus seen) {
+    /** The appointment, once nobody else can change it, as the caller saw it. */
+    private Appointment lock(Reach reach, long id, int seen) {
         CurrentStaff.clinicId();
         Appointment appointment = appointments.lockById(id).filter(row -> reach.includes(row.getDoctorId()))
                 .orElseThrow(() -> new DomainException(DomainError.APPOINTMENT_NOT_FOUND));
-        if (appointment.getStatus() != seen) {
+        if (appointment.getVersion() != seen) {
             throw new DomainException(DomainError.APPOINTMENT_CHANGED);
         }
         return appointment;
@@ -246,11 +256,6 @@ public class AppointmentService {
         return file;
     }
 
-    /** A file is named when someone without one arrives, and never swapped for another. */
-    private static boolean mayName(Appointment appointment, long patientId, boolean arrives) {
-        return arrives && (appointment.getPatientId() == null || appointment.getPatientId() == patientId);
-    }
-
     /** Puts it at the end of a doctor's day. The number comes first: its lock makes the check hold. */
     private void enter(Appointment appointment, long doctorId, LocalDate day) {
         int number = numbers.next(CurrentStaff.clinicId(), doctorId, day);
@@ -261,11 +266,13 @@ public class AppointmentService {
         appointment.place(doctorId, day, number);
     }
 
-    /** APT-9: one open appointment for a patient, or for a name with its mobile, in a doctor's day. */
+    /** APT-9: one open appointment for a patient, whichever of their files, or for a name with its mobile, in a doctor's day. */
     private void requireOnlyOne(Appointment appointment, Long file, long doctorId, LocalDate day) {
+        List<Long> theirs = file == null ? List.of() : patients.findById(file)
+                .map(patient -> files.together(patient).stream().map(Patient::getId).toList()).orElseThrow();
         if (appointments.findByDoctorIdAndDayOrderByNumberAsc(doctorId, day).stream()
                 .anyMatch(row -> !row.getId().equals(appointment.getId()) && row.getStatus().isOpen()
-                        && (file == null ? sameCaller(row, appointment) : file.equals(row.getPatientId())))) {
+                        && (file == null ? sameCaller(row, appointment) : theirs.contains(row.getPatientId())))) {
             throw new DomainException(DomainError.APPOINTMENT_EXISTS);
         }
     }

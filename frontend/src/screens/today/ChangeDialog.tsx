@@ -7,7 +7,7 @@ import { codeOf } from '../../lib/apiErrors';
 import { PatientName } from '../patients/PatientName';
 import { useAuthLost } from '../patients/shared';
 import { PlaceFields, type PlaceForm } from './PlaceFields';
-import { canMove, otherSteps, refusal, type Step } from './shared';
+import { canMove, canSwapFile, otherSteps, refusal, type Step } from './shared';
 
 /**
  * What can be done with an appointment besides its next step: another day, doctor or time, and cancelling, not
@@ -18,6 +18,7 @@ export function ChangeDialog({
   doctors,
   today,
   onStep,
+  onSwapFile,
   onMoved,
   onOvertaken,
   onClose,
@@ -26,6 +27,7 @@ export function ChangeDialog({
   doctors: AppointmentDoctor[];
   today: string;
   onStep: (step: Step) => void;
+  onSwapFile: () => void;
   onMoved: (appointment: Appointment) => void;
   onOvertaken: (why: MessageKey) => void;
   onClose: () => void;
@@ -49,7 +51,7 @@ export function ChangeDialog({
     setBusy(true);
     setFailure(null);
     try {
-      onMoved(await appointmentsApi.move(row.id, row.status, { ...place, doctorId: place.doctorId }));
+      onMoved(await appointmentsApi.move(row, { ...place, doctorId: place.doctorId }));
     } catch (err) {
       if (onAuthLost(err)) return;
       const code = codeOf(err);
@@ -88,6 +90,11 @@ export function ChangeDialog({
             {t(step.label)}
           </button>
         ))}
+        {canSwapFile(row, today) && (
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={onSwapFile}>
+            {t('today.wrongFile')}
+          </button>
+        )}
       </div>
       <div className="dialog-actions">
         <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>

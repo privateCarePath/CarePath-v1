@@ -23,7 +23,7 @@ class AppointmentStatusTest {
             WITH_DOCTOR, Set.of(DONE, WAITING),
             NO_SHOW, Set.of(WAITING, BOOKED),
             CANCELLED, Set.of(BOOKED),
-            DONE, Set.of());
+            DONE, Set.of(WITH_DOCTOR));
 
     @Test
     void onlyTheseSteps() {

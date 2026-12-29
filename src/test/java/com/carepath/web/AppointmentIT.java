@@ -310,7 +310,7 @@ class AppointmentIT extends IntegrationTest {
     void theDayOfAPatient() throws Exception {
         long id = appointments.booked(desk.auth(), ofFile(mona, today, ahmed));
         String[] steps = {"BOOKED", "WAITING", "WITH_DOCTOR", "WAITING", "BOOKED", "NO_SHOW", "WAITING", "CANCELLED",
-                "BOOKED", "WAITING", "WITH_DOCTOR", "DONE"};
+                "BOOKED", "WAITING", "WITH_DOCTOR", "DONE", "WITH_DOCTOR", "DONE"};
         for (int i = 1; i < steps.length; i++) {
             appointments.step(mona.auth(), id, steps[i - 1], steps[i]).andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value(steps[i])).andExpect(jsonPath("$.number").value(1));
@@ -330,12 +330,48 @@ class AppointmentIT extends IntegrationTest {
     @Test
     void whoeverComesSecond_isTold() throws Exception {
         long id = appointments.booked(desk.auth(), ofFile(mona, today, ahmed));
-        assertThat(atOnce(() -> appointments.step(desk.auth(), id, "BOOKED", "CANCELLED"),
-                () -> appointments.step(mona.auth(), id, "BOOKED", "WAITING"))).containsExactlyInAnyOrder(200, 409);
+        int seen = appointments.version(id);
+        assertThat(atOnce(() -> appointments.stepSeen(desk.auth(), id, seen, "CANCELLED"),
+                () -> appointments.stepSeen(mona.auth(), id, seen, "WAITING"))).containsExactlyInAnyOrder(200, 409);
         String now = appointments.status(id);
-        refused(appointments.step(desk.auth(), id, "BOOKED", "NO_SHOW"), 409, "APPOINTMENT_CHANGED");
-        refused(appointments.move(desk.auth(), id, "BOOKED", karim, today, null), 409, "APPOINTMENT_CHANGED");
+        refused(appointments.stepSeen(desk.auth(), id, seen, "NO_SHOW"), 409, "APPOINTMENT_CHANGED");
+        refused(appointments.moveSeen(desk.auth(), id, seen, karim, today, null), 409, "APPOINTMENT_CHANGED");
         assertThat(appointments.status(id)).isEqualTo(now);
+    }
+
+    /** Review Focus 2, where the state is the same before and after: a move leaves it Booked. */
+    @Test
+    void aMovedAppointment_isNotChangedFromAnOldScreen() throws Exception {
+        long id = appointments.booked(desk.auth(), ofFile(mona, today, ahmed));
+        int seen = appointments.version(id);
+        appointments.move(desk.auth(), id, "BOOKED", mona, today.plusDays(1), "18:00").andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(seen + 1));
+        refused(appointments.stepSeen(mona.auth(), id, seen, "CANCELLED"), 409, "APPOINTMENT_CHANGED");
+        refused(appointments.moveSeen(mona.auth(), id, seen, mona, today, "20:00"), 409, "APPOINTMENT_CHANGED");
+        // Only the time, then back and forth: the same state each time.
+        int moved = appointments.version(id);
+        appointments.move(desk.auth(), id, "BOOKED", mona, today.plusDays(1), "19:00").andExpect(status().isOk());
+        refused(appointments.stepSeen(mona.auth(), id, moved, "CANCELLED"), 409, "APPOINTMENT_CHANGED");
+        JsonNode row = appointments.list(desk.auth(), mona, today.plusDays(1)).getFirst();
+        assertThat(row.path("status").asString()).isEqualTo("BOOKED");
+        assertThat(row.path("time").asString()).isEqualTo("19:00");
+        assertThat(row.path("version").asInt()).isEqualTo(appointments.version(id));
+    }
+
+    /** "Done" pressed for the wrong line goes back, on the day itself, and only if they aren't on the list again. */
+    @Test
+    void done_canBeUndoneOnTheDay() throws Exception {
+        long id = appointments.booked(desk.auth(), ofFile(mona, today, ahmed));
+        appointments.step(desk.auth(), id, "BOOKED", "WAITING").andExpect(status().isOk());
+        appointments.step(desk.auth(), id, "WAITING", "WITH_DOCTOR").andExpect(status().isOk());
+        appointments.step(desk.auth(), id, "WITH_DOCTOR", "DONE").andExpect(status().isOk());
+        appointments.backdate(id, today.minusDays(1));
+        refused(appointments.step(desk.auth(), id, "DONE", "WITH_DOCTOR"), 409, "APPOINTMENT_NOT_TODAY");
+        appointments.backdate(id, today);
+        long again = appointments.booked(desk.auth(), ofFile(mona, today, ahmed));
+        refused(appointments.step(desk.auth(), id, "DONE", "WITH_DOCTOR"), 409, "APPOINTMENT_EXISTS");
+        appointments.step(desk.auth(), again, "BOOKED", "CANCELLED").andExpect(status().isOk());
+        appointments.step(desk.auth(), id, "DONE", "WITH_DOCTOR").andExpect(status().isOk());
     }
 
     @Test
@@ -355,15 +391,27 @@ class AppointmentIT extends IntegrationTest {
     }
 
     @Test
-    void aFile_isNamedOnce_andOnlyOnArrival() throws Exception {
+    void aFile_isNamedOnlyOnArrival_andOnlyOnceInADay() throws Exception {
         long sara = patients.insert(clinic, 13, "Sara Hassan", "01001234569", "F");
         long saras = appointments.booked(desk.auth(), ofFile(mona, today, sara));
-        refused(appointments.arrive(desk.auth(), saras, ahmed), 400, "APPOINTMENT_STEP_INVALID");
         long byName = appointments.booked(desk.auth(), ofName(mona, today, "Sara Hassan", "01001234569"));
         refused(appointments.arrive(desk.auth(), byName, sara), 409, "APPOINTMENT_EXISTS");
         refused(appointments.post(desk.auth(), AppointmentFixtures.PATH + "/" + byName + "/status",
-                Map.of("from", "BOOKED", "to", "CANCELLED", "patient_id", ahmed)), 400, "APPOINTMENT_STEP_INVALID");
+                Map.of("version", 1, "to", "CANCELLED", "patient_id", ahmed)), 400, "APPOINTMENT_STEP_INVALID");
         appointments.arrive(desk.auth(), saras, sara).andExpect(status().isOk());
+    }
+
+    /** Two patients of one name, and the desk took the wrong file: they keep their turn, and both files say so. */
+    @Test
+    void aWrongFile_isPutRightOnArrival() throws Exception {
+        long id = appointments.booked(desk.auth(), ofName(mona, today, "Omar Adel", "01001234568"));
+        long right = patients.insert(clinic, 14, "Omar Adel", "01001234568", "M");
+        appointments.arrive(desk.auth(), id, ahmed).andExpect(status().isOk());
+        appointments.step(desk.auth(), id, "WAITING", "BOOKED").andExpect(status().isOk());
+        appointments.arrive(desk.auth(), id, right).andExpect(status().isOk())
+                .andExpect(jsonPath("$.patient_id").value(right)).andExpect(jsonPath("$.number").value(1));
+        assertThat(appointments.logged(ahmed)).hasSize(3).containsOnly("CHANGE_APPOINTMENT");
+        assertThat(appointments.logged(right)).containsExactly("CHANGE_APPOINTMENT");
     }
 
     @Test
@@ -390,6 +438,8 @@ class AppointmentIT extends IntegrationTest {
         JsonNode row = appointments.list(desk.auth(), mona, today).getFirst();
         assertThat(row.path("patient_id").asLong()).isEqualTo(main);
         assertThat(row.path("full_name").asString()).isEqualTo("Mona Ali");
+        // The patient's own file and the linked one are one patient (APT-9).
+        refused(appointments.book(desk.auth(), ofFile(mona, today, main)), 409, "APPOINTMENT_EXISTS");
         appointments.step(desk.auth(), id, "BOOKED", "WAITING").andExpect(status().isOk());
     }
 

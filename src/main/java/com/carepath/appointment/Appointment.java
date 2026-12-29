@@ -71,6 +71,10 @@ public class Appointment extends TenantScopedEntity {
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
 
+    /** One more with every change: a caller who read an older one is refused. */
+    @Column(name = "version", nullable = false)
+    private int version;
+
     protected Appointment() {
     }
 
@@ -104,7 +108,7 @@ public class Appointment extends TenantScopedEntity {
         this.time = time;
     }
 
-    /** The patient's file takes the place of the name and mobile typed before it existed. */
+    /** The patient's file takes the place of the name and mobile typed before it existed, or of a wrong file. */
     void nameFile(long patientId) {
         this.patientId = patientId;
         this.fullName = null;
@@ -116,9 +120,10 @@ public class Appointment extends TenantScopedEntity {
         changed(by);
     }
 
-    void changed(long by) {
+    private void changed(long by) {
         this.updatedBy = by;
         this.updatedAt = OffsetDateTime.now();
+        this.version++;
     }
 
     public Long getId() {
@@ -159,6 +164,10 @@ public class Appointment extends TenantScopedEntity {
 
     public AppointmentStatus getStatus() {
         return status;
+    }
+
+    public int getVersion() {
+        return version;
     }
 
     /** Ids only: who is booked never reaches a log. */

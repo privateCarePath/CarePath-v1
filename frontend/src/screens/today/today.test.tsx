@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { json, requestsTo, type Handler } from '../../test-backend';
@@ -18,12 +18,12 @@ const KARIM = { id: 6, name: 'Dr. Karim Wahba', specialty: 'ENT', active: true }
 
 const row = (over: Record<string, unknown>) => ({
   id: 1, doctor_id: 5, day: TODAY, number: 1, status: 'BOOKED', patient_id: 41, file_no: 12, full_name: 'Ahmed Ali',
-  phone_last4: '4567', ...over,
+  phone_last4: '4567', version: 1, ...over,
 });
 const AHMED = row({ time: '18:00', status: 'WITH_DOCTOR' });
-const SARA = row({ id: 2, number: 2, time: '17:20', status: 'WAITING', patient_id: 42, file_no: 13, full_name: 'Sara Hassan', note: 'Bring the scan' });
+const SARA = row({ id: 2, number: 2, time: '17:20', status: 'WAITING', patient_id: 42, file_no: 13, full_name: 'Sara Hassan', note: 'Bring the scan', version: 4 });
 const OMAR = {
-  id: 3, doctor_id: 5, day: TODAY, number: 3, status: 'BOOKED', full_name: 'Omar Adel', phone: '01001234568',
+  id: 3, doctor_id: 5, day: TODAY, number: 3, status: 'BOOKED', full_name: 'Omar Adel', phone: '01001234568', version: 1,
 };
 
 const list = (rows: unknown[], on = TODAY) => () => json(200, { day: on, today: TODAY, appointments: rows });
@@ -78,10 +78,10 @@ describe('the list', () => {
     const [waiting, over] = await screen.findAllByRole('table');
     expect(names(waiting)).toEqual(['Sara Hassan']);
     expect(names(over)).toEqual(['Ahmed Ali', 'Laila Nour']);
-    expect(within(await line('Laila Nour')).queryByRole('button')).toBeNull();
+    expect(within(await line('Laila Nour')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Not done yet']);
     await userEvent.click(within(over).getByRole('button', { name: 'Restore Ahmed Ali' }));
     await waitFor(() => expect(requestsTo(fetchMock, step(1))).toHaveLength(1));
-    expect(bodyOf(requestsTo(fetchMock, step(1))[0])).toEqual({ from: 'CANCELLED', to: 'BOOKED' });
+    expect(bodyOf(requestsTo(fetchMock, step(1))[0])).toEqual({ version: 1, to: 'BOOKED' });
   });
 
   it('can be put in the order of the times, and remembers it', async () => {
@@ -209,7 +209,7 @@ describe('the next step', () => {
     });
     await userEvent.click(within(await line('Sara Hassan')).getByRole('button', { name: 'Call in Sara Hassan' }));
     await said('Sara Hassan: With doctor');
-    expect(bodyOf(requestsTo(fetchMock, step(2))[0])).toEqual({ from: 'WAITING', to: 'WITH_DOCTOR' });
+    expect(bodyOf(requestsTo(fetchMock, step(2))[0])).toEqual({ version: 4, to: 'WITH_DOCTOR' });
     expect(await screen.findByRole('button', { name: 'Done Sara Hassan' })).toBeInTheDocument();
   });
 
@@ -230,7 +230,94 @@ describe('the next step', () => {
       [step(1)]: () => json(200, row({ status: 'WAITING' })),
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Arrived Ahmed Ali' }));
-    await waitFor(() => expect(bodyOf(requestsTo(fetchMock, step(1))[0])).toEqual({ from: 'BOOKED', to: 'WAITING' }));
+    await waitFor(() => expect(bodyOf(requestsTo(fetchMock, step(1))[0])).toEqual({ version: 1, to: 'WAITING' }));
+  });
+});
+
+describe('a slip, or an old screen', () => {
+  it('can take back a "Done" pressed for the wrong line, on the day itself', async () => {
+    const { fetchMock } = open({
+      [day()]: list([row({ status: 'DONE' })]),
+      [day(5, '2026-12-28')]: list([row({ status: 'DONE', day: '2026-12-28' })], '2026-12-28'),
+      [step(1)]: () => json(200, row({ status: 'WITH_DOCTOR' })),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Not done yet Ahmed Ali' }));
+    await waitFor(() => expect(bodyOf(requestsTo(fetchMock, step(1))[0])).toEqual({ version: 1, to: 'WITH_DOCTOR' }));
+    const on = screen.getByLabelText('Day');
+    fireEvent.change(on, { target: { value: '2026-12-28' } });
+    await screen.findByRole('heading', { name: 'Appointments' });
+    await line('Ahmed Ali');
+    expect(screen.queryByRole('button', { name: /Ahmed Ali/ })).toBeNull();
+  });
+
+  it('takes a double press as one: the button that follows is "Done"', async () => {
+    let now = SARA;
+    const { fetchMock } = open({
+      [day()]: () => list([now])(),
+      [step(2)]: () => json(200, (now = { ...SARA, status: 'WITH_DOCTOR', version: 5 })),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Call in Sara Hassan' }));
+    const done = await screen.findByRole('button', { name: 'Done Sara Hassan' });
+    await userEvent.click(done);
+    expect(requestsTo(fetchMock, step(2))).toHaveLength(1);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 900)));
+    await userEvent.click(done);
+    await waitFor(() => expect(requestsTo(fetchMock, step(2))).toHaveLength(2));
+  });
+
+  it('keeps showing the doctor chosen while a step was on its way', async () => {
+    let answer = (_: Response) => {};
+    const { fetchMock } = open({
+      [DOCTORS]: () => json(200, [MONA_DOC, KARIM]),
+      [day(6)]: list([row({ id: 9, doctor_id: 6, full_name: 'Nadia Samy' })]),
+      [step(2)]: () => new Promise<Response>((resolve) => (answer = resolve)),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Call in Sara Hassan' }));
+    await userEvent.selectOptions(screen.getByLabelText('Doctor'), 'Dr. Karim Wahba');
+    await line('Nadia Samy');
+    await act(async () => answer(json(200, { ...SARA, status: 'WITH_DOCTOR' })));
+    await waitFor(() => expect(requestsTo(fetchMock, day(6)).length).toBeGreaterThan(1));
+    expect(await screen.findByText('Nadia Samy')).toBeInTheDocument();
+  });
+
+  it('takes the names off the screen of someone who may no longer see them', async () => {
+    let reads = 0;
+    open({ [day()]: () => (++reads === 1 ? list([AHMED])() : json(403, { code: 'DESK_GRANT_REQUIRED' })) });
+    await line('Ahmed Ali');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(await screen.findByText('Your role at this clinic no longer allows this. Ask an administrator.')).toBeInTheDocument();
+    expect(screen.queryByText('Ahmed Ali')).toBeNull();
+  });
+
+  it('says that a move went through even if the doctors can not be read again', async () => {
+    let reads = 0;
+    open({
+      [DOCTORS]: () => (++reads === 1 ? json(200, [MONA_DOC]) : json(500, { code: 'INTERNAL' })),
+      [move(2)]: () => json(200, { ...SARA, time: '19:00' }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Change Sara Hassan' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(reads).toBe(2));
+    await said('Sara Hassan is moved: number 2, Tuesday 29 December');
+    expect(await line('Ahmed Ali')).toBeInTheDocument();
+  });
+
+  it('puts a wrong file right, and keeps the turn', async () => {
+    let version = 4;
+    const { fetchMock } = open({
+      '/api/v1/patients/search?file_no=12': () => json(200, { items: [{ ...MONA_SUMMARY, id: 61, full_name: 'Sara Hassan Omar' }], truncated: false }),
+      [step(2)]: () => json(200, { ...SARA, version: ++version }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Change Sara Hassan' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Wrong file' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Another file for Sara Hassan' }));
+    await userEvent.type(dialog.getByLabelText('National ID, file number or name'), '12{Enter}');
+    await userEvent.click(await dialog.findByRole('button', { name: 'Use this file Sara Hassan Omar' }));
+    await waitFor(() => expect(requestsTo(fetchMock, step(2))).toHaveLength(2));
+    expect(requestsTo(fetchMock, step(2)).map(bodyOf)).toEqual([
+      { version: 4, to: 'BOOKED' },
+      { version: 5, to: 'WAITING', patient_id: 61 },
+    ]);
   });
 });
 
@@ -246,7 +333,7 @@ describe('someone without a file arrives', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Arrived Omar Adel' }));
     const dialog = await screen.findByRole('dialog', { name: 'Omar Adel has arrived' });
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Use this file Omar Adel Nabil' }));
-    await waitFor(() => expect(bodyOf(requestsTo(fetchMock, step(3))[0])).toEqual({ from: 'BOOKED', to: 'WAITING', patient_id: 41 }));
+    await waitFor(() => expect(bodyOf(requestsTo(fetchMock, step(3))[0])).toEqual({ version: 1, to: 'WAITING', patient_id: 41 }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
@@ -372,7 +459,7 @@ describe('changing an appointment', () => {
     await userEvent.clear(within(dialog).getByLabelText('Time (optional)'));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
     await said('Sara Hassan is moved: number 1, Wednesday 30 December');
-    expect(bodyOf(requestsTo(fetchMock, move(2))[0])).toEqual({ from: 'WAITING', doctor_id: 6, day: '2026-12-30' });
+    expect(bodyOf(requestsTo(fetchMock, move(2))[0])).toEqual({ version: 4, doctor_id: 6, day: '2026-12-30' });
   });
 
   it.each([
@@ -386,7 +473,7 @@ describe('changing an appointment', () => {
     const { fetchMock } = open({ [day()]: list([row({ status: from })]), [step(1)]: () => json(200, row({ status: to })) });
     await userEvent.click(await screen.findByRole('button', { name: 'Change Ahmed Ali' }));
     await userEvent.click(screen.getByRole('button', { name: button }));
-    await waitFor(() => expect(bodyOf(requestsTo(fetchMock, step(1))[0])).toEqual({ from, to }));
+    await waitFor(() => expect(bodyOf(requestsTo(fetchMock, step(1))[0])).toEqual({ version: 1, to }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

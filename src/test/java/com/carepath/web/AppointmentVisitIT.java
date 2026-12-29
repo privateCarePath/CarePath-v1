@@ -75,8 +75,11 @@ class AppointmentVisitIT extends IntegrationTest {
     @ValueSource(strings = {"BOOKED", "WAITING", "WITH_DOCTOR"})
     void anOpenAppointment_isDone(String state) throws Exception {
         long id = booked(mona, state);
+        int seen = appointments.version(id);
         visits.record(mona.auth(), ahmed, "Flu");
         assertThat(appointments.status(id)).isEqualTo("DONE");
+        // A screen that still shows them as they were is told.
+        appointments.stepSeen(desk.auth(), id, seen, "CANCELLED").andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("SELECT updated_by FROM appointment WHERE id = ?", Long.class, id))
                 .isEqualTo(mona.userId());
     }

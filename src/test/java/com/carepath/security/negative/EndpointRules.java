@@ -149,9 +149,9 @@ final class EndpointRules {
         rules.add(record("POST /api/v1/appointments", CARE, w -> Request.plain().with(Map.of("doctor_id",
                 w.member(DOCTOR).userId(), "day", w.today.plusDays(1).toString(), "patient_id", w.patient))));
         rules.add(record("POST /api/v1/appointments/{id}/status", CARE, w -> Request.to(w.appointment).with(
-                Map.of("from", "BOOKED", "to", "WAITING"))));
+                Map.of("version", 1, "to", "WAITING"))));
         rules.add(record("POST /api/v1/appointments/{id}/move", CARE, w -> Request.to(w.appointment).with(Map.of(
-                "from", "BOOKED", "doctor_id", w.member(DOCTOR).userId(), "day", w.today.plusDays(2).toString()))));
+                "version", 1, "doctor_id", w.member(DOCTOR).userId(), "day", w.today.plusDays(2).toString()))));
 
         // Visits: only doctors write and read them; an administrator withdraws one, or a report of one.
         rules.add(record("POST /api/v1/patients/{patientId}/visits", DOCTORS, w -> Request.to(w.patient).with(

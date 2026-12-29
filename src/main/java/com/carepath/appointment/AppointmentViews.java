@@ -50,6 +50,6 @@ class AppointmentViews {
         return new AppointmentResponse(row.getId(), row.getDoctorId(), row.getDay(), row.getNumber(), row.getTime(),
                 row.getStatus(), known ? file.getId() : null, known ? file.getFileNo() : null,
                 known ? file.getFullName() : row.getFullName(), known ? null : row.getPhone(),
-                known ? PatientInput.lastFour(file.getPhone()) : null, row.getNote());
+                known ? PatientInput.lastFour(file.getPhone()) : null, row.getNote(), row.getVersion());
     }
 }

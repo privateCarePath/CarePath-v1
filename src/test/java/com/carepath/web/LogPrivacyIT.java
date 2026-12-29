@@ -157,9 +157,9 @@ class LogPrivacyIT extends IntegrationTest {
         post(409, desk, "/appointments", booking);
         send(400, "POST", desk, "/appointments", json(Map.of("doctor_id", doctorId, "day", day, "phone", "1",
                 "full_name", secret("unsaved caller", "Bassant Elkholy"))));
-        post(409, desk, "/appointments/" + appointment + "/status", Map.of("from", "BOOKED", "to", "WAITING"));
+        post(409, desk, "/appointments/" + appointment + "/status", Map.of("version", 1, "to", "WAITING"));
         post(200, desk, "/appointments/" + appointment + "/status",
-                Map.of("from", "BOOKED", "to", "WAITING", "patient_id", patient));
+                Map.of("version", 1, "to", "WAITING", "patient_id", patient));
         get(200, doctor, "/appointments?doctor_id=" + doctorId);
 
         // Visits.

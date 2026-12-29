@@ -391,8 +391,9 @@ AppointmentResponse
   phone string
   phone_last4 string
   note string
+  version integer
 AppointmentStatusRequest
-  from AppointmentStatus required
+  version integer required
   to AppointmentStatus required
   patient_id integer
 AuthOptionsResponse
@@ -575,7 +576,7 @@ LoginRequest
 LookupPatientRequest
   national_id string required
 MoveAppointmentRequest
-  from AppointmentStatus required
+  version integer required
   doctor_id integer required
   day date required
   time time

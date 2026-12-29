@@ -19,6 +19,8 @@ import { useDay } from './useDay';
 
 const ORDER_KEY = 'carepath.today.order';
 const DOCTOR_KEY = 'carepath.today.doctor';
+/** The next step's button stands where the last one was: a second press this soon was meant for the first. */
+const SAME_PRESS = 700;
 
 /** One's own list first, then the one looked at last on this device. */
 function firstDoctor(doctors: AppointmentDoctor[], own: number | null): number | null {
@@ -52,6 +54,7 @@ export function TodayPage() {
   const [said, setSaid] = useState<{ bad?: boolean; text: ReactNode } | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const saidLine = useRef<HTMLDivElement>(null);
+  const settled = useRef({ id: 0, at: 0 });
   const { data, failure, reload } = useDay(doctorId, day);
 
   const lost = useRef(onAuthLost);
@@ -96,18 +99,22 @@ export function TodayPage() {
     if (step.to === 'WAITING' && row.patientId === null && patientId === undefined) {
       return setOpened({ kind: 'arrive', row });
     }
+    if (settled.current.id === row.id && Date.now() - settled.current.at < SAME_PRESS) return;
     setOpened(null);
     setBusy(row.id);
     try {
-      const now = await appointmentsApi.step(row.id, row.status, step.to, patientId);
+      // Another file is named by arriving again, so someone who already waits goes back a step first.
+      const again = row.status === 'WAITING' && step.to === 'WAITING';
+      const seen = again ? await appointmentsApi.step(row, 'BOOKED') : row;
+      const now = await appointmentsApi.step(seen, step.to, patientId);
       say(<T k="today.said" vars={{ name: nameOf(now), status: t(STATUS[now.status].label) }} />);
     } catch (err) {
-      if (onAuthLost(err)) return;
+      if (onAuthLost(err)) return setBusy(null);
       say(t(refusal(err)), true);
-    } finally {
-      setBusy(null);
     }
     await reload();
+    settled.current = { id: row.id, at: Date.now() };
+    setBusy(null);
   }
 
   function placed(k: 'today.booked' | 'today.moved', row: Appointment) {
@@ -117,7 +124,8 @@ export function TodayPage() {
     if (k === 'today.moved') void loadDoctors();
   }
 
-  if (doctorsFailed) return <ErrorRetry onRetry={() => void loadDoctors()} />;
+  // The doctors are read again after a move; the page stands without that.
+  if (doctorsFailed && doctors === null) return <ErrorRetry onRetry={() => void loadDoctors()} />;
   if (doctors === null) return <Skeleton />;
   if (doctors.length === 0) {
     return (
@@ -340,6 +348,7 @@ export function TodayPage() {
           doctors={doctors}
           today={today}
           onStep={(step) => void take(opened.row, step)}
+          onSwapFile={() => setOpened({ kind: 'arrive', row: opened.row })}
           onMoved={(row) => placed('today.moved', row)}
           onOvertaken={(why) => {
             say(t(why), true);

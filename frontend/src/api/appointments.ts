@@ -1,4 +1,4 @@
-// The clinic's appointments: a doctor's day, booking, the next step, moving. Every change names the state the
+// The clinic's appointments: a doctor's day, booking, the next step, moving. Every change names the version the
 // screen showed, so the server can refuse one that somebody else overtook.
 
 import { request } from './http';
@@ -24,6 +24,8 @@ export interface Appointment {
   phone: string | null;
   phoneLast4: string | null;
   note: string | null;
+  /** One more with every change. */
+  version: number;
 }
 
 export interface AppointmentDay {
@@ -70,6 +72,7 @@ function toAppointment(r: Raw): Appointment {
     phone: nullable<string>(r.phone),
     phoneLast4: nullable<string>(r.phone_last4),
     note: nullable<string>(r.note),
+    version: r.version as number,
   };
 }
 
@@ -101,14 +104,14 @@ export const appointmentsApi = {
     return toAppointment(await request<Raw>('POST', '/appointments', { ...auth, body }));
   },
 
-  /** `patientId`: the file just found or made for someone who arrives without one. */
-  async step(id: number, from: AppointmentStatus, to: AppointmentStatus, patientId?: number): Promise<Appointment> {
-    const body = { from, to, ...(patientId === undefined ? {} : { patient_id: patientId }) };
-    return toAppointment(await request<Raw>('POST', `${of(id)}/status`, { ...auth, body }));
+  /** `patientId`: the file just found or made for someone who arrives, in place of none or of a wrong one. */
+  async step(seen: Appointment, to: AppointmentStatus, patientId?: number): Promise<Appointment> {
+    const body = { version: seen.version, to, ...(patientId === undefined ? {} : { patient_id: patientId }) };
+    return toAppointment(await request<Raw>('POST', `${of(seen.id)}/status`, { ...auth, body }));
   },
 
   /** Leaving the time out clears it. */
-  async move(id: number, from: AppointmentStatus, to: Place): Promise<Appointment> {
-    return toAppointment(await request<Raw>('POST', `${of(id)}/move`, { ...auth, body: { from, ...place(to) } }));
+  async move(seen: Appointment, to: Place): Promise<Appointment> {
+    return toAppointment(await request<Raw>('POST', `${of(seen.id)}/move`, { ...auth, body: { version: seen.version, ...place(to) } }));
   },
 };

@@ -40,6 +40,7 @@ sees it and can confirm or dispute it. These wait until that loop is live:
 - Settings: sessions, 2FA, notifications (B7)
 - What appointments (B8, D30) left out: patients booking online or seeing their appointments in the portal,
   reminders by SMS or WhatsApp, doctors' working hours and slots, payments, and a Book button on the patient's file
+- **Correcting a booking's typed name, mobile or note.** Today: cancel it and book again, with a new number.
 - **Taking out the name and mobile of someone who booked by phone and never came.** They stay with the appointment,
   since nothing is deleted. Decide how long with the rest of what Law 151/2020 asks.
 - **A clinic's only administrator who forgot the password before confirming their email.** With a confirmed

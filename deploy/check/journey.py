@@ -260,11 +260,14 @@ def run(api, operator_email, operator_password):
         "doctor_id": doctor["user_id"], "day": today, "time": "18:30", "patient_id": patient["id"], "note": "معاها الأشعة"})
     caller = api.post(201, "/appointments", nurse["token"], {
         "doctor_id": doctor["user_id"], "day": today, "full_name": "Ragy Elbadry", "phone": "011" + digits(8)})
-    api.post(200, "/appointments/{id}/move", desk["token"], {
-        "from": "BOOKED", "doctor_id": doctor["user_id"], "day": today, "time": "19:00"}, id=caller["id"])
-    api.post(200, "/appointments/{id}/status", desk["token"], {"from": "BOOKED", "to": "CANCELLED"}, id=caller["id"])
-    api.post(200, "/appointments/{id}/status", desk["token"], {"from": "BOOKED", "to": "WAITING"}, id=booked["id"])
-    api.post(200, "/appointments/{id}/status", doctor["token"], {"from": "WAITING", "to": "WITH_DOCTOR"}, id=booked["id"])
+    caller = api.post(200, "/appointments/{id}/move", desk["token"], {
+        "version": caller["version"], "doctor_id": doctor["user_id"], "day": today, "time": "19:00"}, id=caller["id"])
+    api.post(200, "/appointments/{id}/status", desk["token"], {
+        "version": caller["version"], "to": "CANCELLED"}, id=caller["id"])
+    booked = api.post(200, "/appointments/{id}/status", desk["token"], {
+        "version": booked["version"], "to": "WAITING"}, id=booked["id"])
+    api.post(200, "/appointments/{id}/status", doctor["token"], {
+        "version": booked["version"], "to": "WITH_DOCTOR"}, id=booked["id"])
 
     # --- Visits.
     visits = "/patients/{patientId}/visits"
