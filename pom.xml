@@ -19,16 +19,16 @@
 
     <properties>
         <java.version>21</java.version>
-        <jjwt.version>0.12.6</jjwt.version>
+        <jjwt.version>0.13.0</jjwt.version>
         <!-- 8.22.0 (2026-11-03): newest release at least two weeks old; 8.23.0 is under two weeks. -->
-        <bucket4j.version>8.22.0</bucket4j.version>
+        <bucket4j.version>8.24.0</bucket4j.version>
         <!-- 7.13.0: the 7.x line is for Spring 7 and Boot 4; 6.x is for the versions before. -->
         <shedlock.version>7.13.0</shedlock.version>
         <!--
             1.2.4 (2026-12-04): newest release at least 14 days old (1.2.5 to 1.4.0 are from 2026-12-11 or later).
             LGPL 2.1 or later, used unchanged. Brings PDFBox 3.0.8 (Apache 2.0) and, for right-to-left text, ICU4J.
         -->
-        <openhtmltopdf.version>1.2.4</openhtmltopdf.version>
+        <openhtmltopdf.version>1.5.5</openhtmltopdf.version>
     </properties>
 
     <dependencies>
