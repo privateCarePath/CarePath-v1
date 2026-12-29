@@ -175,8 +175,9 @@ If Q0 to Q5 are answered as recommended:
 ## How it is built
 
 `V23` only adds: the table `appointment_event`, and a unique key on `(facility_id, id)` of `appointment` and of `visit`
-for its composite keys (both tables are locked for the moment it takes). The table takes new rows only, by trigger and by grant. The version of the app before this
-one runs on it, without writing events. Appointments from before `V23` have no times, and the page leaves them out.
+for its composite keys (both tables are locked for the moment it takes). The table takes new rows only, by trigger and
+by grant. The version of the app before this one runs on the new database, without writing events. Appointments from
+before `V23` have no times, and the page leaves them out.
 
 | Method | Path under `/api/v1` | Who | |
 |---|---|---|---|
