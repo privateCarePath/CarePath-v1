@@ -17,6 +17,7 @@ export function DuplicateNotice({
   onOpen,
   onLeave,
   onSamePerson,
+  onUse,
   askDoctor = false,
 }: {
   duplicate: Duplicate | null;
@@ -25,6 +26,8 @@ export function DuplicateNotice({
   onOpen: (id: number) => void;
   onLeave: () => void;
   onSamePerson?: (match: PatientSummary) => void;
+  /** Takes the match back to the page that asked for a patient, instead of opening their file. */
+  onUse?: (match: PatientSummary) => void;
   askDoctor?: boolean;
 }) {
   const { t } = useI18n();
@@ -37,9 +40,15 @@ export function DuplicateNotice({
           <p>{t('patients.form.exists', { fileNo: duplicate.match.fileNo })}</p>
           {askDoctor && <p>{t('patients.link.askDoctor')}</p>}
           <div className="notice-actions">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpen(duplicate.match.id)}>
-              {t('patients.form.openFile')}
-            </button>
+            {onUse ? (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onUse(duplicate.match)}>
+                {t('patients.useFile')}
+              </button>
+            ) : (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpen(duplicate.match.id)}>
+                {t('patients.form.openFile')}
+              </button>
+            )}
             {onSamePerson && (
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => onSamePerson(duplicate.match)}>
                 {t('patients.link.start')}
@@ -53,9 +62,15 @@ export function DuplicateNotice({
           <ul className="candidates">
             {duplicate.candidates.map((c) => (
               <li key={c.id}>
-                <Link id={`${base}-${c.id}`} className="row-link" to={`/staff/patients/${c.id}`} onClick={() => onLeave()}>
-                  <PatientName name={c.fullName} />
-                </Link>
+                {onUse ? (
+                  <strong id={`${base}-${c.id}`}>
+                    <PatientName name={c.fullName} />
+                  </strong>
+                ) : (
+                  <Link id={`${base}-${c.id}`} className="row-link" to={`/staff/patients/${c.id}`} onClick={() => onLeave()}>
+                    <PatientName name={c.fullName} />
+                  </Link>
+                )}
                 {c.identifierType === 'NONE' && <span className="tag tag-neutral name-tag">{t('patients.noId.tag')}</span>}
                 <span className="cell-sub">
                   {[t('patients.form.candidate', { fileNo: c.fileNo }), c.age === null ? null : t('patients.age', { age: c.age })]
@@ -68,6 +83,17 @@ export function DuplicateNotice({
                     </>
                   )}
                 </span>
+                {onUse && (
+                  <button
+                    type="button"
+                    id={`${base}-${c.id}-use`}
+                    className="btn btn-secondary btn-sm"
+                    aria-labelledby={`${base}-${c.id}-use ${base}-${c.id}`}
+                    onClick={() => onUse(c)}
+                  >
+                    {t('patients.useFile')}
+                  </button>
+                )}
                 {onSamePerson && c.identifierType !== 'NONE' && (
                   // Named with the match, so the buttons can be told apart by ear.
                   <button

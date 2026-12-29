@@ -1,0 +1,87 @@
+import type { Appointment, AppointmentStatus } from '../../api/appointments';
+import type { MessageKey } from '../../i18n/messages';
+import { codeOf, genericErrorKey } from '../../lib/apiErrors';
+
+export const isOpen = (status: AppointmentStatus) =>
+  status === 'BOOKED' || status === 'WAITING' || status === 'WITH_DOCTOR';
+
+export const STATUS: Record<AppointmentStatus, { label: MessageKey; tone: string }> = {
+  BOOKED: { label: 'today.status.BOOKED', tone: 'muted' },
+  WAITING: { label: 'today.status.WAITING', tone: 'pending' },
+  WITH_DOCTOR: { label: 'today.status.WITH_DOCTOR', tone: 'ok' },
+  DONE: { label: 'today.status.DONE', tone: 'muted' },
+  CANCELLED: { label: 'today.status.CANCELLED', tone: 'muted' },
+  NO_SHOW: { label: 'today.status.NO_SHOW', tone: 'bad' },
+};
+
+export interface Step {
+  label: MessageKey;
+  to: AppointmentStatus;
+}
+
+/** The step a row's own button takes, if there is one. Somebody can only arrive on the day itself. */
+export function nextStep(row: Appointment, today: string): Step | null {
+  switch (row.status) {
+    case 'BOOKED':
+    case 'NO_SHOW':
+      return row.day === today ? { label: 'today.arrived', to: 'WAITING' } : null;
+    case 'WAITING':
+      return { label: 'today.callIn', to: 'WITH_DOCTOR' };
+    case 'WITH_DOCTOR':
+      return { label: 'today.done', to: 'DONE' };
+    case 'CANCELLED':
+      return { label: 'today.restore', to: 'BOOKED' };
+    case 'DONE':
+      return null;
+  }
+}
+
+/** The other steps, behind "Change". */
+export function otherSteps(row: Appointment, today: string): Step[] {
+  switch (row.status) {
+    case 'BOOKED':
+      return [
+        ...(row.day <= today ? [{ label: 'today.noShow', to: 'NO_SHOW' } as const] : []),
+        { label: 'today.cancelIt', to: 'CANCELLED' },
+      ];
+    case 'WAITING':
+      return [
+        { label: 'today.notHere', to: 'BOOKED' },
+        { label: 'today.left', to: 'CANCELLED' },
+      ];
+    case 'WITH_DOCTOR':
+      return [{ label: 'today.backToWaiting', to: 'WAITING' }];
+    case 'NO_SHOW':
+      return [{ label: 'today.undoNoShow', to: 'BOOKED' }];
+    default:
+      return [];
+  }
+}
+
+export const canMove = (row: Appointment) =>
+  row.status === 'BOOKED' || row.status === 'WAITING' || row.status === 'NO_SHOW';
+
+/** The clinic's day ends at 05:00, so 00:30 comes after 23:00. Whoever has no time comes last. */
+const timeKey = (row: Appointment) => (row.time === null ? '9' : (row.time < '05:00' ? '1' : '0') + row.time);
+
+export function inOrder(rows: Appointment[], byTime: boolean): Appointment[] {
+  return [...rows].sort(
+    (a, b) => (byTime ? timeKey(a).localeCompare(timeKey(b)) : 0) || a.number - b.number,
+  );
+}
+
+const ERRORS: Record<string, MessageKey> = {
+  APPOINTMENT_CHANGED: 'today.error.CHANGED',
+  APPOINTMENT_NOT_FOUND: 'today.error.CHANGED',
+  APPOINTMENT_STEP_INVALID: 'today.error.CHANGED',
+  APPOINTMENT_EXISTS: 'today.error.EXISTS',
+  APPOINTMENT_LIST_FULL: 'today.error.FULL',
+  APPOINTMENT_DAY_INVALID: 'today.error.DAY',
+  APPOINTMENT_NOT_TODAY: 'today.error.NOT_TODAY',
+  APPOINTMENT_DOCTOR_NOT_FOUND: 'today.error.DOCTOR',
+  PATIENT_FILE_LINKED: 'today.error.LINKED',
+  DESK_GRANT_REQUIRED: 'today.error.GRANT',
+  VALIDATION_ERROR: 'form.checkFields',
+};
+
+export const refusal = (err: unknown): MessageKey => ERRORS[codeOf(err)] ?? genericErrorKey(err);

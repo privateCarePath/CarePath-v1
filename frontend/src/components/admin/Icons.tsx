@@ -159,6 +159,12 @@ export const IconFlag = () => (
   </Svg>
 );
 
+export const IconCalendar = () => (
+  <Svg>
+    <path d="M5 6h14v14H5zM5 10.5h14M9 3.5V8M15 3.5V8" />
+  </Svg>
+);
+
 export const IconPatients = () => (
   <Svg>
     <path d="M6 3h9l4 4v14H6z" />

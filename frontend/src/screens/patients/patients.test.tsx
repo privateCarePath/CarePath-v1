@@ -107,11 +107,11 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('where staff land', () => {
-  it('clinical staff land on Patients, admins without a clinical role on Staff', async () => {
+  it('clinical staff land on Today, admins without a clinical role on Staff', async () => {
     const nurse = await signInAs(['NURSE']);
-    await waitFor(() => expect(nurse.view.path()).toBe('/staff/patients'));
-    expect(await screen.findByRole('heading', { name: 'Patients' })).toBeInTheDocument();
-    const nurseNav = within(screen.getByRole('navigation'));
+    await waitFor(() => expect(nurse.view.path()).toBe('/staff/today'));
+    const nurseNav = within(await screen.findByRole('navigation'));
+    expect(nurseNav.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
     expect(nurseNav.getByRole('link', { name: 'Patients' })).toBeInTheDocument();
     expect(nurseNav.queryByRole('link', { name: 'Staff' })).not.toBeInTheDocument();
     cleanup();
@@ -129,7 +129,7 @@ describe('where staff land', () => {
     localStorage.clear();
 
     const both = await signInAs(['ADMIN', 'DOCTOR']);
-    await waitFor(() => expect(both.view.path()).toBe('/staff/patients'));
+    await waitFor(() => expect(both.view.path()).toBe('/staff/today'));
     await userEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Staff' }));
     expect(await screen.findByRole('heading', { name: 'Staff' })).toBeInTheDocument();
     expect(both.view.path()).toBe('/staff/team');

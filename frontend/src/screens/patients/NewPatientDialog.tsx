@@ -11,16 +11,19 @@ import { usePerson } from './usePerson';
 /**
  * Registers one patient: national ID (birth date and sex read from the number) or passport (with
  * the 21-or-older tick). A patient already here offers their file; a likely match lists the
- * candidates until the user says this is a different person. A sheet on phones.
+ * candidates until the user says this is a different person. A sheet on phones. With `onPatient` the
+ * patient, new or found, goes back to the page that asked instead of opening their file.
  */
 export function NewPatientDialog({
   initialName = '',
   initialPhone = '',
   onClose,
+  onPatient,
 }: {
   initialName?: string;
   initialPhone?: string;
   onClose: () => void;
+  onPatient?: (id: number) => void;
 }) {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -30,6 +33,7 @@ export function NewPatientDialog({
   const { busy, failure } = person;
 
   function openFile(id: number) {
+    if (onPatient) return onPatient(id);
     onClose();
     navigate(`/staff/patients/${id}`);
   }
@@ -63,6 +67,7 @@ export function NewPatientDialog({
           onDifferent={person.setDifferent}
           onOpen={openFile}
           onLeave={onClose}
+          onUse={onPatient && ((match) => onPatient(match.id))}
         />
         <div className="dialog-actions span-2">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>

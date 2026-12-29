@@ -149,7 +149,7 @@ describe('the page of one staff member', () => {
 
   it('sends a doctor to their own page', async () => {
     const { view, fetchMock } = open({}, 'en', '/staff/team/4', ['DOCTOR']);
-    await waitFor(() => expect(view.path()).toBe('/staff/patients'));
+    await waitFor(() => expect(view.path()).toBe('/staff/today'));
     expect(requestsTo(fetchMock, PERSON)).toHaveLength(0);
   });
 

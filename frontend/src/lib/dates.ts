@@ -17,6 +17,21 @@ export function formatDate(iso: string, locale: Locale): string {
   return formatters[locale]!.format(date);
 }
 
+const weekdays: Partial<Record<Locale, Intl.DateTimeFormat>> = {};
+
+/** "Tuesday 29 December", for a day near enough to need no year. */
+export function formatDay(day: string, locale: Locale): string {
+  const date = new Date(day);
+  if (Number.isNaN(date.getTime())) return '';
+  weekdays[locale] ??= new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  });
+  return weekdays[locale]!.format(date);
+}
+
 const timed: Partial<Record<Locale, Intl.DateTimeFormat>> = {};
 
 /** The day and the Cairo time, on a 24-hour clock, for when the hour matters. */

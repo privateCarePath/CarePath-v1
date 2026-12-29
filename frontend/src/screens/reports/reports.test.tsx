@@ -100,6 +100,7 @@ describe('the menu', () => {
 
     expect(await screen.findByRole('link', { name: 'Reports, 3 unanswered' })).toHaveAttribute('aria-current', 'page');
     expect(menu().getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual([
+      '/staff/today',
       '/staff/patients',
       '/staff/reports',
       '/staff/access',
@@ -135,7 +136,7 @@ describe('the menu', () => {
   it('leaves Reports out for a doctor, and asks nothing', async () => {
     const { fetchMock, view } = open('/staff/reports', {}, { roles: ['DOCTOR'] });
 
-    await waitFor(() => expect(view.path()).toBe('/staff/patients'));
+    await waitFor(() => expect(view.path()).toBe('/staff/today'));
     expect(screen.queryByRole('link', { name: /Reports/ })).not.toBeInTheDocument();
     expect(requestsTo(fetchMock, COUNT)).toHaveLength(0);
     expect(requestsTo(fetchMock, UNANSWERED)).toHaveLength(0);
