@@ -43,6 +43,17 @@ public interface StaffRoleRepository extends Repository<StaffRole, Long> {
                                                  @Param("status") String status,
                                                  Pageable limit);
 
+    /** The clinic's active doctors whose login is active, by name. */
+    @Query("select r from StaffRole r, AppUser u where r.clinicId = :clinicId and r.staffType = 'DOCTOR' "
+            + "and r.status = 'ACTIVE' and u.id = r.appUserId and u.facilityId = :clinicId and u.active = true "
+            + "order by u.fullName, u.id")
+    List<StaffRole> findActiveDoctors(@Param("clinicId") Long clinicId, Pageable limit);
+
+    @Query("select count(r) > 0 from StaffRole r, AppUser u where r.clinicId = :clinicId and r.appUserId = :userId "
+            + "and r.staffType = 'DOCTOR' and r.status = 'ACTIVE' and u.id = r.appUserId and u.facilityId = :clinicId "
+            + "and u.active = true")
+    boolean isActiveDoctor(@Param("clinicId") Long clinicId, @Param("userId") Long userId);
+
     /** The roles these logins had and lost in the clinic. An invite cancelled before it was used was never one. */
     @Query("select r from StaffRole r where r.clinicId = :clinicId and r.appUserId in :userIds "
             + "and r.status = 'REJECTED' and r.rejectedReason <> 'invite cancelled'")

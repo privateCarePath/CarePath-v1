@@ -1,14 +1,17 @@
 package com.carepath.security.negative;
 
+import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Set;
 
+import com.carepath.appointment.ClinicDay;
 import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
 import com.carepath.security.JwtService;
 import com.carepath.security.NationalIdHasher;
 import com.carepath.support.AllergyFixtures;
+import com.carepath.support.AppointmentFixtures;
 import com.carepath.support.PatientFixtures;
 import com.carepath.support.PlatformFixtures;
 import com.carepath.support.PortalFixtures;
@@ -55,6 +58,9 @@ final class ClinicWorld {
     final long disputedVisit;
     /** An allergy of {@link #patient}, whose substance has the {@link #mark}. */
     final long allergy;
+    /** The clinic's day, and what {@link #patient} has booked with the doctor on it. */
+    final LocalDate today;
+    final long appointment;
     /** A file without an ID that waits, and one that is linked to {@link #patient}. */
     final long waitingFile;
     final long linkedFile;
@@ -109,6 +115,9 @@ final class ClinicWorld {
         require(reported == 201, "The report of a visit was refused: " + reported);
         allergy = new AllergyFixtures(tools.mockMvc(), tools.mapper(), jdbc)
                 .added(member(StaffType.NURSE).auth(), patient, "Penicillin " + mark);
+        today = new ClinicDay().today();
+        appointment = new AppointmentFixtures(tools.mockMvc(), tools.mapper(), jdbc)
+                .booked(desk.auth(), AppointmentFixtures.ofFile(doctor, today, patient));
         waitingFile = patients.openWithoutId(doctor.auth(), Map.of("description", "Unknown man " + mark));
         linkedFile = patients.openWithoutId(doctor.auth(), Map.of("description", "Unknown woman " + mark));
         int linked = visits.post(doctor.auth(), "/api/v1/patients/" + linkedFile + "/link", Map.of("main_patient_id", patient))

@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -248,6 +249,9 @@ final class ApiContract {
             }
             if (raw == LocalDate.class) {
                 return "date";
+            }
+            if (raw == LocalTime.class) {
+                return "time";
             }
             if (raw == Duration.class) {
                 return "duration";

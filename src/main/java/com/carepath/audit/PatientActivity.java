@@ -21,6 +21,8 @@ public enum PatientActivity {
     VISITS,
     /** Read, added, corrected or removed an allergy. */
     ALLERGIES,
+    /** Booked an appointment or changed it. */
+    APPOINTMENTS,
     /** Linked an emergency file to the patient's, or undid it. */
     FILES_LINKED,
     /** Gave the patient portal access, or removed it. */
@@ -43,6 +45,7 @@ public enum PatientActivity {
             case VIEW_VISIT_HISTORY, CREATE_VISIT, AMEND_VISIT, VOID_VISIT, DISPUTE_LIST_VIEWED,
                  CLINIC_ANSWERED_DISPUTE -> VISITS;
             case VIEW_ALLERGIES, UPDATE_ALLERGIES -> ALLERGIES;
+            case CHANGE_APPOINTMENT -> APPOINTMENTS;
             case PATIENT_FILES_LINKED, PATIENT_FILES_UNLINKED -> FILES_LINKED;
             case LINK_PATIENT_ACCOUNT, UNLINK_PATIENT_ACCOUNT -> PORTAL_ACCESS;
             case SEARCH_RESULT_SHOWN, PORTAL_VIEW_HISTORY, PORTAL_EXPORT_HISTORY, PORTAL_VIEW_VISIT,

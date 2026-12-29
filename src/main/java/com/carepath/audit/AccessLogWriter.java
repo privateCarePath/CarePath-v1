@@ -1,5 +1,6 @@
 package com.carepath.audit;
 
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -67,6 +68,22 @@ public class AccessLogWriter {
             accessLogs.save(AccessLog.staffAccess(actor.facilityId(), actor.userId(), actorStaffTypes,
                     patientId, personByPatient.get(patientId), action));
         }
+    }
+
+    /**
+     * As {@link #recordStaffAccess}, but only for the patients without such a row by the caller since then: a page
+     * that reads its list again and again shows them once. Two reads at the same moment may both write.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordStaffAccessOnceSince(OffsetDateTime since, AuditAction action, Collection<Long> patientIds) {
+        if (patientIds.isEmpty()) {
+            return;
+        }
+        AuthenticatedUser actor = currentStaff();
+        Set<Long> unwritten = new LinkedHashSet<>(patientIds);
+        accessLogs.patientsLoggedSince(actor.facilityId(), actor.userId(), action.name(), unwritten, since)
+                .forEach(unwritten::remove);
+        recordStaffAccess(action, unwritten);
     }
 
     /** One row per file the patient read. The caller has already scoped the files to the account. */

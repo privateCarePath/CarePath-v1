@@ -91,6 +91,20 @@ public enum DomainError {
     SELF_ALLERGY(HttpStatus.CONFLICT, "Nobody can change the allergies in their own file"),
     /** The token says doctor or nurse, but neither grant is active at this clinic any more. */
     CARE_GRANT_REQUIRED(HttpStatus.FORBIDDEN, "Only an active doctor or nurse at this clinic can do this"),
+    /** Another clinic's, or in a list that isn't the caller's to see (APT-1). */
+    APPOINTMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "No such appointment"),
+    /** Not an active doctor of this clinic, or one whose list isn't the caller's to see. */
+    APPOINTMENT_DOCTOR_NOT_FOUND(HttpStatus.NOT_FOUND, "No such doctor at this clinic"),
+    /** Somebody changed it since the caller read it (APT-6). */
+    APPOINTMENT_CHANGED(HttpStatus.CONFLICT, "This appointment has changed; reload to see it"),
+    APPOINTMENT_STEP_INVALID(HttpStatus.BAD_REQUEST, "This can't be done with an appointment in this state"),
+    APPOINTMENT_EXISTS(HttpStatus.CONFLICT, "This patient already has an appointment with this doctor on this day"),
+    APPOINTMENT_DAY_INVALID(HttpStatus.BAD_REQUEST, "Choose a day from today to a year ahead"),
+    APPOINTMENT_NOT_TODAY(HttpStatus.CONFLICT, "This can't be done on this day"),
+    APPOINTMENT_LIST_FULL(HttpStatus.CONFLICT, "This doctor's list for this day is full"),
+    APPOINTMENT_NEEDS_FILE(HttpStatus.CONFLICT, "Register the patient first"),
+    /** The token says doctor, nurse or receptionist, but none of these grants is active here any more. */
+    DESK_GRANT_REQUIRED(HttpStatus.FORBIDDEN, "Only active staff of this clinic can do this"),
     VISIT_NOT_FOUND(HttpStatus.NOT_FOUND, "No such visit"),
     /** VIS-R5: about the doctor's own person, for a visit and a correction alike. */
     SELF_VISIT(HttpStatus.CONFLICT, "A doctor cannot record or correct a visit about themselves"),

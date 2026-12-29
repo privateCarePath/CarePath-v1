@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.carepath.appointment.AppointmentVisits;
 import com.carepath.audit.AccessLogWriter;
 import com.carepath.audit.AuditAction;
 import com.carepath.audit.AuditPatientAccess;
@@ -74,18 +75,22 @@ public class VisitService {
     private final DoctorGate gate;
     private final DisputeAnswers disputes;
     private final AccessLogWriter accessLog;
+    private final AppointmentVisits appointments;
     private final Clock clock;
 
     @Autowired
     public VisitService(VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
                         PatientFiles files, AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
-                        DoctorGate gate, DisputeAnswers disputes, AccessLogWriter accessLog) {
-        this(visits, voids, patients, files, users, departments, grants, gate, disputes, accessLog, Clock.systemUTC());
+                        DoctorGate gate, DisputeAnswers disputes, AccessLogWriter accessLog,
+                        AppointmentVisits appointments) {
+        this(visits, voids, patients, files, users, departments, grants, gate, disputes, accessLog, appointments,
+                Clock.systemUTC());
     }
 
     VisitService(VisitRepository visits, VoidedVisitRepository voids, PatientRepository patients,
                  PatientFiles files, AppUserRepository users, DepartmentRepository departments, StaffRoleRepository grants,
-                 DoctorGate gate, DisputeAnswers disputes, AccessLogWriter accessLog, Clock clock) {
+                 DoctorGate gate, DisputeAnswers disputes, AccessLogWriter accessLog, AppointmentVisits appointments,
+                 Clock clock) {
         this.visits = visits;
         this.voids = voids;
         this.patients = patients;
@@ -96,6 +101,7 @@ public class VisitService {
         this.gate = gate;
         this.disputes = disputes;
         this.accessLog = accessLog;
+        this.appointments = appointments;
         this.clock = clock;
     }
 
@@ -131,6 +137,7 @@ public class VisitService {
         visit.setNotes(notes);
         visit.setPatientVisible(request.patientVisible() == null || request.patientVisible());
         Visit saved = visits.saveAndFlush(visit);
+        appointments.recorded(patient, doctor.user().getId(), at);
         return VisitViews.response(saved, List.of(), names(List.of(saved)));
     }
 

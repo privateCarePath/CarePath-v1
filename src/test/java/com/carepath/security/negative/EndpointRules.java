@@ -142,6 +142,17 @@ final class EndpointRules {
                 Map.of("substance", "Amoxicillin", "reason", "Wrong word"))));
         rules.add(record("POST /api/v1/allergies/{id}/remove", DOCTORS, w -> Request.to(w.allergy).with(REASON)));
 
+        // Appointments: who sees patients runs the day; a doctor only their own list (APT-1).
+        rules.add(own("GET /api/v1/appointments/doctors", CARE, w -> Request.plain()));
+        rules.add(record("GET /api/v1/appointments", CARE, w -> Request.plain().asking("doctor_id",
+                w.member(DOCTOR).userId())));
+        rules.add(record("POST /api/v1/appointments", CARE, w -> Request.plain().with(Map.of("doctor_id",
+                w.member(DOCTOR).userId(), "day", w.today.plusDays(1).toString(), "patient_id", w.patient))));
+        rules.add(record("POST /api/v1/appointments/{id}/status", CARE, w -> Request.to(w.appointment).with(
+                Map.of("from", "BOOKED", "to", "WAITING"))));
+        rules.add(record("POST /api/v1/appointments/{id}/move", CARE, w -> Request.to(w.appointment).with(Map.of(
+                "from", "BOOKED", "doctor_id", w.member(DOCTOR).userId(), "day", w.today.plusDays(2).toString()))));
+
         // Visits: only doctors write and read them; an administrator withdraws one, or a report of one.
         rules.add(record("POST /api/v1/patients/{patientId}/visits", DOCTORS, w -> Request.to(w.patient).with(
                 Map.of("diagnosis", "Cough"))));
