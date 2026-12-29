@@ -45,6 +45,13 @@ check, patients and the access log (A3, A4), and the screens a live build serves
 - `/staff/login`: choose the clinic, then email and password. The device
   remembers the last clinic used (its name and address, never the email), so the
   next sign-in opens with it picked and a Change button to pick another.
+- `/staff/today`: where doctors, nurses and receptionists land. A doctor's day: who is booked, waiting, with the
+  doctor and finished, each with a number, an optional time and one button for the next step. Reception and nurses
+  see every doctor's list; a doctor who is nothing else sees only their own. A patient with a file is booked from
+  it, a new caller by name and mobile, and gets a file with their ID on arrival. Appointments are moved, cancelled,
+  restored or marked "did not come", never deleted. When the doctor records the visit, the appointment is done.
+  The clinic's day ends at 05:00, so an evening clinic keeps its list past midnight. Two patients can be given the
+  same time, and nobody is reminded: there is no SMS.
 - `/staff/patients`: for doctors, nurses and receptionists, find a patient by
   national ID, file number, or name plus mobile, birth date or sex (always a
   list), and register a new one by national ID (birth date and sex read from the

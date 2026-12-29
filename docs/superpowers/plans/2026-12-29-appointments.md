@@ -1,6 +1,6 @@
 # Appointments Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** A clinic books patients and runs its day from one list, the Today page.
 
@@ -37,10 +37,10 @@ list and which step may follow which. A visit closes its appointment in the visi
 **Interfaces, produces:** `ClinicDay.today()`, `ClinicDay.of(OffsetDateTime)`, `ClinicDay.startOf(LocalDate)`;
 `AppointmentStatus.canBecome(AppointmentStatus)`, `.isOpen()`; `AppointmentNumbers.next(facilityId, doctorId, day)`.
 
-- [ ] Write the tests: 04:59 is yesterday and 05:00 is today, in winter and summer time; the table of APT-6, every pair;
+- [x] Write the tests: 04:59 is yesterday and 05:00 is today, in winter and summer time; the table of APT-6, every pair;
       the database refuses a DELETE, another clinic's doctor or patient, a row with both a file and a name, a waiting row
       without a file, a repeated number, and a second open row of one patient. Run them: they fail.
-- [ ] Write the migration and the classes. Run them and `AppRoleGrantsIT`: they pass. Commit.
+- [x] Write the migration and the classes. Run them and `AppRoleGrantsIT`: they pass. Commit.
 
 ### Task 2: The endpoints
 
@@ -54,8 +54,8 @@ wording in `messages.ts`, `AccessLogPage.tsx`, `PortalAccessLog.tsx`. Test `web/
 `APPOINTMENT_DOCTOR_NOT_FOUND`, `APPOINTMENT_CHANGED`, `APPOINTMENT_STEP_INVALID`, `APPOINTMENT_EXISTS`,
 `APPOINTMENT_DAY_INVALID`, `APPOINTMENT_NOT_TODAY`, `APPOINTMENT_LIST_FULL`, `APPOINTMENT_NEEDS_FILE`, `DESK_GRANT_REQUIRED`.
 
-- [ ] Write `AppointmentIT`, one test or more for each of APT-1 to 6 and 8 to 13. Run it: it fails.
-- [ ] Write the service, the controller and the records. Run it with `EveryEndpointNegativeIT`, `LogPrivacyIT`,
+- [x] Write `AppointmentIT`, one test or more for each of APT-1 to 6 and 8 to 13. Run it: it fails.
+- [x] Write the service, the controller and the records. Run it with `EveryEndpointNegativeIT`, `LogPrivacyIT`,
       `AuthorizationCoverageTest`: they pass. Regenerate the contract. Commit.
 
 ### Task 3: The visit closes the appointment
@@ -64,7 +64,7 @@ wording in `messages.ts`, `AccessLogPage.tsx`, `PortalAccessLog.tsx`. Test `web/
 
 **Interfaces, consumes:** `ClinicDay.of`. **Produces:** `AppointmentVisits.recorded(Patient file, long doctorId, OffsetDateTime at)`.
 
-- [ ] Test: Waiting, With doctor and Booked become Done; another doctor's, another day's and a cancelled one don't; a visit
+- [x] Test: Waiting, With doctor and Booked become Done; another doctor's, another day's and a cancelled one don't; a visit
       dated yesterday closes yesterday's; a linked emergency file counts. Fail, write, pass, commit.
 
 ### Task 4: The Today page
@@ -73,12 +73,12 @@ wording in `messages.ts`, `AccessLogPage.tsx`, `PortalAccessLog.tsx`. Test `web/
 `today.test.tsx`. Modify `App.tsx`, `StaffHome.tsx`, `StaffLayout.tsx`, `NewPatientDialog.tsx` (an `onPatient` callback),
 `DuplicateNotice.tsx`, `Icons.tsx`, `messages.ts`, `admin.css`, and the tests that name the landing page.
 
-- [ ] Test: the list and its buttons for each state; booking with a file and without; arrival that registers, and one that finds
+- [x] Test: the list and its buttons for each state; booking with a file and without; arrival that registers, and one that finds
       the file; a refused step reads the list again; a failed refresh keeps the list and says it is old; a doctor sees no picker;
       both languages. Fail, write, pass.
-- [ ] Look at it in a browser, right to left and left to right, wide and narrow. Commit.
+- [x] Look at it in a browser, right to left and left to right, wide and narrow. Commit.
 
 ### Task 5: Documents and the whole suite
 
-- [ ] `journey.py`, `README.md`, `docs/LATER.md`, the roadmap (D30, B8).
-- [ ] `mvn -q verify`; the frontend's four commands. Push, draft PR, fresh review, fix, list the findings.
+- [x] `journey.py`, `README.md`, `docs/LATER.md`, the roadmap (D30, B8).
+- [x] `mvn -q verify`; the frontend's four commands. Push, draft PR, fresh review, fix, list the findings.
