@@ -55,5 +55,7 @@ public enum AuditAction {
     /** Something was added to them, corrected or removed. It doesn't say what: whoever reads the log may not know. */
     UPDATE_ALLERGIES,
     /** The patient read their allergies in the portal (one row per file). */
-    PORTAL_VIEW_ALLERGIES
+    PORTAL_VIEW_ALLERGIES,
+    /** An appointment of the patient was booked, moved, or taken a step on. */
+    CHANGE_APPOINTMENT
 }

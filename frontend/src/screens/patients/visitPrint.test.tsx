@@ -231,7 +231,7 @@ describe('printing one visit', () => {
 
   it("isn't for a receptionist", async () => {
     const { fetchMock, view } = openAs(['RECEPTIONIST'], PAGE);
-    await waitFor(() => expect(view.path()).toBe('/staff/patients'));
+    await waitFor(() => expect(view.path()).toBe('/staff/today'));
     expect(requestsTo(fetchMock, VISITS)).toHaveLength(0);
   });
 

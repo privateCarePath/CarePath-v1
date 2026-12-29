@@ -5,7 +5,7 @@ import { useStaffSession } from '../../state/staffSession';
 import { isClinical, usableTypes } from './StaffGate';
 
 /**
- * Where a staff sign-in lands. Clinical staff (doctor, nurse, reception) go to Patients, also when
+ * Where a staff sign-in lands. Clinical staff (doctor, nurse, reception) go to Today, also when
  * they are admins too; an admin with no clinical role, or any admin of a clinic still in review,
  * goes to the Staff page; a member with neither keeps this placeholder.
  */
@@ -22,7 +22,7 @@ export function StaffHome() {
     );
   }
   if (!session) return <Navigate to="/staff/login" replace />;
-  if (isClinical(usableTypes(staffTypes, clinicPending))) return <Navigate to="/staff/patients" replace />;
+  if (isClinical(usableTypes(staffTypes, clinicPending))) return <Navigate to="/staff/today" replace />;
   if (isAdmin) return <Navigate to="/staff/team" replace />;
 
   async function leave() {

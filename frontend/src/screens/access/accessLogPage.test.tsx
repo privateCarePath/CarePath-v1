@@ -50,15 +50,15 @@ describe('the menu', () => {
     expect(hrefs()).toEqual(['/staff/reports', '/staff/access', '/staff/team']);
   });
 
-  it('has it after Patients and Reports for an administrator who is a doctor too', async () => {
+  it('has it after Today, Patients and Reports for an administrator who is a doctor too', async () => {
     open('/staff/access', {}, 'en', ['ADMIN', 'DOCTOR']);
     await screen.findByRole('link', { name: 'Access log' });
-    expect(hrefs()).toEqual(['/staff/patients', '/staff/reports', '/staff/access', '/staff/team']);
+    expect(hrefs()).toEqual(['/staff/today', '/staff/patients', '/staff/reports', '/staff/access', '/staff/team']);
   });
 
   it('leaves it out for a doctor, and sends them to their own page', async () => {
     const { view, fetchMock } = open('/staff/access?file=12', {}, 'en', ['DOCTOR']);
-    await waitFor(() => expect(view.path()).toBe('/staff/patients'));
+    await waitFor(() => expect(view.path()).toBe('/staff/today'));
     expect(screen.queryByRole('link', { name: 'Access log' })).not.toBeInTheDocument();
     expect(asked(fetchMock)).toEqual([]);
   });

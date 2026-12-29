@@ -34,6 +34,8 @@ interface StaffSessionValue {
   signOut(): Promise<void>;
   /** Drops this tab's session without asking the server, when its cookie is known to be gone. */
   forgetSession(): void;
+  /** The signed-in person's login id. */
+  userId: number | null;
   /** From the access token's claims: they choose which screens to show, the backend decides access. */
   staffTypes: StaffType[];
   isAdmin: boolean;
@@ -290,6 +292,7 @@ export function StaffSessionProvider({ children }: { children: ReactNode }) {
       signIn,
       signOut,
       forgetSession,
+      userId: session ? (currentClaims()?.sub ?? null) : null,
       staffTypes,
       isAdmin: staffTypes.includes('ADMIN'),
       displayName,

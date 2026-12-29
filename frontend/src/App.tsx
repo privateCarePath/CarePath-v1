@@ -24,6 +24,7 @@ import { PortalSetup } from './screens/portal/PortalSetup';
 import { PortalVisitPage } from './screens/portal/PortalVisitPage';
 import { ReportsPage } from './screens/reports/ReportsPage';
 import { AccessLogPage } from './screens/access/AccessLogPage';
+import { TodayPage } from './screens/today/TodayPage';
 import { AcceptInvite } from './screens/staff/AcceptInvite';
 import { ForgotPassword } from './screens/staff/ForgotPassword';
 import { MyAccount } from './screens/staff/MyAccount';
@@ -49,6 +50,7 @@ export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
       <Route path="/staff/account" element={<StaffGate allow={['ADMIN', ...CLINICAL]}><MyAccount /></StaffGate>} />
       <Route path="/staff/access" element={<StaffGate allow={['ADMIN']}><AccessLogPage /></StaffGate>} />
       <Route path="/staff/reports" element={<StaffGate allow={['ADMIN']}><ReportsPage /></StaffGate>} />
+      <Route path="/staff/today" element={<StaffGate allow={CLINICAL}><TodayPage /></StaffGate>} />
       <Route path="/staff/patients" element={<StaffGate allow={CLINICAL}><PatientsPage /></StaffGate>} />
       <Route path="/staff/patients/:id" element={<StaffGate allow={CLINICAL}><PatientFile /></StaffGate>} />
       <Route path="/staff/patients/:id/visits/:visitId/print" element={<StaffGate allow={['DOCTOR']}><VisitPrintPage /></StaffGate>} />

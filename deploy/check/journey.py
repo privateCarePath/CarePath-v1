@@ -6,8 +6,8 @@
   journey.py alive  --base URL --state state.json
 
 run     lives a clinic's life: operator, clinics, staff, doctors' licences, patients with and without an ID,
-        visits, a report, the portal. Every answer must be the expected one. It then prints the endpoints of
-        the contract that it didn't call, and those that only refused (email is off here).
+        appointments, visits, a report, the portal. Every answer must be the expected one. It then prints the
+        endpoints of the contract that it didn't call, and those that only refused (email is off here).
 verify  signs in again with the same passwords and compares what each person sees with what they saw then.
 alive   says whether each session of the run still works, so an attack made with them reached the product.
 
@@ -251,10 +251,31 @@ def run(api, operator_email, operator_password):
     api.post(200, "/patients/{id}/link", doctor["token"], {"main_patient_id": patient["id"]}, id=waiting[2]["id"])
     api.get("/patients/{id}", desk["token"], id=patient["id"])
 
+    # --- Appointments: one today, whose visit is recorded below, and one by phone, moved and then cancelled.
+    listed = api.get("/appointments/doctors", desk["token"])
+    if doctor["user_id"] not in [d["id"] for d in listed]:
+        raise Wrong("the doctor can't be booked")
+    today = api.get("/appointments", desk["token"], {"doctor_id": doctor["user_id"]})["today"]
+    booked = api.post(201, "/appointments", desk["token"], {
+        "doctor_id": doctor["user_id"], "day": today, "time": "18:30", "patient_id": patient["id"], "note": "معاها الأشعة"})
+    caller = api.post(201, "/appointments", nurse["token"], {
+        "doctor_id": doctor["user_id"], "day": today, "full_name": "Ragy Elbadry", "phone": "011" + digits(8)})
+    caller = api.post(200, "/appointments/{id}/move", desk["token"], {
+        "version": caller["version"], "doctor_id": doctor["user_id"], "day": today, "time": "19:00"}, id=caller["id"])
+    api.post(200, "/appointments/{id}/status", desk["token"], {
+        "version": caller["version"], "to": "CANCELLED"}, id=caller["id"])
+    booked = api.post(200, "/appointments/{id}/status", desk["token"], {
+        "version": booked["version"], "to": "WAITING"}, id=booked["id"])
+    api.post(200, "/appointments/{id}/status", doctor["token"], {
+        "version": booked["version"], "to": "WITH_DOCTOR"}, id=booked["id"])
+
     # --- Visits.
     visits = "/patients/{patientId}/visits"
     first = api.post(201, visits, doctor["token"], {"diagnosis": "Hypertension", "notes": "صداع من أسبوع. BP 160/100"},
                      patientId=patient["id"])
+    day = api.get("/appointments", doctor["token"], {"doctor_id": doctor["user_id"], "day": today})["appointments"]
+    if [a["status"] for a in day] != ["DONE", "CANCELLED"]:
+        raise Wrong("the visit didn't close its appointment: %s" % day)
     api.post(201, "/visits/{id}/amend", doctor["token"], {
         "diagnosis": "Stage 2 hypertension", "amendment_reason": "Second reading"}, id=first["id"])
     second = api.post(201, visits, doctor["token"], {"diagnosis": "Sprained knee", "notes": "Left knee"},
@@ -313,7 +334,7 @@ def run(api, operator_email, operator_password):
 
     state = {
         "operator": operator_login, "clinic": clinic.id, "patient": patient["id"], "national_id": identity,
-        "people": {"admin": clinic.admin, "doctor": doctor, "desk": desk, "nurse": nurse},
+        "day": today, "people": {"admin": clinic.admin, "doctor": doctor, "desk": desk, "nurse": nurse},
         "portal": portal, "operator_token": operator}
     state["seen"] = seen(api, state, {name: p["token"] for name, p in state["people"].items()}, portal["token"], operator)
     return state
@@ -329,12 +350,15 @@ def seen(api, state, staff, portal, operator):
         # By the fingerprint of the number, so the pepper is still the right one.
         "the patient, by national ID": api.post(200, "/patients/lookup", staff["nurse"],
                                                 {"national_id": state["national_id"]}),
+        # Not the answer's own "today", which moves on.
+        "the day's appointments": api.get("/appointments", staff["desk"], {
+            "doctor_id": state["people"]["doctor"]["user_id"], "day": state["day"]})["appointments"],
         "the visits": api.get("/patients/{patientId}/visits", staff["doctor"], patientId=state["patient"]),
         "the visits, to the patient": api.get("/portal/visits", portal),
         "the allergies": api.get("/patients/{patientId}/allergies", staff["nurse"], patientId=state["patient"]),
         "the allergies, to the patient": api.get("/portal/allergies", portal),
     }
-    for what, needle in (("the visits", "صداع من أسبوع"), ("the reports", "كانت ركبتي اليمين"),
+    for what, needle in (("the day's appointments", "معاها الأشعة"), ("the visits", "صداع من أسبوع"), ("the reports", "كانت ركبتي اليمين"),
                          ("the visits, to the patient", "Stage 2 hypertension"),
                          ("the allergies", "فول سوداني"), ("the allergies, to the patient", "صعوبة في التنفس")):
         if needle not in json.dumps(page[what], ensure_ascii=False):

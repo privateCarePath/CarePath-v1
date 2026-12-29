@@ -26,6 +26,15 @@ public interface AccessLogRepository extends JpaRepository<AccessLog, Long> {
     List<Object[]> personIdsOfPatients(@Param("facilityId") Long facilityId,
                                        @Param("patientIds") Collection<Long> patientIds);
 
+    /** Those of these patients whose log has this action by this user at the clinic since then. */
+    @NativeQuery("""
+            SELECT DISTINCT patient_id FROM access_log
+            WHERE patient_id IN (:patientIds) AND "timestamp" >= :since
+              AND facility_id = :facilityId AND user_id = :userId AND action = :action""")
+    List<Long> patientsLoggedSince(@Param("facilityId") Long facilityId, @Param("userId") Long userId,
+                                   @Param("action") String action, @Param("patientIds") Collection<Long> patientIds,
+                                   @Param("since") OffsetDateTime since);
+
     /**
      * {@code [id, timestamp, action, actor name, actor staff types, actor type]} of the clinic's rows for
      * one patient, newest first and strictly after the row at {@code (at, id)} in that order. Without

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { LicenceStatus } from '../../api/licence';
 import { AppHeader } from '../../components/admin/AppHeader';
 import type { NavItem } from '../../components/admin/AppHeader';
-import { IconBadge, IconEye, IconFlag, IconPatients, IconShieldCheck } from '../../components/admin/Icons';
+import { IconBadge, IconCalendar, IconEye, IconFlag, IconPatients, IconShieldCheck } from '../../components/admin/Icons';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { formatDate } from '../../lib/dates';
@@ -22,7 +22,7 @@ const LICENCE_STRIP: Record<Exclude<LicenceStatus, 'VERIFIED'>, MessageKey> = {
 const ROLE_ORDER: StaffType[] = ['ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
 
 /**
- * The clinic shell: CarePath, the Patients tab (clinical staff), the Reports, Access log and Staff
+ * The clinic shell: CarePath, the Today and Patients tabs (clinical staff), the Reports, Access log and Staff
  * tabs (admins), the person, their role and clinic. Each page change reads again how many reports
  * wait. While the clinic waits for
  * review, a banner says so and only the Staff tab shows; each page change re-reads the status.
@@ -59,7 +59,12 @@ export function StaffLayout({ children }: { children: ReactNode }) {
 
   const clinical = usableTypes(staffTypes, clinicPending).some((r) => r !== 'ADMIN');
   const nav: NavItem[] = [
-    ...(clinical ? [{ to: '/staff/patients', label: t('patients.nav'), icon: <IconPatients /> }] : []),
+    ...(clinical
+      ? [
+          { to: '/staff/today', label: t('today.nav'), icon: <IconCalendar /> },
+          { to: '/staff/patients', label: t('patients.nav'), icon: <IconPatients /> },
+        ]
+      : []),
     ...(oversight
       ? [
           {

@@ -8,6 +8,23 @@ POST /api/v1/allergies/{id}/remove
   path id integer
   request RemoveAllergyRequest
   response AllergyListResponse
+GET /api/v1/appointments
+  query doctor_id integer required
+  query day date
+  response AppointmentDayResponse
+POST /api/v1/appointments
+  request BookAppointmentRequest
+  response AppointmentResponse
+GET /api/v1/appointments/doctors
+  response list<AppointmentDoctorResponse>
+POST /api/v1/appointments/{id}/move
+  path id integer
+  request MoveAppointmentRequest
+  response AppointmentResponse
+POST /api/v1/appointments/{id}/status
+  path id integer
+  request AppointmentStatusRequest
+  response AppointmentResponse
 POST /api/v1/auth/accept-invite
   request AcceptInviteRequest
   response AuthResponse
@@ -352,12 +369,48 @@ Amendment
   voided VisitVoidView
 AnswerDisputeRequest
   body string required
+AppointmentDayResponse
+  day date
+  today date
+  appointments list<AppointmentResponse>
+AppointmentDoctorResponse
+  id integer
+  name string
+  specialty string
+  active boolean
+AppointmentResponse
+  id integer
+  doctor_id integer
+  day date
+  number integer
+  time time
+  status AppointmentStatus
+  patient_id integer
+  file_no integer
+  full_name string
+  phone string
+  phone_last4 string
+  note string
+  version integer
+AppointmentStatusRequest
+  version integer required
+  to AppointmentStatus required
+  patient_id integer
 AuthOptionsResponse
   password_reset boolean
 AuthResponse
   token string
   expires_in integer
   user UserProfileResponse
+BookAppointmentRequest
+  doctor_id integer required
+  day date required
+  time time
+  patient_id integer
+  full_name string
+  phone string
+  note string
+  patient_consistent boolean
 CardCheckRequest
   national_id string required
 ChangePasswordRequest
@@ -522,6 +575,11 @@ LoginRequest
   facility_id integer required
 LookupPatientRequest
   national_id string required
+MoveAppointmentRequest
+  version integer required
+  doctor_id integer required
+  day date required
+  time time
 MyLicenceResponse
   status LicenceStatus
   syndicate Syndicate
@@ -846,6 +904,7 @@ AllergyEnding: CORRECTED, REMOVED, OUTDATED
 AllergyKind: ALLERGY, NONE_KNOWN
 AllergyState: LISTED, NONE_KNOWN, NOT_RECORDED
 AnswerKind: REPLY, CORRECTION, WITHDRAWAL
+AppointmentStatus: BOOKED, WAITING, WITH_DOCTOR, DONE, CANCELLED, NO_SHOW
 DisputeReason: I_DID_NOT_ATTEND, ATTENDED_BUT_CONTENT_WRONG, NOT_THIS_DOCTOR, OTHER
 DoctorCheck: REGISTER, CARD
 FacilityType: CLINIC, HOSPITAL
@@ -853,7 +912,7 @@ FacilityVerificationStatus: PENDING, VERIFIED, REJECTED, SUSPENDED
 FirstAdminStatus: INVITED, INVITE_EXPIRED, JOINED, NONE
 LicenceState: PENDING, VERIFIED, REJECTED, WITHDRAWN, REPLACED
 LicenceStatus: NOT_SENT, PENDING, VERIFIED, REJECTED, WITHDRAWN
-PatientActivity: REGISTERED, FILE, DETAILS, VISITS, ALLERGIES, FILES_LINKED, PORTAL_ACCESS
+PatientActivity: REGISTERED, FILE, DETAILS, VISITS, ALLERGIES, APPOINTMENTS, FILES_LINKED, PORTAL_ACCESS
 PdfLanguage: AR, EN
 ReviewState: CONFIRMED, DISPUTED
 StaffType: ADMIN, DOCTOR, NURSE, RECEPTIONIST
@@ -868,11 +927,21 @@ ALLERGY_LIMIT 409
 ALLERGY_LISTED 409
 ALLERGY_NOT_FOUND 404
 ALLERGY_STANDS 409
+APPOINTMENT_CHANGED 409
+APPOINTMENT_DAY_INVALID 400
+APPOINTMENT_DOCTOR_NOT_FOUND 404
+APPOINTMENT_EXISTS 409
+APPOINTMENT_LIST_FULL 409
+APPOINTMENT_NEEDS_FILE 409
+APPOINTMENT_NOT_FOUND 404
+APPOINTMENT_NOT_TODAY 409
+APPOINTMENT_STEP_INVALID 400
 CARE_GRANT_REQUIRED 403
 CHALLENGE_FAILED 403
 CHALLENGE_UNAVAILABLE 503
 CONFLICT 409
 CURRENT_PASSWORD_WRONG 400
+DESK_GRANT_REQUIRED 403
 DISPUTE_DETAIL_REQUIRED 400
 DISPUTE_NOT_FOUND 404
 DOCTOR_GRANT_REQUIRED 403

@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.carepath.appointment.ClinicDay;
 import com.carepath.patient.ArabicNameNormalizer;
 import com.carepath.support.IntegrationTest;
 import com.carepath.support.PatientFixtures;
@@ -145,6 +146,21 @@ class LogPrivacyIT extends IntegrationTest {
         long newLine = get(200, doctor, allergies).json().get("allergies").get(0).get("id").asLong();
         post(200, doctor, "/allergies/" + newLine + "/remove",
                 Map.of("reason", secret("removal's reason", "Tested at the allergy unit")));
+
+        // Appointments: someone who phones, comes and is registered.
+        long doctorId = get(200, desk, "/appointments/doctors").json().get(0).get("id").asLong();
+        String day = new ClinicDay().today().toString();
+        Map<String, Object> booking = Map.of("doctor_id", doctorId, "day", day,
+                "full_name", secret("caller's name", "Farida Elmasry"), "phone", secret("caller's mobile", "01527394620"),
+                "note", secret("booking's note", "Asks about the lump"));
+        long appointment = post(201, desk, "/appointments", booking).json().get("id").asLong();
+        post(409, desk, "/appointments", booking);
+        send(400, "POST", desk, "/appointments", json(Map.of("doctor_id", doctorId, "day", day, "phone", "1",
+                "full_name", secret("unsaved caller", "Bassant Elkholy"))));
+        post(409, desk, "/appointments/" + appointment + "/status", Map.of("version", 1, "to", "WAITING"));
+        post(200, desk, "/appointments/" + appointment + "/status",
+                Map.of("version", 1, "to", "WAITING", "patient_id", patient));
+        get(200, doctor, "/appointments?doctor_id=" + doctorId);
 
         // Visits.
         long visit = post(201, doctor, "/patients/" + patient + "/visits", Map.of(

@@ -63,10 +63,10 @@ async function signInAs(staffTypes: string[], handlers: Record<string, Handler> 
   return { fetchMock, view };
 }
 
-/** An owner-doctor (admin and doctor) lands on Patients, then opens the Staff tab. */
+/** An owner-doctor (admin and doctor) lands on Today, then opens the Staff tab. */
 async function adminReady(handlers: Record<string, Handler> = {}) {
   const out = await signInAs(['ADMIN', 'DOCTOR'], handlers);
-  await waitFor(() => expect(out.view.path()).toBe('/staff/patients'));
+  await waitFor(() => expect(out.view.path()).toBe('/staff/today'));
   await userEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Staff' }));
   await within(await screen.findByRole('table')).findByText('Hoda Nabil');
   return out;

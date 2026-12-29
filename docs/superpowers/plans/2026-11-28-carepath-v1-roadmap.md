@@ -38,6 +38,7 @@
 | D27 | **CarePath checks each doctor's syndicate licence** (2026-12-25, the owner's choice), not the clinic, whose administrator is often the doctor. The doctor sends a number; the operator searches the syndicate's list, sees the card outside CarePath, and verifies with two ticks. Until then a doctor can read but not write anything only a doctor can: visits, corrections, a doctor's replies, portal links, links between files. No grace period and no off switch. Each login is checked by itself. Spec: [`2026-12-25-doctor-licence-design.md`](../specs/2026-12-25-doctor-licence-design.md). | Closes Unknown #6. Replaces the old PR #117, without its encrypted number, reveal, conflict flags and national ID. Existing doctors stop until verified: see "Releasing the licence check" in `deploy/server/README.md`. |
 | D28 | **Release hardening fixes and proves, and drops three old items** (2026-12-25, the owner's choice of approach). Not ported: resilience4j (SEC-R14), because requests are already limited per person and address and the PDF has its own limit; the OpenAPI file (SEC-R15), because `docs/api/contract.txt` and `ApiContractTest` do that job; the log masker (SEC-R11), because nothing private is logged at all, and a test will prove it. Spring Boot 4 comes next, as its own piece of work. | Spec `2026-12-25-release-hardening-design.md` |
 | D29 | **Allergies only, one line each** (2026-12-27, the owner's choice). A file says one of three things: the allergies, "no known allergies" with who asked and when, or "not recorded", which is never shown as "none". Doctors and nurses read and add; only a doctor with a verified licence corrects or removes, with a reason. Nothing written changes or disappears. The patient reads the standing lines in the portal, clinic by clinic. Left out of the old "clinical facts": confirming a line, where it came from, and long-term illnesses. Spec: [`2026-12-27-allergies-design.md`](../specs/2026-12-27-allergies-design.md). | Closes Unknown #2. |
+| D30 | **Appointments: a day and a number, with an optional time** (2026-12-29, the owner's choice). Reception books a doctor and a day, for a file or for a name and a mobile; the clinic runs the day from a Today page, and the visit closes the appointment. A row changes step by step, each change says which step it saw, and nothing is deleted. The day ends at 05:00 Cairo. Left out: patients booking online, reminders, payments, working hours. Spec: [`2026-12-29-appointments-design.md`](../specs/2026-12-29-appointments-design.md). | — |
 
 ## Track A — Port (closed Beta)
 
@@ -74,7 +75,7 @@ Source of truth: the design handoff docs. Every endpoint there is a *proposed* c
 | B5 Attachments | 8 kinds, patient/doctor upload, visibility per item | HANDOFF-BASIC §2, §4 | Storage + virus scan + signed URLs |
 | B6 Patient shares | Cross-facility read-only access with an SMS code, valid one year | HANDOFF-BASIC §4 | SMS provider |
 | B7 Settings | Account, sessions, 2FA, notifications, facility users (`LAST_ADMIN`) | HANDOFF-BASIC §1 | — |
-| B8 Appointments + visit from queue | Visits workspace | VISITS-HANDOFF.md | `openapi.json` for group 2 |
+| B8 Appointments + visit from queue, **plan: `2026-12-29-appointments.md`** (done 2026-12-29) | Visits workspace | VISITS-HANDOFF.md | Closed by D30 |
 
 ## Cross-cutting rules (every phase)
 

@@ -291,8 +291,23 @@ textarea.input { min-height: 84px; resize: vertical; }
 .panel-head .panel-title { margin: 0; }
 .detail-row { display: contents; }
 
+/* — Today — */
+.today-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-top: var(--space-4); }
+.today-bar .field { margin: 0; min-width: 170px; }
+.today-said { outline: none; }
+.today-said p { margin: var(--space-4) 0 0; display: block; }
+.today-counts { margin: 0; font-size: 14px; color: var(--color-neutral-700); }
+.today-over { margin-top: var(--space-6); }
+.appointment-name { overflow-wrap: anywhere; }
+.find-file-fields { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto; gap: var(--space-2); align-items: end; margin-bottom: var(--space-2); }
+.find-file-fields .field { margin: 0; }
+.find-file-found li, .chosen-file { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.change-steps { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+.arrive-intro { margin: 0 0 var(--space-3); }
+
 @media (max-width: 860px) {
   .patient-search { grid-template-columns: 1fr 1fr; }
+  .find-file-fields { grid-template-columns: 1fr; }
   .patient-search-query, .patient-search-submit, .access-search > .btn { grid-column: 1 / -1; }
   .file-layout { grid-template-columns: 1fr; }
 }

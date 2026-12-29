@@ -38,7 +38,11 @@ sees it and can confirm or dispute it. These wait until that loop is live:
 - Doctor signup and facility applications (B4)
 - Attachments (B5), patient shares with other facilities (B6)
 - Settings: sessions, 2FA, notifications (B7)
-- Appointments and the visit queue (B8)
+- What appointments (B8, D30) left out: patients booking online or seeing their appointments in the portal,
+  reminders by SMS or WhatsApp, doctors' working hours and slots, payments, and a Book button on the patient's file
+- **Correcting a booking's typed name, mobile or note.** Today: cancel it and book again, with a new number.
+- **Taking out the name and mobile of someone who booked by phone and never came.** They stay with the appointment,
+  since nothing is deleted. Decide how long with the rest of what Law 151/2020 asks.
 - **A clinic's only administrator who forgot the password before confirming their email.** With a confirmed
   email they get a link themselves (D26). Without one, nobody at the clinic can make them a link, and the
   operator can't either: the console sends a new link only while the first admin hasn't accepted. Until then:

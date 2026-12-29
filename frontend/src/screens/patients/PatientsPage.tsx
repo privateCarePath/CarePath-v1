@@ -1,19 +1,18 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { patientsApi, type Gender, type PatientSummary, type SearchResult } from '../../api/patients';
+import type { Gender, PatientSummary } from '../../api/patients';
 import { DataTable, type Column } from '../../components/admin/DataTable';
 import { IconPlus, IconSearch } from '../../components/admin/Icons';
 import { PageHead } from '../../components/admin/PageHead';
 import { Empty } from '../../components/admin/StateViews';
 import { useI18n } from '../../i18n/I18n';
-import type { MessageKey } from '../../i18n/messages';
-import { codeOf, genericErrorKey } from '../../lib/apiErrors';
-import { holdsLongNumber, normalizeDigitsField, normalizePhone } from '../../lib/normalize';
+import { normalizeDigitsField, normalizePhone } from '../../lib/normalize';
 import { useStaffSession } from '../../state/staffSession';
 import { NewPatientDialog } from './NewPatientDialog';
 import { NoIdDialog } from './NoIdDialog';
 import { PatientName } from './PatientName';
-import { MOBILE, sexKey, useAuthLost } from './shared';
+import { sexKey } from './shared';
+import { usePatientSearch } from './usePatientSearch';
 import { WaitingList } from './WaitingList';
 
 /**
@@ -26,58 +25,18 @@ export function PatientsPage() {
   const { t } = useI18n();
   const { staffTypes } = useStaffSession();
   const canOpenWithoutId = staffTypes.includes('DOCTOR') || staffTypes.includes('NURSE');
-  const onAuthLost = useAuthLost();
   const ids = { query: useId(), phone: useId(), birth: useId(), gender: useId() };
   const [query, setQuery] = useState('');
   const [phone, setPhone] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [gender, setGender] = useState<'' | Gender>('');
-  const [result, setResult] = useState<SearchResult | null>(null);
-  const [problem, setProblem] = useState<MessageKey | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { result, problem, busy, search } = usePatientSearch();
   const [noId, setNoId] = useState(false);
   const [newPatient, setNewPatient] = useState<{ name: string; phone: string } | null>(null);
 
-  async function run(find: () => Promise<SearchResult>) {
-    setBusy(true);
-    try {
-      setResult(await find());
-    } catch (err) {
-      if (onAuthLost(err)) return;
-      const code = codeOf(err);
-      if (code === 'PATIENT_NOT_FOUND') setResult({ items: [], truncated: false });
-      else if (code === 'NATIONAL_ID_INVALID') setProblem('patients.search.idInvalid');
-      else if (code === 'PATIENT_LOOKUP_RATE_LIMITED' || code === 'RATE_LIMITED') setProblem('patients.search.rateLimited');
-      else if (code === 'INVALID_PATIENT_SEARCH') setProblem('patients.search.needDetail');
-      else setProblem(genericErrorKey(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submit(e: FormEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
-    setProblem(null);
-    setResult(null);
-    const q = query.trim();
-    const digits = normalizeDigitsField(q);
-    if (!q) return setProblem('patients.search.needQuery');
-    if (/^\d{14}$/.test(digits)) {
-      return run(async () => ({ items: [await patientsApi.lookup(digits)], truncated: false }));
-    }
-    if (/^\d+$/.test(digits)) {
-      if (digits.length > 9) return setProblem('patients.search.idInvalid');
-      return run(() => patientsApi.search({ fileNo: Number(digits) }));
-    }
-    // A national ID goes only in a request body (review #7, findings F3 and B6).
-    if (holdsLongNumber(q)) return setProblem('patients.search.numberInName');
-    const mobile = normalizePhone(phone);
-    if (!mobile && !birthDate && !gender) return setProblem('patients.search.needDetail');
-    if (mobile && !MOBILE.test(mobile)) return setProblem('patients.search.phoneInvalid');
-    return run(() =>
-      patientsApi.search({ q, phone: mobile || undefined, birthDate: birthDate || undefined, gender: gender || undefined }),
-    );
+    void search({ query, phone, birthDate, gender });
   }
 
   function registerFromSearch() {
