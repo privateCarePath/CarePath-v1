@@ -68,10 +68,12 @@ class AppointmentViews {
 
     private static AppointmentResponse response(Appointment row, AppointmentHistory history, boolean own, Patient file) {
         boolean known = file != null;
+        // Done without ever being called is what only a visit does, so whoever isn't told of visits isn't told this.
+        boolean tellsCall = own || row.getStatus() != AppointmentStatus.DONE;
         return new AppointmentResponse(row.getId(), row.getDoctorId(), row.getDay(), row.getNumber(), row.getTime(),
                 row.getStatus(), known ? file.getId() : null, known ? file.getFileNo() : null,
                 known ? file.getFullName() : row.getFullName(), known ? null : row.getPhone(),
                 known ? PatientInput.lastFour(file.getPhone()) : null, row.getNote(), row.getVersion(),
-                history.arrivedAt(), history.calledAt(), history.endedAt(), own ? history.withoutVisit() : null);
+                history.arrivedAt(), tellsCall ? history.calledAt() : null, history.endedAt(), own ? history.withoutVisit() : null);
     }
 }

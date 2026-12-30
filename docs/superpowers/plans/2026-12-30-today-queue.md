@@ -58,7 +58,7 @@
 ### Task 4: The rules around it
 
 - [x] `AuthorizationCoverageTest`, `EndpointRules`, `LogPrivacyIT`, `deploy/check/journey.py`, the contract, the README. Both full suites. Commit, push, draft pull request.
-- [ ] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**
+- [x] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**
 
 ## Pull request 2: the page (after the owner's yes)
 

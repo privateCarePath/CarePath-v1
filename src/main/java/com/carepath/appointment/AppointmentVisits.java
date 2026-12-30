@@ -35,9 +35,10 @@ public class AppointmentVisits {
     }
 
     /**
-     * This doctor recorded a visit of this patient at this time. If two of the patient's files are on the list, the
-     * one that got furthest is done: the state's order is the day's. If none is, but somebody pressed "Done" before
-     * the visit was written, the visit belongs to that turn (QUE-7), which itself doesn't change.
+     * This doctor recorded a visit of this patient at this time. It belongs to whoever is with the doctor; then to a
+     * turn that ended without a visit, which itself doesn't change (QUE-7); then to whoever is on the list, and if two
+     * of the patient's files are, to the one that got furthest: the state's order is the day's. So a visit written up
+     * late doesn't take a patient who came back out of the waiting room.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void recorded(Patient file, long doctorId, OffsetDateTime at, long visitId) {
@@ -45,17 +46,19 @@ public class AppointmentVisits {
         Set<AppointmentStatus> openOrDone = EnumSet.copyOf(AppointmentStatus.OPEN);
         openOrDone.add(AppointmentStatus.DONE);
         List<Appointment> theirs = appointments.lockOfPatient(doctorId, ClinicDay.of(at), ids, openOrDone);
+        Map<Long, AppointmentHistory> histories = views.histories(theirs);
         Optional<Appointment> open = theirs.stream().filter(row -> row.getStatus().isOpen())
                 .max(Comparator.comparing(Appointment::getStatus));
-        if (open.isPresent()) {
-            AppointmentStatus from = open.get().getStatus();
-            open.get().become(AppointmentStatus.DONE, doctorId);
-            events.save(new AppointmentEvent(open.get(), from, visitId, doctorId));
-            return;
-        }
-        Map<Long, AppointmentHistory> histories = views.histories(theirs);
-        theirs.stream().filter(row -> Boolean.TRUE.equals(histories.get(row.getId()).withoutVisit()))
-                .max(Comparator.comparing(row -> histories.get(row.getId()).endedAt()))
-                .ifPresent(done -> events.save(new AppointmentEvent(done, AppointmentStatus.DONE, visitId, doctorId)));
+        Optional<Appointment> unwritten = open.filter(row -> row.getStatus() == AppointmentStatus.WITH_DOCTOR).isPresent()
+                ? Optional.empty()
+                : theirs.stream().filter(row -> Boolean.TRUE.equals(histories.get(row.getId()).withoutVisit()))
+                        .max(Comparator.comparing(row -> histories.get(row.getId()).endedAt()));
+        unwritten.or(() -> open).ifPresent(turn -> {
+            AppointmentStatus from = turn.getStatus();
+            if (from != AppointmentStatus.DONE) {
+                turn.become(AppointmentStatus.DONE, doctorId);
+            }
+            events.save(new AppointmentEvent(turn, from, visitId, doctorId));
+        });
     }
 }

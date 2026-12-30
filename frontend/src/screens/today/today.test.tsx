@@ -324,11 +324,9 @@ describe('a slip, or an old screen', () => {
     const dialog = within(screen.getByRole('dialog', { name: 'Another file for Sara Hassan' }));
     await userEvent.type(dialog.getByLabelText('National ID, file number or name'), '12{Enter}');
     await userEvent.click(await dialog.findByRole('button', { name: 'Use this file Sara Hassan Omar' }));
-    await waitFor(() => expect(requestsTo(fetchMock, step(2))).toHaveLength(2));
-    expect(requestsTo(fetchMock, step(2)).map(bodyOf)).toEqual([
-      { version: 4, to: 'BOOKED' },
-      { version: 5, to: 'WAITING', patient_id: 61 },
-    ]);
+    await waitFor(() => expect(requestsTo(fetchMock, step(2))).toHaveLength(1));
+    // One request: a refusal must leave them on the waiting list.
+    expect(requestsTo(fetchMock, step(2)).map(bodyOf)).toEqual([{ version: 4, to: 'WAITING', patient_id: 61 }]);
   });
 });
 

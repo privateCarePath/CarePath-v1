@@ -77,6 +77,15 @@ class AppointmentHistoryTest {
         assertThat(now().endedAt()).isEqualTo(minute(6));
     }
 
+    /** The doctor wrote the visit of someone nobody had called, and it was undone. */
+    @Test
+    void undoneWithoutACall_isWithTheDoctorSinceTheUndo() {
+        step(null, WAITING);
+        visit(WAITING, 7L);
+        step(DONE, WITH_DOCTOR);
+        assertThat(now()).isEqualTo(new AppointmentHistory(minute(1), minute(3), null, null, null));
+    }
+
     /** The version before this one changes rows and writes no steps. */
     @Test
     void whatIsMissing_isNotGuessed() {

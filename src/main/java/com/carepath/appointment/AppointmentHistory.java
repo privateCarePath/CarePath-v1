@@ -53,8 +53,8 @@ record AppointmentHistory(OffsetDateTime arrivedAt, OffsetDateTime calledAt, Off
                     }
                 }
                 case WITH_DOCTOR -> {
-                    // From Done it is an undo, and the call was the first one.
-                    called = step.getFrom() == AppointmentStatus.DONE ? called : step.getCreatedAt();
+                    // From Done it is an undo, and the call was the first one, if there was one.
+                    called = step.getFrom() == AppointmentStatus.DONE && called != null ? called : step.getCreatedAt();
                     ended = null;
                 }
                 case DONE -> {

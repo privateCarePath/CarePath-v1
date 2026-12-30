@@ -198,7 +198,10 @@ public class AppointmentService {
         return saved(next, AppointmentStatus.WAITING);
     }
 
-    /** Takes the next step, or a step back (APT-5, APT-6). */
+    /**
+     * Takes the next step, or a step back (APT-5, APT-6). Someone who waits and is told to wait with another file had
+     * the wrong one: only the file changes, so whatever is refused, they stay on the list.
+     */
     @PreAuthorize("hasAnyRole('DOCTOR','NURSE','RECEPTIONIST')")
     @Transactional
     public AppointmentResponse step(long id, AppointmentStatusRequest request) {
@@ -207,8 +210,9 @@ public class AppointmentService {
         holdFor(id, to);
         Appointment appointment = lock(reach, id, request.version());
         AppointmentStatus from = appointment.getStatus();
+        boolean swapsFile = from == AppointmentStatus.WAITING && to == from && request.patientId() != null;
         boolean arrives = to == AppointmentStatus.WAITING && from != AppointmentStatus.WITH_DOCTOR;
-        if (!from.canBecome(to) || (request.patientId() != null && !arrives)) {
+        if (!(from.canBecome(to) || swapsFile) || (request.patientId() != null && !arrives)) {
             throw new DomainException(DomainError.APPOINTMENT_STEP_INVALID);
         }
         LocalDate today = clinicDay.today();
@@ -311,11 +315,11 @@ public class AppointmentService {
         if (!AppointmentStatus.HERE.contains(to) || from == AppointmentStatus.WITH_DOCTOR) {
             return;
         }
-        if (from != AppointmentStatus.WAITING) {
+        if (to == AppointmentStatus.WAITING || from == AppointmentStatus.DONE) {
             requireNowhereElse(appointment.getId(), file, appointment.getDoctorId(), appointment.getDay());
         }
-        // Taking back "Done" is neither an arrival nor a call.
-        if (from != AppointmentStatus.DONE) {
+        // Taking back "Done" is neither an arrival nor a call, and nor is changing the file of someone who waits.
+        if (from != AppointmentStatus.DONE && from != to) {
             if (!isActiveDoctor(appointment.getDoctorId())) {
                 throw new DomainException(DomainError.APPOINTMENT_DOCTOR_NOT_FOUND);
             }

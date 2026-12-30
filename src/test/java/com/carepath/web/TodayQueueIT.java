@@ -4,6 +4,7 @@ import static com.carepath.support.AllergyFixtures.atOnce;
 import static com.carepath.support.AppointmentFixtures.ofFile;
 import static com.carepath.support.AppointmentFixtures.ofName;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -15,6 +16,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.IntStream;
 
 import com.carepath.appointment.ClinicDay;
@@ -37,6 +40,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** The day's queue: walk-ins, "Next", one patient inside, the licence and what is kept of each step (QUE-1 to 11). */
 @AutoConfigureMockMvc
@@ -54,6 +59,8 @@ class TodayQueueIT extends IntegrationTest {
     NationalIdHasher hasher;
     @Autowired
     ClinicDay clinicDay;
+    @Autowired
+    PlatformTransactionManager transactions;
 
     private StaffFixtures staff;
     private PatientFixtures patients;
@@ -173,6 +180,76 @@ class TodayQueueIT extends IntegrationTest {
         assertThat(appointments.status(id)).isEqualTo("DONE");
     }
 
+    /** Booked with two doctors, and two desks press "Arrived" at the same moment. */
+    @Test
+    void twoBookingsOfAPatient_arriveOnce() throws Exception {
+        long monas = appointments.booked(desk.auth(), ofFile(mona, today, ahmed));
+        long karims = appointments.booked(desk.auth(), ofFile(karim, today, ahmed));
+        for (int round = 0; round < 10; round++) {
+            assertThat(atOnce(() -> appointments.step(desk.auth(), monas, "BOOKED", "WAITING"),
+                    () -> appointments.step(nurse.auth(), karims, "BOOKED", "WAITING"))).as("round " + round)
+                    .containsExactlyInAnyOrder(200, 409);
+            long arrived = appointments.status(monas).equals("WAITING") ? monas : karims;
+            appointments.step(desk.auth(), arrived, "WAITING", "BOOKED").andExpect(status().isOk());
+        }
+    }
+
+    /** A doctor is linking two files, and one of them waits; the other arrives meanwhile. */
+    @Test
+    void anArrival_waitsForALinkThatIsBeingMade() throws Exception {
+        long main = patients.register(desk.auth(), PatientFixtures.nationalId(1980), "Mona Ali", "01001234560");
+        long emergency = patients.openWithoutId(mona.auth(), Map.of("description", "Blue shirt"));
+        appointments.arrived(desk.auth(), mona, emergency);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<ResultActions> arrival = new TransactionTemplate(transactions).execute(tx -> {
+                jdbc.queryForList("SELECT 1 FROM patient_file_counter WHERE facility_id = ? FOR UPDATE", clinic);
+                jdbc.update("UPDATE patient SET main_patient_id = ? WHERE id = ?", main, emergency);
+                Future<ResultActions> walkIn = pool.submit(() -> appointments.walkIn(desk.auth(), karim, main));
+                assertThatThrownBy(() -> walkIn.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+                return walkIn;
+            });
+            refused(arrival.get(10, TimeUnit.SECONDS), 409, "APPOINTMENT_ELSEWHERE");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    // --- another file for someone who waits ----------------------------------------------------------
+
+    /** Two patients of one name. The turn stays, and so does everything known of it. */
+    @Test
+    void aWrongFile_isSwappedWhileTheyWait() throws Exception {
+        long id = appointments.arrived(desk.auth(), mona, ahmed);
+        long other = appointments.arrived(desk.auth(), mona, omar);
+        appointments.callNext(mona.auth(), mona).andExpect(status().isOk());
+        appointments.step(mona.auth(), id, "WITH_DOCTOR", "WAITING").andExpect(status().isOk());
+        String since = row(id).path("arrived_at").asString();
+        swap(id, sara).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WAITING"))
+                .andExpect(jsonPath("$.number").value(1)).andExpect(jsonPath("$.patient_id").value(sara))
+                .andExpect(jsonPath("$.arrived_at").value(since));
+        assertThat(next()).isEqualTo(other);
+        assertThat(appointments.logged(ahmed).getLast()).isEqualTo("CHANGE_APPOINTMENT");
+        assertThat(appointments.logged(sara)).contains("CHANGE_APPOINTMENT");
+    }
+
+    /** They are in the room: whatever is refused, they stay on the list. */
+    @Test
+    void aSwapThatIsRefused_leavesThemWaiting() throws Exception {
+        long id = appointments.arrived(desk.auth(), mona, ahmed);
+        appointments.arrived(desk.auth(), karim, sara);
+        appointments.booked(desk.auth(), ofFile(mona, today, omar));
+        int version = appointments.version(id);
+        refused(swap(id, sara), 409, "APPOINTMENT_ELSEWHERE");
+        refused(swap(id, omar), 409, "APPOINTMENT_EXISTS");
+        refused(appointments.stepSeen(desk.auth(), id, version, "WAITING"), 400, "APPOINTMENT_STEP_INVALID");
+        assertThat(appointments.status(id)).isEqualTo("WAITING");
+        assertThat(appointments.version(id)).isEqualTo(version);
+        // A licence is about arriving and being called. This is neither.
+        withdrawLicence();
+        swap(id, patients.insert(clinic, 1004, "Ahmed Ali", "01001234571", "M")).andExpect(status().isOk());
+    }
+
     // --- next (QUE-5, QUE-6) -------------------------------------------------------------------------
 
     @Test
@@ -189,6 +266,9 @@ class TodayQueueIT extends IntegrationTest {
         refused(appointments.callNext(karim.auth(), mona), 404, "APPOINTMENT_DOCTOR_NOT_FOUND");
         refused(appointments.callNext(desk.auth(), karim), 409, "APPOINTMENT_NONE_WAITING");
         assertThat(appointments.read(appointments.day(desk.auth(), karim.userId(), today), 200).has("next")).isFalse();
+        // Nobody is next on another day's list.
+        appointments.backdate(first, today.minusDays(1));
+        assertThat(appointments.read(appointments.day(mona.auth(), mona.userId(), today.minusDays(1)), 200).has("next")).isFalse();
     }
 
     @Test
@@ -277,8 +357,7 @@ class TodayQueueIT extends IntegrationTest {
         long in = appointments.arrived(desk.auth(), mona, ahmed);
         long waiting = appointments.arrived(desk.auth(), mona, sara);
         appointments.callNext(mona.auth(), mona).andExpect(status().isOk());
-        jdbc.update("UPDATE doctor_licence SET state = 'WITHDRAWN', decided_at = now(), reason = 'Struck off' "
-                + "WHERE app_user_id = ?", mona.userId());
+        withdrawLicence();
 
         appointments.step(desk.auth(), in, "WITH_DOCTOR", "CANCELLED").andExpect(status().isOk());
         refused(appointments.callNext(desk.auth(), mona), 409, "APPOINTMENT_DOCTOR_UNVERIFIED");
@@ -291,6 +370,18 @@ class TodayQueueIT extends IntegrationTest {
                 .andExpect(jsonPath("$.status").value("WAITING"));
         refused(appointments.move(desk.auth(), waiting, "WAITING", mona, today, null), 409, "APPOINTMENT_DOCTOR_UNVERIFIED");
         appointments.step(desk.auth(), omars, "BOOKED", "CANCELLED").andExpect(status().isOk());
+    }
+
+    /** The other half of QUE-8. */
+    @Test
+    void aDoctorWhoLeft_callsNobody_butNothingIsStuck() throws Exception {
+        long id = appointments.arrived(desk.auth(), mona, ahmed);
+        jdbc.update("UPDATE staff_role SET status = 'REJECTED', rejected_reason = 'left' WHERE id = ?", mona.grantId());
+        refused(appointments.step(desk.auth(), id, "WAITING", "WITH_DOCTOR"), 404, "APPOINTMENT_DOCTOR_NOT_FOUND");
+        refused(appointments.callNext(desk.auth(), mona), 404, "APPOINTMENT_DOCTOR_NOT_FOUND");
+        refused(appointments.walkIn(desk.auth(), mona, sara), 404, "APPOINTMENT_DOCTOR_NOT_FOUND");
+        appointments.move(desk.auth(), id, "WAITING", karim, today, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("WAITING"));
     }
 
     // --- what is kept (QUE-2, QUE-7, QUE-10) ---------------------------------------------------------
@@ -365,6 +456,34 @@ class TodayQueueIT extends IntegrationTest {
         assertThat(appointments.events(id).getLast()).containsEntry("visit_id", visit);
     }
 
+    /** Nobody but the doctor can tell from the times that a visit closed the turn. */
+    @Test
+    void aTurnClosedByAVisit_looksLikeAnyOtherToReception() throws Exception {
+        appointments.arrived(desk.auth(), mona, ahmed);
+        visits.record(mona.auth(), ahmed, "Flu");
+        long pressed = appointments.arrived(desk.auth(), mona, sara);
+        appointments.callNext(desk.auth(), mona).andExpect(status().isOk()).andExpect(jsonPath("$.called_at").isNotEmpty());
+        appointments.step(desk.auth(), pressed, "WITH_DOCTOR", "DONE").andExpect(status().isOk());
+        List<JsonNode> seen = appointments.list(desk.auth(), mona, today);
+        assertThat(seen).hasSize(2).allMatch(row -> row.has("arrived_at") && row.has("ended_at") && !row.has("called_at"));
+        assertThat(row(pressed).has("called_at")).isTrue();
+    }
+
+    /** Done without a visit, then the patient came back; the doctor now writes the first one up. */
+    @Test
+    void aLateVisit_isTheFinishedTurns_notTheWaitingPatients() throws Exception {
+        long first = appointments.arrived(desk.auth(), mona, ahmed);
+        appointments.callNext(desk.auth(), mona).andExpect(status().isOk());
+        appointments.step(desk.auth(), first, "WITH_DOCTOR", "DONE").andExpect(status().isOk());
+        long again = appointments.arrived(desk.auth(), mona, ahmed);
+        visits.record(mona.auth(), ahmed, "Flu");
+        assertThat(appointments.status(again)).isEqualTo("WAITING");
+        assertThat(row(first).path("without_visit").asBoolean()).isFalse();
+        // The next one is for whoever waits, and someone who is with the doctor always comes first.
+        visits.record(mona.auth(), ahmed, "Cough");
+        assertThat(appointments.status(again)).isEqualTo("DONE");
+    }
+
     /** Review Focus 3: the version before this one wrote rows and no events. */
     @Test
     void rowsWithoutEvents_stillWork() throws Exception {
@@ -397,6 +516,16 @@ class TodayQueueIT extends IntegrationTest {
     }
 
     // ------------------------------------------------------------------
+
+    private ResultActions swap(long id, long patient) throws Exception {
+        return appointments.post(desk.auth(), AppointmentFixtures.PATH + "/" + id + "/status",
+                Map.of("version", appointments.version(id), "to", "WAITING", "patient_id", patient));
+    }
+
+    private void withdrawLicence() {
+        jdbc.update("UPDATE doctor_licence SET state = 'WITHDRAWN', decided_at = now(), reason = 'Struck off' "
+                + "WHERE app_user_id = ?", mona.userId());
+    }
 
     /** Whom the doctor's page names as next. */
     private long next() throws Exception {
