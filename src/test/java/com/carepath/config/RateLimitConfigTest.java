@@ -147,6 +147,17 @@ class RateLimitConfigTest {
     }
 
     @Test
+    void aMasterWithReplicasIsRefusedWithAClearMessage() {
+        DataRedisProperties props = new DataRedisProperties();
+        DataRedisProperties.Masterreplica nodes = new DataRedisProperties.Masterreplica();
+        nodes.setNodes(List.of("n1:6379", "n2:6379"));
+        props.setMasterreplica(nodes);
+
+        assertThatThrownBy(() -> RateLimitConfig.requireSupported(props))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("masterreplica");
+    }
+
+    @Test
     void anSslBundleIsRefusedWithAClearMessage() {
         DataRedisProperties props = new DataRedisProperties();
         props.getSsl().setEnabled(true);

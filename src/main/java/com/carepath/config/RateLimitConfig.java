@@ -132,6 +132,10 @@ public class RateLimitConfig {
             throw new IllegalStateException("Rate limiting does not support spring.data.redis.cluster; "
                     + "use a standalone Redis (host/port or url) or extend RateLimitConfig");
         }
+        if (redis.getMasterreplica() != null) {
+            throw new IllegalStateException("Rate limiting does not support spring.data.redis.masterreplica; "
+                    + "use a standalone Redis (host/port or url) or extend RateLimitConfig");
+        }
         if (StringUtils.hasText(redis.getSsl().getBundle())) {
             throw new IllegalStateException("Rate limiting does not support spring.data.redis.ssl.bundle; "
                     + "use ssl.enabled (JVM trust store) or a rediss:// url, or extend RateLimitConfig");
