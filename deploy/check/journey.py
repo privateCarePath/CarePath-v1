@@ -251,7 +251,8 @@ def run(api, operator_email, operator_password):
     api.post(200, "/patients/{id}/link", doctor["token"], {"main_patient_id": patient["id"]}, id=waiting[2]["id"])
     api.get("/patients/{id}", desk["token"], id=patient["id"])
 
-    # --- Appointments: one today, whose visit is recorded below, and one by phone, moved and then cancelled.
+    # --- Appointments: one today, whose visit is recorded below, one by phone, moved and then cancelled, and a
+    # --- patient who walks in without a booking and leaves before being seen.
     listed = api.get("/appointments/doctors", desk["token"])
     if doctor["user_id"] not in [d["id"] for d in listed]:
         raise Wrong("the doctor can't be booked")
@@ -264,17 +265,22 @@ def run(api, operator_email, operator_password):
         "version": caller["version"], "doctor_id": doctor["user_id"], "day": today, "time": "19:00"}, id=caller["id"])
     api.post(200, "/appointments/{id}/status", desk["token"], {
         "version": caller["version"], "to": "CANCELLED"}, id=caller["id"])
+    walk_in = api.post(200, "/appointments/arrivals", desk["token"], {
+        "doctor_id": doctor["user_id"], "patient_id": waiting[0]["id"]})
+    api.post(200, "/appointments/{id}/status", desk["token"], {
+        "version": walk_in["version"], "to": "CANCELLED"}, id=walk_in["id"])
     booked = api.post(200, "/appointments/{id}/status", desk["token"], {
         "version": booked["version"], "to": "WAITING"}, id=booked["id"])
-    api.post(200, "/appointments/{id}/status", doctor["token"], {
-        "version": booked["version"], "to": "WITH_DOCTOR"}, id=booked["id"])
+    called = api.post(200, "/appointments/call-next", nurse["token"], {"doctor_id": doctor["user_id"]})
+    if (called["id"], called["status"]) != (booked["id"], "WITH_DOCTOR") or walk_in["number"] != 3:
+        raise Wrong("the wrong patient was called: %s after %s" % (called, walk_in))
 
     # --- Visits.
     visits = "/patients/{patientId}/visits"
     first = api.post(201, visits, doctor["token"], {"diagnosis": "Hypertension", "notes": "صداع من أسبوع. BP 160/100"},
                      patientId=patient["id"])
     day = api.get("/appointments", doctor["token"], {"doctor_id": doctor["user_id"], "day": today})["appointments"]
-    if [a["status"] for a in day] != ["DONE", "CANCELLED"]:
+    if [a["status"] for a in day] != ["DONE", "CANCELLED", "CANCELLED"]:
         raise Wrong("the visit didn't close its appointment: %s" % day)
     api.post(201, "/visits/{id}/amend", doctor["token"], {
         "diagnosis": "Stage 2 hypertension", "amendment_reason": "Second reading"}, id=first["id"])

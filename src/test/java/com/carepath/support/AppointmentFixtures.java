@@ -72,6 +72,30 @@ public final class AppointmentFixtures {
         return post(by, PATH + "/" + id + "/status", Map.of("version", version, "to", to));
     }
 
+    /** A patient with a file who is here now, booked or not. */
+    public ResultActions walkIn(RequestPostProcessor by, Member doctor, long patient) throws Exception {
+        return post(by, PATH + "/arrivals", Map.of("doctor_id", doctor.userId(), "patient_id", patient));
+    }
+
+    /** The same, and returns the id. */
+    public long arrived(RequestPostProcessor by, Member doctor, long patient) throws Exception {
+        return read(walkIn(by, doctor, patient), 200).path("id").asLong();
+    }
+
+    public ResultActions callNext(RequestPostProcessor by, Member doctor) throws Exception {
+        return post(by, PATH + "/call-next", Map.of("doctor_id", doctor.userId()));
+    }
+
+    /** What was written of each step, oldest first: "from>to", by whom, with the visit if there is one. */
+    public List<Map<String, Object>> events(long id) {
+        return jdbc.queryForList("SELECT coalesce(from_status, '') || '>' || to_status AS step, by_user, visit_id, "
+                + "doctor_id, number FROM appointment_event WHERE appointment_id = ? ORDER BY id", id);
+    }
+
+    public List<String> steps(long id) {
+        return events(id).stream().map(event -> (String) event.get("step")).toList();
+    }
+
     /** Marks someone as arrived, with the file that was just found or made for them. */
     public ResultActions arrive(RequestPostProcessor by, long id, long patient) throws Exception {
         return post(by, PATH + "/" + id + "/status", Map.of("version", seen(id, "BOOKED"), "to", "WAITING", "patient_id", patient));

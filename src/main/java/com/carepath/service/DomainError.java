@@ -103,6 +103,14 @@ public enum DomainError {
     APPOINTMENT_NOT_TODAY(HttpStatus.CONFLICT, "This can't be done on this day"),
     APPOINTMENT_LIST_FULL(HttpStatus.CONFLICT, "This doctor's list for this day is full"),
     APPOINTMENT_NEEDS_FILE(HttpStatus.CONFLICT, "Register the patient first"),
+    /** "Next", with nobody to call (QUE-5). */
+    APPOINTMENT_NONE_WAITING(HttpStatus.CONFLICT, "Nobody is waiting for this doctor"),
+    /** One patient with a doctor at a time (QUE-6). */
+    APPOINTMENT_DOCTOR_BUSY(HttpStatus.CONFLICT, "The doctor has a patient; finish or send them back first"),
+    /** One doctor at a time for a patient (QUE-3). */
+    APPOINTMENT_ELSEWHERE(HttpStatus.CONFLICT, "This patient is with or waiting for another doctor"),
+    /** About the doctor whose list it is, to anyone; {@link #DOCTOR_NOT_VERIFIED} is to the doctor (QUE-8). */
+    APPOINTMENT_DOCTOR_UNVERIFIED(HttpStatus.CONFLICT, "This doctor's syndicate licence isn't verified"),
     /** The token says doctor, nurse or receptionist, but none of these grants is active here any more. */
     DESK_GRANT_REQUIRED(HttpStatus.FORBIDDEN, "Only active staff of this clinic can do this"),
     VISIT_NOT_FOUND(HttpStatus.NOT_FOUND, "No such visit"),

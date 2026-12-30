@@ -72,7 +72,8 @@ public class AccessLogWriter {
 
     /**
      * As {@link #recordStaffAccess}, but only for the patients without such a row by the caller since then: a page
-     * that reads its list again and again shows them once. Two reads at the same moment may both write.
+     * that reads its list again and again shows them once. A read that has something to write waits for the
+     * caller's other reads and then looks again, so two at the same moment write it once.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordStaffAccessOnceSince(OffsetDateTime since, AuditAction action, Collection<Long> patientIds) {
@@ -80,10 +81,18 @@ public class AccessLogWriter {
             return;
         }
         AuthenticatedUser actor = currentStaff();
+        Set<Long> unwritten = unwritten(actor, since, action, patientIds);
+        if (!unwritten.isEmpty()) {
+            accessLogs.lockReader(actor.userId());
+            recordStaffAccess(action, unwritten(actor, since, action, unwritten));
+        }
+    }
+
+    private Set<Long> unwritten(AuthenticatedUser actor, OffsetDateTime since, AuditAction action, Collection<Long> patientIds) {
         Set<Long> unwritten = new LinkedHashSet<>(patientIds);
-        accessLogs.patientsLoggedSince(actor.facilityId(), actor.userId(), action.name(), unwritten, since)
+        accessLogs.patientsLoggedSince(actor.facilityId(), actor.userId(), action.name(), patientIds, since)
                 .forEach(unwritten::remove);
-        recordStaffAccess(action, unwritten);
+        return unwritten;
     }
 
     /** One row per file the patient read. The caller has already scoped the files to the account. */

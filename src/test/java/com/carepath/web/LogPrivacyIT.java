@@ -161,6 +161,8 @@ class LogPrivacyIT extends IntegrationTest {
         post(200, desk, "/appointments/" + appointment + "/status",
                 Map.of("version", 1, "to", "WAITING", "patient_id", patient));
         get(200, doctor, "/appointments?doctor_id=" + doctorId);
+        post(409, desk, "/appointments/arrivals", Map.of("doctor_id", doctorId, "patient_id", patient));
+        post(200, doctor, "/appointments/call-next", Map.of("doctor_id", doctorId));
 
         // Visits.
         long visit = post(201, doctor, "/patients/" + patient + "/visits", Map.of(

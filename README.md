@@ -50,6 +50,8 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   see every doctor's list; a doctor who is nothing else sees only their own. A patient with a file is booked from
   it, a new caller by name and mobile, and gets a file with their ID on arrival. Appointments are moved, cancelled,
   restored or marked "did not come", never deleted. When the doctor records the visit, the appointment is done.
+  A doctor has one patient with them at a time, and a patient waits for one doctor at a time. Arriving and being called
+  need the doctor's licence to be verified. Every step is kept, with who and when.
   The clinic's day ends at 05:00, so an evening clinic keeps its list past midnight. Two patients can be given the
   same time, and nobody is reminded: there is no SMS.
 - `/staff/patients`: for doctors, nurses and receptionists, find a patient by

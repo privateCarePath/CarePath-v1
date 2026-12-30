@@ -15,6 +15,12 @@ GET /api/v1/appointments
 POST /api/v1/appointments
   request BookAppointmentRequest
   response AppointmentResponse
+POST /api/v1/appointments/arrivals
+  request ArrivalRequest
+  response AppointmentResponse
+POST /api/v1/appointments/call-next
+  request CallNextRequest
+  response AppointmentResponse
 GET /api/v1/appointments/doctors
   response list<AppointmentDoctorResponse>
 POST /api/v1/appointments/{id}/move
@@ -372,6 +378,7 @@ AnswerDisputeRequest
 AppointmentDayResponse
   day date
   today date
+  next integer
   appointments list<AppointmentResponse>
 AppointmentDoctorResponse
   id integer
@@ -392,10 +399,17 @@ AppointmentResponse
   phone_last4 string
   note string
   version integer
+  arrived_at datetime
+  called_at datetime
+  ended_at datetime
+  without_visit boolean
 AppointmentStatusRequest
   version integer required
   to AppointmentStatus required
   patient_id integer
+ArrivalRequest
+  doctor_id integer required
+  patient_id integer required
 AuthOptionsResponse
   password_reset boolean
 AuthResponse
@@ -411,6 +425,8 @@ BookAppointmentRequest
   phone string
   note string
   patient_consistent boolean
+CallNextRequest
+  doctor_id integer required
 CardCheckRequest
   national_id string required
 ChangePasswordRequest
@@ -929,10 +945,14 @@ ALLERGY_NOT_FOUND 404
 ALLERGY_STANDS 409
 APPOINTMENT_CHANGED 409
 APPOINTMENT_DAY_INVALID 400
+APPOINTMENT_DOCTOR_BUSY 409
 APPOINTMENT_DOCTOR_NOT_FOUND 404
+APPOINTMENT_DOCTOR_UNVERIFIED 409
+APPOINTMENT_ELSEWHERE 409
 APPOINTMENT_EXISTS 409
 APPOINTMENT_LIST_FULL 409
 APPOINTMENT_NEEDS_FILE 409
+APPOINTMENT_NONE_WAITING 409
 APPOINTMENT_NOT_FOUND 404
 APPOINTMENT_NOT_TODAY 409
 APPOINTMENT_STEP_INVALID 400

@@ -103,10 +103,7 @@ export function TodayPage() {
     setOpened(null);
     setBusy(row.id);
     try {
-      // Another file is named by arriving again, so someone who already waits goes back a step first.
-      const again = row.status === 'WAITING' && step.to === 'WAITING';
-      const seen = again ? await appointmentsApi.step(row, 'BOOKED') : row;
-      const now = await appointmentsApi.step(seen, step.to, patientId);
+      const now = await appointmentsApi.step(row, step.to, patientId);
       say(<T k="today.said" vars={{ name: nameOf(now), status: t(STATUS[now.status].label) }} />);
     } catch (err) {
       if (onAuthLost(err)) return setBusy(null);

@@ -1,7 +1,7 @@
 # The day's queue (B8a): design
 
-**Date:** 2026-12-29 · **Roadmap:** B8a, on top of D30
-**Status:** waiting for the owner's answers to Q0 to Q5. Nothing is built.
+**Date:** 2026-12-29 · **Roadmap:** B8a, decision D31, on top of D30
+**Status:** approved by the owner on 2026-12-30 ("Go"), with the recommended answer to each of Q0 to Q5.
 
 The owner's prompt was checked against `main` at `fe72028`. Since then pull request 81 merged appointments and the
 Today page (D30, `V22`), which already do much of what it asks. So this design is what is still missing, and where
@@ -132,11 +132,9 @@ stays with the time it was read. If there is none, the page says that it couldn'
 
 ## Rules
 
-If Q0 to Q5 are answered as recommended:
-
 - **QUE-1 Steps.** The steps of APT-6 stay, with two changes. `WITH_DOCTOR` may become `CANCELLED`. A turn cancelled
   after the patient arrived is shown and counted as **Left**; it isn't a new state, because the version of the app
-  before this one couldn't read it. A finished turn can still be undone, on the same day only for Done.
+  before this one couldn't read it. The wrong file of someone who waits is swapped in one step, and nothing else changes. A finished turn can still be undone, on the same day only for Done.
 - **QUE-2 Every step is kept.** A new append-only table, `appointment_event`: from, to, doctor, day, number, visit, who
   and when. It is written in the step's own transaction. The current state stays on the appointment.
 - **QUE-3 One place at a time.** A patient can be booked with two doctors on one day, but waits for or is with only one
@@ -147,13 +145,15 @@ If Q0 to Q5 are answered as recommended:
   list, and "Next" takes them only after those who haven't been called. Any line can still be called directly.
 - **QUE-6 One inside.** A doctor has at most one patient with them. Whoever presses second is told, and sees who is in.
 - **QUE-7 The visit** closes the turn as in APT-7, and the event names the visit. A visit written after "Done" is
-  linked too, so it no longer shows as "without a visit". Corrections and visits dated another day don't touch
+  linked too, so it no longer shows as "without a visit". If the patient has come back and waits again by then, the visit
+  is the finished turn's, and they stay on the list. Corrections and visits dated another day don't touch
   today's turn. `RecordVisitRequest` doesn't change.
 - **QUE-8 The licence.** Marking an arrival and calling need the doctor to have an active role and a verified licence at
   that moment. Booking ahead and every other step don't: a turn can always be closed.
 - **QUE-9 Yesterday** isn't on today's list. No scheduled job.
-- **QUE-10 The answer** gains the times of arrival, call and end, and, for a doctor reading their own list only,
-  whether a turn ended without a visit. No diagnosis, visit text, allergy or national ID.
+- **QUE-10 The answer** gains the times of arrival, call and end, which line "Next" would take, and, for a doctor reading their own list only,
+  whether a turn ended without a visit. Nobody else gets the time of the call once a turn is done: one that is done but was
+  never called was closed by a visit. No diagnosis, visit text, allergy or national ID.
 - **QUE-11 Another clinic's** appointment, doctor or patient is 404. So is another doctor's, for a doctor.
 
 ## Where this differs from the prompt, and why
@@ -189,9 +189,9 @@ before `V23` have no times, and the page leaves them out.
 New codes, all 409: `APPOINTMENT_NONE_WAITING`, `APPOINTMENT_DOCTOR_BUSY`, `APPOINTMENT_ELSEWHERE` and
 `APPOINTMENT_DOCTOR_UNVERIFIED` (`DOCTOR_NOT_VERIFIED` speaks to the doctor about their own licence).
 
-- Arriving takes the clinic lock that linking files takes, so two arrivals, or an arrival and a link, can't cross.
+- Arriving takes the clinic's file-number lock, which linking files takes, so two arrivals, or an arrival and a link, can't cross.
   A unique index couldn't do this: it doesn't know which files are linked.
-- Calling takes the lock of that doctor's day. Locks are always taken in one order: clinic, day, appointment.
+- Calling takes the lock of that doctor's day. Locks are always taken in one order: files, day, appointment.
 - No new `AuditAction`: `CHANGE_APPOINTMENT` covers every step.
 
 ## My calls
@@ -206,6 +206,15 @@ New codes, all 409: `APPOINTMENT_NONE_WAITING`, `APPOINTMENT_DOCTOR_BUSY`, `APPO
 - Two doctors' patients can have the same number (Q4).
 - A doctor who wants two patients inside at once has to send one back to the list.
 - A patient under 21 still can't be registered, so can't arrive.
+- Linking two files that are both waiting leaves two turns for one patient. The link matters more, so it isn't refused:
+  close one of the turns.
+- A patient who booked by phone without a file and is added with "Patient arrived" gets a second line. Use "Arrived" on
+  their own line.
+- The list and its times are read one after the other. If a line changes in between, one reading can miss its times or name
+  the wrong next patient, until the page reads again. "Next" itself always calls the right one.
+- A visit written before the patient was put on the list isn't linked to that turn. If somebody then presses Done, it shows
+  "without a visit".
+- A line left waiting yesterday can still be called and marked as done on yesterday's list, for whoever was in fact seen.
 - A turn closed before `V23` never shows "without a visit".
 
 ## Tests that matter
