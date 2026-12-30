@@ -6,8 +6,11 @@ import java.io.IOException;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 
+import org.apache.coyote.http11.Http11Processor;
+import org.apache.tomcat.util.http.parser.Cookie;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -130,6 +133,12 @@ class BrokenRequestIT extends IntegrationTest {
     /** Tomcat leaves such a cookie out, and must not write it to the log: it may be somebody's sign-in. */
     @Test
     void aCookieThatCannotBeRead_isNotInTheLog(CapturedOutput output) throws Exception {
+        // Tomcat writes each of these lines only once, so a test that ran before may hide them.
+        LoggingSystem logging = LoggingSystem.get(getClass().getClassLoader());
+        for (Class<?> logger : List.of(Http11Processor.class, Cookie.class)) {
+            assertThat(logging.getLoggerConfiguration(logger.getName()).getEffectiveLevel()).isEqualTo(LogLevel.WARN);
+        }
+
         assertThat(send("GET /api/v1/health", "", "Cookie: a b=somebodys-sign-in").status()).isEqualTo(200);
         assertThat(output.getAll()).doesNotContain("cookie header was received").doesNotContain("somebodys-sign-in");
         assertNoErrorIn(output);

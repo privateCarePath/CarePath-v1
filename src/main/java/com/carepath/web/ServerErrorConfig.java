@@ -28,11 +28,16 @@ class ServerErrorConfig {
 
     /**
      * Spring Security refuses an unsafe address or header. By default it sends the request on to {@code /error}, where
-     * the same header is refused again and the answer stays empty.
+     * the same header is refused again and the answer stays empty. A header can be refused late, so what a controller
+     * has begun is dropped, and what is already sent is left alone.
      */
     @Bean
     RequestRejectedHandler refusedRequests(ObjectMapper mapper) {
         return (request, response, refused) -> {
+            if (response.isCommitted()) {
+                return;
+            }
+            response.resetBuffer();
             response.setStatus(HttpStatus.BAD_REQUEST.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             mapper.writeValue(response.getOutputStream(), body(HttpStatus.BAD_REQUEST));

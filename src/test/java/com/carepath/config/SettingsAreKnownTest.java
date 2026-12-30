@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -23,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.boot.context.properties.source.ConfigurationPropertyName;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySource;
+import org.springframework.boot.context.properties.source.ConfigurationPropertyState;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.core.io.ClassPathResource;
@@ -74,12 +74,27 @@ class SettingsAreKnownTest {
         assertThat(given).contains("SPRING_FLYWAY_USER", "SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES");
 
         Map<String, JsonNode> known = knownSettings();
-        List<ConfigurationPropertyName> names = known.keySet().stream().filter(name -> isKnown(name, known))
-                .map(ConfigurationPropertyName::ofIfValid).filter(Objects::nonNull).toList();
-        assertThat(given).as("settings that Spring Boot ignores or is about to drop").allMatch(variable -> {
-            ConfigurationPropertySource source = ConfigurationPropertySource.from(new SystemEnvironmentPropertySource(
-                    StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, Map.of(variable, "x")));
-            return names.stream().anyMatch(name -> source.getConfigurationProperty(name) != null);
+        assertThat(given).as("settings that Spring Boot ignores or is about to drop")
+                .allMatch(variable -> isKnownVariable(variable, known));
+    }
+
+    @Test
+    void aVariableMayNameAnythingBelowAMap_butNothingMisspelt() throws IOException {
+        Map<String, JsonNode> known = knownSettings();
+
+        assertThat(List.of("LOGGING_LEVEL_ROOT", "LOGGING_LEVEL_ORG_HIBERNATE", "SERVER_PORT"))
+                .allMatch(variable -> isKnownVariable(variable, known));
+        assertThat(List.of("LOGGING_LEVLE_ROOT", "SPRING_FLYWAY_PASSWROD", "SERVER_PORT_X"))
+                .noneMatch(variable -> isKnownVariable(variable, known));
+    }
+
+    private static boolean isKnownVariable(String variable, Map<String, JsonNode> known) {
+        ConfigurationPropertySource source = ConfigurationPropertySource.from(new SystemEnvironmentPropertySource(
+                StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, Map.of(variable, "x")));
+        return known.keySet().stream().filter(name -> isKnown(name, known)).anyMatch(name -> {
+            ConfigurationPropertyName setting = ConfigurationPropertyName.ofIfValid(name);
+            return setting != null && (source.getConfigurationProperty(setting) != null || isMap(known.get(name))
+                    && source.containsDescendantOf(setting) == ConfigurationPropertyState.PRESENT);
         });
     }
 
@@ -92,10 +107,14 @@ class SettingsAreKnownTest {
         for (int dot = name.lastIndexOf('.'); dot > 0; dot = name.lastIndexOf('.', dot - 1)) {
             JsonNode parent = known.get(name.substring(0, dot));
             if (parent != null) {
-                return parent.path("type").asString("").startsWith("java.util.Map");
+                return isMap(parent);
             }
         }
         return false;
+    }
+
+    private static boolean isMap(JsonNode setting) {
+        return setting.path("type").asString("").startsWith("java.util.Map");
     }
 
     private static Map<String, JsonNode> knownSettings() throws IOException {

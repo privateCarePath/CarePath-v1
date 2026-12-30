@@ -4,8 +4,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.test.context.TestPropertySource;
 
-/** The same requests with the rate limiter on, as deployed: it reads a body before Spring does. */
-@TestPropertySource(properties = {"carepath.security.rate-limit.enabled=true",
+/**
+ * The same requests with the rate limiter on, as deployed: it reads a body before Spring does. A Redis database of its
+ * own, because a bucket keeps the size that the test before gave it.
+ */
+@TestPropertySource(properties = {"carepath.security.rate-limit.enabled=true", "spring.data.redis.database=1",
         "carepath.security.rate-limit.login-ip.capacity=1000",
         "carepath.security.rate-limit.refresh-ip.capacity=1000",
         "carepath.security.rate-limit.reset-password-ip.capacity=1000",
