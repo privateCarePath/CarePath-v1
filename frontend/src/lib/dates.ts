@@ -5,7 +5,7 @@ import type { Locale } from '../i18n/I18n';
 
 const formatters: Partial<Record<Locale, Intl.DateTimeFormat>> = {};
 
-export function formatDate(iso: string, locale: Locale): string {
+export function formatDate(iso: string | number, locale: Locale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   formatters[locale] ??= new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
@@ -35,7 +35,7 @@ export function formatDay(day: string, locale: Locale): string {
 const timed: Partial<Record<Locale, Intl.DateTimeFormat>> = {};
 
 /** The day and the Cairo time, on a 24-hour clock, for when the hour matters. */
-export function formatDateTime(iso: string, locale: Locale): string {
+export function formatDateTime(iso: string | number, locale: Locale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   timed[locale] ??= new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {

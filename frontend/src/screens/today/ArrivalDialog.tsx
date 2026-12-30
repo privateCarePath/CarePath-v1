@@ -3,12 +3,19 @@ import { appointmentsApi, type Appointment, type AppointmentDoctor } from '../..
 import { Dialog } from '../../components/admin/Dialog';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
+import { codeOf } from '../../lib/apiErrors';
 import { NewPatientDialog } from '../patients/NewPatientDialog';
 import { PatientName } from '../patients/PatientName';
 import { useAuthLost } from '../patients/shared';
 import { ChosenFile, type Chosen } from './ChosenFile';
 import { DoctorField } from './DoctorField';
 import { refusal } from './shared';
+
+/** Said of the list on screen elsewhere; here another doctor may be chosen, and another day is no use. */
+const HERE: Record<string, MessageKey> = {
+  APPOINTMENT_EXISTS: 'today.arrival.EXISTS',
+  APPOINTMENT_LIST_FULL: 'today.arrival.FULL',
+};
 
 /**
  * Somebody walks in: their file, or a new one, then the doctor, then the number to tell them. Someone who is booked
@@ -17,13 +24,14 @@ import { refusal } from './shared';
 export function ArrivalDialog({
   startWith,
   doctors,
-  onArrived,
+  onAsked,
   onClose,
 }: {
   startWith: number | null;
   doctors: AppointmentDoctor[];
-  onArrived: () => void;
-  onClose: () => void;
+  /** Answered or refused, the list may have changed: the answer to an earlier press can have got lost. */
+  onAsked: () => void;
+  onClose: (arrived: Appointment | null) => void;
 }) {
   const { t } = useI18n();
   const onAuthLost = useAuthLost();
@@ -44,14 +52,15 @@ export function ArrivalDialog({
     setFailure(null);
     try {
       setArrived(await appointmentsApi.arrive(doctorId, chosen.id));
-      onArrived();
       // The button that was pressed is gone.
       setTimeout(() => close.current?.focus());
     } catch (err) {
-      if (!onAuthLost(err)) setFailure(refusal(err));
+      if (onAuthLost(err)) return;
+      setFailure(HERE[codeOf(err)] ?? refusal(err));
     } finally {
       setBusy(false);
     }
+    onAsked();
   }
 
   if (registering) {
@@ -67,7 +76,7 @@ export function ArrivalDialog({
     );
   }
   return (
-    <Dialog open onClose={() => !busy && onClose()} busy={busy} variant="sheet" title={t('today.patientArrived')}>
+    <Dialog open onClose={() => !busy && onClose(arrived)} busy={busy} variant="sheet" title={t('today.patientArrived')}>
       {/* Here from the start, so that the number is read out when it comes. */}
       <div role="status">
         {arrived && (
@@ -85,7 +94,7 @@ export function ArrivalDialog({
       </div>
       {arrived ? (
         <div className="dialog-actions">
-          <button ref={close} type="button" className="btn btn-primary" onClick={onClose}>
+          <button ref={close} type="button" className="btn btn-primary" onClick={() => onClose(arrived)}>
             {t('admin.close')}
           </button>
         </div>
@@ -110,7 +119,7 @@ export function ArrivalDialog({
             </p>
           )}
           <div className="dialog-actions span-2">
-            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>
+            <button type="button" className="btn btn-secondary" onClick={() => onClose(null)} disabled={busy}>
               {t('admin.cancel')}
             </button>
             <button type="submit" className="btn btn-primary" disabled={busy} aria-busy={busy || undefined}>

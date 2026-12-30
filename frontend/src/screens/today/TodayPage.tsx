@@ -8,7 +8,7 @@ import { Empty, ErrorRetry, Skeleton } from '../../components/admin/StateViews';
 import { T, useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf } from '../../lib/apiErrors';
-import { formatDay, formatTime } from '../../lib/dates';
+import { formatDate, formatDateTime, formatDay, formatTime } from '../../lib/dates';
 import { useStaffSession } from '../../state/staffSession';
 import { useAuthLost } from '../patients/shared';
 import { ArrivalDialog } from './ArrivalDialog';
@@ -31,6 +31,9 @@ function firstDoctor(doctors: AppointmentDoctor[], own: number | null): number |
   return pick?.id ?? null;
 }
 
+/** By the clock on the wall: a list from yesterday says so. */
+const sameDate = (a: number, b: number) => formatDate(a, 'en') === formatDate(b, 'en');
+
 type Opened = { kind: 'book' | 'arrival' } | { kind: 'arrive' | 'change'; row: Appointment };
 
 /**
@@ -41,7 +44,7 @@ type Opened = { kind: 'book' | 'arrival' } | { kind: 'arrive' | 'change'; row: A
  */
 export function TodayPage() {
   const { t, locale } = useI18n();
-  const { userId, doctorBlocked } = useStaffSession();
+  const { userId, doctorBlocked, refreshLicence } = useStaffSession();
   const onAuthLost = useAuthLost();
   const ids = { doctor: useId(), day: useId(), order: useId(), row: useId() };
 
@@ -57,8 +60,14 @@ export function TodayPage() {
   const [said, setSaid] = useState<{ bad?: boolean; text: ReactNode } | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const saidLine = useRef<HTMLDivElement>(null);
-  const settled = useRef({ id: 0, at: 0 });
-  const { data, at, failure, reload } = useDay(doctorId, day);
+  const settledAt = useRef(0);
+  const { data, at, old, failure, reload } = useDay(doctorId, day);
+
+  const own = doctorId === userId;
+  // It may be verified while they wait for just that.
+  useEffect(() => {
+    if (own && doctorBlocked) void refreshLicence();
+  }, [own, doctorBlocked, at, refreshLicence]);
 
   const lost = useRef(onAuthLost);
   lost.current = onAuthLost;
@@ -77,7 +86,6 @@ export function TodayPage() {
   /** What happened, in a line that is read out; it takes the focus of a button that is gone. */
   function say(text: ReactNode, bad = false) {
     setSaid({ bad, text });
-    setOpened(null);
     setTimeout(() => {
       if (document.activeElement === document.body) saidLine.current?.focus();
     });
@@ -99,39 +107,39 @@ export function TodayPage() {
   const nameOf = (row: Appointment) => row.fullName ?? t('patients.noId.unidentified');
 
   async function take(row: Appointment, step: Step, patientId?: number) {
+    if (justPressed()) return;
     if (step.to === 'WAITING' && row.patientId === null && patientId === undefined) {
       return setOpened({ kind: 'arrive', row });
     }
-    if (settled.current.id === row.id && justPressed()) return;
     await press(row, () => appointmentsApi.step(row, step.to, patientId));
   }
 
-  /** Its button may have moved under the finger that pressed another patient's "Done", so any press counts. */
   async function callNext(next: Appointment) {
     if (doctorId === null || justPressed()) return;
     await press(next, () => appointmentsApi.callNext(doctorId));
   }
 
-  const justPressed = () => Date.now() - settled.current.at < SAME_PRESS;
+  /** Whoever it was for: a step moves the cards and the lines, so another patient's button can be under the finger. */
+  const justPressed = () => Date.now() - settledAt.current < SAME_PRESS;
 
   async function press(row: Appointment, change: () => Promise<Appointment>) {
-    let changed = row.id;
     setOpened(null);
     setBusy(row.id);
     try {
       const now = await change();
-      changed = now.id;
       say(<T k="today.said" vars={{ name: nameOf(now), status: t(statusOf(now)) }} />);
     } catch (err) {
       if (onAuthLost(err)) return setBusy(null);
+      if (own && codeOf(err) === 'APPOINTMENT_DOCTOR_UNVERIFIED') void refreshLicence();
       say(t(refusal(err)), true);
     }
     await reload();
-    settled.current = { id: changed, at: Date.now() };
+    settledAt.current = Date.now();
     setBusy(null);
   }
 
   function placed(k: 'today.booked' | 'today.moved', row: Appointment) {
+    setOpened(null);
     say(<T k={k} vars={{ name: nameOf(row), number: row.number, day: formatDay(row.day, locale) }} />);
     void reload();
     // Moving the last patient of a doctor who left takes that doctor off the list.
@@ -158,7 +166,6 @@ export function TodayPage() {
   const doctor = doctors.find((d) => d.id === doctorId);
   const count = (status: Appointment['status']) => rows.filter((r) => r.status === status).length;
   const inside = rows.filter((r) => r.status === 'WITH_DOCTOR');
-  const own = doctorId === userId;
 
   const columns: Column<Appointment>[] = [
     { key: 'number', label: t('today.col.number'), className: 'col-strong', render: (r) => <bdi dir="ltr">{r.number}</bdi> },
@@ -338,13 +345,13 @@ export function TodayPage() {
             message={codeOf(failure).startsWith('APPOINTMENT_') || codeOf(failure) === 'DESK_GRANT_REQUIRED' ? t(refusal(failure)) : undefined}
           />
         )}
-        {failure !== null && data !== null && (
+        {data !== null && old && (
           <p className="notice notice-warn" role="status">
-            {t('today.stale', { time: formatTime(at, locale) })}
+            {t('today.stale', { time: sameDate(at, Date.now()) ? formatTime(at, locale) : formatDateTime(at, locale) })}
           </p>
         )}
         {failure === null && data === null && <Skeleton />}
-        {data && isToday && rows.length > 0 && (
+        {data && !old && isToday && rows.length > 0 && (
           <p className="today-counts">
             {t('today.counts', { waiting: count('WAITING'), inside: inside.length, done: count('DONE'), left: rows.filter(hasLeft).length })}
           </p>
@@ -353,6 +360,8 @@ export function TodayPage() {
           <NowAndNext
             inside={inside}
             next={rows.find((r) => r.id === data.next) ?? null}
+            known={!old && (data.next !== null || count('WAITING') === 0)}
+            old={old}
             own={own}
             blocked={own && doctorBlocked}
             busy={busy !== null}
@@ -360,7 +369,7 @@ export function TodayPage() {
             onCall={(next) => void callNext(next)}
           />
         )}
-        {data && open.length === 0 && <Empty title={t('today.empty')} body={t('today.emptyBody')} />}
+        {data && !old && open.length === 0 && <Empty title={t('today.empty')} body={t('today.emptyBody')} />}
         {open.length > 0 && (
           <DataTable columns={columns} rows={open} rowKey={(r) => r.id} caption={t('today.caption')} />
         )}
@@ -385,8 +394,13 @@ export function TodayPage() {
         <ArrivalDialog
           startWith={doctor?.active ? doctor.id : null}
           doctors={doctors}
-          onArrived={() => void reload()}
-          onClose={() => setOpened(null)}
+          onAsked={() => void reload()}
+          onClose={(arrived) => {
+            setOpened(null);
+            if (arrived === null) return;
+            const name = doctors.find((d) => d.id === arrived.doctorId)?.name ?? '';
+            say(<T k="today.arrivedAs" vars={{ name: nameOf(arrived), doctor: name, number: arrived.number }} />);
+          }}
         />
       )}
       {opened?.kind === 'arrive' && (
@@ -405,6 +419,7 @@ export function TodayPage() {
           onSwapFile={() => setOpened({ kind: 'arrive', row: opened.row })}
           onMoved={(row) => placed('today.moved', row)}
           onOvertaken={(why) => {
+            setOpened(null);
             say(t(why), true);
             void reload();
           }}

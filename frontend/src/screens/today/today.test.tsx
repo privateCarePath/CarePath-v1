@@ -65,7 +65,7 @@ describe('the list', () => {
 
   it('lets reception choose the doctor, and remembers who it was', async () => {
     const { view } = open({ [DOCTORS]: () => json(200, [KARIM, MONA_DOC]), [day(6)]: list([]) });
-    expect(await screen.findByText('Nobody is booked')).toBeInTheDocument();
+    expect(await screen.findByText('Nobody is on the list')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Doctor'), 'Dr. Mona Adel');
     await line('Sara Hassan');
     view.unmount();

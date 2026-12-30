@@ -1,9 +1,9 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { json, requestsTo } from '../../test-backend';
+import { json, requestsTo, type Handler } from '../../test-backend';
 import { MONA_SUMMARY } from '../patients/testKit';
-import { AHMED, BOOK, bodyOf, card, day, DOCTORS, KARIM, line, list, MONA_DOC, OMAR, open, row, said, SARA, step } from './testKit';
+import { AHMED, BOOK, bodyOf, card, day, DOCTORS, KARIM, line, list, MONA_DOC, OMAR, open, row, said, SARA, step, TODAY } from './testKit';
 
 const ARRIVALS = '/api/v1/appointments/arrivals';
 const CALL_NEXT = '/api/v1/appointments/call-next';
@@ -11,9 +11,13 @@ const SEARCH = '/api/v1/patients/search?file_no=12';
 /** In Cairo, two hours ahead in winter: 17:40 and 18:12. */
 const WAITS = { ...SARA, arrived_at: '2026-12-29T15:40:00Z' };
 const INSIDE = { ...AHMED, arrived_at: '2026-12-29T15:20:00Z', called_at: '2026-12-29T16:12:00Z' };
+/** No answer, until the page gives the request up. */
+const hangs: Handler = (_, init) =>
+  new Promise<Response>((_answer, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 /** Dr. Omar, user 7, on their own list. */
 const OWN = { ...MONA_DOC, id: 7 };
-const own = (rows: unknown[], more = {}) => open({ [DOCTORS]: () => json(200, [OWN]), [day(7)]: list(rows), ...more }, ['DOCTOR']);
+const own = (rows: unknown[], more: Record<string, Handler> = {}) => open({ [DOCTORS]: () => json(200, [OWN]), [day(7)]: list(rows), ...more }, ['DOCTOR']);
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -33,6 +37,16 @@ describe('who is inside and who is next', () => {
     expect(next).toHaveTextContent('Waiting since 17:40');
     // One at a time.
     expect(within(next).getByRole('button', { name: 'Call Sara Hassan' })).toBeDisabled();
+  });
+
+  it('names whom the server names, not the first who waits: that one was sent back', async () => {
+    own([], { [day(7)]: () => json(200, { day: TODAY, today: TODAY, next: 4, appointments: [WAITS, row({ id: 4, number: 4, status: 'WAITING', full_name: 'Laila Nour' })] }) });
+    expect(await card('Next patient')).toHaveTextContent('Laila Nour');
+  });
+
+  it("doesn't say that nobody waits when somebody does and the server named nobody", async () => {
+    own([], { [day(7)]: () => json(200, { day: TODAY, today: TODAY, appointments: [WAITS] }) });
+    expect(await card('Next patient')).toHaveTextContent("We can't tell right now.");
   });
 
   it('calls whoever the server says is next, and says who that was', async () => {
@@ -82,7 +96,7 @@ describe('who is inside and who is next', () => {
   });
 
   it('is not on the list of another day', async () => {
-    open({ [day(5, '2026-12-28')]: list([{ ...SARA, day: '2026-12-28' }], '2026-12-28') });
+    open({ [day(5, '2026-12-28')]: list([{ ...AHMED, day: '2026-12-28' }, { ...SARA, day: '2026-12-28' }], '2026-12-28') });
     await card('Next patient');
     const picker = screen.getByLabelText('Day');
     await userEvent.clear(picker);
@@ -90,6 +104,9 @@ describe('who is inside and who is next', () => {
     await screen.findByRole('heading', { name: 'Appointments' });
     await line('Sara Hassan');
     expect(screen.queryByRole('region', { name: 'Next patient' })).toBeNull();
+    expect(screen.queryByText(/^Waiting \d/)).toBeNull();
+    // There is no card there, so whoever was left inside is closed from their line.
+    expect(within(await line('Ahmed Ali')).getByRole('button', { name: 'Done Ahmed Ali' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Patient arrived' })).toBeNull();
   });
 
@@ -111,6 +128,38 @@ describe('who is inside and who is next', () => {
   });
 });
 
+describe('a press while something else is going on', () => {
+  it("doesn't take a second press for a line that moved under the finger", async () => {
+    let now = [row({}), WAITS];
+    const { fetchMock } = open({
+      [day()]: () => list(now)(),
+      [CALL_NEXT]: () => ((now = [row({}), { ...WAITS, status: 'WITH_DOCTOR' }]), json(200, now[1])),
+      [step(1)]: () => json(200, row({ status: 'WAITING' })),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Call Sara Hassan' }));
+    const arrived = screen.getByRole('button', { name: 'Arrived Ahmed Ali' });
+    await waitFor(() => expect(arrived).toBeEnabled());
+    await userEvent.click(arrived);
+    expect(requestsTo(fetchMock, step(1))).toHaveLength(0);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 900)));
+    await userEvent.click(arrived);
+    await waitFor(() => expect(requestsTo(fetchMock, step(1))).toHaveLength(1));
+  });
+
+  it('leaves alone a form that was opened before the answer came', async () => {
+    let answer = (_: Response) => {};
+    open({ [day()]: list([WAITS]), [CALL_NEXT]: () => new Promise<Response>((resolve) => (answer = resolve)) });
+    await userEvent.click(await screen.findByRole('button', { name: 'Call Sara Hassan' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Patient arrived' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Register a new patient' }));
+    const form = await screen.findByRole('dialog', { name: 'New patient' });
+    await userEvent.type(within(form).getByLabelText('Full name'), 'Laila Nour');
+    await act(async () => answer(json(200, { ...WAITS, status: 'WITH_DOCTOR' })));
+    await said('Sara Hassan: With doctor');
+    expect(within(screen.getByRole('dialog', { name: 'New patient' })).getByLabelText('Full name')).toHaveValue('Laila Nour');
+  });
+});
+
 describe('when calling is refused', () => {
   it('tells whoever comes second, and shows who is in', async () => {
     let reads = 0;
@@ -129,6 +178,21 @@ describe('when calling is refused', () => {
     expect(next).toHaveTextContent("The doctor's licence isn't verified, so they can't take patients now.");
     expect(within(next).queryByRole('button')).toBeNull();
     expect(within(await card('With you now')).getByRole('button', { name: 'Left Ahmed Ali' })).toBeEnabled();
+  });
+
+  it('lets a doctor call as soon as their licence is verified, without leaving the page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let status = 'PENDING';
+    own([WAITS], { '/api/v1/me/licence': () => json(200, { status }) });
+    expect(await card('Next patient')).toHaveTextContent("The doctor's licence isn't verified");
+    status = 'VERIFIED';
+    await later(20_000);
+    expect(await screen.findByRole('button', { name: 'Call Sara Hassan' })).toBeEnabled();
+  });
+
+  it("doesn't hold a doctor's own licence against another doctor's list", async () => {
+    open({ '/api/v1/me/licence': () => json(200, { status: 'PENDING' }) }, ['DOCTOR', 'RECEPTIONIST']);
+    expect(within(await card('Next patient')).getByRole('button', { name: 'Call Sara Hassan' })).toBeInTheDocument();
   });
 
   it("tells reception when they press, and doesn't guess before", async () => {
@@ -165,9 +229,9 @@ describe('reading the list', () => {
     open({ [day()]: () => new Promise<Response>((resolve) => (answer = resolve)) });
     await screen.findByRole('heading', { name: 'Today' });
     await waitFor(() => expect(document.querySelector('.skeleton-bar')).not.toBeNull());
-    expect(screen.queryByText('Nobody is booked')).toBeNull();
+    expect(screen.queryByText('Nobody is on the list')).toBeNull();
     await act(async () => answer(list([])()));
-    expect(await screen.findByText('Nobody is booked')).toBeInTheDocument();
+    expect(await screen.findByText('Nobody is on the list')).toBeInTheDocument();
     expect(document.querySelector('.skeleton-bar')).toBeNull();
   });
 
@@ -182,11 +246,92 @@ describe('reading the list', () => {
     expect(await card('Next patient')).toHaveTextContent('Sara Hassan');
   });
 
+  it("doesn't say that nobody waits, or is inside, from an old list", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    own([], { [day(7)]: () => (++reads === 1 ? list([OMAR])() : json(500, {})) });
+    expect(await card('Next patient')).toHaveTextContent('Nobody is waiting now.');
+    await later(20_000);
+    await screen.findByText(/This is the list from/);
+    expect(await card('Next patient')).toHaveTextContent("We can't tell right now.");
+    expect(await card('With you now')).toHaveTextContent("We can't tell right now.");
+    expect(screen.queryByText(/^Waiting \d/)).toBeNull();
+  });
+
+  it("doesn't say that the list is empty from an old one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    own([], { [day(7)]: () => (++reads === 1 ? list([])() : json(500, {})) });
+    await screen.findByText('Nobody is on the list');
+    await later(20_000);
+    await screen.findByText(/This is the list from/);
+    expect(screen.queryByText('Nobody is on the list')).toBeNull();
+  });
+
+  it('says that the list is old when the server never answers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    own([], { [day(7)]: (_, init) => (++reads === 1 ? list([WAITS])() : reads < 4 ? hangs(_, init) : list([WAITS])()) });
+    await card('Next patient');
+    await later(55_000);
+    expect(await screen.findByText(/This is the list from/)).toBeInTheDocument();
+    await later(60_000);
+    await waitFor(() => expect(screen.queryByText(/This is the list from/)).toBeNull());
+  });
+
+  it('calls the list old soon after somebody comes back to it, if no answer comes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    own([], { [day(7)]: (_, init) => (++reads === 1 ? list([WAITS])() : hangs(_, init)) });
+    await card('Next patient');
+    const seen = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await later(3_600_000);
+    seen.mockReturnValue('visible');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    // Not at once: the answer is usually there in a moment.
+    expect(screen.queryByText(/This is the list from/)).toBeNull();
+    await later(3_500);
+    expect(await screen.findByText(/This is the list from/)).toBeInTheDocument();
+  });
+
+  it('offers to try again when the first read is never answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    own([], { [day(7)]: hangs });
+    await waitFor(() => expect(document.querySelector('.skeleton-bar')).not.toBeNull());
+    await later(35_000);
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('shows a list that takes longer to come than the time between two reads', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    const slowly = () => {
+      const rows = ++reads === 1 ? [WAITS] : [WAITS, OMAR];
+      return new Promise<Response>((resolve) => setTimeout(() => resolve(list(rows)()), 25_000));
+    };
+    own([], { [day(7)]: slowly });
+    await waitFor(() => expect(reads).toBe(1));
+    await later(26_000);
+    await line('Sara Hassan');
+    await later(41_000);
+    await line('Omar Adel');
+  });
+
+  it('names the day of a list that was left open overnight', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-12-29T21:50:00Z') });
+    let reads = 0;
+    own([], { [day(7)]: () => (++reads === 1 ? list([WAITS])() : json(500, {})) });
+    await card('Next patient');
+    vi.setSystemTime(new Date('2026-12-30T08:00:00Z'));
+    await later(20_000);
+    expect(await screen.findByText("This is the list from 29 December 2026 at 23:50. We couldn't refresh it.")).toBeInTheDocument();
+  });
+
   it("says that it couldn't be read when there never was one", async () => {
     own([], { [day(7)]: () => json(500, {}) });
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByText('Nobody is waiting now.')).toBeNull();
-    expect(screen.queryByText('Nobody is booked')).toBeNull();
+    expect(screen.queryByText('Nobody is on the list')).toBeNull();
   });
 });
 
@@ -210,8 +355,12 @@ describe('a patient arrives', () => {
     expect(await within(dialog).findByRole('status')).toHaveTextContent('Mona AliDr. Mona Adel · 5');
     expect(requestsTo(fetchMock, ARRIVALS).map(bodyOf)).toEqual([{ doctor_id: 5, patient_id: 41 }]);
     await waitFor(() => expect(requestsTo(fetchMock, day()).length).toBeGreaterThan(before));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    await waitFor(() => expect(close).toHaveFocus());
+    // A second Enter closes it at once, so the page says it too.
+    await userEvent.keyboard('{Enter}');
     expect(screen.queryByRole('dialog')).toBeNull();
+    await said('Mona Ali: Dr. Mona Adel, number 5');
   });
 
   it('starts with the doctor on screen, and takes another', async () => {
@@ -250,14 +399,27 @@ describe('a patient arrives', () => {
 
   it.each([
     [409, 'APPOINTMENT_ELSEWHERE', 'This patient is with or waiting for another doctor.'],
-    [409, 'APPOINTMENT_EXISTS', 'This patient is already on this list.'],
+    [409, 'APPOINTMENT_EXISTS', "This patient is already on this doctor's list. Their number is there."],
+    [409, 'APPOINTMENT_LIST_FULL', "This doctor's list is full for today."],
     [409, 'APPOINTMENT_DOCTOR_UNVERIFIED', "The doctor's licence isn't verified, so they can't take patients now."],
   ])('says why it was refused, and keeps the patient chosen: %i %s', async (status, code, text) => {
-    open({ [SEARCH]: found, [ARRIVALS]: () => json(status, { code }) });
+    const { fetchMock } = open({ [SEARCH]: found, [ARRIVALS]: () => json(status, { code }) });
     const dialog = await choose();
+    const before = requestsTo(fetchMock, day()).length;
     await userEvent.click(within(dialog).getByRole('button', { name: 'Patient arrived' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(text);
     expect(dialog).toHaveTextContent('Mona Ali, file 12');
+    // The first press may have worked, and only its answer got lost.
+    await waitFor(() => expect(requestsTo(fetchMock, day()).length).toBeGreaterThan(before));
+  });
+
+  it('asks for the doctor when the one on screen has left', async () => {
+    open({ [DOCTORS]: () => json(200, [{ ...MONA_DOC, active: false }, KARIM]), [SEARCH]: found, [day(6)]: list([]) });
+    const dialog = await choose();
+    expect(within(dialog).getByLabelText('Doctor')).toHaveValue('');
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Choose someone else' })).toHaveFocus());
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Patient arrived' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Choose a doctor');
   });
 
   it('asks for the patient first', async () => {

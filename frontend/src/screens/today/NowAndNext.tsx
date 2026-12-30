@@ -11,6 +11,8 @@ import { STATUS, WHILE_INSIDE, type Step } from './shared';
 export function NowAndNext({
   inside,
   next,
+  old,
+  known,
   own,
   blocked,
   busy,
@@ -20,6 +22,10 @@ export function NowAndNext({
   /** One, but for a day on which the version before this rule put in more. */
   inside: Appointment[];
   next: Appointment | null;
+  /** An old list: that nobody is on it says nothing about now. */
+  old: boolean;
+  /** Whether no `next` means that nobody waits. */
+  known: boolean;
   /** The doctor's own list, in words for them. */
   own: boolean;
   /** Their own licence isn't verified. Anyone else is told when they press. */
@@ -72,7 +78,7 @@ export function NowAndNext({
         'now',
         own ? 'today.withYou' : STATUS.WITH_DOCTOR.label,
         inside.length === 0 ? (
-          <p className="now-when">{t('today.nobodyInside')}</p>
+          <p className="now-when">{t(old ? 'today.notKnown' : 'today.nobodyInside')}</p>
         ) : (
           inside.map((row) =>
             patient(
@@ -102,7 +108,7 @@ export function NowAndNext({
         'today.nextPatient',
         <>
           {next === null ? (
-            <p className="now-when">{t('today.error.NONE_WAITING')}</p>
+            <p className="now-when">{t(known ? 'today.error.NONE_WAITING' : 'today.notKnown')}</p>
           ) : (
             patient(
               next,

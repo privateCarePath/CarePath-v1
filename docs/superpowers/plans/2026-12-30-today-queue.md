@@ -66,4 +66,4 @@
 
 - [x] **Patient arrived**, with the number in large type; **With you now** and **Next patient**; the four counts; Left and "without a visit"; every 20 seconds; the time of an old list; the line under the note. A test for each state: loading, empty, a read that fails after one that worked, someone was first, licence not verified. Both languages and directions, phone first.
 - [x] `journey.py`: the whole day. README. Screenshots, and steps for the owner to try it.
-- [ ] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**
+- [x] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**
