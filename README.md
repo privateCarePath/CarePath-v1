@@ -45,8 +45,11 @@ check, patients and the access log (A3, A4), and the screens a live build serves
 - `/staff/login`: choose the clinic, then email and password. The device
   remembers the last clinic used (its name and address, never the email), so the
   next sign-in opens with it picked and a Change button to pick another.
-- `/staff/today`: where doctors, nurses and receptionists land. A doctor's day: who is booked, waiting, with the
-  doctor and finished, each with a number, an optional time and one button for the next step. Reception and nurses
+- `/staff/today`: where doctors, nurses and receptionists land. A doctor's day: who is inside and who is next, in large
+  type, with a button that calls the next one; then the list of who is booked, waiting, with the doctor and finished,
+  each with a number, an optional time and one button for the next step. **Patient arrived** takes someone who walks in:
+  their file or a new one, the doctor, and the number to tell them. The list is read every 20 seconds, and says from
+  when it is if it can't be. A doctor sees which turns ended without a visit; nobody else is told. Reception and nurses
   see every doctor's list; a doctor who is nothing else sees only their own. A patient with a file is booked from
   it, a new caller by name and mobile, and gets a file with their ID on arrival. Appointments are moved, cancelled,
   restored or marked "did not come", never deleted. When the doctor records the visit, the appointment is done.

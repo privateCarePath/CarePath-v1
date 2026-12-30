@@ -14,6 +14,11 @@ export const STATUS: Record<AppointmentStatus, { label: MessageKey; tone: string
   NO_SHOW: { label: 'today.status.NO_SHOW', tone: 'bad' },
 };
 
+/** The patient came, and went before the visit was done. The server keeps one state for this and for a cancelled booking. */
+export const hasLeft = (row: Appointment) => row.status === 'CANCELLED' && row.arrivedAt !== null;
+
+export const statusOf = (row: Appointment): MessageKey => (hasLeft(row) ? 'today.status.LEFT' : STATUS[row.status].label);
+
 export interface Step {
   label: MessageKey;
   to: AppointmentStatus;
@@ -36,6 +41,12 @@ export function nextStep(row: Appointment, today: string): Step | null {
   }
 }
 
+/** What can happen to someone who is with the doctor, besides being done. */
+export const WHILE_INSIDE: Step[] = [
+  { label: 'today.back', to: 'WAITING' },
+  { label: 'today.leftNow', to: 'CANCELLED' },
+];
+
 /** The other steps, behind "Change". */
 export function otherSteps(row: Appointment, today: string): Step[] {
   switch (row.status) {
@@ -50,7 +61,7 @@ export function otherSteps(row: Appointment, today: string): Step[] {
         { label: 'today.left', to: 'CANCELLED' },
       ];
     case 'WITH_DOCTOR':
-      return [{ label: 'today.backToWaiting', to: 'WAITING' }];
+      return WHILE_INSIDE;
     case 'NO_SHOW':
       return [{ label: 'today.undoNoShow', to: 'BOOKED' }];
     default:

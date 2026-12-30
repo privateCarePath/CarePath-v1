@@ -128,7 +128,8 @@ Reception: **Patient arrived** beside **Book**. It opens the same patient search
 doctor (already chosen if there is one), then the number in large type: `Dr. Mona · 5`.
 
 The list is read every 20 seconds (30 now) and rests while the tab is hidden, as now. When a read fails, the last list
-stays with the time it was read. If there is none, the page says that it couldn't be read. Phone first, both languages.
+stays with the time it was read, and the page stops saying that nobody waits or is inside. A read that isn't answered
+counts as failed. If there is no list, the page says that it couldn't be read. Phone first, both languages.
 
 ## Rules
 
@@ -249,6 +250,7 @@ The prompt's list, with these changes:
 | Stale | دي نسخة الساعة {time}. معرفناش نحدّثها. | This is the list from {time}. We couldn't refresh it. |
 | Doctor busy | في مريض عند الدكتور. خلّصه أو رجّعه الأول. | The doctor has a patient. Finish or send them back first. |
 | Nobody waiting | مفيش حد مستني دلوقتي. | Nobody is waiting now. |
+| An old list, and nobody on it | مش قادرين نعرف دلوقتي. | We can't tell right now. |
 | At another doctor | المريض ده عند دكتور تاني دلوقتي. | This patient is with or waiting for another doctor. |
 | Licence | ترخيص الدكتور مش موثّق، فمينفعش يستقبل مرضى دلوقتي. | The doctor's licence isn't verified, so they can't take patients now. |
 | Under the note | مش للأعراض ولا التشخيص. | Not for symptoms or diagnoses. |
