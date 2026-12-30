@@ -1,7 +1,6 @@
-import { useId } from 'react';
 import type { AppointmentDoctor } from '../../api/appointments';
-import { useI18n } from '../../i18n/I18n';
 import { TextField } from '../patients/TextField';
+import { DoctorField } from './DoctorField';
 
 export interface PlaceForm {
   /** Null when the doctor it stands with has left. */
@@ -28,30 +27,9 @@ export function PlaceFields({
   doctors: AppointmentDoctor[];
   today: string;
 }) {
-  const { t } = useI18n();
-  const id = useId();
-  const active = doctors.filter((d) => d.active);
   return (
     <>
-      {(active.length > 1 || place.doctorId === null) && (
-        <div className="field span-2">
-          <label className="field-label" htmlFor={id}>
-            {t('today.doctor')}
-          </label>
-          <select id={id} className="input" value={place.doctorId ?? ''} onChange={(e) => onChange({ ...place, doctorId: Number(e.target.value) })}>
-            {place.doctorId === null && (
-              <option value="" disabled>
-                {t('today.chooseDoctor')}
-              </option>
-            )}
-            {active.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      <DoctorField value={place.doctorId} onChange={(doctorId) => onChange({ ...place, doctorId })} doctors={doctors} />
       <TextField half label="today.day" type="date" dir="ltr" min={today} max={aYearAfter(today)} value={place.day} onChange={(e) => onChange({ ...place, day: e.target.value })} />
       <TextField half label="today.time" type="time" dir="ltr" value={place.time} onChange={(e) => onChange({ ...place, time: e.target.value })} />
     </>

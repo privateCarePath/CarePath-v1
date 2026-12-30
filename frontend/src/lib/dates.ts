@@ -50,6 +50,21 @@ export function formatDateTime(iso: string, locale: Locale): string {
   return timed[locale]!.format(date);
 }
 
+const clocks: Partial<Record<Locale, Intl.DateTimeFormat>> = {};
+
+/** The Cairo time alone, on a 24-hour clock, for something that happened today. */
+export function formatTime(at: string | number, locale: Locale): string {
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return '';
+  clocks[locale] ??= new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'Africa/Cairo',
+  });
+  return clocks[locale]!.format(date);
+}
+
 /** Whole hours left until `iso`, rounded up; 0 once it has passed. */
 export function hoursLeft(iso: string, now: number = Date.now()): number {
   const at = new Date(iso).getTime();

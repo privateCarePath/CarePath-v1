@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { patientsApi } from '../../api/patients';
+import { patientsApi, type PatientSummary } from '../../api/patients';
 import { Dialog } from '../../components/admin/Dialog';
 import { useI18n } from '../../i18n/I18n';
 import { DuplicateNotice } from './DuplicateNotice';
@@ -23,7 +23,7 @@ export function NewPatientDialog({
   initialName?: string;
   initialPhone?: string;
   onClose: () => void;
-  onPatient?: (id: number) => void;
+  onPatient?: (patient: Pick<PatientSummary, 'id' | 'fileNo' | 'fullName'>) => void;
 }) {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -33,7 +33,6 @@ export function NewPatientDialog({
   const { busy, failure } = person;
 
   function openFile(id: number) {
-    if (onPatient) return onPatient(id);
     onClose();
     navigate(`/staff/patients/${id}`);
   }
@@ -46,7 +45,8 @@ export function NewPatientDialog({
         address: address.trim() || undefined,
         governorate: governorate.trim() || undefined,
       });
-      openFile(patient.id);
+      if (onPatient) onPatient(patient);
+      else openFile(patient.id);
     });
   }
 
@@ -67,7 +67,7 @@ export function NewPatientDialog({
           onDifferent={person.setDifferent}
           onOpen={openFile}
           onLeave={onClose}
-          onUse={onPatient && ((match) => onPatient(match.id))}
+          onUse={onPatient}
         />
         <div className="dialog-actions span-2">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>

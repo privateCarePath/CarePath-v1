@@ -3,20 +3,20 @@ import { appointmentsApi, type AppointmentDay } from '../../api/appointments';
 import { ApiError } from '../../api/http';
 import { useAuthLost } from '../patients/shared';
 
-const EVERY = 30_000;
+const EVERY = 20_000;
 const refused = (err: unknown) => err instanceof ApiError && (err.status === 403 || err.status === 404);
 
 /**
- * One doctor's day, read again every half minute while the page is on screen, and at once when it comes back.
- * A read that fails keeps the list there was: `failure` says that it may be old. One that is refused takes the
+ * One doctor's day, read again every 20 seconds while the page is on screen, and at once when it comes back.
+ * A read that fails keeps the list there was: `failure` says that it is old, and `at` when it was read. One that is refused takes the
  * list away: its names are no longer this person's to see. An answer for a doctor or a day
  * that is no longer shown, or one that a later read overtook, is dropped.
  */
 export function useDay(doctorId: number | null, day: string | null) {
   const authLost = useRef<(err: unknown) => boolean>(() => false);
   authLost.current = useAuthLost();
-  const [read, setRead] = useState<{ of: string; data: AppointmentDay | null; failure: unknown }>({
-    of: '', data: null, failure: null,
+  const [read, setRead] = useState<{ of: string; data: AppointmentDay | null; at: number; failure: unknown }>({
+    of: '', data: null, at: 0, failure: null,
   });
   const latest = useRef(0);
   const current = useRef<() => Promise<void>>(async () => {});
@@ -27,10 +27,10 @@ export function useDay(doctorId: number | null, day: string | null) {
     const mine = ++latest.current;
     try {
       const data = await appointmentsApi.day(doctorId, day);
-      if (mine === latest.current) setRead({ of, data, failure: null });
+      if (mine === latest.current) setRead({ of, data, at: Date.now(), failure: null });
     } catch (err) {
       if (mine !== latest.current || authLost.current(err)) return;
-      setRead((was) => ({ of, data: was.of === of && !refused(err) ? was.data : null, failure: err }));
+      setRead((was) => ({ ...was, of, data: was.of === of && !refused(err) ? was.data : null, failure: err }));
     }
   }, [doctorId, day, of]);
 
@@ -53,5 +53,5 @@ export function useDay(doctorId: number | null, day: string | null) {
   const reload = useCallback(() => current.current(), []);
 
   const shown = read.of === of;
-  return { data: shown ? read.data : null, failure: shown ? read.failure : null, reload };
+  return { data: shown ? read.data : null, at: read.at, failure: shown ? read.failure : null, reload };
 }

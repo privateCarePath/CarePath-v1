@@ -26,12 +26,20 @@ export interface Appointment {
   note: string | null;
   /** One more with every change. */
   version: number;
+  /** When they arrived, were called in, and were done or left. Null where it isn't known, or hasn't happened. */
+  arrivedAt: string | null;
+  calledAt: string | null;
+  endedAt: string | null;
+  /** Done, and nobody recorded a visit. Only on the doctor's own list. */
+  withoutVisit: boolean;
 }
 
 export interface AppointmentDay {
   day: string;
   /** The clinic's day now, by the server's clock. */
   today: string;
+  /** The id of whom "Next" would call. Null when nobody waits, and on any other day. */
+  next: number | null;
   appointments: Appointment[];
 }
 
@@ -73,6 +81,10 @@ function toAppointment(r: Raw): Appointment {
     phoneLast4: nullable<string>(r.phone_last4),
     note: nullable<string>(r.note),
     version: r.version as number,
+    arrivedAt: nullable<string>(r.arrived_at),
+    calledAt: nullable<string>(r.called_at),
+    endedAt: nullable<string>(r.ended_at),
+    withoutVisit: r.without_visit === true,
   };
 }
 
@@ -95,13 +107,28 @@ export const appointmentsApi = {
   async day(doctorId: number, day: string | null): Promise<AppointmentDay> {
     const params = new URLSearchParams({ doctor_id: String(doctorId), ...(day ? { day } : {}) });
     const r = await request<Raw>('GET', `/appointments?${params.toString()}`, auth);
-    return { day: r.day as string, today: r.today as string, appointments: (r.appointments as Raw[]).map(toAppointment) };
+    return {
+      day: r.day as string,
+      today: r.today as string,
+      next: nullable<number>(r.next),
+      appointments: (r.appointments as Raw[]).map(toAppointment),
+    };
   },
 
   async book(where: Place, who: Booker, note?: string): Promise<Appointment> {
     const patient = 'patientId' in who ? { patient_id: who.patientId } : { full_name: who.fullName, phone: who.phone };
     const body = { ...place(where), ...patient, ...(note ? { note } : {}) };
     return toAppointment(await request<Raw>('POST', '/appointments', { ...auth, body }));
+  },
+
+  /** A patient with a file is here: their booking with this doctor today, or a new number. */
+  async arrive(doctorId: number, patientId: number): Promise<Appointment> {
+    return toAppointment(await request<Raw>('POST', '/appointments/arrivals', { ...auth, body: { doctor_id: doctorId, patient_id: patientId } }));
+  },
+
+  /** Calls whoever is next now, who may be somebody else than the screen shows. */
+  async callNext(doctorId: number): Promise<Appointment> {
+    return toAppointment(await request<Raw>('POST', '/appointments/call-next', { ...auth, body: { doctor_id: doctorId } }));
   },
 
   /** `patientId`: the file just found or made for someone who arrives, in place of none or of a wrong one. */

@@ -27,7 +27,7 @@ export function ArriveDialog({
   const given = wrong ? undefined : { name: row.fullName ?? '', phone: row.phone ?? '' };
 
   if (registering) {
-    return <NewPatientDialog initialName={given?.name} initialPhone={given?.phone} onClose={onClose} onPatient={onFile} />;
+    return <NewPatientDialog initialName={given?.name} initialPhone={given?.phone} onClose={onClose} onPatient={(patient) => onFile(patient.id)} />;
   }
   return (
     <Dialog open onClose={onClose} variant="sheet" title={<T k={wrong ? 'today.wrongFileTitle' : 'today.arrivedTitle'} vars={{ name }} />}>

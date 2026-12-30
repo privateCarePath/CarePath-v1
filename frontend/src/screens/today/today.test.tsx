@@ -1,47 +1,11 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { json, requestsTo, type Handler } from '../../test-backend';
-import type { Locale } from '../../i18n/I18n';
+import { json, requestsTo } from '../../test-backend';
 import { MONA_SUMMARY, openAs } from '../patients/testKit';
-
-const DOCTORS = '/api/v1/appointments/doctors';
-const BOOK = '/api/v1/appointments';
-const TODAY = '2026-12-29';
-const day = (doctor = 5, on?: string) => `/api/v1/appointments?doctor_id=${doctor}${on ? `&day=${on}` : ''}`;
-const step = (id: number) => `/api/v1/appointments/${id}/status`;
-const move = (id: number) => `/api/v1/appointments/${id}/move`;
-const FOUND = '/api/v1/patients/search?q=Omar+Adel&phone=01001234568';
-
-const MONA_DOC = { id: 5, name: 'Dr. Mona Adel', specialty: 'Cardiology', active: true };
-const KARIM = { id: 6, name: 'Dr. Karim Wahba', specialty: 'ENT', active: true };
-
-const row = (over: Record<string, unknown>) => ({
-  id: 1, doctor_id: 5, day: TODAY, number: 1, status: 'BOOKED', patient_id: 41, file_no: 12, full_name: 'Ahmed Ali',
-  phone_last4: '4567', version: 1, ...over,
-});
-const AHMED = row({ time: '18:00', status: 'WITH_DOCTOR' });
-const SARA = row({ id: 2, number: 2, time: '17:20', status: 'WAITING', patient_id: 42, file_no: 13, full_name: 'Sara Hassan', note: 'Bring the scan', version: 4 });
-const OMAR = {
-  id: 3, doctor_id: 5, day: TODAY, number: 3, status: 'BOOKED', full_name: 'Omar Adel', phone: '01001234568', version: 1,
-};
-
-const list = (rows: unknown[], on = TODAY) => () => json(200, { day: on, today: TODAY, appointments: rows });
-
-function open(handlers: Record<string, Handler> = {}, types = ['RECEPTIONIST'], locale: Locale = 'en') {
-  return openAs(types, '/staff/today', {
-    [DOCTORS]: () => json(200, [MONA_DOC]),
-    [day()]: list([AHMED, SARA, OMAR]),
-    ...handlers,
-  }, locale);
-}
-
-const line = async (name: string) => (await screen.findByText(name)).closest('tr')!;
-const names = (table: HTMLElement) =>
-  within(table).getAllByRole('row').slice(1).map((r) => r.querySelector('bdi.appointment-name')!.textContent);
-/** The line that says what happened; its names sit in elements of their own. */
-const said = (text: string) => waitFor(() => expect(document.querySelector('.today-said')).toHaveTextContent(text));
-const bodyOf = (init: RequestInit) => JSON.parse(init.body as string) as Record<string, unknown>;
+import {
+  AHMED, BOOK, bodyOf, day, DOCTORS, FOUND, KARIM, line, list, MONA_DOC, move, names, OMAR, open, row, said, SARA, step, TODAY,
+} from './testKit';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -57,7 +21,9 @@ describe('the list', () => {
     expect(ahmed).toHaveTextContent('18:00');
     expect(ahmed).toHaveTextContent('With doctor');
     expect(within(ahmed).getByRole('link', { name: 'Ahmed Ali' })).toHaveAttribute('href', '/staff/patients/41');
-    expect(within(ahmed).getByRole('button', { name: 'Done Ahmed Ali' })).toBeInTheDocument();
+    // What can be done with whoever is inside stands above the list, once.
+    expect(within(ahmed).queryAllByRole('button')).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Done Ahmed Ali' })).toBeInTheDocument();
     const sara = await line('Sara Hassan');
     expect(sara).toHaveTextContent('Bring the scan');
     expect(sara).toHaveTextContent('•••• 4567');
@@ -158,19 +124,19 @@ describe('the list', () => {
 });
 
 describe('the list stays fresh', () => {
-  it('reads it again every half minute, and keeps it when a read fails', async () => {
+  it('reads it again every 20 seconds, and keeps it when a read fails', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const answers = [list([SARA]), list([SARA, OMAR]), () => json(500, {}), list([SARA])];
     let read = 0;
     open({ [day()]: () => answers[Math.min(read++, answers.length - 1)]() });
     await line('Sara Hassan');
-    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
     await line('Omar Adel');
-    await act(() => vi.advanceTimersByTimeAsync(30_000));
-    expect(await screen.findByText(/This list may be out of date/)).toBeInTheDocument();
-    expect(screen.getByText('Omar Adel')).toBeInTheDocument();
-    await act(() => vi.advanceTimersByTimeAsync(30_000));
-    await waitFor(() => expect(screen.queryByText(/This list may be out of date/)).toBeNull());
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(await screen.findByText(/This is the list from \d\d:\d\d\. We couldn't refresh it\./)).toBeInTheDocument();
+    await line('Omar Adel');
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    await waitFor(() => expect(screen.queryByText(/This is the list from \d\d:\d\d\. We couldn't refresh it\./)).toBeNull());
     expect(screen.queryByText('Omar Adel')).toBeNull();
   });
 
@@ -288,7 +254,7 @@ describe('a slip, or an old screen', () => {
     await line('Nadia Samy');
     await act(async () => answer(json(200, { ...SARA, status: 'WITH_DOCTOR' })));
     await waitFor(() => expect(requestsTo(fetchMock, day(6)).length).toBeGreaterThan(1));
-    expect(await screen.findByText('Nadia Samy')).toBeInTheDocument();
+    await line('Nadia Samy');
   });
 
   it('takes the names off the screen of someone who may no longer see them', async () => {
@@ -476,7 +442,6 @@ describe('changing an appointment', () => {
     ['BOOKED', 'Did not come', 'NO_SHOW'],
     ['WAITING', 'Not here yet', 'BOOKED'],
     ['WAITING', 'Left without seeing the doctor', 'CANCELLED'],
-    ['WITH_DOCTOR', 'Back to waiting', 'WAITING'],
     ['NO_SHOW', 'Undo "did not come"', 'BOOKED'],
   ])('from %s: %s', async (from, button, to) => {
     const { fetchMock } = open({ [day()]: list([row({ status: from })]), [step(1)]: () => json(200, row({ status: to })) });

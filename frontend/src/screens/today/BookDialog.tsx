@@ -1,13 +1,12 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { appointmentsApi, type Appointment, type AppointmentDoctor, type Booker } from '../../api/appointments';
-import type { PatientSummary } from '../../api/patients';
 import { Dialog } from '../../components/admin/Dialog';
-import { T, useI18n } from '../../i18n/I18n';
+import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { holdsLongNumber, normalizePhone } from '../../lib/normalize';
 import { MOBILE, useAuthLost } from '../patients/shared';
 import { TextField } from '../patients/TextField';
-import { FindFile } from './FindFile';
+import { ChosenFile, type Chosen } from './ChosenFile';
 import { PlaceFields, type PlaceForm } from './PlaceFields';
 import { refusal } from './shared';
 
@@ -32,14 +31,13 @@ export function BookDialog({
   const who = useId();
   const [place, setPlace] = useState(start);
   const [isNew, setIsNew] = useState(false);
-  const [chosen, setChosen] = useState<PatientSummary | null>(null);
+  const [chosen, setChosen] = useState<Chosen | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
-  const change = useRef<HTMLButtonElement>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -100,28 +98,17 @@ export function BookDialog({
               <span className="field-hint">{t('today.newHint')}</span>
             </TextField>
           </>
-        ) : chosen ? (
-          <div className="notice notice-accent span-2 chosen-file">
-            <p>
-              <T k="today.chosen" vars={{ name: chosen.fullName ?? t('patients.noId.unidentified'), n: chosen.fileNo }} />
-            </p>
-            <button ref={change} type="button" className="btn btn-secondary btn-sm" onClick={() => setChosen(null)}>
-              {t('today.chooseOther')}
-            </button>
-          </div>
         ) : (
-          <FindFile
-            pick="today.choose"
-            onPick={(patient) => {
+          <ChosenFile
+            chosen={chosen}
+            onChange={(patient) => {
               setChosen(patient);
               setFailure(null);
-              // The button that was pressed is gone.
-              setTimeout(() => change.current?.focus());
             }}
           />
         )}
         <PlaceFields place={place} onChange={setPlace} doctors={doctors} today={today} />
-        <TextField label="today.note" error={errors.note} value={note} maxLength={300} autoComplete="off" onChange={(e) => setNote(e.target.value)} />
+        <TextField label="today.note" hint="today.noteHint" error={errors.note} value={note} maxLength={300} autoComplete="off" onChange={(e) => setNote(e.target.value)} />
         {failure && (
           <p className="form-error span-2" role="alert">
             {t(failure)}

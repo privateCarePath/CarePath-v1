@@ -8,13 +8,15 @@ import { Empty, ErrorRetry, Skeleton } from '../../components/admin/StateViews';
 import { T, useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
 import { codeOf } from '../../lib/apiErrors';
-import { formatDay } from '../../lib/dates';
+import { formatDay, formatTime } from '../../lib/dates';
 import { useStaffSession } from '../../state/staffSession';
 import { useAuthLost } from '../patients/shared';
+import { ArrivalDialog } from './ArrivalDialog';
 import { ArriveDialog } from './ArriveDialog';
 import { BookDialog } from './BookDialog';
 import { ChangeDialog } from './ChangeDialog';
-import { inOrder, isOpen, nextStep, refusal, STATUS, type Step } from './shared';
+import { NowAndNext } from './NowAndNext';
+import { hasLeft, inOrder, isOpen, nextStep, refusal, STATUS, statusOf, type Step } from './shared';
 import { useDay } from './useDay';
 
 const ORDER_KEY = 'carepath.today.order';
@@ -29,16 +31,17 @@ function firstDoctor(doctors: AppointmentDoctor[], own: number | null): number |
   return pick?.id ?? null;
 }
 
-type Opened = { kind: 'book' } | { kind: 'arrive' | 'change'; row: Appointment };
+type Opened = { kind: 'book' | 'arrival' } | { kind: 'arrive' | 'change'; row: Appointment };
 
 /**
- * A doctor's day: who is booked, who is here and who is with the doctor, with one button for the next step.
+ * A doctor's day: who is inside and who is next, then the list of who is booked and who is here, with one button for
+ * the next step.
  * Reception and nurses choose the doctor; a doctor who is nothing else has only their own list. Those who are
  * finished stay below, so a slip can be put right.
  */
 export function TodayPage() {
   const { t, locale } = useI18n();
-  const { userId } = useStaffSession();
+  const { userId, doctorBlocked } = useStaffSession();
   const onAuthLost = useAuthLost();
   const ids = { doctor: useId(), day: useId(), order: useId(), row: useId() };
 
@@ -55,7 +58,7 @@ export function TodayPage() {
   const [busy, setBusy] = useState<number | null>(null);
   const saidLine = useRef<HTMLDivElement>(null);
   const settled = useRef({ id: 0, at: 0 });
-  const { data, failure, reload } = useDay(doctorId, day);
+  const { data, at, failure, reload } = useDay(doctorId, day);
 
   const lost = useRef(onAuthLost);
   lost.current = onAuthLost;
@@ -99,18 +102,32 @@ export function TodayPage() {
     if (step.to === 'WAITING' && row.patientId === null && patientId === undefined) {
       return setOpened({ kind: 'arrive', row });
     }
-    if (settled.current.id === row.id && Date.now() - settled.current.at < SAME_PRESS) return;
+    if (settled.current.id === row.id && justPressed()) return;
+    await press(row, () => appointmentsApi.step(row, step.to, patientId));
+  }
+
+  /** Its button may have moved under the finger that pressed another patient's "Done", so any press counts. */
+  async function callNext(next: Appointment) {
+    if (doctorId === null || justPressed()) return;
+    await press(next, () => appointmentsApi.callNext(doctorId));
+  }
+
+  const justPressed = () => Date.now() - settled.current.at < SAME_PRESS;
+
+  async function press(row: Appointment, change: () => Promise<Appointment>) {
+    let changed = row.id;
     setOpened(null);
     setBusy(row.id);
     try {
-      const now = await appointmentsApi.step(row, step.to, patientId);
-      say(<T k="today.said" vars={{ name: nameOf(now), status: t(STATUS[now.status].label) }} />);
+      const now = await change();
+      changed = now.id;
+      say(<T k="today.said" vars={{ name: nameOf(now), status: t(statusOf(now)) }} />);
     } catch (err) {
       if (onAuthLost(err)) return setBusy(null);
       say(t(refusal(err)), true);
     }
     await reload();
-    settled.current = { id: row.id, at: Date.now() };
+    settled.current = { id: changed, at: Date.now() };
     setBusy(null);
   }
 
@@ -139,7 +156,9 @@ export function TodayPage() {
   const open = rows.filter((r) => isOpen(r.status));
   const over = rows.filter((r) => !isOpen(r.status));
   const doctor = doctors.find((d) => d.id === doctorId);
-  const count = (status: Appointment['status']) => open.filter((r) => r.status === status).length;
+  const count = (status: Appointment['status']) => rows.filter((r) => r.status === status).length;
+  const inside = rows.filter((r) => r.status === 'WITH_DOCTOR');
+  const own = doctorId === userId;
 
   const columns: Column<Appointment>[] = [
     { key: 'number', label: t('today.col.number'), className: 'col-strong', render: (r) => <bdi dir="ltr">{r.number}</bdi> },
@@ -191,13 +210,23 @@ export function TodayPage() {
     {
       key: 'status',
       label: t('today.col.status'),
-      render: (r) => <span className={`tag-status tag-status-${STATUS[r.status].tone}`}>{t(STATUS[r.status].label)}</span>,
+      render: (r) => (
+        <div>
+          <span className={`tag-status tag-status-${STATUS[r.status].tone}`}>{t(statusOf(r))}</span>
+          {r.status === 'WAITING' && r.arrivedAt && (
+            <span className="cell-sub">{t('today.since', { time: formatTime(r.arrivedAt, locale) })}</span>
+          )}
+          {r.withoutVisit && <span className="cell-sub">{t('today.withoutVisit')}</span>}
+        </div>
+      ),
     },
     {
       key: 'next',
       label: t('today.col.next'),
       className: 'col-end',
       render: (r) => {
+        // The card above has everything that can be done with whoever is inside.
+        if (isToday && r.status === 'WITH_DOCTOR') return '—';
         const step = today === undefined ? null : nextStep(r, today);
         // Named with the patient, so the buttons can be told apart by ear.
         const button = (key: string, label: MessageKey, look: string, press: () => void) => (
@@ -230,10 +259,17 @@ export function TodayPage() {
         intro={data && [doctor?.name, formatDay(data.day, locale)].filter(Boolean).join(' · ')}
         action={
           data && (
-            <button type="button" className="btn btn-primary" onClick={() => setOpened({ kind: 'book' })}>
-              <IconPlus />
-              <span>{t('today.book')}</span>
-            </button>
+            <>
+              {isToday && (
+                <button type="button" className="btn btn-primary" onClick={() => setOpened({ kind: 'arrival' })}>
+                  {t('today.patientArrived')}
+                </button>
+              )}
+              <button type="button" className={isToday ? 'btn btn-secondary' : 'btn btn-primary'} onClick={() => setOpened({ kind: 'book' })}>
+                <IconPlus />
+                <span>{t('today.book')}</span>
+              </button>
+            </>
           )
         }
       />
@@ -304,16 +340,29 @@ export function TodayPage() {
         )}
         {failure !== null && data !== null && (
           <p className="notice notice-warn" role="status">
-            {t('today.stale')}
+            {t('today.stale', { time: formatTime(at, locale) })}
           </p>
         )}
         {failure === null && data === null && <Skeleton />}
+        {data && isToday && rows.length > 0 && (
+          <p className="today-counts">
+            {t('today.counts', { waiting: count('WAITING'), inside: inside.length, done: count('DONE'), left: rows.filter(hasLeft).length })}
+          </p>
+        )}
+        {data && isToday && open.length > 0 && (
+          <NowAndNext
+            inside={inside}
+            next={rows.find((r) => r.id === data.next) ?? null}
+            own={own}
+            blocked={own && doctorBlocked}
+            busy={busy !== null}
+            onStep={(row, step) => void take(row, step)}
+            onCall={(next) => void callNext(next)}
+          />
+        )}
         {data && open.length === 0 && <Empty title={t('today.empty')} body={t('today.emptyBody')} />}
         {open.length > 0 && (
-          <>
-            {isToday && <p className="today-counts">{t('today.counts', { waiting: count('WAITING'), booked: count('BOOKED') })}</p>}
-            <DataTable columns={columns} rows={open} rowKey={(r) => r.id} caption={t('today.caption')} />
-          </>
+          <DataTable columns={columns} rows={open} rowKey={(r) => r.id} caption={t('today.caption')} />
         )}
         {over.length > 0 && (
           <div className="today-over">
@@ -329,6 +378,14 @@ export function TodayPage() {
           doctors={doctors}
           today={today}
           onBooked={(row) => placed('today.booked', row)}
+          onClose={() => setOpened(null)}
+        />
+      )}
+      {opened?.kind === 'arrival' && (
+        <ArrivalDialog
+          startWith={doctor?.active ? doctor.id : null}
+          doctors={doctors}
+          onArrived={() => void reload()}
           onClose={() => setOpened(null)}
         />
       )}
