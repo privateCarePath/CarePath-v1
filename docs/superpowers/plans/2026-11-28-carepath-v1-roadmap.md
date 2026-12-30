@@ -39,6 +39,7 @@
 | D28 | **Release hardening fixes and proves, and drops three old items** (2026-12-25, the owner's choice of approach). Not ported: resilience4j (SEC-R14), because requests are already limited per person and address and the PDF has its own limit; the OpenAPI file (SEC-R15), because `docs/api/contract.txt` and `ApiContractTest` do that job; the log masker (SEC-R11), because nothing private is logged at all, and a test will prove it. Spring Boot 4 comes next, as its own piece of work. | Spec `2026-12-25-release-hardening-design.md` |
 | D29 | **Allergies only, one line each** (2026-12-27, the owner's choice). A file says one of three things: the allergies, "no known allergies" with who asked and when, or "not recorded", which is never shown as "none". Doctors and nurses read and add; only a doctor with a verified licence corrects or removes, with a reason. Nothing written changes or disappears. The patient reads the standing lines in the portal, clinic by clinic. Left out of the old "clinical facts": confirming a line, where it came from, and long-term illnesses. Spec: [`2026-12-27-allergies-design.md`](../specs/2026-12-27-allergies-design.md). | Closes Unknown #2. |
 | D30 | **Appointments: a day and a number, with an optional time** (2026-12-29, the owner's choice). Reception books a doctor and a day, for a file or for a name and a mobile; the clinic runs the day from a Today page, and the visit closes the appointment. A row changes step by step, each change says which step it saw, and nothing is deleted. The day ends at 05:00 Cairo. Left out: patients booking online, reminders, payments, working hours. Spec: [`2026-12-29-appointments-design.md`](../specs/2026-12-29-appointments-design.md). | — |
+| D31 | **The day's queue is the Today page, not a second list** (2026-12-30, the owner's choice). A walk-in gets a number in one step; "Next" calls the lowest number waiting, one patient with a doctor at a time; arriving and calling need the doctor's verified licence; every step is kept in an append-only history. Numbers stay per doctor, the day still ends at 05:00, and anyone on the list may press Done: the doctor sees "without a visit". Spec: [`2026-12-29-today-queue-design.md`](../specs/2026-12-29-today-queue-design.md). | — |
 
 ## Track A — Port (closed Beta)
 
@@ -75,7 +76,8 @@ Source of truth: the design handoff docs. Every endpoint there is a *proposed* c
 | B5 Attachments | 8 kinds, patient/doctor upload, visibility per item | HANDOFF-BASIC §2, §4 | Storage + virus scan + signed URLs |
 | B6 Patient shares | Cross-facility read-only access with an SMS code, valid one year | HANDOFF-BASIC §4 | SMS provider |
 | B7 Settings | Account, sessions, 2FA, notifications, facility users (`LAST_ADMIN`) | HANDOFF-BASIC §1 | — |
-| B8 Appointments + visit from queue, **plan: `2026-12-29-appointments.md`** (done 2026-12-29) | Visits workspace | VISITS-HANDOFF.md | Closed by D30 |
+| B8 Appointments, **plan: `2026-12-29-appointments.md`** (done 2026-12-29) | Visits workspace | VISITS-HANDOFF.md | Closed by D30 |
+| B8a The day's queue, split from B8, **plan: `2026-12-30-today-queue.md`**, in two pull requests: the server, then the page | Visits workspace | The owner's prompt of 2026-12-29 | Closed by D31 |
 
 ## Cross-cutting rules (every phase)
 
