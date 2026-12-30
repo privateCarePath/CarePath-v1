@@ -10,7 +10,9 @@ import com.carepath.web.dto.AppointmentDayResponse;
 import com.carepath.web.dto.AppointmentDoctorResponse;
 import com.carepath.web.dto.AppointmentResponse;
 import com.carepath.web.dto.AppointmentStatusRequest;
+import com.carepath.web.dto.ArrivalRequest;
 import com.carepath.web.dto.BookAppointmentRequest;
+import com.carepath.web.dto.CallNextRequest;
 import com.carepath.web.dto.MoveAppointmentRequest;
 
 import org.springframework.http.HttpStatus;
@@ -58,6 +60,20 @@ public class AppointmentController {
     @ResponseStatus(HttpStatus.CREATED)
     public AppointmentResponse book(@Valid @RequestBody BookAppointmentRequest request) {
         return appointments.book(request);
+    }
+
+    /** A patient who is here now, booked or not: onto today's list, waiting. */
+    @PreAuthorize("hasAnyRole('DOCTOR','NURSE','RECEPTIONIST')")
+    @PostMapping("/arrivals")
+    public AppointmentResponse arrive(@Valid @RequestBody ArrivalRequest request) {
+        return appointments.arrive(request);
+    }
+
+    /** The doctor's next patient goes in. */
+    @PreAuthorize("hasAnyRole('DOCTOR','NURSE','RECEPTIONIST')")
+    @PostMapping("/call-next")
+    public AppointmentResponse callNext(@Valid @RequestBody CallNextRequest request) {
+        return appointments.callNext(request);
     }
 
     /** The next step, or a step back. Refused if somebody changed the appointment since the caller read it. */

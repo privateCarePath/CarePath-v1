@@ -136,6 +136,14 @@ class EveryEndpointNegativeIT extends IntegrationTest {
         refused(404, link, ours.token(DOCTOR), Request.to(ours.waitingFile).with(Map.of("main_patient_id", theirs.patient)));
     }
 
+    /** The doctor is the caller's own; the patient who arrives is another clinic's. */
+    @Test
+    void anArrivalOfAnotherClinicsPatient_is404() throws Exception {
+        Rule arrivals = rule("POST /api/v1/appointments/arrivals");
+        refused(404, arrivals, ours.token(DOCTOR), Request.plain().with(Map.of("doctor_id", ours.member(DOCTOR).userId(),
+                "patient_id", theirs.patient)));
+    }
+
     /** A list names no record, so nothing above refuses it: it must hold the caller's own clinic, and only that. */
     @Test
     void noAnswerHasSomeoneOfAnotherClinic() throws Exception {
@@ -166,7 +174,8 @@ class EveryEndpointNegativeIT extends IntegrationTest {
         Map<String, String> theirsBefore = everythingOf(theirs);
         Map<String, String> oursBefore = everythingOf(ours);
         assertThat(theirsBefore.keySet()).contains("visit", "patient", "staff_role", "doctor_licence", "facility",
-                "patient_account_link", "visit_review", "allergy_entry", "appointment", "appointment_counter");
+                "patient_account_link", "visit_review", "allergy_entry", "appointment", "appointment_counter",
+                "appointment_event");
 
         for (Rule rule : closed().toList()) {
             nobody_is401(rule);

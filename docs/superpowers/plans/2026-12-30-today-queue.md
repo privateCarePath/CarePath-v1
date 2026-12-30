@@ -36,28 +36,28 @@
 
 **Produces:**
 - `new AppointmentEvent(Appointment now, AppointmentStatus from, Long visitId, long by)`; `from` null for the booking.
-- `AppointmentHistory.of(List<AppointmentEvent> oldestFirst)` → `record AppointmentHistory(OffsetDateTime arrivedAt, OffsetDateTime calledAt, OffsetDateTime endedAt, Boolean withoutVisit, Long sentBack)`; `static Optional<Appointment> next(List<Appointment> rows, Map<Long, AppointmentHistory>)`.
+- `AppointmentHistory.of(AppointmentStatus now, List<AppointmentEvent> oldestFirst)` → `record AppointmentHistory(OffsetDateTime arrivedAt, OffsetDateTime calledAt, OffsetDateTime endedAt, Boolean withoutVisit, Long sentBack)`; `static Optional<Appointment> next(List<Appointment> rows, Map<Long, AppointmentHistory>)`.
 
-- [ ] Failing tests: rows take no `UPDATE` or `DELETE`, as owner and as `carepath_app`; another clinic's appointment, doctor or visit is refused; a visit closes one turn; only Done names a visit. The history: arrival, call and end; back to Booked forgets them; sent back keeps the arrival; Done undone; Done, then its visit; nothing written before.
-- [ ] The migration, the entity, the class. Green. Commit.
+- [x] Failing tests: rows take no `UPDATE` or `DELETE`, as owner and as `carepath_app`; another clinic's appointment, doctor or visit is refused; a visit closes one turn; only Done names a visit. The history: arrival, call and end; back to Booked forgets them; sent back keeps the arrival; Done undone; Done, then its visit; nothing written before.
+- [x] The migration, the entity, the class. Green. Commit.
 
 ### Task 2: Every step writes its event, and the visit is linked
 
 **Files:** `AppointmentService`, `AppointmentVisits`, `AppointmentViews`, `VisitService` (passes the visit's id), `AppointmentResponse` (`arrived_at`, `called_at`, `ended_at`, `without_visit`), `AccessLogWriter`. Tests: `TodayQueueIT`, `AppointmentVisitIT` unchanged.
 
-- [ ] Failing tests: who and when for booking, steps and moves; a visit links itself, also after Done; a visit that fails writes nothing; a correction, yesterday's visit and another doctor's leave the turn; `without_visit` only for the doctor on their own list; two reads at once write one log line.
-- [ ] Implement. Green. Commit.
+- [x] Failing tests: who and when for booking, steps and moves; a visit links itself, also after Done; a visit that fails writes nothing; a correction, yesterday's visit and another doctor's leave the turn; `without_visit` only for the doctor on their own list; two reads at once write one log line.
+- [x] Implement. Green. Commit.
 
 ### Task 3: Walk-ins, Next, one inside, the licence
 
 **Files:** `AppointmentStatus`, `AppointmentNumbers.hold`, `AppointmentService.arrive` and `callNext`, `AppointmentController`, `ArrivalRequest(@NotNull Long doctorId, @NotNull Long patientId)`, `CallNextRequest(@NotNull Long doctorId)`, `AppointmentDayResponse.next`, `DomainError`; the words for the new codes in `shared.ts` and `messages.ts`. Tests: `TodayQueueIT`, `AppointmentStatusTest`, `today.test.tsx`.
 
-- [ ] Failing tests: the spec's "Tests that matter", and Review Focus 1, 3 and 4.
-- [ ] Implement. Green. Commit.
+- [x] Failing tests: the spec's "Tests that matter", and Review Focus 1, 3 and 4.
+- [x] Implement. Green. Commit.
 
 ### Task 4: The rules around it
 
-- [ ] `AuthorizationCoverageTest`, `EndpointRules`, `LogPrivacyIT`, `deploy/check/journey.py`, the contract, the README. Both full suites. Commit, push, draft pull request.
+- [x] `AuthorizationCoverageTest`, `EndpointRules`, `LogPrivacyIT`, `deploy/check/journey.py`, the contract, the README. Both full suites. Commit, push, draft pull request.
 - [ ] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**
 
 ## Pull request 2: the page (after the owner's yes)

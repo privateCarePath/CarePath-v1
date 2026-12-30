@@ -148,6 +148,10 @@ final class EndpointRules {
                 w.member(DOCTOR).userId())));
         rules.add(record("POST /api/v1/appointments", CARE, w -> Request.plain().with(Map.of("doctor_id",
                 w.member(DOCTOR).userId(), "day", w.today.plusDays(1).toString(), "patient_id", w.patient))));
+        rules.add(record("POST /api/v1/appointments/arrivals", CARE, w -> Request.plain().with(Map.of("doctor_id",
+                w.member(DOCTOR).userId(), "patient_id", w.patient))));
+        rules.add(record("POST /api/v1/appointments/call-next", CARE, w -> Request.plain().with(Map.of("doctor_id",
+                w.member(DOCTOR).userId()))));
         rules.add(record("POST /api/v1/appointments/{id}/status", CARE, w -> Request.to(w.appointment).with(
                 Map.of("version", 1, "to", "WAITING"))));
         rules.add(record("POST /api/v1/appointments/{id}/move", CARE, w -> Request.to(w.appointment).with(Map.of(

@@ -26,6 +26,15 @@ public interface AccessLogRepository extends JpaRepository<AccessLog, Long> {
     List<Object[]> personIdsOfPatients(@Param("facilityId") Long facilityId,
                                        @Param("patientIds") Collection<Long> patientIds);
 
+    /**
+     * Makes one person's reads of a list write their rows one at a time. A transaction-scoped advisory lock,
+     * released at commit or rollback; ids past the int range fold onto a shared key, which only serialises.
+     */
+    @NativeQuery("""
+            SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext('access_log_once'),
+                                                        CAST(:userId % 2147483647 AS integer))) l""")
+    Integer lockReader(@Param("userId") Long userId);
+
     /** Those of these patients whose log has this action by this user at the clinic since then. */
     @NativeQuery("""
             SELECT DISTINCT patient_id FROM access_log

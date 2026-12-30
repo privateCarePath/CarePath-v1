@@ -137,7 +137,7 @@ public class VisitService {
         visit.setNotes(notes);
         visit.setPatientVisible(request.patientVisible() == null || request.patientVisible());
         Visit saved = visits.saveAndFlush(visit);
-        appointments.recorded(patient, doctor.user().getId(), at);
+        appointments.recorded(patient, doctor.user().getId(), at, saved.getId());
         return VisitViews.response(saved, List.of(), names(List.of(saved)));
     }
 

@@ -124,7 +124,8 @@ final class ClinicWorld {
                 .andReturn().getResponse().getStatus();
         require(linked == 200, "Linking two files was refused: " + linked);
         fileNo = 1_000_000 + clinic;
-        patients.insert(clinic, fileNo, "Samir Adel", "01001234568", "M");
+        long samir = patients.insert(clinic, fileNo, "Samir Adel", "01001234568", "M");
+        new AppointmentFixtures(tools.mockMvc(), tools.mapper(), jdbc).arrived(desk.auth(), doctor, samir);
 
         jdbc.update("UPDATE app_user SET full_name = full_name || ' ' || ? WHERE facility_id = ?", mark, clinic);
         jdbc.update("UPDATE person SET full_name = full_name || ' ' || ? WHERE id IN "

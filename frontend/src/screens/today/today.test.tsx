@@ -224,6 +224,17 @@ describe('the next step', () => {
     expect(await screen.findByRole('button', { name: 'Done Sara Hassan' })).toBeInTheDocument();
   });
 
+  it.each([
+    ['APPOINTMENT_DOCTOR_BUSY', 'The doctor has a patient. Finish or send them back first.'],
+    ['APPOINTMENT_DOCTOR_UNVERIFIED', "The doctor's licence isn't verified, so they can't take patients now."],
+    ['APPOINTMENT_ELSEWHERE', 'This patient is with or waiting for another doctor.'],
+    ['APPOINTMENT_NONE_WAITING', 'Nobody is waiting now.'],
+  ])('says why nobody was called: %s', async (code, text) => {
+    open({ [step(2)]: () => json(409, { code }) });
+    await userEvent.click(within(await line('Sara Hassan')).getByRole('button', { name: 'Call in Sara Hassan' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  });
+
   it('marks a patient with a file as arrived straight away', async () => {
     const { fetchMock } = open({
       [day()]: list([row({})]),
@@ -426,7 +437,7 @@ describe('booking', () => {
     [409, 'APPOINTMENT_EXISTS', 'This patient is already on this list.'],
     [409, 'APPOINTMENT_LIST_FULL', 'This list is full. Choose another day.'],
     [400, 'APPOINTMENT_DAY_INVALID', 'Choose a day from today to a year ahead.'],
-    [404, 'APPOINTMENT_DOCTOR_NOT_FOUND', "You can't book with this doctor any more. Reload the page."],
+    [404, 'APPOINTMENT_DOCTOR_NOT_FOUND', 'This doctor no longer takes patients here. Reload the page.'],
   ])('says why it was refused: %i %s', async (status, code, text) => {
     open({ [BOOK]: () => json(status, { code }) });
     await line('Sara Hassan');

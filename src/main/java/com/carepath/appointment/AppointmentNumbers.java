@@ -33,4 +33,14 @@ class AppointmentNumbers {
         }
         return next;
     }
+
+    /**
+     * Takes the same lock without a new number, so that nobody else is called in this list until the transaction
+     * ends. A day without a counter has no list, so there is nothing to lock.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void hold(long facilityId, long doctorId, LocalDate day) {
+        jdbc.queryForList("SELECT last_number FROM appointment_counter WHERE facility_id = ? AND doctor_id = ? AND day = ? "
+                + "FOR UPDATE", Integer.class, facilityId, doctorId, day);
+    }
 }

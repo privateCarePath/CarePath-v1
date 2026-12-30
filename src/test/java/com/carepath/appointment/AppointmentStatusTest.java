@@ -14,13 +14,13 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-/** The table of APT-6, every pair. */
+/** The table of APT-6 and QUE-1, every pair. */
 class AppointmentStatusTest {
 
     private static final Map<AppointmentStatus, Set<AppointmentStatus>> STEPS = Map.of(
             BOOKED, Set.of(WAITING, CANCELLED, NO_SHOW),
             WAITING, Set.of(WITH_DOCTOR, BOOKED, CANCELLED),
-            WITH_DOCTOR, Set.of(DONE, WAITING),
+            WITH_DOCTOR, Set.of(DONE, WAITING, CANCELLED),
             NO_SHOW, Set.of(WAITING, BOOKED),
             CANCELLED, Set.of(BOOKED),
             DONE, Set.of(WITH_DOCTOR));
