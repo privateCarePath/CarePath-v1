@@ -26,7 +26,9 @@ public enum PatientActivity {
     /** Linked an emergency file to the patient's, or undid it. */
     FILES_LINKED,
     /** Gave the patient portal access, or removed it. */
-    PORTAL_ACCESS;
+    PORTAL_ACCESS,
+    /** Read what the patient had shared with them from other clinics. */
+    SHARED_RECORD;
 
     private static final Set<String> SHOWN = Arrays.stream(AuditAction.values())
             .filter(action -> of(action).isPresent())
@@ -48,6 +50,7 @@ public enum PatientActivity {
             case CHANGE_APPOINTMENT -> APPOINTMENTS;
             case PATIENT_FILES_LINKED, PATIENT_FILES_UNLINKED -> FILES_LINKED;
             case LINK_PATIENT_ACCOUNT, UNLINK_PATIENT_ACCOUNT -> PORTAL_ACCESS;
+            case VIEW_SHARED_RECORD -> SHARED_RECORD;
             case SEARCH_RESULT_SHOWN, PORTAL_VIEW_HISTORY, PORTAL_EXPORT_HISTORY, PORTAL_VIEW_VISIT,
                  PORTAL_VIEW_ALLERGIES, PATIENT_REVIEW_CONFIRMED, PATIENT_REVIEW_DISPUTED -> null;
         });

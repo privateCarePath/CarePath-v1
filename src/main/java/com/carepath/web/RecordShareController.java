@@ -2,8 +2,10 @@ package com.carepath.web;
 
 import com.carepath.share.OnlyWhenSharing;
 import com.carepath.share.RecordShareRequestService;
+import com.carepath.share.SharedRecordService;
 import com.carepath.web.dto.RecordShareRequestResponse;
 import com.carepath.web.dto.RecordShareStateResponse;
+import com.carepath.web.dto.SharedRecordResponse;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -22,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class RecordShareController {
 
     private final RecordShareRequestService requests;
+    private final SharedRecordService records;
 
-    public RecordShareController(RecordShareRequestService requests) {
+    public RecordShareController(RecordShareRequestService requests, SharedRecordService records) {
         this.requests = requests;
+        this.records = records;
     }
 
     /** What the QR holds. Asking again ends the code before. */
@@ -40,5 +44,12 @@ public class RecordShareController {
     @PreAuthorize("hasRole('DOCTOR')")
     public ResponseEntity<RecordShareStateResponse> state(@PathVariable("patientId") long patientId) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(requests.state(patientId));
+    }
+
+    /** What the patient shared, for reading only. 404 unless their share with this very doctor is open now. */
+    @GetMapping("/record")
+    @PreAuthorize("hasRole('DOCTOR')")
+    public ResponseEntity<SharedRecordResponse> record(@PathVariable("patientId") long patientId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(records.read(patientId));
     }
 }

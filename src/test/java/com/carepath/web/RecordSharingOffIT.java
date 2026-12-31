@@ -2,6 +2,9 @@ package com.carepath.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import java.util.List;
 
 import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
@@ -17,9 +20,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -60,5 +65,31 @@ class RecordSharingOffIT extends IntegrationTest {
         String home = mockMvc.perform(get("/api/v1/portal/me").header("Authorization", patientToken))
                 .andReturn().getResponse().getContentAsString();
         assertThat(home).contains("\"clinics\"").doesNotContain("record_sharing");
+    }
+
+    /** Whoever calls, whatever they send, and even if a share was made while it was on. */
+    @Test
+    void everyAddressAnswersLikeOneThatNeverWas() throws Exception {
+        String nothing = body(get("/api/v1/patients/{id}/nothing-here", patient).with(doctor.auth()), 404);
+        assertThat(nothing).contains("No such endpoint");
+        Member nurse = new StaffFixtures(jdbc).active(doctor.facilityId(), StaffType.NURSE);
+        for (Member caller : List.of(doctor, nurse)) {
+            assertThat(body(post("/api/v1/patients/{id}/record-share/requests", patient).with(caller.auth()), 404))
+                    .isEqualTo(nothing);
+            assertThat(body(get("/api/v1/patients/{id}/record-share", patient).with(caller.auth()), 404)).isEqualTo(nothing);
+            assertThat(body(get("/api/v1/patients/{id}/record-share/record", patient).with(caller.auth()), 404))
+                    .isEqualTo(nothing);
+        }
+        for (String path : List.of("/open", "/agree", "/refuse", "/1/stop")) {
+            assertThat(body(post("/api/v1/portal/record-shares" + path).header("Authorization", patientToken)
+                    .contentType(MediaType.APPLICATION_JSON).content("{}"), 404)).as(path).isEqualTo(nothing);
+        }
+        assertThat(body(get("/api/v1/portal/record-shares").header("Authorization", patientToken), 404)).isEqualTo(nothing);
+    }
+
+    private String body(RequestBuilder request, int status) throws Exception {
+        var response = mockMvc.perform(request).andReturn().getResponse();
+        assertThat(response.getStatus()).isEqualTo(status);
+        return response.getContentAsString().replaceAll("\"timestamp\":\"[^\"]*\"", "");
     }
 }

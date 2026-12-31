@@ -4,8 +4,13 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 
-import com.carepath.share.RecordShareRequest;
+import jakarta.persistence.LockModeType;
 
+import com.carepath.share.OpenShare;
+import com.carepath.share.RecordShareRequest;
+import com.carepath.share.ShareOfferRow;
+
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
@@ -40,4 +45,21 @@ public interface RecordShareRequestRepository extends Repository<RecordShareRequ
               AND q.id = (SELECT max(n.id) FROM record_share_request n
                           WHERE n.app_user_id = :doctorId AND n.patient_id = :fileId)""")
     Optional<Instant> findWaitingUntil(@Param("doctorId") long doctorId, @Param("fileId") long fileId);
+
+    /** Takes the row, so that two presses on one code follow each other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<RecordShareRequest> findByTokenHash(String tokenHash);
+
+    /**
+     * Who asks with this code, only while it works for this session's account: not used, refused, replaced or
+     * expired, for a file of the account's own person, by a doctor who could still ask.
+     */
+    @NativeQuery("SELECT s.id AS \"requestId\", u.full_name AS \"doctorName\", r.specialty AS \"doctorSpecialty\", "
+            + "f.name AS \"clinic\" FROM record_share_request s "
+            + "JOIN patient_account a ON a.id = :accountId AND a.status = 'ACTIVE' "
+            + "AND a.credential_version = :credentialVersion " + OpenShare.STILL_GOOD
+            + "WHERE s.token_hash = :tokenHash AND s.used_at IS NULL AND s.refused_at IS NULL "
+            + "AND s.replaced_at IS NULL AND s.expires_at > now()")
+    Optional<ShareOfferRow> findOffer(@Param("tokenHash") String tokenHash, @Param("accountId") long accountId,
+                                      @Param("credentialVersion") int credentialVersion);
 }

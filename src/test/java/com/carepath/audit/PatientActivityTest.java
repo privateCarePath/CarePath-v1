@@ -25,6 +25,7 @@ class PatientActivityTest {
             Map.entry(AuditAction.CLINIC_ANSWERED_DISPUTE, PatientActivity.VISITS),
             Map.entry(AuditAction.VIEW_ALLERGIES, PatientActivity.ALLERGIES),
             Map.entry(AuditAction.UPDATE_ALLERGIES, PatientActivity.ALLERGIES),
+            Map.entry(AuditAction.VIEW_SHARED_RECORD, PatientActivity.SHARED_RECORD),
             Map.entry(AuditAction.CHANGE_APPOINTMENT, PatientActivity.APPOINTMENTS),
             Map.entry(AuditAction.PATIENT_FILES_LINKED, PatientActivity.FILES_LINKED),
             Map.entry(AuditAction.PATIENT_FILES_UNLINKED, PatientActivity.FILES_LINKED),

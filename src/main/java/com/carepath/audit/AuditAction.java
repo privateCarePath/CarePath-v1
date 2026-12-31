@@ -57,5 +57,10 @@ public enum AuditAction {
     /** The patient read their allergies in the portal (one row per file). */
     PORTAL_VIEW_ALLERGIES,
     /** An appointment of the patient was booked, moved, or taken a step on. */
-    CHANGE_APPOINTMENT
+    CHANGE_APPOINTMENT,
+    /**
+     * A doctor of this clinic read what the patient shared with them from other clinics (D32). The line is on the
+     * patient's file here; the other clinics have none.
+     */
+    VIEW_SHARED_RECORD
 }

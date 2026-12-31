@@ -78,8 +78,41 @@ public class RecordShareRequest {
         return id;
     }
 
+    public Long getFacilityId() {
+        return facilityId;
+    }
+
+    public Long getPatientId() {
+        return patientId;
+    }
+
+    public Long getAppUserId() {
+        return appUserId;
+    }
+
+    public Long getStaffRoleId() {
+        return staffRoleId;
+    }
+
+    public Long getDoctorLicenceId() {
+        return doctorLicenceId;
+    }
+
     public OffsetDateTime getExpiresAt() {
         return expiresAt;
+    }
+
+    /** When a share made from this request ends. */
+    public OffsetDateTime shareUntil() {
+        return createdAt.plus(SHARED_FOR);
+    }
+
+    void use(OffsetDateTime now) {
+        this.usedAt = now;
+    }
+
+    void refuse(OffsetDateTime now) {
+        this.refusedAt = now;
     }
 
     @Override
