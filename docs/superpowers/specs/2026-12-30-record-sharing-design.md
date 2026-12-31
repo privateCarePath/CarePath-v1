@@ -1,9 +1,21 @@
 # Sharing a record by QR (B6): design
 
-**Date:** 2026-12-30 · **Roadmap:** B6, to become decision D32
-**Status:** waiting for the owner: Q1 to Q4 below, and the points under "What the prompt says, and what the code says".
+**Date:** 2026-12-30 · **Roadmap:** B6, decision D32
+**Status:** approved by the owner on 2026-12-30: the recommended answer to each of Q1 to Q4 (A), and the points under
+"What the prompt says, and what the code says". Plan: [`2026-12-31-record-sharing.md`](../plans/2026-12-31-record-sharing.md).
 
-The owner's prompt was written against `ff3f380`. I checked it against `main` at `6daabbd`. No code is written.
+The owner's prompt was written against `ff3f380`. I checked it against `main` at `6daabbd`.
+
+**Settled while building:**
+
+- The 24 hours count from the doctor's request, not from the patient's press. The consent text names the time, and the
+  share must end at the time the patient read. The difference is 5 minutes at most.
+- `open` also takes `language`, because the server sends the consent text. `state` and `open` carry `trial: true` on
+  trial, so that both screens can show the banner.
+- With the setting off the addresses don't exist at all, so even a wrong role or a bad body gets the plain 404.
+- The doctor gets no ids of another clinic's visits, and of the patient's reviews only the reports, as in the PDF.
+- An opening counts under the newest share that had begun by then, so a read that was under way when the patient pressed
+  Stop still shows.
 
 ## Why
 
