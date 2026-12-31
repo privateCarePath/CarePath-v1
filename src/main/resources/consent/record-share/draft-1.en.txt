@@ -1,0 +1,1 @@
+I agree that {doctor} at {clinic} may read my visits and my allergies from the clinics I chose above, until {time}. Reading only, without changing anything. I can stop this at any time from "Who can see my record".

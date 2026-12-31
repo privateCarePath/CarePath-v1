@@ -183,8 +183,8 @@ public class PortalVisitService {
                         answers.getOrDefault(r.getVisitId(), List.of()))));
     }
 
-    /** Reviewing spends from the same allowance as reading. */
-    void spendOneRead(long accountId) {
+    /** Reviewing spends from the same allowance as reading, and so does the list of who can see the record. */
+    public void spendOneRead(long accountId) {
         if (!readLimiter.tryConsume("account:" + accountId)) {
             throw new DomainException(DomainError.PORTAL_VISITS_RATE_LIMITED);
         }

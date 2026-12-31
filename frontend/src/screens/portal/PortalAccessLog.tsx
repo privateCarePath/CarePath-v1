@@ -28,6 +28,7 @@ const ACTIVITIES: Partial<Record<string, MessageKey>> = {
   ALLERGIES: 'portal.access.activity.ALLERGIES',
   APPOINTMENTS: 'portal.access.activity.APPOINTMENTS',
   FILES_LINKED: 'portal.access.activity.FILES_LINKED',
+  SHARED_RECORD: 'portal.access.activity.SHARED_RECORD',
   PORTAL_ACCESS: 'portal.access.activity.PORTAL_ACCESS',
 };
 

@@ -66,6 +66,7 @@ describe('who opened my record', () => {
         'Opened or changed your allergies',
         'Linked an emergency file to yours, or undid it',
         'Gave or removed your portal access',
+        'Opened your record from your other clinics',
       ],
     ],
     [
@@ -79,13 +80,15 @@ describe('who opened my record', () => {
         'فتح الحساسية بتاعتك أو تعديلها',
         'ربط ملف طوارئ بملفك أو فك ربطه',
         'تفعيل دخولك للبوابة أو إلغاؤه',
+        'فتح ملفك من عياداتك التانية',
       ],
     ],
   ])('a line shows when, where and what, in %s', async (locale, when, texts) => {
-    const groups = ['REGISTERED', 'FILE', 'DETAILS', 'VISITS', 'ALLERGIES', 'FILES_LINKED', 'PORTAL_ACCESS'];
+    const groups = ['REGISTERED', 'FILE', 'DETAILS', 'VISITS', 'ALLERGIES', 'FILES_LINKED', 'PORTAL_ACCESS',
+      'SHARED_RECORD'];
     open({ [LOG]: () => json(200, { items: groups.map((activity) => line({ activity })) }) }, locale);
     const shown = await lines();
-    expect(shown).toHaveLength(7);
+    expect(shown).toHaveLength(8);
     shown.forEach((article, i) => {
       expect(within(article).getByText(texts[i])).toBeInTheDocument();
       expect(within(article).getByText(when)).toBeInTheDocument();

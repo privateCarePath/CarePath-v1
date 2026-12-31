@@ -13,6 +13,7 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import com.carepath.security.EndpointScan;
 import com.carepath.service.DomainError;
 import com.carepath.service.GenericError;
 import com.carepath.web.dto.ErrorResponse;
@@ -21,8 +22,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.json.JsonTest;
-import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
-import org.springframework.core.type.filter.AnnotationTypeFilter;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -88,11 +87,12 @@ class ApiContractTest {
     }
 
     private static List<Class<?>> controllers() throws ClassNotFoundException {
-        ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
-        scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
         List<Class<?>> controllers = new ArrayList<>();
-        for (var candidate : scanner.findCandidateComponents("com.carepath.web")) {
+        for (var candidate : EndpointScan.controllers().findCandidateComponents("com.carepath.web")) {
             Class<?> controller = Class.forName(candidate.getBeanClassName());
+            if (!controller.isAnnotationPresent(RestController.class)) {
+                continue;
+            }
             // Test-only controllers (the error probe) share the package but are not the API.
             if (!controller.getProtectionDomain().getCodeSource().getLocation().getPath().contains("test-classes")) {
                 controllers.add(controller);

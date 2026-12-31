@@ -158,6 +158,13 @@ public enum DomainError {
     /** The doctor sent another number, or someone else decided first (LIC-9). */
     LICENCE_CHANGED(HttpStatus.CONFLICT, "This request has changed; reload to see it"),
     LICENCE_CHECKS_REQUIRED(HttpStatus.BAD_REQUEST, "Both checks are needed to verify a doctor"),
+    /** Not open now, or never was, or another doctor's or patient's: one answer for all (SHR-14). */
+    RECORD_SHARE_NOT_FOUND(HttpStatus.NOT_FOUND, "Nothing is shared here now"),
+    /** Expired, used, refused, replaced, unknown, or made for another patient: one answer for all (SHR-2, SHR-4). */
+    RECORD_SHARE_REQUEST_INVALID(HttpStatus.BAD_REQUEST, "This code doesn't work, or has expired"),
+    /** A clinic removed the patient's access after the page was opened. */
+    RECORD_SHARE_CLINICS_CHANGED(HttpStatus.CONFLICT, "Your clinics have changed; reload to see them"),
+    RECORD_SHARE_TEXT_CHANGED(HttpStatus.CONFLICT, "The text has changed; reload to read it"),
     /** No report to answer: an unknown visit, another clinic's, and one nobody reported alike. */
     DISPUTE_NOT_FOUND(HttpStatus.NOT_FOUND, "No such report"),
     /** REV-6: a staff member who is the patient that reported it. */

@@ -108,6 +108,19 @@ Law 151/2020. To switch email off, empty both settings and start the backend aga
 **Ask every administrator to confirm their email.** One who forgets the password before confirming, in a clinic with no
 other administrator, still can't get back in.
 
+## Sharing a record by QR: off until a lawyer has answered
+
+With their own phone, a patient can let one doctor read their visits and allergies from other clinics for 24 hours
+(D32). `RECORD_SHARING` in `.env` decides whether it is there:
+
+- `off` (the default): no button, no page, and its addresses answer like any address that doesn't exist. While it is
+  off, nobody can read a share that was made before.
+- `trial`: it works, and both screens say that it is for made-up data only. **Never on a server with real patients.**
+- `on`: the backend refuses to start while the consent text is a draft. It waits for the lawyer's answers in
+  [the design](../../docs/superpowers/specs/2026-12-30-record-sharing-design.md) (L1 to L9).
+
+Change the value, then `docker compose up -d backend`.
+
 ## Checking doctors
 
 A doctor can record visits only after you have checked their syndicate licence. They send their number on My

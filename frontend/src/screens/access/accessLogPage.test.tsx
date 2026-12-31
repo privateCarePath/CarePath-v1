@@ -233,6 +233,7 @@ describe('a line', () => {
     ['CLINIC_ANSWERED_DISPUTE', "Answered the patient's report", 'الرد على بلاغ المريض'],
     ['VIEW_ALLERGIES', 'Opened the allergies', 'فتح الحساسية'],
     ['UPDATE_ALLERGIES', 'Changed the allergies', 'تعديل الحساسية'],
+    ['VIEW_SHARED_RECORD', "Opened the patient's record from other clinics", 'فتح ملف المريض من عياداته التانية'],
     ['PATIENT_FILES_LINKED', 'Linked the file to another file', 'ربط الملف بملف تاني'],
     ['PATIENT_FILES_UNLINKED', 'Undid the link to another file', 'فك ربط الملف من ملف تاني'],
     ['LINK_PATIENT_ACCOUNT', 'Gave the patient portal access', 'تفعيل دخول المريض للبوابة'],

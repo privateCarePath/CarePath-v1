@@ -222,6 +222,13 @@ public class AuthorizationCoverageTest {
                         "POST /api/v1/patients/{patientId}/allergies/none-known",
                         "POST /api/v1/allergies/{id}/correct", "POST /api/v1/allergies/{id}/remove",
                         "GET /api/v1/portal/allergies")
+                // Sharing a record by QR.
+                .contains("POST /api/v1/patients/{patientId}/record-share/requests",
+                        "GET /api/v1/patients/{patientId}/record-share",
+                        "GET /api/v1/patients/{patientId}/record-share/record",
+                        "POST /api/v1/portal/record-shares/open", "POST /api/v1/portal/record-shares/agree",
+                        "POST /api/v1/portal/record-shares/refuse", "GET /api/v1/portal/record-shares",
+                        "POST /api/v1/portal/record-shares/{id}/stop")
                 // Appointments.
                 .contains("GET /api/v1/appointments/doctors", "GET /api/v1/appointments", "POST /api/v1/appointments",
                         "POST /api/v1/appointments/{id}/status", "POST /api/v1/appointments/{id}/move",

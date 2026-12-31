@@ -21,11 +21,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.carepath.appointment.ClinicDay;
+import com.carepath.domain.StaffType;
 import com.carepath.patient.ArabicNameNormalizer;
 import com.carepath.support.IntegrationTest;
 import com.carepath.support.PatientFixtures;
 import com.carepath.support.PlatformFixtures;
 import com.carepath.support.RecordingMail;
+import com.carepath.support.StaffFixtures;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -194,6 +196,24 @@ class LogPrivacyIT extends IntegrationTest {
         post(201, doctor, "/visits/" + corrected + "/dispute/responses",
                 Map.of("body", secret("answer to the report", "Corrected after the X-ray")));
 
+        // The patient's record from another clinic: asked for, opened, agreed to, read, stopped.
+        otherClinicOfThePatient(patientEmail, nationalId, name, mobile);
+        String share = "/patients/" + patient + "/record-share";
+        String shareToken = tokenIn(post(201, doctor, share + "/requests", null), "share_link");
+        post(400, portal, "/portal/record-shares/open", Map.of("token", shareToken + "x", "language", "AR"));
+        send(400, "POST", portal, "/portal/record-shares/agree", "{\"token\": \"" + shareToken + "\", ");
+        send(400, "POST", portal, "/portal/record-shares/open", json(Map.of("token", shareToken, "language", shareToken)));
+        JsonNode offer = post(200, portal, "/portal/record-shares/open", Map.of("token", shareToken, "language", "AR")).json();
+        long agreed = post(201, portal, "/portal/record-shares/agree", Map.of("token", shareToken,
+                "clinic_ids", List.of(offer.get("clinics").get(0).get("id").asLong()),
+                "consent_version", offer.get("consent").get("version").asString(), "language", "AR")).json().get("id").asLong();
+        assertThat(get(200, doctor, share + "/record").text()).contains(secrets.get("other clinic's diagnosis"));
+        get(200, portal, "/portal/record-shares");
+        post(204, portal, "/portal/record-shares/" + agreed + "/stop", null);
+        get(404, doctor, share + "/record");
+        String secondShare = tokenIn(post(201, doctor, share + "/requests", null), "share_link");
+        post(204, portal, "/portal/record-shares/refuse", Map.of("token", secondShare));
+
         // The administrator confirms an email, forgets the password and chooses another.
         post(204, admin, "/me/email-code", null);
         String code = find("\\b[0-9]{6}\\b", mail.to(adminEmail).getLast().text());
@@ -267,6 +287,20 @@ class LogPrivacyIT extends IntegrationTest {
             }
         });
         assertThat(leaked).as("what the output holds").isEmpty();
+    }
+
+    /** The same person at a second clinic, linked to the same account, with a visit there. */
+    private void otherClinicOfThePatient(String patientEmail, String nationalId, String name, String mobile) {
+        StaffFixtures staff = new StaffFixtures(jdbc);
+        long there = PlatformFixtures.completeFacility(jdbc, "VERIFIED");
+        StaffFixtures.Member doctor = staff.active(there, StaffType.DOCTOR);
+        long file = new PatientFixtures(null, mapper, jdbc, names, null).insert(there, 1, name, mobile, "F");
+        jdbc.update("UPDATE patient SET person_id = (SELECT person_id FROM patient_account WHERE email = ?) WHERE id = ?",
+                patientEmail, file);
+        jdbc.update("INSERT INTO patient_account_link (patient_account_id, facility_id, patient_id, linked_by_staff_role_id) "
+                + "SELECT id, ?, ?, ? FROM patient_account WHERE email = ?", there, file, doctor.grantId(), patientEmail);
+        jdbc.update("INSERT INTO visit (facility_id, patient_id, doctor_id, visit_datetime, diagnosis) "
+                + "VALUES (?, ?, ?, now(), ?)", there, file, doctor.userId(), secret("other clinic's diagnosis", "Sarcoidosis"));
     }
 
     /** The first patient's account takes {@code email} in a transaction that ends while the second waits for it. */

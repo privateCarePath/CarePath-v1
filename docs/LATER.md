@@ -23,7 +23,7 @@ it costs, and the sign that it's time.
 | Item | Unblocks | Rough cost | Time to add it when… |
 |---|---|---|---|
 | **Invites by email** (the sending is built: D26, Resend) | Invites and an administrator's password links sent instead of handed over | Free tier | Admins tire of passing links by hand |
-| **SMS provider** (needs an approved Sender ID) | Login OTP (B2), recovery codes, signup verification, patient shares (B6) | Per message | Patients sign up on their own instead of at reception |
+| **SMS provider** (needs an approved Sender ID) | Login OTP (B2), recovery codes, signup verification | Per message | Patients sign up on their own instead of at reception |
 | **File storage + virus scan** | Attachments (B5), doctor syndicate card upload (B4) | Storage is cheap; scanning is the work | Clinics ask to upload lab results or scans |
 | **Photo identity check** (method B): a provider with a data-processing agreement Egyptian law allows | Patients verify their national ID card by photo and selfie instead of at the desk; switch `carepath.identity.photo.enabled` ([spec 2026-12-08](superpowers/specs/2026-12-08-national-id-verification-design.md)) | Per check | Patients ask to verify without visiting a clinic |
 | **Portal access for passport patients**: a card check that isn't a national ID | Patients registered by passport sign in to the portal | Free (work only) | A clinic with foreign patients asks for it |
@@ -36,12 +36,14 @@ sees it and can confirm or dispute it. These wait until that loop is live:
 - Patient self-signup and platform consent (B3)
 - Single-identifier login and OTP (B1, B2)
 - Doctor signup and facility applications (B4)
-- Attachments (B5), patient shares with other facilities (B6)
+- Attachments (B5)
 - Settings: sessions, 2FA, notifications (B7)
 - What appointments (B8, D30) left out: patients booking online or seeing their appointments in the portal,
   reminders by SMS or WhatsApp, doctors' working hours and slots, payments, and a Book button on the patient's file
 - What the day's queue (B8a, D31) left out: a waiting-room screen, sending a patient from one department or doctor to
   another in one step, and one count of numbers for the whole clinic.
+- What sharing by QR (B6, D32) left out: emergencies without consent, sharing with a whole clinic, attachments, minors,
+  and telling the patient at once that a record was opened, which needs an SMS provider.
 - **Correcting a booking's typed name, mobile or note.** Today: cancel it and book again, with a new number.
 - **Taking out the name and mobile of someone who booked by phone and never came.** They stay with the appointment,
   since nothing is deleted. Decide how long with the rest of what Law 151/2020 asks.

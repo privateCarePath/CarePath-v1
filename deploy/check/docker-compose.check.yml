@@ -6,6 +6,8 @@ services:
       # The check makes thousands of requests from one address, and the tokens must outlive the attack.
       CAREPATH_SECURITY_RATELIMIT_ENABLED: "false"
       JWT_TTL: PT2H
+      # Everyone here is made up.
+      RECORD_SHARING: trial
   web:
     image: carepath-web:check
     ports:

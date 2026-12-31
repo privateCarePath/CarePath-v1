@@ -6,7 +6,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import com.carepath.allergy.AllergyEnding;
 import com.carepath.allergy.AllergyPicture;
 import com.carepath.audit.AccessLogWriter;
 import com.carepath.audit.AuditAction;
@@ -27,10 +26,6 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Service
 public class PortalAllergyService {
-
-    /** How a line ended doesn't reach the portal, only that it did. */
-    private static final AllergyPicture.Shape<PortalAllergyRow> SHAPE = new AllergyPicture.Shape<>(
-            PortalAllergyRow::getId, PortalAllergyRow::getKind, row -> row.isEnded() ? AllergyEnding.REMOVED : null);
 
     private final PortalAllergyRepository allergies;
     private final PatientAccountLinkRepository links;
@@ -67,7 +62,7 @@ public class PortalAllergyService {
 
     private static PortalAllergiesResponse clinic(List<PortalAllergyRow> rows) {
         AllergyPicture<PortalAllergyRow> picture = AllergyPicture.of(
-                rows.stream().filter(row -> row.getId() != null).toList(), SHAPE);
+                rows.stream().filter(row -> row.getId() != null).toList(), PortalAllergyRow.SHAPE);
         return new PortalAllergiesResponse(rows.getFirst().getClinic(), picture.state(),
                 picture.allergies().stream()
                         .map(row -> new Line(row.getSubstance(), row.getReaction(), recordedAt(row))).toList(),

@@ -58,6 +58,10 @@ public interface DoctorLicenceRepository extends Repository<DoctorLicence, Long>
     @Query("select count(l) > 0 from DoctorLicence l where l.appUserId = :appUserId and l.state = 'VERIFIED'")
     boolean isVerified(@Param("appUserId") long appUserId);
 
+    /** At most one: a login has one waiting or verified request. */
+    @Query("select l.id from DoctorLicence l where l.appUserId = :appUserId and l.state = 'VERIFIED'")
+    Optional<Long> findVerifiedId(@Param("appUserId") long appUserId);
+
     /** The login's waiting or verified request, locked until the transaction ends. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from DoctorLicence l where l.appUserId = :appUserId and l.state in ('PENDING', 'VERIFIED')")
