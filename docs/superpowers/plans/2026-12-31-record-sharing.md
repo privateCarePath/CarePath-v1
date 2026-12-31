@@ -38,8 +38,8 @@
 
 **Produces:** `record_share_request`, `record_share`, `record_share_clinic`, `record_share_end`, as in the spec. `record_share.agreed_at` and `record_share_end.ended_at` are the database's `now()`.
 
-- [ ] Failing tests: the three consent tables take no `UPDATE` or `DELETE`, as owner and as `carepath_app`; one share for a request; one end for a share; one open request for a doctor and a file; a file, doctor, or link of another clinic is refused by the keys; it runs on a database with data.
-- [ ] The migration. Green. Commit.
+- [x] Failing tests: the three consent tables take no `UPDATE` or `DELETE`, as owner and as `carepath_app`; one share for a request; one end for a share; one open request for a doctor and a file; a file, doctor, or link of another clinic is refused by the keys; it runs on a database with data.
+- [x] The migration. Green. Commit.
 
 ### Task 2: The setting and the consent text
 
@@ -50,8 +50,8 @@
 - `@OnlyWhenSharing`: a condition on the controllers, so that with `OFF` their addresses don't exist.
 - `ConsentText.VERSION = "draft-1"`, `isDraft()`, `text(ShareLanguage, String doctor, String clinic, OffsetDateTime until)`. A version's files are never edited once somebody agreed to them.
 
-- [ ] Failing tests: the values at startup; both texts with names and time; with `off`, each address answers exactly like one that doesn't exist, also to the wrong role and with a bad body, an older share included, and `GET /portal/me` has no `record_sharing`.
-- [ ] Implement. Green. Commit.
+- [x] Failing tests: the values at startup; both texts with names and time; with `off`, each address answers exactly like one that doesn't exist, also to the wrong role and with a bad body, an older share included, and `GET /portal/me` has no `record_sharing`.
+- [x] Implement. Green. Commit.
 
 ### Task 3: Asking, and what the doctor's screen may know
 
@@ -59,8 +59,8 @@
 
 **Produces:** `POST /patients/{patientId}/record-share/requests`, `GET /patients/{patientId}/record-share`; `OpenShare.FOR_DOCTOR`, the SQL every doctor's query starts with (parameters `:fileId`, `:clinicId`, `:doctorId`).
 
-- [ ] Failing tests: who may ask, and from which files; only the hash is stored; a new request ends the older one; two at once leave one open; another clinic's patient is 404; the state answers of Review Focus 1.
-- [ ] Implement. Green. Commit.
+- [x] Failing tests: who may ask, and from which files; only the hash is stored; a new request ends the older one; two at once leave one open; another clinic's patient is 404; the state answers of Review Focus 1.
+- [x] Implement. Green. Commit.
 
 ### Task 4: Agreeing, reading, and every way it ends
 
@@ -68,19 +68,19 @@
 
 **Produces:** `POST /portal/record-shares/open|agree|refuse`, `POST /portal/record-shares/{id}/stop`, `GET /patients/{patientId}/record-share/record`.
 
-- [ ] Failing tests: everything in the prompt's list for Step 1 and in the spec's "Tests", and Review Focus 2 to 4. The parity test compares a share of every clinic with `PortalVisitService.history`.
-- [ ] Implement. Green. Commit.
+- [x] Failing tests: everything in the prompt's list for Step 1 and in the spec's "Tests", and Review Focus 2 to 4. The parity test compares a share of every clinic with `PortalVisitService.history`.
+- [x] Implement. Green. Commit.
 
 ### Task 5: Who can see my record
 
 **Files:** `RecordShareConsentService.list`, `repository/RecordShareRepository`, DTO `PortalRecordShareResponse`; the words for `VIEW_SHARED_RECORD` and the new codes in the frontend (`AccessLogPage.tsx`, `PortalAccessLog.tsx`, `messages.ts`). Tests: `web/PortalRecordSharesIT`, the frontend's word tests.
 
-- [ ] Failing tests: open ones first; why each ended; openings, newest 20 and how many in all, also from a clinic that isn't linked; clinic A's administrator sees nothing; someone else's shares never show.
-- [ ] Implement. Green. Commit.
+- [x] Failing tests: open ones first; why each ended; openings, newest 20 and how many in all, also from a clinic that isn't linked; clinic A's administrator sees nothing; someone else's shares never show.
+- [x] Implement. Green. Commit.
 
 ### Task 6: The rules around it
 
-- [ ] `AuthorizationCoverageTest`, `EndpointRules` and `ClinicWorld`, `LogPrivacyIT`, `deploy/check/journey.py`, the contract. Both full suites. Commit, push, draft pull request.
+- [x] `AuthorizationCoverageTest`, `EndpointRules` and `ClinicWorld`, `LogPrivacyIT`, `deploy/check/journey.py`, the contract. Both full suites. Commit, push, draft pull request.
 - [ ] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**
 
 ## Pull request 2: the screens (after the owner's yes)
