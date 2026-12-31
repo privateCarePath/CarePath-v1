@@ -29,4 +29,10 @@ public class DoctorGate {
             throw new DomainException(DomainError.DOCTOR_NOT_VERIFIED);
         }
     }
+
+    /** The decision that verified the doctor, for what has to end with that very decision (SHR-10). */
+    public long verifiedLicence(long appUserId) {
+        return licences.findVerifiedId(appUserId)
+                .orElseThrow(() -> new DomainException(DomainError.DOCTOR_NOT_VERIFIED));
+    }
 }

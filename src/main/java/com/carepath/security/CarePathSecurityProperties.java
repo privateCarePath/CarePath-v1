@@ -386,6 +386,18 @@ public class CarePathSecurityProperties {
          */
         private Bucket portalPdfAccount = new Bucket(5, Duration.ofMinutes(10));
 
+        /** A doctor's requests for patients' records from other clinics (SHR-13). Fails closed. */
+        private Bucket recordShareRequestUser = new Bucket(20, Duration.ofHours(1));
+
+        /** A patient's phone opening such a request, agreeing to it or refusing it (SHR-13). Fails closed. */
+        private Bucket recordShareAnswerAccount = new Bucket(20, Duration.ofMinutes(10));
+
+        /**
+         * A doctor's reads of what was shared with them (SHR-13), each of which is a line in a log that nobody can
+         * delete. Fails open: the database still decides who may read.
+         */
+        private Bucket recordShareReadUser = new Bucket(30, Duration.ofMinutes(10));
+
         public boolean isEnabled() {
             return enabled;
         }
@@ -452,6 +464,18 @@ public class CarePathSecurityProperties {
 
         public Bucket getPortalPdfAccount() {
             return portalPdfAccount;
+        }
+
+        public Bucket getRecordShareRequestUser() {
+            return recordShareRequestUser;
+        }
+
+        public Bucket getRecordShareAnswerAccount() {
+            return recordShareAnswerAccount;
+        }
+
+        public Bucket getRecordShareReadUser() {
+            return recordShareReadUser;
         }
 
         /** One bucket's allowance: {@code capacity} requests per {@code window}. */
