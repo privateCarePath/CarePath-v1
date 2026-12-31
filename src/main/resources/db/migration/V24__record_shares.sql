@@ -3,8 +3,8 @@
 --   SHR-3  record_share_request: the code on the doctor's screen. Only the SHA-256 of the token is stored. Used
 --          once, or refused, or replaced by the doctor's next one; at most one open for each doctor and file.
 --   SHR-5  record_share: the patient agreed. It says who, to whom, to which text, and until when, and it keeps the
---          doctor role, the licence decision and the account's credential_version it was given under, because it
---          ends with any of them (SHR-10).
+--          doctor role, the licence decision and the credential_version of the account and of the doctor's login it
+--          was given under, because it ends with any of them (SHR-10).
 --          record_share_clinic: each clinic agreed to, by the exact link to the account, so that linking a clinic
 --          again doesn't bring it back.
 --   SHR-9  record_share_end: the patient stopped it, or agreed to a newer one. A share that only ran out has no row.
@@ -22,6 +22,7 @@ CREATE TABLE record_share_request (
     app_user_id       BIGINT      NOT NULL,
     staff_role_id     BIGINT      NOT NULL REFERENCES staff_role (id),
     doctor_licence_id BIGINT      NOT NULL REFERENCES doctor_licence (id),
+    doctor_credential_version INTEGER NOT NULL,
     token_hash        VARCHAR(64) NOT NULL,
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     expires_at        TIMESTAMPTZ NOT NULL,
@@ -51,6 +52,7 @@ CREATE TABLE record_share (
     app_user_id        BIGINT      NOT NULL,
     staff_role_id      BIGINT      NOT NULL REFERENCES staff_role (id),
     doctor_licence_id  BIGINT      NOT NULL REFERENCES doctor_licence (id),
+    doctor_credential_version INTEGER NOT NULL,
     consent_version    VARCHAR(40) NOT NULL,
     consent_language   VARCHAR(2)  NOT NULL,
     agreed_at          TIMESTAMPTZ NOT NULL DEFAULT now(),

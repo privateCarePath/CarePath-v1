@@ -135,13 +135,16 @@ The numbers are the prompt's. From SHR-15 on they are mine.
   line saying that it can't be printed.
 - **SHR-9 The end.** A share ends by itself after the time in Q2, or when the patient presses Stop. Every request
   reads both from the database, without a cache.
-- **SHR-10 It also stops** when that doctor role ends, the licence is withdrawn, clinic B is suspended, or the
-  patient's password is replaced from a setup link. A share belongs to one role and one licence decision, so inviting
-  the doctor again or verifying a new licence doesn't bring it back. If clinic A removes its link, its visits are gone
+- **SHR-10 It also stops** when that doctor role ends, the licence is withdrawn, clinic B is suspended, the
+  patient's password is replaced from a setup link, or the doctor's password is replaced in any way (an administrator
+  can make a link that sets it). A share belongs to one role, one licence decision and one password of the doctor's
+  login, so inviting the doctor again or verifying a new licence doesn't bring it back. If clinic A removes its link, its visits are gone
   from the next request, and linking again doesn't bring them back into the same share.
 - **SHR-11 The log.** Each read writes a `VIEW_SHARED_RECORD` line on the patient's file at clinic B, in the same
   transaction: if the line can't be written, nothing is shown. The patient sees each of them (Q4), whether or not clinic B is
   linked. Clinic A is told nothing, and nothing about the share is in its log or on its screens.
+  After a setup with a new password the list of shares starts empty, as every other clinic is gone then too (POR-5):
+  older shares name the patient's other clinics and doctors, and whoever finished the setup may not be the patient.
 - **SHR-12 Off until the lawyer has answered.** `RECORD_SHARING` is `off`, `trial` or `on`, and `off` when it isn't
   set. Off: every endpoint below answers 404 like an address that doesn't exist, no button or menu entry shows, and no
   share can be read, including one made earlier. Trial: it works, with a banner on both screens, "Trial. Made-up data
@@ -312,8 +315,8 @@ A new backend module, `share`, next to `portal` and `visit`, and one new migrati
 
 | Table | Holds | Changes |
 |---|---|---|
-| `record_share_request` | clinic, file, doctor's login, doctor role, licence decision, token hash, expiry, and when it was used, refused or replaced. At most one open for each doctor and file | Insert and update, like `patient_setup_token` |
-| `record_share` | the request (**unique**), account, its `credential_version`, clinic, file, doctor's login, role and licence decision, consent version and language, agreed at, ends at | Insert only, by trigger and by grant |
+| `record_share_request` | clinic, file, doctor's login and its `credential_version`, doctor role, licence decision, token hash, expiry, and when it was used, refused or replaced. At most one open for each doctor and file | Insert and update, like `patient_setup_token` |
+| `record_share` | the request (**unique**), account, its `credential_version`, clinic, file, doctor's login and its `credential_version`, role and licence decision, consent version and language, agreed at, ends at | Insert only, by trigger and by grant |
 | `record_share_clinic` | the share, the clinic, and the exact `patient_account_link` agreed to | Insert only |
 | `record_share_end` | the share (**unique**), `STOPPED` or `REPLACED`, when | Insert only |
 
@@ -327,7 +330,7 @@ of SQL, "this share is open now for this doctor and this file", written once:
 record_share s
   JOIN patient_account a   same credential_version, active
   JOIN patient b           the file at clinic B, whose person is still the account's person
-  JOIN staff_role r        that role, still ACTIVE and DOCTOR        JOIN app_user, active
+  JOIN staff_role r        that role, still ACTIVE and DOCTOR        JOIN app_user, active, same credential_version
   JOIN doctor_licence d    that decision, still VERIFIED             JOIN facility, VERIFIED
 WHERE s.patient_id = :file AND s.facility_id = :callersClinic AND s.app_user_id = :caller
   AND s.expires_at > now() AND no row in record_share_end
@@ -367,7 +370,8 @@ Approaches considered:
 | The doctor presses the patient to agree | **No** system can. "No" is quiet, so the patient can refuse without a scene, and a clinic can be unticked without the doctor knowing |
 | The doctor takes a photo, or writes what they read into their own visit | **No.** Writing it into a visit is even normal care. The log shows that they read it |
 | Someone photographs the QR in the waiting room | Yes. It works only for the account of that very patient |
-| A dishonest clinic makes a portal account in the patient's name, then shares from it | Yes. Such an account holds only that clinic (POR-5), so there is nothing else to share |
+| A dishonest clinic makes a portal account in the patient's name, then shares from it | Yes. Such an account holds only that clinic (POR-5), so there is nothing else to share. The list of earlier shares is empty for it too (SHR-11) |
+| An administrator of clinic B sets the doctor's password and signs in as the doctor | Yes. The doctor's shares and codes die with the old password (SHR-10) |
 | A doctor asks for many patients to learn who has an account | Yes. The answer is the same for all, and requests are limited |
 | Clinic B registers someone under another person's national ID, to get that person's record | Yes. The code then works only for that other person's own account |
 
@@ -405,6 +409,8 @@ before they are answered.
   Five minutes are short for someone who doesn't.
 - A clinic that never gave the patient portal access can't be shared. This is why the fixed sentence is always there.
 - If clinic B is suspended and then restored within the 24 hours, an open share works again.
+- A patient who sets the password again from a setup link loses the list of earlier shares. The lines stay in the clinics' logs.
+- A doctor who gets a new password has to ask again.
 - Nobody tells the patient that a share was opened. They see it when they look.
 - **The demo.** The patient's session cookie is only sent over https, and the local setup listens on the laptop alone. On a
   phone over plain http the patient signs in after each scan. Step 2 brings exact steps for the laptop and the phone, tried first.

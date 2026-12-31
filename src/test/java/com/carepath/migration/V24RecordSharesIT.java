@@ -139,16 +139,18 @@ class V24RecordSharesIT extends IntegrationTest {
 
     private long request(Member by, long patientId, boolean used) {
         return jdbc.queryForObject("INSERT INTO record_share_request (facility_id, patient_id, app_user_id, staff_role_id, "
-                        + "doctor_licence_id, token_hash, expires_at, used_at) VALUES (?, ?, ?, ?, "
-                        + "(SELECT max(id) FROM doctor_licence), ?, now() + interval '5 minutes', CASE WHEN ? THEN now() END) "
+                        + "doctor_licence_id, doctor_credential_version, token_hash, expires_at, used_at) VALUES (?, ?, ?, ?, "
+                        + "(SELECT max(id) FROM doctor_licence), 0, ?, now() + interval '5 minutes', CASE WHEN ? THEN now() END) "
                         + "RETURNING id", Long.class, by.facilityId(), patientId, by.userId(), by.grantId(),
                 "hash-" + UUID.randomUUID(), used);
     }
 
     private long share(long request) {
         return jdbc.queryForObject("INSERT INTO record_share (request_id, patient_account_id, credential_version, facility_id, "
-                + "patient_id, app_user_id, staff_role_id, doctor_licence_id, consent_version, consent_language, expires_at) "
-                + "SELECT id, ?, 0, facility_id, patient_id, app_user_id, staff_role_id, doctor_licence_id, 'draft-1', 'AR', "
+                + "patient_id, app_user_id, staff_role_id, doctor_licence_id, "
+                + "doctor_credential_version, consent_version, consent_language, expires_at) "
+                + "SELECT id, ?, 0, facility_id, patient_id, app_user_id, staff_role_id, doctor_licence_id, "
+                + "doctor_credential_version, 'draft-1', 'AR', "
                 + "now() + interval '1 day' FROM record_share_request WHERE id = ? RETURNING id", Long.class, account, request);
     }
 

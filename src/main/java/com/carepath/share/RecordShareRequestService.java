@@ -94,7 +94,7 @@ public class RecordShareRequestService {
         requests.replaceOpen(doctorId, patientId, now);
         String token = Tokens.newOpaqueToken();
         RecordShareRequest request = requests.save(new RecordShareRequest(CurrentStaff.clinicId(), patientId, doctorId,
-                roleId, licenceId, Tokens.sha256Hex(token), now));
+                roleId, licenceId, CurrentStaff.caller().credentialVersion(), Tokens.sha256Hex(token), now));
         return new RecordShareRequestResponse(app.oneTimeLink("/portal/share", token), request.getExpiresAt());
     }
 

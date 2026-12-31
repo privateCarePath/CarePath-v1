@@ -111,6 +111,21 @@ class PortalRecordSharesIT extends SharingIntegrationTest {
         assertThat(shares.json(shares.list(stranger), 200).size()).isZero();
     }
 
+    /**
+     * Whoever a clinic hands a setup link to sees that clinic only (POR-5), so not from which others, and with which
+     * doctors, the account shared before.
+     */
+    @Test
+    void afterANewSetup_nothingFromBeforeShows() throws Exception {
+        long share = sharedByBoth();
+        record();
+        Member zahra = doctor("Zahra Clinic", "Dr Ziad");
+        long atZahra = patients.register(zahra.auth(), nationalId, "Mona Ali", "01001234567");
+        assertThat(setsUpAgain(zahra, atZahra).andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(list().size()).isZero();
+        assertThat(shares.refused(shares.stop(account, share), 404)).isEqualTo("RECORD_SHARE_NOT_FOUND");
+    }
+
     /** Once Nile Clinic is linked, its lines are in the patient's log as well, in words of their own. */
     @Test
     void thePatientsAccessLogNamesIt() throws Exception {

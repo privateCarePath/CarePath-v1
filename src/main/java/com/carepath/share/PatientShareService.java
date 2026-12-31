@@ -46,7 +46,7 @@ public class PatientShareService {
         return transaction.execute(tx -> mine(accountId));
     }
 
-    /** The open ones first. Also what the patient gets back when they agree. */
+    /** The open ones first, and none from before the account's last setup. Also what the patient gets back when they agree. */
     List<PortalRecordShareResponse> mine(long accountId) {
         List<PatientShareRow> rows = shares.findMine(accountId, NEWEST_SHARES);
         if (rows.isEmpty()) {
@@ -65,7 +65,7 @@ public class PatientShareService {
     @PreAuthorize("hasRole('PATIENT')")
     @Transactional
     public void stop(long accountId, long shareId) {
-        if (shares.stop(shareId, accountId) == 0 && !shares.existsByIdAndPatientAccountId(shareId, accountId)) {
+        if (shares.stop(shareId, accountId) == 0 && !shares.isMine(shareId, accountId)) {
             throw new DomainException(DomainError.RECORD_SHARE_NOT_FOUND);
         }
     }

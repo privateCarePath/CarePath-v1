@@ -11,8 +11,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * The code on the doctor's screen (SHR-3). Only the SHA-256 of its token is stored. It remembers the doctor role
- * and the licence decision it was asked under, because the share it becomes ends with either.
+ * The code on the doctor's screen (SHR-3). Only the SHA-256 of its token is stored. It remembers the doctor role,
+ * the licence decision and the password it was asked under, because the share it becomes ends with any of them.
  */
 @Entity
 @Table(name = "record_share_request")
@@ -41,6 +41,9 @@ public class RecordShareRequest {
     @Column(name = "doctor_licence_id", nullable = false, updatable = false)
     private Long doctorLicenceId;
 
+    @Column(name = "doctor_credential_version", nullable = false, updatable = false)
+    private int doctorCredentialVersion;
+
     @Column(name = "token_hash", nullable = false, updatable = false, length = 64)
     private String tokenHash;
 
@@ -63,12 +66,13 @@ public class RecordShareRequest {
     }
 
     RecordShareRequest(long facilityId, long patientId, long appUserId, long staffRoleId, long doctorLicenceId,
-                       String tokenHash, OffsetDateTime now) {
+                       int doctorCredentialVersion, String tokenHash, OffsetDateTime now) {
         this.facilityId = facilityId;
         this.patientId = patientId;
         this.appUserId = appUserId;
         this.staffRoleId = staffRoleId;
         this.doctorLicenceId = doctorLicenceId;
+        this.doctorCredentialVersion = doctorCredentialVersion;
         this.tokenHash = tokenHash;
         this.createdAt = now;
         this.expiresAt = now.plus(WORKS_FOR);
@@ -96,6 +100,10 @@ public class RecordShareRequest {
 
     public Long getDoctorLicenceId() {
         return doctorLicenceId;
+    }
+
+    public int getDoctorCredentialVersion() {
+        return doctorCredentialVersion;
     }
 
     public OffsetDateTime getExpiresAt() {

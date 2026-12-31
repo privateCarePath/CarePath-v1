@@ -17,7 +17,8 @@ import org.springframework.data.repository.query.Param;
 
 /**
  * What patients agreed to, for the patient's own pages. Every query names the account, because the portal binds no
- * tenant. Nothing clinical is read here: that is {@link SharedRecordRepository}, for the doctor.
+ * tenant. None of them reaches a share from before the account's last setup: whoever finished that one sees one clinic
+ * only (POR-5), and the older shares name others. Nothing clinical is read here: that is {@link SharedRecordRepository}, for the doctor.
  */
 public interface RecordShareRepository extends Repository<RecordShare, Long> {
 
@@ -55,18 +56,25 @@ public interface RecordShareRepository extends Repository<RecordShare, Long> {
     @NativeQuery("""
             INSERT INTO record_share_end (share_id, reason)
             SELECT s.id, 'STOPPED' FROM record_share s
+            JOIN patient_account pa ON pa.id = s.patient_account_id AND pa.credential_version = s.credential_version
             WHERE s.id = :shareId AND s.patient_account_id = :accountId AND s.expires_at > now()
             ON CONFLICT (share_id) DO NOTHING""")
     int stop(@Param("shareId") long shareId, @Param("accountId") long accountId);
 
-    boolean existsByIdAndPatientAccountId(long id, long patientAccountId);
+    /** Whether it is in the account's list, open or over. */
+    @NativeQuery("""
+            SELECT EXISTS (SELECT 1 FROM record_share s
+                JOIN patient_account pa ON pa.id = s.patient_account_id AND pa.credential_version = s.credential_version
+                WHERE s.id = :shareId AND s.patient_account_id = :accountId)""")
+    boolean isMine(@Param("shareId") long shareId, @Param("accountId") long accountId);
 
     /** The open ones, then the others; newest first in each. */
     @NativeQuery("SELECT s.id AS \"id\", u.full_name AS \"doctorName\", r.specialty AS \"doctorSpecialty\", "
             + "f.name AS \"clinic\", s.agreed_at AS \"agreedAt\", s.expires_at AS \"expiresAt\", "
             + "o.id IS NOT NULL AS \"open\", s.expires_at <= now() AS \"expired\", "
             + "e.reason AS \"endReason\", e.ended_at AS \"endedAt\" "
-            + "FROM record_share s JOIN app_user u ON u.id = s.app_user_id JOIN staff_role r ON r.id = s.staff_role_id "
+            + "FROM record_share s JOIN patient_account pa ON pa.id = s.patient_account_id "
+            + "AND pa.credential_version = s.credential_version JOIN app_user u ON u.id = s.app_user_id JOIN staff_role r ON r.id = s.staff_role_id "
             + "JOIN facility f ON f.id = s.facility_id LEFT JOIN record_share_end e ON e.share_id = s.id "
             + "LEFT JOIN (SELECT s.id " + OpenShare.STANDING + " AND s.patient_account_id = :accountId) o ON o.id = s.id "
             + "WHERE s.patient_account_id = :accountId "
@@ -76,6 +84,7 @@ public interface RecordShareRepository extends Repository<RecordShare, Long> {
     @NativeQuery("""
             SELECT c.share_id AS "shareId", f.name AS "name", l.unlinked_at IS NULL AS "linked"
             FROM record_share s
+            JOIN patient_account pa ON pa.id = s.patient_account_id AND pa.credential_version = s.credential_version
             JOIN record_share_clinic c ON c.share_id = s.id
             JOIN patient_account_link l ON l.id = c.patient_account_link_id
             JOIN facility f ON f.id = c.facility_id
@@ -94,6 +103,7 @@ public interface RecordShareRepository extends Repository<RecordShare, Long> {
                          CAST(count(*) OVER (PARTITION BY s.id) AS integer) AS total,
                          row_number() OVER (PARTITION BY s.id ORDER BY a."timestamp" DESC, a.id DESC) AS place
                   FROM record_share s
+                  JOIN patient_account pa ON pa.id = s.patient_account_id AND pa.credential_version = s.credential_version
                   JOIN access_log a ON a.patient_id = s.patient_id AND a.facility_id = s.facility_id
                        AND a.user_id = s.app_user_id AND a.action = 'VIEW_SHARED_RECORD'
                        AND a."timestamp" >= s.agreed_at

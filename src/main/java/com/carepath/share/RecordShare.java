@@ -52,6 +52,9 @@ public class RecordShare {
     @Column(name = "doctor_licence_id", nullable = false, updatable = false)
     private Long doctorLicenceId;
 
+    @Column(name = "doctor_credential_version", nullable = false, updatable = false)
+    private int doctorCredentialVersion;
+
     @Column(name = "consent_version", nullable = false, updatable = false, length = 40)
     private String consentVersion;
 
@@ -81,6 +84,7 @@ public class RecordShare {
         share.appUserId = request.getAppUserId();
         share.staffRoleId = request.getStaffRoleId();
         share.doctorLicenceId = request.getDoctorLicenceId();
+        share.doctorCredentialVersion = request.getDoctorCredentialVersion();
         share.consentVersion = ConsentText.VERSION;
         share.consentLanguage = language;
         share.expiresAt = request.shareUntil();

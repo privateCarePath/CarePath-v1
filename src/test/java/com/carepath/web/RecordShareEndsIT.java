@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
 import com.carepath.domain.StaffType;
-import com.carepath.support.PortalFixtures;
+import com.carepath.support.StaffFixtures.Member;
 
 import tools.jackson.databind.JsonNode;
 
@@ -82,12 +82,26 @@ class RecordShareEndsIT extends SharingIntegrationTest {
 
     @Test
     void aNewPasswordFromASetupLink() throws Exception {
-        String token = portal.setupToken(staff.active(amal.facilityId(), StaffType.RECEPTIONIST), atAmal, nationalId);
-        String body = mapper.writeValueAsString(java.util.Map.of("token", token, "email", PortalFixtures.email(),
-                "password", "another-Passw0rd"));
-        assertThat(mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/portal/auth/setup")
-                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(setsUpAgain(amal, atAmal).andReturn().getResponse().getStatus()).isEqualTo(200);
         assertClosed();
+    }
+
+    /** An administrator can sign in as the doctor with a link they make. The patient agreed to the doctor (SHR-10). */
+    @Test
+    void theDoctorGetsANewPassword() throws Exception {
+        String code = shares.code(omar, atNile);
+        Member admin = staff.active(omar.facilityId(), StaffType.ADMIN);
+        String link = shares.json(mockMvc.perform(MockMvcRequestBuilders
+                .post("/api/v1/clinic/staff/people/{id}/password-link", omar.personId()).with(admin.auth())), 201)
+                .path("invite_url").asString();
+        assertThat(mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/accept-invite")
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(java.util.Map.of(
+                        "token", link.substring(link.indexOf("token=") + 6), "password", "another-Passw0rd"))))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(shares.refused(shares.agree(account, code, List.of(amal.facilityId())), 400))
+                .as("a code from before it").isEqualTo("RECORD_SHARE_REQUEST_INVALID");
+        assertNotShared();
+        assertThat(shares.json(shares.list(account), 200).get(0).path("ended").asString()).isEqualTo("CLOSED");
     }
 
     @Test

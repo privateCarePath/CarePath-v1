@@ -9,12 +9,14 @@ public final class OpenShare {
 
     /**
      * What has to be true of the account and the doctor, for a share or a request {@code s}. The file still belongs to
-     * the account's person. The row names one role and one licence decision, so a new one of either doesn't count.
+     * the account's person. The row names one role, one licence decision and one password of the doctor's login, so a new one of
+     * any of them doesn't count. An administrator can set a doctor's password, and the patient agreed to the doctor.
      */
     public static final String STILL_GOOD = """
             JOIN patient b ON b.id = s.patient_id AND b.facility_id = s.facility_id AND b.person_id = a.person_id
             JOIN facility f ON f.id = s.facility_id AND f.verification_status = 'VERIFIED'
             JOIN app_user u ON u.id = s.app_user_id AND u.facility_id = s.facility_id AND u.active
+                 AND u.credential_version = s.doctor_credential_version
             JOIN staff_role r ON r.id = s.staff_role_id AND r.app_user_id = s.app_user_id
                  AND r.clinic_id = s.facility_id AND r.staff_type = 'DOCTOR' AND r.status = 'ACTIVE'
             JOIN doctor_licence d ON d.id = s.doctor_licence_id AND d.app_user_id = s.app_user_id

@@ -151,6 +151,20 @@ class RecordShareConsentIT extends SharingIntegrationTest {
 
     /** Refused, opened from the wrong phone, no account at all, and never scanned: byte for byte the same (SHR-4). */
     @Test
+    void agreeingWhileASetupFinishes_leavesNothingToRead() throws Exception {
+        String code = shares.code(omar, atNile);
+        String setup = setupToken(amal, atAmal);
+        String session = shares.bearer(account);
+        String body = mapper.writeValueAsString(java.util.Map.of("token", code, "clinic_ids", List.of(amal.facilityId()),
+                "consent_version", "draft-1", "language", "AR"));
+        assertThat(AllergyFixtures.atOnce(() -> mockMvc.perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/portal/record-shares/agree")
+                        .header("Authorization", session).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(body)), () -> finishesSetup(setup))).contains(200).containsAnyOf(201, 400, 401);
+        assertNotShared();
+    }
+
+    @Test
     void theDoctorCantTellWhatHappenedToTheCode() throws Exception {
         long noAccount = patients.register(omar.auth(), PatientFixtures.nationalId(1990), "Samir Adel", "01001234569");
         shares.code(omar, noAccount);

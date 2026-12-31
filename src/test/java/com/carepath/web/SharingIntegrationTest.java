@@ -23,8 +23,11 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
  * Mona is a patient of Amal Clinic and Badr Clinic, both linked to their portal account, and now visits Dr Omar at Nile
@@ -126,12 +129,27 @@ abstract class SharingIntegrationTest extends IntegrationTest {
         }
     }
 
+    /** Somebody finishes a setup link that this clinic gave, with a new password. */
+    ResultActions setsUpAgain(Member clinic, long file) throws Exception {
+        return finishesSetup(setupToken(clinic, file));
+    }
+
+    String setupToken(Member clinic, long file) throws Exception {
+        return portal.setupToken(staff.active(clinic.facilityId(), StaffType.RECEPTIONIST), file, nationalId);
+    }
+
+    ResultActions finishesSetup(String token) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/portal/auth/setup")
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(Map.of("token", token,
+                        "email", PortalFixtures.email(), "password", "another-Passw0rd"))));
+    }
+
     void dispute(long visit, String words) throws Exception {
         Map<String, Object> body = new HashMap<>(Map.of("reason", "ATTENDED_BUT_CONTENT_WRONG", "detail", words));
-        int status = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+        int status = mockMvc.perform(MockMvcRequestBuilders
                         .post("/api/v1/portal/visits/{id}/dispute", visit)
                         .header("Authorization", shares.bearer(account))
-                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content(mapper.writeValueAsString(body)))
                 .andReturn().getResponse().getStatus();
         if (status != 201) {
