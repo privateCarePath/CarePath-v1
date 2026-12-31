@@ -69,6 +69,8 @@ services:
       # Email: off while the key is empty.
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      # Sharing a record by QR: off, trial (made-up data only) or on.
+      RECORD_SHARING: ${RECORD_SHARING:-off}
       # How long the staff links last.
       INVITE_TTL: ${INVITE_TTL:-PT72H}
       PASSWORD_LINK_TTL: ${PASSWORD_LINK_TTL:-PT24H}

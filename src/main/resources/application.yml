@@ -121,6 +121,9 @@ carepath:
     resend-api-key: ${RESEND_API_KEY:}
     from: ${MAIL_FROM:}
     timeout: ${MAIL_TIMEOUT:5s}
+  # A patient shares their record with one doctor by scanning a QR (D32): off, trial or on. Trial says on both
+  # screens that it is for made-up data only. On refuses to start while the consent text is a draft.
+  record-sharing: ${RECORD_SHARING:off}
   # The platform admin seeded on startup (PlatformAdminSeeder), once per email.
   # The password is a required secret (min 12): no working default.
   platform-admin:

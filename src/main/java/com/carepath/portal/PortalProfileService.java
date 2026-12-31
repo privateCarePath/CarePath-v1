@@ -12,6 +12,7 @@ import com.carepath.service.DomainError;
 import com.carepath.service.DomainException;
 import com.carepath.service.IdentityVerificationService;
 import com.carepath.service.VerificationStatus;
+import com.carepath.share.RecordSharing;
 import com.carepath.web.dto.PortalProfileResponse;
 import com.carepath.web.dto.PortalProfileResponse.LinkedClinic;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,14 +32,16 @@ public class PortalProfileService {
     private final PatientAccountLinkRepository links;
     private final FacilityRepository facilities;
     private final IdentityVerificationService identity;
+    private final RecordSharing sharing;
 
     public PortalProfileService(PatientAccountRepository accounts, PatientAccountLinkRepository links,
                                 FacilityRepository facilities,
-                                IdentityVerificationService identity) {
+                                IdentityVerificationService identity, RecordSharing sharing) {
         this.accounts = accounts;
         this.links = links;
         this.facilities = facilities;
         this.identity = identity;
+        this.sharing = sharing;
     }
 
     @PreAuthorize("hasRole('PATIENT')")
@@ -57,6 +60,6 @@ public class PortalProfileService {
         Optional<LinkedClinic> checkedAt = clinics.stream().filter(c -> Objects.equals(c.id(), verified.facilityId())).findFirst();
         return new PortalProfileResponse(links.findPatientName(accountId).orElse(null), account.getEmail(),
                 verified.verified(), checkedAt.isPresent() ? verified.at() : null,
-                checkedAt.map(LinkedClinic::name).orElse(null), clinics);
+                checkedAt.map(LinkedClinic::name).orElse(null), clinics, sharing.isOff() ? null : true);
     }
 }
