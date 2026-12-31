@@ -165,7 +165,8 @@ class EveryEndpointNegativeIT extends IntegrationTest {
                 .contains("GET /api/v1/appointments", "GET /api/v1/appointments/doctors",
                         "GET /api/v1/patients/{patientId}/allergies", "GET /api/v1/clinic/disputes", "GET /api/v1/clinic/staff",
                         "GET /api/v1/clinic/staff/former", "GET /api/v1/clinic/staff/pending",
-                        "GET /api/v1/patients/search", "GET /api/v1/patients/without-id");
+                        "GET /api/v1/patients/search", "GET /api/v1/patients/without-id",
+                        "GET /api/v1/portal/record-shares");
     }
 
     /** All of the above again, between two readings of everything the clinic has. */
@@ -175,7 +176,7 @@ class EveryEndpointNegativeIT extends IntegrationTest {
         Map<String, String> oursBefore = everythingOf(ours);
         assertThat(theirsBefore.keySet()).contains("visit", "patient", "staff_role", "doctor_licence", "facility",
                 "patient_account_link", "visit_review", "allergy_entry", "appointment", "appointment_counter",
-                "appointment_event");
+                "appointment_event", "record_share", "record_share_request");
 
         for (Rule rule : closed().toList()) {
             nobody_is401(rule);

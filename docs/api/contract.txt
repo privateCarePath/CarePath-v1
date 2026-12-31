@@ -177,6 +177,15 @@ POST /api/v1/patients/{patientId}/allergies
 POST /api/v1/patients/{patientId}/allergies/none-known
   path patientId integer
   response AllergyListResponse
+GET /api/v1/patients/{patientId}/record-share
+  path patientId integer
+  response RecordShareStateResponse
+GET /api/v1/patients/{patientId}/record-share/record
+  path patientId integer
+  response SharedRecordResponse
+POST /api/v1/patients/{patientId}/record-share/requests
+  path patientId integer
+  response RecordShareRequestResponse
 GET /api/v1/patients/{patientId}/visits
   path patientId integer
   response list<VisitResponse>
@@ -262,6 +271,20 @@ GET /api/v1/portal/history.pdf
   response byte[]
 GET /api/v1/portal/me
   response PortalProfileResponse
+GET /api/v1/portal/record-shares
+  response list<PortalRecordShareResponse>
+POST /api/v1/portal/record-shares/agree
+  request AgreeRecordShareRequest
+  response PortalRecordShareResponse
+POST /api/v1/portal/record-shares/open
+  request OpenRecordShareRequest
+  response RecordShareOfferResponse
+POST /api/v1/portal/record-shares/refuse
+  request RefuseRecordShareRequest
+  response none
+POST /api/v1/portal/record-shares/{id}/stop
+  path id integer
+  response none
 GET /api/v1/portal/visits
   response list<PortalVisitResponse>
 GET /api/v1/portal/visits/{id}
@@ -328,6 +351,11 @@ AddIdentityRequest
   adult_attested boolean
   acknowledge_duplicate_warning boolean
   identifier_consistent boolean
+AgreeRecordShareRequest
+  token string required
+  clinic_ids list<integer> required
+  consent_version string required
+  language ShareLanguage required
 AllergyListResponse
   state AllergyState
   allergies list<AllergyListResponse.Line>
@@ -629,6 +657,9 @@ OnboardFacilityResponse
   verification_status string
   invite_url string
   expires_at datetime
+OpenRecordShareRequest
+  token string required
+  language ShareLanguage required
 OpenWithoutIdRequest
   full_name string
   phone string
@@ -748,9 +779,25 @@ PortalProfileResponse
   identity_verified_at datetime
   identity_verified_clinic string
   clinics list<PortalProfileResponse.LinkedClinic>
+  record_sharing boolean
 PortalProfileResponse.LinkedClinic
   id integer
   name string
+PortalRecordShareResponse
+  id integer
+  doctor_name string
+  doctor_specialty string
+  clinic string
+  clinics list<string>
+  agreed_at datetime
+  until datetime
+  open boolean
+  ended ShareEnding
+  ended_at datetime
+  openings PortalRecordShareResponse.Openings
+PortalRecordShareResponse.Openings
+  total integer
+  times list<datetime>
 PortalReview
   state ReviewState
   reason DisputeReason
@@ -777,11 +824,36 @@ PortalVisitResponse
   review PortalReview
   withdrawn boolean
   version_only boolean
+RecordShareOfferResponse
+  doctor_name string
+  doctor_specialty string
+  clinic string
+  clinics list<RecordShareOfferResponse.OfferedClinic>
+  consent RecordShareOfferResponse.Consent
+  share_until datetime
+  expires_at datetime
+  trial boolean
+RecordShareOfferResponse.Consent
+  version string
+  language ShareLanguage
+  text string
+RecordShareOfferResponse.OfferedClinic
+  id integer
+  name string
+RecordShareRequestResponse
+  share_link string
+  expires_at datetime
+RecordShareStateResponse
+  state RecordShareState
+  until datetime
+  trial boolean
 RecordVisitRequest
   visit_datetime datetime
   diagnosis string
   notes string
   patient_visible boolean
+RefuseRecordShareRequest
+  token string required
 RegisterPatientRequest
   identifier_type string required
   national_id string
@@ -810,6 +882,45 @@ SendLicenceRequest
 SetupLinkResponse
   setup_link string
   expires_at datetime
+SharedRecordResponse
+  until datetime
+  clinics list<SharedRecordResponse.Clinic>
+SharedRecordResponse.Allergies
+  state AllergyState
+  lines list<SharedRecordResponse.Line>
+  none_known_at datetime
+SharedRecordResponse.Clinic
+  clinic string
+  allergies SharedRecordResponse.Allergies
+  visits list<SharedRecordResponse.Visit>
+SharedRecordResponse.Correction
+  doctor_name string
+  doctor_specialty string
+  diagnosis string
+  notes string
+  reason string
+  created_at datetime
+  report SharedRecordResponse.Report
+SharedRecordResponse.Line
+  substance string
+  reaction string
+  recorded_at datetime
+SharedRecordResponse.Report
+  reason DisputeReason
+  detail string
+  reported_at datetime
+  answers list<PortalAnswer>
+SharedRecordResponse.Visit
+  doctor_name string
+  doctor_specialty string
+  department_name string
+  visit_datetime datetime
+  diagnosis string
+  notes string
+  correction_reason string
+  created_at datetime
+  corrections list<SharedRecordResponse.Correction>
+  report SharedRecordResponse.Report
 StaffMemberResponse
   person_id integer
   full_name string
@@ -928,9 +1039,12 @@ FacilityVerificationStatus: PENDING, VERIFIED, REJECTED, SUSPENDED
 FirstAdminStatus: INVITED, INVITE_EXPIRED, JOINED, NONE
 LicenceState: PENDING, VERIFIED, REJECTED, WITHDRAWN, REPLACED
 LicenceStatus: NOT_SENT, PENDING, VERIFIED, REJECTED, WITHDRAWN
-PatientActivity: REGISTERED, FILE, DETAILS, VISITS, ALLERGIES, APPOINTMENTS, FILES_LINKED, PORTAL_ACCESS
+PatientActivity: REGISTERED, FILE, DETAILS, VISITS, ALLERGIES, APPOINTMENTS, FILES_LINKED, PORTAL_ACCESS, SHARED_RECORD
 PdfLanguage: AR, EN
+RecordShareState: NONE, WAITING, OPEN
 ReviewState: CONFIRMED, DISPUTED
+ShareEnding: EXPIRED, STOPPED, REPLACED, CLOSED
+ShareLanguage: AR, EN
 StaffType: ADMIN, DOCTOR, NURSE, RECEPTIONIST
 Syndicate: DOCTORS, DENTISTS, PHYSIOTHERAPISTS
 VerificationCheck: LICENCE, PHONE, ADDRESS
@@ -1027,6 +1141,10 @@ PORTAL_VISITS_RATE_LIMITED 429
 POSSIBLE_DUPLICATE 409
 RATE_LIMITED 429
 RATE_LIMIT_UNAVAILABLE 503
+RECORD_SHARE_CLINICS_CHANGED 409
+RECORD_SHARE_NOT_FOUND 404
+RECORD_SHARE_REQUEST_INVALID 400
+RECORD_SHARE_TEXT_CHANGED 409
 RESET_LINK_INVALID 400
 SELF_ALLERGY 409
 SELF_VISIT 409

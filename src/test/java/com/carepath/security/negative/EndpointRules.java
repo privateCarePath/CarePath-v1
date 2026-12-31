@@ -142,6 +142,11 @@ final class EndpointRules {
                 Map.of("substance", "Amoxicillin", "reason", "Wrong word"))));
         rules.add(record("POST /api/v1/allergies/{id}/remove", DOCTORS, w -> Request.to(w.allergy).with(REASON)));
 
+        // Sharing (SHR-1): only a doctor asks for a patient's record from other clinics, sees the answer and reads it.
+        rules.add(record("POST /api/v1/patients/{patientId}/record-share/requests", DOCTORS, w -> Request.to(w.patient)));
+        rules.add(record("GET /api/v1/patients/{patientId}/record-share", DOCTORS, w -> Request.to(w.patient)));
+        rules.add(record("GET /api/v1/patients/{patientId}/record-share/record", DOCTORS, w -> Request.to(w.patient)));
+
         // Appointments: who sees patients runs the day; a doctor only their own list (APT-1).
         rules.add(own("GET /api/v1/appointments/doctors", CARE, w -> Request.plain()));
         rules.add(record("GET /api/v1/appointments", CARE, w -> Request.plain().asking("doctor_id",
@@ -179,6 +184,16 @@ final class EndpointRules {
         rules.add(patient("POST /api/v1/portal/visits/{id}/confirm", w -> Request.to(w.visit), true));
         rules.add(patient("POST /api/v1/portal/visits/{id}/dispute", w -> Request.to(w.visit).with(
                 Map.of("reason", "I_DID_NOT_ATTEND")), true));
+        // A code that isn't for this patient gets one quiet refusal, a 400 and not a 404 (RecordShareConsentIT).
+        rules.add(patient("POST /api/v1/portal/record-shares/open", w -> Request.plain().with(
+                Map.of("token", w.shareToken, "language", "AR")), false));
+        rules.add(patient("POST /api/v1/portal/record-shares/agree", w -> Request.plain().with(
+                Map.of("token", w.shareToken, "clinic_ids", List.of(w.otherClinicOfPatient),
+                        "consent_version", "draft-1", "language", "AR")), false));
+        rules.add(patient("POST /api/v1/portal/record-shares/refuse", w -> Request.plain().with(
+                Map.of("token", w.shareToken)), false));
+        rules.add(patient("GET /api/v1/portal/record-shares", w -> Request.plain(), false));
+        rules.add(patient("POST /api/v1/portal/record-shares/{id}/stop", w -> Request.to(w.share), true));
 
         // The operator looks after every clinic, so no record is another clinic's to them.
         rules.add(operator("GET /api/v1/platform/facilities", w -> Request.plain()));

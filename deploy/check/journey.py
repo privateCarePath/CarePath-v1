@@ -356,6 +356,31 @@ def run(api, operator_email, operator_password):
     api.post(204, "/visits/{id}/dispute/withdraw", admin, {"reason": "The patient called: a mistake"}, id=fourth["id"])
     api.get("/clinic/access-log", admin, {"file_no": patient["file_no"]})
 
+    # --- The other clinic's doctor reads what this clinic wrote, with the patient's yes, until the patient stops it.
+    share = "/patients/{patientId}/record-share"
+    shares = "/portal/record-shares"
+    asked = api.post(201, share + "/requests", other_doctor["token"], patientId=theirs["id"])
+    code = {"token": token_in(asked["share_link"]), "language": "AR"}
+    if api.get(share, other_doctor["token"], patientId=theirs["id"])["state"] != "WAITING":
+        raise Wrong("a request that nobody answered isn't waiting")
+    api.call(404, "GET", share + "/record", other_doctor["token"], patientId=theirs["id"])
+    offer = api.post(200, shares + "/open", portal["token"], code)
+    if [c["id"] for c in offer["clinics"]] != [clinic.id]:
+        raise Wrong("the clinics that can be shared: %s" % offer["clinics"])
+    agreed = api.post(201, shares + "/agree", portal["token"], dict(
+        code, clinic_ids=[clinic.id], consent_version=offer["consent"]["version"]))
+    record = json.dumps(api.get(share + "/record", other_doctor["token"], patientId=theirs["id"]), ensure_ascii=False)
+    for needle, there in (("Stage 2 hypertension", True), ("صعوبة في التنفس", True), ("Asthma", False), ("Migraine", False)):
+        if (needle in record) != there:
+            raise Wrong("the shared record %s \"%s\"" % ("doesn't have" if there else "has", needle))
+    listed = api.get(shares, portal["token"])
+    if [(s["open"], s["openings"]["total"]) for s in listed] != [(True, 1)]:
+        raise Wrong("who can see my record: %s" % listed)
+    api.post(204, shares + "/{id}/stop", portal["token"], id=agreed["id"])
+    api.call(404, "GET", share + "/record", other_doctor["token"], patientId=theirs["id"])
+    refused = api.post(201, share + "/requests", other_doctor["token"], patientId=theirs["id"])
+    api.post(204, shares + "/refuse", portal["token"], {"token": token_in(refused["share_link"])})
+
     # Someone whose access the other clinic takes away.
     api.post(200, "/patients/{id}/portal-access/unlink", other.admin["token"], {"reason": "Asked for it"}, id=theirs["id"])
 

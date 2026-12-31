@@ -1,5 +1,6 @@
 package com.carepath.security;
 
+import java.io.IOException;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import jakarta.annotation.security.RolesAllowed;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.core.type.classreading.MetadataReader;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -44,11 +46,7 @@ public final class EndpointScan {
     }
 
     public static List<Endpoint> endpoints() {
-        ClassPathScanningCandidateComponentProvider scanner =
-                new ClassPathScanningCandidateComponentProvider(false);
-        // considerMetaAnnotations is on by default, which is what makes this match
-        // @RestController (meta-annotated @Controller) as well as @Controller.
-        scanner.addIncludeFilter(new AnnotationTypeFilter(Controller.class));
+        ClassPathScanningCandidateComponentProvider scanner = controllers();
 
         List<Endpoint> endpoints = new ArrayList<>();
         for (BeanDefinition candidate : scanner.findCandidateComponents(BASE_PACKAGE)) {
@@ -78,6 +76,23 @@ public final class EndpointScan {
         }
         endpoints.sort(Comparator.comparing(Endpoint::key));
         return endpoints;
+    }
+
+    /**
+     * Finds every controller, also one that a setting leaves out of the running application (such as
+     * {@code @OnlyWhenSharing}). Spring's own scan evaluates such a condition, and would leave its endpoints
+     * out of every check without a word.
+     */
+    public static ClassPathScanningCandidateComponentProvider controllers() {
+        // considerMetaAnnotations is on by default, which is what makes this match
+        // @RestController (meta-annotated @Controller) as well as @Controller.
+        AnnotationTypeFilter controller = new AnnotationTypeFilter(Controller.class);
+        return new ClassPathScanningCandidateComponentProvider(false) {
+            @Override
+            protected boolean isCandidateComponent(MetadataReader reader) throws IOException {
+                return controller.match(reader, getMetadataReaderFactory());
+            }
+        };
     }
 
     /**

@@ -2,6 +2,7 @@ package com.carepath.security.negative;
 
 import java.time.LocalDate;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -15,6 +16,7 @@ import com.carepath.support.AppointmentFixtures;
 import com.carepath.support.PatientFixtures;
 import com.carepath.support.PlatformFixtures;
 import com.carepath.support.PortalFixtures;
+import com.carepath.support.ShareFixtures;
 import com.carepath.support.StaffFixtures;
 import com.carepath.support.StaffFixtures.Member;
 import com.carepath.support.VisitFixtures;
@@ -70,6 +72,11 @@ final class ClinicWorld {
     final Member waitingDoctor;
     final long waitingLicence;
     final long verifiedLicence;
+    /** The clinic across the street that {@link #account} is linked to as well, and shares with this clinic's doctor. */
+    final long otherClinicOfPatient;
+    final long share;
+    /** What the doctor's newest code holds. No one has answered it. */
+    final String shareToken;
     /** Another clinic that waits for the operator; its first administrator hasn't joined. */
     final long waitingClinic;
 
@@ -126,6 +133,15 @@ final class ClinicWorld {
         fileNo = 1_000_000 + clinic;
         long samir = patients.insert(clinic, fileNo, "Samir Adel", "01001234568", "M");
         new AppointmentFixtures(tools.mockMvc(), tools.mapper(), jdbc).arrived(desk.auth(), doctor, samir);
+
+        Member across = staff.active(PlatformFixtures.completeFacility(jdbc, "VERIFIED"), StaffType.DOCTOR);
+        otherClinicOfPatient = across.facilityId();
+        long acrossFile = patients.register(across.auth(), nationalId, "Mona Ali", "01001234567");
+        portal.link(account, acrossFile, across);
+        visits.record(across.auth(), acrossFile, "Anaemia");
+        ShareFixtures shares = new ShareFixtures(tools.mockMvc(), tools.mapper(), jdbc, tools.jwt());
+        share = shares.shared(doctor, patient, account, List.of(otherClinicOfPatient));
+        shareToken = shares.code(doctor, patient);
 
         jdbc.update("UPDATE app_user SET full_name = full_name || ' ' || ? WHERE facility_id = ?", mark, clinic);
         jdbc.update("UPDATE person SET full_name = full_name || ' ' || ? WHERE id IN "
