@@ -21,7 +21,7 @@ const ADDRESS = '/portal/share#token=code-1';
 const TITLE = 'Mona Adel, Nile Clinic, wants to see your record from your other clinics';
 const INVALID = "This code doesn't work for this account. It may have expired. Ask the doctor for a new one.";
 const UNKNOWN = "The connection dropped, and we don't know whether your answer was saved.";
-const REFUSED = 'Fine. Nothing was shared.';
+const REFUSED = 'Fine. Nothing new was shared.';
 const REFUSAL_UNKNOWN = "You didn't agree here, but we couldn't save your answer. To be sure, see who can see your record.";
 
 const OFFER = {

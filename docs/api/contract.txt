@@ -846,6 +846,7 @@ RecordShareRequestResponse
 RecordShareStateResponse
   state RecordShareState
   until datetime
+  new_code_waiting boolean
   trial boolean
 RecordVisitRequest
   visit_datetime datetime

@@ -220,6 +220,30 @@ class RecordShareConsentIT extends SharingIntegrationTest {
         assertThat(texts(record().path("clinics"), "clinic")).containsExactly("Badr Clinic");
     }
 
+    /** A clinic was left out: the doctor asks again, and the open share stays until the patient agrees to the new one. */
+    @Test
+    void askingAgainWhileAShareIsOpen_changesNothingUntilThePatientAgrees() throws Exception {
+        shares.shared(omar, atNile, account, List.of(amal.facilityId()));
+        String before = body(shares.state(omar, atNile));
+        assertThat(before).contains("\"OPEN\"").doesNotContain("new_code_waiting");
+
+        String code = shares.code(omar, atNile);
+        String asked = body(shares.state(omar, atNile));
+        assertThat(asked).isEqualTo(before.replace("\"trial\"", "\"new_code_waiting\":true,\"trial\""));
+        assertThat(texts(record().path("clinics"), "clinic")).containsExactly("Amal Clinic");
+        shares.refuse(account, code);
+        assertThat(body(shares.state(omar, atNile))).as("the doctor isn't told about a no").isEqualTo(asked);
+        jdbc.update("UPDATE record_share_request SET expires_at = now() WHERE patient_id = ?", atNile);
+        assertThat(body(shares.state(omar, atNile))).isEqualTo(before);
+
+        JsonNode second = shares.json(shares.agree(account, shares.code(omar, atNile),
+                List.of(amal.facilityId(), badr.facilityId())), 201);
+        JsonNode after = shares.json(shares.state(omar, atNile), 200);
+        assertThat(at(after, "until")).isEqualTo(at(second, "until"));
+        assertThat(after.has("new_code_waiting")).isFalse();
+        assertThat(texts(record().path("clinics"), "clinic")).containsExactly("Amal Clinic", "Badr Clinic");
+    }
+
     /** The desk's clinic can link the account of a patient who has only that one; there is nothing to share then. */
     @Test
     void withoutAnotherClinic_nothingIsOffered() throws Exception {
