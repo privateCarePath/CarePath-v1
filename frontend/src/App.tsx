@@ -15,6 +15,7 @@ import { PlatformLayout } from './screens/platform/PlatformLayout';
 import { PlatformLogin } from './screens/platform/PlatformLogin';
 import { PatientFile } from './screens/patients/PatientFile';
 import { PatientsPage } from './screens/patients/PatientsPage';
+import { SharedRecordPage } from './screens/patients/SharedRecordPage';
 import { VisitPrintPage } from './screens/patients/VisitPrintPage';
 import { PortalAccessLog } from './screens/portal/PortalAccessLog';
 import { PortalHome } from './screens/portal/PortalHome';
@@ -54,6 +55,7 @@ export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
       <Route path="/staff/patients" element={<StaffGate allow={CLINICAL}><PatientsPage /></StaffGate>} />
       <Route path="/staff/patients/:id" element={<StaffGate allow={CLINICAL}><PatientFile /></StaffGate>} />
       <Route path="/staff/patients/:id/visits/:visitId/print" element={<StaffGate allow={['DOCTOR']}><VisitPrintPage /></StaffGate>} />
+      <Route path="/staff/patients/:id/other-clinics" element={<StaffGate allow={['DOCTOR']}><SharedRecordPage /></StaffGate>} />
       <Route path="/invite" element={<AcceptInvite />} />
       <Route path="/new-password" element={<AcceptInvite purpose="password" />} />
       <Route path="/reset-password" element={<AcceptInvite purpose="reset" />} />

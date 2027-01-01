@@ -14,6 +14,7 @@ import { EditDetailsDialog } from './EditDetailsDialog';
 import { LinkFileDialog } from './LinkFileDialog';
 import { PatientName } from './PatientName';
 import { PortalAccessPanel, PortalAwaitsId } from './PortalAccessPanel';
+import { RecordSharePanel } from './RecordSharePanel';
 import { sexKey, useAuthLost } from './shared';
 import { UndoLinkDialog } from './UndoLinkDialog';
 import { useAllergies } from './useAllergies';
@@ -38,6 +39,7 @@ export function PatientFile() {
   const { t } = useI18n();
   const { id } = useParams();
   const { staffTypes, isAdmin, doctorBlocked } = useStaffSession();
+  /** A doctor with a verified licence: they link files, and ask for a record from other clinics. */
   const canLink = staffTypes.includes('DOCTOR') && !doctorBlocked;
   const onAuthLost = useAuthLost();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
@@ -255,6 +257,7 @@ export function PatientFile() {
         <div className="file-side">
           {p.linkedTo === null && withoutId && <PortalAwaitsId />}
           {!withoutId && <PortalAccessPanel patientId={p.id} hasIdCard={p.identifierType === 'NATIONAL_ID'} />}
+          {canLink && p.identifierType === 'NATIONAL_ID' && p.linkedTo === null && <RecordSharePanel key={p.id} patientId={p.id} />}
           <VisitsPanel patientId={p.id} closed={p.linkedTo !== null} allergies={allergies} />
         </div>
       </div>

@@ -344,6 +344,15 @@ textarea.input { min-height: 84px; resize: vertical; }
 .portal-pdf > p { margin: 0; font-size: 14px; }
 /* Out of the layout while empty, but not hidden: a hidden one is not announced when it fills. */
 .portal-pdf > [role="status"]:empty { position: absolute; }
+/* A record from other clinics (D32). On paper there is one line instead of it. */
+.share-time { text-align: center; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.share-waiting { text-align: center; }
+.shared-record { display: grid; gap: var(--space-4); }
+.shared-record > * { min-width: 0; }
+.shared-sentence { font-weight: 600; }
+.shared-clinic { display: grid; gap: var(--space-3); border-inline-start: 4px solid var(--color-accent); }
+.shared-clinic > * { margin: 0; min-width: 0; }
+.print-refused { display: none; }
 .visit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .visit { border-top: 1px solid var(--color-neutral-200); padding-top: var(--space-3); }
 .visit:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
@@ -424,6 +433,8 @@ textarea.input { min-height: 84px; resize: vertical; }
 @media print {
   /* Staff pages only: the portal's header has the patient's name. */
   .staff-shell > .app-header, .staff-shell .staff-banner, .print-tools { display: none; }
+  .shared-record { display: none; }
+  .print-refused { display: block; }
   .staff-shell { display: block; min-height: 0; background: none; }
   .staff-shell > .admin-main { max-width: none; padding: 0; }
   .visit-sheet { max-width: none; margin: 0; padding: 0; border: 0; }
