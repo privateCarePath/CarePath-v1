@@ -276,13 +276,12 @@ Dr Karim Fathy · Giza Clinic · 2 to 3 December · you stopped it · never open
 | `VIEW_SHARED_RECORD`, clinic's log | فتح ملف المريض من عياداته التانية | Opened the patient's record from other clinics |
 | Trial banner | تجربة. بيانات وهمية بس. | Trial. Made-up data only. |
 
-The consent text, version `draft-1`. **Temporary, waiting for the lawyer's wording:**
+The consent text, version `draft-2`. **Temporary, waiting for the lawyer's wording.** `draft-1`, from before the screens,
+didn't name the patient's own reports and the clinics' answers, although they are shown (the owner's decision, 1 January 2027):
 
-> أوافق على فتح زياراتي والحساسية المسجّلة ليا في العيادات اللي اخترتها فوق لـ{doctor} في {clinic}، لحد {time}. القراية بس،
-> من غير تعديل. وأقدر أوقف ده في أي وقت من صفحة «مين يقدر يشوف ملفي».
+> أوافق إن {doctor} في {clinic} يقرا اللي مكتوب عني في العيادات اللي اخترتها فوق: زياراتي بملاحظات الدكاترة، وأي بلاغ مني عنها ورد العيادة عليه، والحساسية المسجّلة ليا. ده لحد {time}. القراية بس، من غير تعديل. وأقدر أوقف ده في أي وقت من صفحة «مين يقدر يشوف ملفي».
 
-> I agree that {doctor} at {clinic} may read my visits and my allergies from the clinics I chose above, until {time}.
-> Reading only, without changing anything. I can stop this at any time from "Who can see my record".
+> I agree that {doctor} at {clinic} may read what the clinics I chose above wrote about me: my visits with the doctors' notes, anything I reported about a visit and the clinic's answer, and my allergies. This is until {time}. Reading only, without changing anything. I can stop this at any time from "Who can see my record".
 
 ## API
 

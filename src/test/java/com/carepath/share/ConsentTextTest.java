@@ -15,17 +15,18 @@ class ConsentTextTest {
     @Test
     void arabic() {
         assertThat(ConsentText.text(ShareLanguage.AR, "منى عادل", "عيادة النيل", UNTIL)).isEqualTo(
-                "أوافق على فتح زياراتي والحساسية المسجّلة ليا في العيادات اللي اخترتها فوق لـمنى عادل في عيادة النيل، لحد "
-                        + "31 ديسمبر 2026، 20:15. القراية بس، من غير تعديل. وأقدر أوقف ده في أي وقت من صفحة "
-                        + "«مين يقدر يشوف ملفي».");
+                "أوافق إن منى عادل في عيادة النيل يقرا اللي مكتوب عني في العيادات اللي اخترتها فوق: زياراتي بملاحظات الدكاترة، "
+                        + "وأي بلاغ مني عنها ورد العيادة عليه، والحساسية المسجّلة ليا. ده لحد 31 ديسمبر 2026، 20:15. القراية بس، "
+                        + "من غير تعديل. وأقدر أوقف ده في أي وقت من صفحة «مين يقدر يشوف ملفي».");
     }
 
     @Test
     void english() {
         assertThat(ConsentText.text(ShareLanguage.EN, "Mona Adel", "Nile Clinic", UNTIL)).isEqualTo(
-                "I agree that Mona Adel at Nile Clinic may read my visits and my allergies from the clinics I chose above, "
-                        + "until 31 December 2026, 20:15. Reading only, without changing anything. I can stop this at any "
-                        + "time from \"Who can see my record\".");
+                "I agree that Mona Adel at Nile Clinic may read what the clinics I chose above wrote about me: my visits "
+                        + "with the doctors' notes, anything I reported about a visit and the clinic's answer, and my allergies. "
+                        + "This is until 31 December 2026, 20:15. Reading only, without changing anything. I can stop this at "
+                        + "any time from \"Who can see my record\".");
     }
 
     @Test
@@ -36,7 +37,7 @@ class ConsentTextTest {
 
     @Test
     void theTextIsStillADraft() {
-        assertThat(ConsentText.VERSION).isEqualTo("draft-1");
+        assertThat(ConsentText.VERSION).isEqualTo("draft-2");
         assertThat(ConsentText.isDraft()).isTrue();
     }
 }

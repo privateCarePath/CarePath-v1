@@ -38,7 +38,7 @@ class RecordShareConsentIT extends SharingIntegrationTest {
         assertThat(texts(offer.path("clinics"), "name")).as("not the doctor's own").containsExactly("Amal Clinic", "Badr Clinic");
         assertThat(offer.path("clinics").get(0).path("id").asLong()).isEqualTo(amal.facilityId());
         assertThat(offer.path("trial").asBoolean()).isTrue();
-        assertThat(offer.path("consent").path("version").asString()).isEqualTo("draft-1");
+        assertThat(offer.path("consent").path("version").asString()).isEqualTo("draft-2");
         assertThat(offer.path("consent").path("language").asString()).isEqualTo("AR");
         assertThat(offer.path("consent").path("text").asString()).contains("Dr Omar", "Nile Clinic", "أوافق");
         assertThat(at(offer, "share_until")).isCloseTo(at(offer, "expires_at").plusMinutes(24 * 60 - 5),
@@ -64,7 +64,7 @@ class RecordShareConsentIT extends SharingIntegrationTest {
                 .containsEntry("patient_account_id", account).containsEntry("credential_version", 0)
                 .containsEntry("facility_id", omar.facilityId()).containsEntry("patient_id", atNile)
                 .containsEntry("app_user_id", omar.userId()).containsEntry("staff_role_id", omar.grantId())
-                .containsEntry("consent_version", "draft-1").containsEntry("consent_language", "AR");
+                .containsEntry("consent_version", "draft-2").containsEntry("consent_language", "AR");
         assertThat(jdbc.queryForList("SELECT l.patient_id FROM record_share_clinic c JOIN patient_account_link l "
                 + "ON l.id = c.patient_account_link_id WHERE c.share_id = ?", Long.class, id)).containsExactly(atBadr);
     }
@@ -74,7 +74,7 @@ class RecordShareConsentIT extends SharingIntegrationTest {
         String code = shares.code(omar, atNile);
         assertThat(shares.refused(shares.agree(account, code, List.of()), 400)).isEqualTo("VALIDATION_ERROR");
         Map<String, Object> whole = new LinkedHashMap<>(Map.of("token", code, "clinic_ids", List.of(amal.facilityId()),
-                "consent_version", "draft-1", "language", "AR"));
+                "consent_version", "draft-2", "language", "AR"));
         for (String field : List.copyOf(whole.keySet())) {
             Map<String, Object> without = new LinkedHashMap<>(whole);
             without.remove(field);
@@ -156,7 +156,7 @@ class RecordShareConsentIT extends SharingIntegrationTest {
         String setup = setupToken(amal, atAmal);
         String session = shares.bearer(account);
         String body = mapper.writeValueAsString(java.util.Map.of("token", code, "clinic_ids", List.of(amal.facilityId()),
-                "consent_version", "draft-1", "language", "AR"));
+                "consent_version", "draft-2", "language", "AR"));
         assertThat(AllergyFixtures.atOnce(() -> mockMvc.perform(
                 org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/portal/record-shares/agree")
                         .header("Authorization", session).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
