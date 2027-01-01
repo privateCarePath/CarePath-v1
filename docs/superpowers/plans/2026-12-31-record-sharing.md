@@ -134,5 +134,5 @@ reason of a correction stays visible, as in the PDF.
 
 - [x] `journey.py`: the whole scenario with two clinics.
 - [x] `deploy/demo`: two clinics and one patient with made-up data, laptop and phone on one network, tried first.
-- [ ] Screenshots. README, roadmap and spec brought up to date.
-- [ ] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**
+- [x] Screenshots. README, roadmap and spec brought up to date.
+- [x] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**

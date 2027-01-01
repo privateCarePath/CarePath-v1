@@ -158,7 +158,8 @@ The numbers are the prompt's. From SHR-15 on they are mine.
   a new line in the log. It is kept in memory only, and every answer is `no-store`.
 - **SHR-16 A share that stops while it is on the screen.** The page asks every 15 seconds whether it is still open. If
   it isn't, or if no answer has come for 60 seconds, the record leaves the screen. This question returns no medical
-  data and writes no line.
+  data and writes no line. The time is taken from two clocks, the laptop's and the page's own, and the longer counts:
+  a laptop that slept closes the record when it wakes, and a clock that is set back keeps nothing open.
 - **SHR-17 One share for each doctor and patient.** Agreeing to a new request ends the older share.
 - **SHR-18 A suspended clinic A** stays in the share, as it stays in the portal (POR-12): the history is the patient's.
 
