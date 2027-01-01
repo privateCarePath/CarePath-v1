@@ -22,6 +22,8 @@ import { PortalHome } from './screens/portal/PortalHome';
 import { PortalLayout } from './screens/portal/PortalLayout';
 import { PortalLogin } from './screens/portal/PortalLogin';
 import { PortalSetup } from './screens/portal/PortalSetup';
+import { PortalShare } from './screens/portal/PortalShare';
+import { PortalSharing } from './screens/portal/PortalSharing';
 import { PortalVisitPage } from './screens/portal/PortalVisitPage';
 import { ReportsPage } from './screens/reports/ReportsPage';
 import { AccessLogPage } from './screens/access/AccessLogPage';
@@ -68,9 +70,11 @@ export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
       <Route path="/platform/clinics/:id" element={<PlatformLayout><ClinicReview /></PlatformLayout>} />
 
       <Route path="/portal/setup" element={<PortalSetup />} />
+      <Route path="/portal/share" element={<PortalShare />} />
       <Route path="/portal/login" element={<PortalLogin />} />
       <Route path="/portal" element={<PortalLayout><PortalHome /></PortalLayout>} />
       <Route path="/portal/access" element={<PortalLayout><PortalAccessLog /></PortalLayout>} />
+      <Route path="/portal/sharing" element={<PortalLayout><PortalSharing /></PortalLayout>} />
       <Route path="/portal/visits/:id" element={<PortalLayout><PortalVisitPage /></PortalLayout>} />
 
       {!live && (
