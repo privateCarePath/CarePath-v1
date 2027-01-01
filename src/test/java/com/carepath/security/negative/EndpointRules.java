@@ -189,7 +189,7 @@ final class EndpointRules {
                 Map.of("token", w.shareToken, "language", "AR")), false));
         rules.add(patient("POST /api/v1/portal/record-shares/agree", w -> Request.plain().with(
                 Map.of("token", w.shareToken, "clinic_ids", List.of(w.otherClinicOfPatient),
-                        "consent_version", "draft-1", "language", "AR")), false));
+                        "consent_version", "draft-2", "language", "AR")), false));
         rules.add(patient("POST /api/v1/portal/record-shares/refuse", w -> Request.plain().with(
                 Map.of("token", w.shareToken)), false));
         rules.add(patient("GET /api/v1/portal/record-shares", w -> Request.plain(), false));

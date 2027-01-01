@@ -81,19 +81,58 @@
 ### Task 6: The rules around it
 
 - [x] `AuthorizationCoverageTest`, `EndpointRules` and `ClinicWorld`, `LogPrivacyIT`, `deploy/check/journey.py`, the contract. Both full suites. Commit, push, draft pull request.
-- [ ] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**
+- [x] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**
 
-## Pull request 2: the screens (after the owner's yes)
+## Pull request 2: the screens (after the owner's yes, 1 January 2027)
 
-### Task 7: The doctor's panel, the QR and the shared record
+The owner also decided: the consent text names the patient's own reports and the clinics' answers (`draft-2`), and the
+reason of a correction stays visible, as in the PDF.
 
-- [ ] The panel, the QR with its countdown, the record on its own page: divided by clinic, the fixed sentence, the end time, no printing, closed after 5 minutes without a touch or 60 seconds without an answer. A test for each state, among them: the time ran out, the sharing stopped while the record was open.
+**Review Focus (pull request 2).** What no single task's test is sure to catch:
+
+1. A laptop whose clock is wrong: the countdown starts from the answer, and only the server says that the time is over.
+2. The connection drops between the patient's yes and the doctor's screen: neither side may say that nothing happened.
+3. A record that stays in the page after it was closed (hidden by style only, in an address, in storage, in a title).
+4. Someone else signed in on the phone: nothing names the doctor or the clinic, and there is a way to change account.
+5. A page left open while the share was replaced by one with fewer clinics.
+
+### Task 7: The consent text, the doctor's panel, the QR and the shared record
+
+**Files:** `consent/record-share/draft-2.{ar,en}.txt`, `ConsentText.java`; `frontend/src/api/recordShare.ts`,
+`i18n/Words.tsx`, `screens/patients/{RecordSharePanel,AskRecordDialog,SharedRecordPage,SharedClinics}.tsx`,
+`recordShare.test.tsx`, `sharedRecord.test.tsx`; `PatientFile.tsx`, `App.tsx`, `messages.ts`, `admin.css`.
+
+**Produces:** `recordShareApi.{ask,status,record}`; the route `/staff/patients/:id/other-clinics`, doctors only.
+
+- [x] `draft-2`: the text names the notes, the reports and the answers. The files of `draft-1` stay.
+- [x] The panel, only for a doctor with a verified licence, on a file with a national ID that isn't linked to another:
+      nothing when the address is a 404; the button; "Open their record … until"; the trial banner.
+- [x] The QR: the countdown, a question every 3 seconds while the page is visible, the record opens by itself. Tests:
+      the time ran out, no answer from the server, the page hidden, cancelled, too many codes.
+- [x] The record: by clinic, the fixed sentence, until when, the three answers about allergies, corrections, reports and
+      answers, never a number for what is missing. Tests: stopped while it is open, 60 seconds without an answer, 5
+      minutes without a touch, replaced by a newer one, not loaded, already over. What is closed isn't in the page.
+- [x] Printing gives one line.
 
 ### Task 8: The consent page and "Who can see my record"
 
-- [ ] The consent page, with sign-in on the same page and the text marked as temporary; the list with Stop. Tests: the code ended while the patient was reading, the patient refused, the connection dropped after agreeing. Both languages and directions, phone first.
+**Files:** `api/portalShares.ts`, `api/portal.ts` (`recordSharing`); `screens/portal/{PortalSignIn,PortalShare,PortalSharing}.tsx`,
+`share.test.tsx`, `sharing.test.tsx`; `PortalLogin.tsx`, `PortalLayout.tsx`, `PortalAccessLog.tsx`, `App.tsx`, `messages.ts`, `auth.css`.
+
+**Produces:** the routes `/portal/share` (outside the portal's frame) and `/portal/sharing`.
+
+- [x] The code's page: the token leaves the address bar and is kept in memory; signing in on the same page; who asks, the
+      clinics with their ticks, what is seen, until when, the warning, the consent text marked "temporary, waiting for the
+      lawyer's wording".
+- [x] Tests: the time ended while the patient was reading, the patient refused, the connection dropped after agreeing,
+      nothing to share, not this account, the text changed, a clinic went, every clinic unticked, two presses.
+- [x] The list with Stop, why each ended, when each was opened; its entry in the top bar only when sharing is on; a line on
+      "Who opened my record" that leads to it.
+- [x] Both languages and directions, phone first.
 
 ### Task 9: Seen working
 
-- [ ] `journey.py`: the whole scenario with two clinics. Screenshots. The owner's demo, laptop and phone on one network, tried first.
-- [ ] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**
+- [x] `journey.py`: the whole scenario with two clinics.
+- [x] `deploy/demo`: two clinics and one patient with made-up data, laptop and phone on one network, tried first.
+- [x] Screenshots. README, roadmap and spec brought up to date.
+- [x] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**

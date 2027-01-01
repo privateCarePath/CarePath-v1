@@ -93,7 +93,7 @@ class RecordShareLimitsTest {
         verify(rateLimits).limiter("record-share-answer-account", 20, Duration.ofMinutes(10), FailMode.CLOSED);
         PatientPrincipal patient = new PatientPrincipal(9L, 0);
         refused(() -> service.open(patient, "t", ShareLanguage.AR), "account:9");
-        refused(() -> service.agree(patient, new AgreeRecordShareRequest("t", List.of(1L), "draft-1", ShareLanguage.AR)),
+        refused(() -> service.agree(patient, new AgreeRecordShareRequest("t", List.of(1L), "draft-2", ShareLanguage.AR)),
                 "account:9");
         refused(() -> service.refuse(patient, "t"), "account:9");
     }

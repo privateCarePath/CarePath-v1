@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { portalApi, type PortalAccess } from '../../api/portal';
 import { PageHead } from '../../components/admin/PageHead';
 import { Empty, ErrorRetry, Skeleton } from '../../components/admin/StateViews';
 import { useI18n } from '../../i18n/I18n';
 import type { MessageKey } from '../../i18n/messages';
+import { Words } from '../../i18n/Words';
 import { formatDateTime } from '../../lib/dates';
 import { jobNames } from '../../lib/jobs';
 import { usePortalSession } from '../../state/portalSession';
@@ -37,6 +39,7 @@ const lineId = (index: number) => `access-${index}`;
 /** When clinic staff opened or changed the patient's record, at which clinic and in what job. */
 export function PortalAccessLog() {
   const { t } = useI18n();
+  const { profile } = usePortalSession();
   return (
     <>
       <PageHead title={t('portal.access.title')} intro={t('portal.access.intro')} />
@@ -44,6 +47,20 @@ export function PortalAccessLog() {
         <section className="panel" aria-label={t('portal.access.title')}>
           <Lines />
         </section>
+        {profile?.recordSharing && (
+          <p className="page-intro">
+            <Words
+              k="portal.sharing.fromLog"
+              names={{
+                page: (
+                  <Link className="row-link" to="/portal/sharing">
+                    {t('portal.sharing.title')}
+                  </Link>
+                ),
+              }}
+            />
+          </p>
+        )}
         <p className="page-intro">{t('portal.access.footer')}</p>
       </div>
     </>

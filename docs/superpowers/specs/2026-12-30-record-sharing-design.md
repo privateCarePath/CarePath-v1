@@ -158,7 +158,8 @@ The numbers are the prompt's. From SHR-15 on they are mine.
   a new line in the log. It is kept in memory only, and every answer is `no-store`.
 - **SHR-16 A share that stops while it is on the screen.** The page asks every 15 seconds whether it is still open. If
   it isn't, or if no answer has come for 60 seconds, the record leaves the screen. This question returns no medical
-  data and writes no line.
+  data and writes no line. The time is taken from two clocks, the laptop's and the page's own, and the longer counts:
+  a laptop that slept closes the record when it wakes, and a clock that is set back keeps nothing open.
 - **SHR-17 One share for each doctor and patient.** Agreeing to a new request ends the older share.
 - **SHR-18 A suspended clinic A** stays in the share, as it stays in the portal (POR-12): the history is the patient's.
 
@@ -265,24 +266,43 @@ Dr Karim Fathy · Giza Clinic · 2 to 3 December · you stopped it · never open
 | Patient: nothing to share | مفيش عيادات تانية مربوطة بحسابك، فمفيش حاجة تتشارك. | You have no other clinics linked to your account, so there is nothing to share. |
 | Patient: the code is no good | الكود ده مش شغّال على الحساب ده. ممكن يكون وقته خلص. اطلب من الدكتور كود جديد. | This code doesn't work for this account. It may have expired. Ask the doctor for a new one. |
 | Patient: refused | تمام، مفيش حاجة اتشاركت. | Fine. Nothing was shared. |
+| Patient: the "no" was not saved | ماوافقتش من هنا، بس معرفناش نسجّل ردك. عشان تتأكد، شوف مين يقدر يشوف ملفك. | You didn't agree here, but we couldn't save your answer. To be sure, see who can see your record. |
 | Patient: not known | النت قطع، ومش عارفين موافقتك اتسجّلت ولا لأ. | The connection dropped, and we don't know whether your answer was saved. |
 | Patient: check | شوف مين يقدر يشوف ملفك | See who can see your record |
 | Page | مين يقدر يشوف ملفي | Who can see my record |
 | Stop | وقّف | Stop |
-| Opened | اتفتح: {times} · لسه ماتفتحش | Opened: {times} · Not opened yet |
+| Opened | اتفتح {n} مرات: {times} · لسه ماتفتحش | Opened {n} times: {times} · Not opened yet |
 | Ended because | خلص وقته · إنت وقّفته · اتبدل بواحد أحدث · وقف | Time ran out · You stopped it · Replaced by a newer one · Stopped |
 | Nobody | محدش يقدر يشوف ملفك من عياداتك التانية دلوقتي. | Nobody can see your record from your other clinics now. |
 | `VIEW_SHARED_RECORD`, patient's log | فتح ملفك من عياداتك التانية | Opened your record from your other clinics |
 | `VIEW_SHARED_RECORD`, clinic's log | فتح ملف المريض من عياداته التانية | Opened the patient's record from other clinics |
+| Panel: what it is | المريض بيوافق من موبايله، وبتشوف زياراته والحساسية المكتوبة عند عياداته التانية لمدة 24 ساعة. قراية بس. | The patient agrees on their phone, and you can read their visits and allergies from their other clinics for 24 hours. Reading only. |
+| No answer while it waits | مش قادرين نوصل للسيرفر. بنجرّب تاني… | We can't reach the server. Trying again… |
+| The code was not drawn | الكود ماترسمش. اقفل الشاشة دي وجرّب تاني. | The code couldn't be drawn. Close this window and try again. |
+| Too many codes | عملت أكواد كتير في آخر ساعة. جرّب تاني بعدين. | You've made many codes in the last hour. Try again later. |
+| Too many records | فتحت ملفات كتير في وقت قصير. استنى 10 دقايق وجرّب تاني. | You've opened many records in a short time. Wait 10 minutes and try again. |
+| Open again | افتحه تاني | Open it again |
+| No clinic left | مفيش عيادات باقية في اللي المريض شاركه. | No clinic is left in what the patient shared. |
+| No visits | مفيش زيارات تتعرض من العيادة دي. ده مش معناه إن مكانش فيه. | No visits to show from this clinic. That doesn't mean there were none. |
+| Patient: sign in | ادخل عشان ترد على الدكتور | Sign in to answer the doctor |
+| Patient: no code in the address | الصفحة دي بتفتح من الكود اللي على شاشة الدكتور بس. صوّره تاني. | This page opens only from the code on the doctor's screen. Scan it again. |
+| Patient: what is seen | هيشوف: زياراتك بملاحظات الدكاترة وأي بلاغ منك عنها ورد العيادة عليه، والحساسية عندك. قراية بس. | They will see your visits with the doctors' notes, anything you reported about them and the clinic's answer, and your allergies. They can only read. |
+| Patient: the mark on the text | نص مؤقت، مستني صياغة المحامي | Temporary text, waiting for the lawyer's wording |
+| Patient: agreed | تمام. {doctor} يقدر يقرا ملفك لحد {date}. | Done. {doctor} can read your record until {date}. |
+| Patient: another account | ادخل بحساب تاني | Sign in with another account |
+| Patient: the text changed | النص اتغيّر من ساعة ما فتحته. اقراه تاني قبل ما ترد. | The text has changed since you opened it. Read it again before you answer. |
+| Patient: a clinic went | عياداتك اتغيّرت من ساعة ما فتحت الصفحة دي. راجعها تاني قبل ما ترد. | Your clinics have changed since you opened this page. Check them again before you answer. |
+| Stopped | وقفت. {doctor} مش هيقدر يفتح ملفك تاني. | Stopped. {doctor} can no longer open your record. |
+| Stop got no answer | مش متأكدين إنها وقفت. دوس «وقّف» تاني. | We can't tell whether it stopped. Press Stop again. |
+| On "Who opened my record" | الدكتور اللي وافقت له في عيادة مش مربوطة بحسابك هتلاقيه في {page}. | A doctor you agreed to at a clinic that isn't linked to your account is in {page}. |
 | Trial banner | تجربة. بيانات وهمية بس. | Trial. Made-up data only. |
 
-The consent text, version `draft-1`. **Temporary, waiting for the lawyer's wording:**
+The consent text, version `draft-2`. **Temporary, waiting for the lawyer's wording.** `draft-1`, from before the screens,
+didn't name the patient's own reports and the clinics' answers, although they are shown (the owner's decision, 1 January 2027):
 
-> أوافق على فتح زياراتي والحساسية المسجّلة ليا في العيادات اللي اخترتها فوق لـ{doctor} في {clinic}، لحد {time}. القراية بس،
-> من غير تعديل. وأقدر أوقف ده في أي وقت من صفحة «مين يقدر يشوف ملفي».
+> أوافق إن {doctor} في {clinic} يقرا اللي مكتوب عني في العيادات اللي اخترتها فوق: زياراتي بملاحظات الدكاترة، وأي بلاغ مني عنها ورد العيادة عليه، والحساسية المسجّلة ليا. ده لحد {time}. القراية بس، من غير تعديل. وأقدر أوقف ده في أي وقت من صفحة «مين يقدر يشوف ملفي».
 
-> I agree that {doctor} at {clinic} may read my visits and my allergies from the clinics I chose above, until {time}.
-> Reading only, without changing anything. I can stop this at any time from "Who can see my record".
+> I agree that {doctor} at {clinic} may read what the clinics I chose above wrote about me: my visits with the doctors' notes, anything I reported about a visit and the clinic's answer, and my allergies. This is until {time}. Reading only, without changing anything. I can stop this at any time from "Who can see my record".
 
 ## API
 

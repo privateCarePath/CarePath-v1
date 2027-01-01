@@ -15,12 +15,15 @@ import { PlatformLayout } from './screens/platform/PlatformLayout';
 import { PlatformLogin } from './screens/platform/PlatformLogin';
 import { PatientFile } from './screens/patients/PatientFile';
 import { PatientsPage } from './screens/patients/PatientsPage';
+import { SharedRecordPage } from './screens/patients/SharedRecordPage';
 import { VisitPrintPage } from './screens/patients/VisitPrintPage';
 import { PortalAccessLog } from './screens/portal/PortalAccessLog';
 import { PortalHome } from './screens/portal/PortalHome';
 import { PortalLayout } from './screens/portal/PortalLayout';
 import { PortalLogin } from './screens/portal/PortalLogin';
 import { PortalSetup } from './screens/portal/PortalSetup';
+import { PortalShare } from './screens/portal/PortalShare';
+import { PortalSharing } from './screens/portal/PortalSharing';
 import { PortalVisitPage } from './screens/portal/PortalVisitPage';
 import { ReportsPage } from './screens/reports/ReportsPage';
 import { AccessLogPage } from './screens/access/AccessLogPage';
@@ -54,6 +57,7 @@ export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
       <Route path="/staff/patients" element={<StaffGate allow={CLINICAL}><PatientsPage /></StaffGate>} />
       <Route path="/staff/patients/:id" element={<StaffGate allow={CLINICAL}><PatientFile /></StaffGate>} />
       <Route path="/staff/patients/:id/visits/:visitId/print" element={<StaffGate allow={['DOCTOR']}><VisitPrintPage /></StaffGate>} />
+      <Route path="/staff/patients/:id/other-clinics" element={<StaffGate allow={['DOCTOR']}><SharedRecordPage /></StaffGate>} />
       <Route path="/invite" element={<AcceptInvite />} />
       <Route path="/new-password" element={<AcceptInvite purpose="password" />} />
       <Route path="/reset-password" element={<AcceptInvite purpose="reset" />} />
@@ -66,9 +70,11 @@ export function AppRoutes({ live = !isMockMode }: { live?: boolean }) {
       <Route path="/platform/clinics/:id" element={<PlatformLayout><ClinicReview /></PlatformLayout>} />
 
       <Route path="/portal/setup" element={<PortalSetup />} />
+      <Route path="/portal/share" element={<PortalShare />} />
       <Route path="/portal/login" element={<PortalLogin />} />
       <Route path="/portal" element={<PortalLayout><PortalHome /></PortalLayout>} />
       <Route path="/portal/access" element={<PortalLayout><PortalAccessLog /></PortalLayout>} />
+      <Route path="/portal/sharing" element={<PortalLayout><PortalSharing /></PortalLayout>} />
       <Route path="/portal/visits/:id" element={<PortalLayout><PortalVisitPage /></PortalLayout>} />
 
       {!live && (

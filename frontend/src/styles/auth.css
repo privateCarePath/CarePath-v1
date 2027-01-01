@@ -597,6 +597,44 @@ button.auth-facility:focus-visible {
   outline-offset: 2px;
 }
 
+/* A doctor asks for the patient's record (D32). */
+.share-clinics {
+  border: 2px solid var(--color-divider);
+  border-radius: var(--radius-md);
+  margin: 0;
+  padding: 4px 16px 8px;
+  min-width: 0;
+}
+.share-clinics legend {
+  font-size: 16px;
+  font-weight: 600;
+  padding-inline: 6px;
+}
+.share-clinics .auth-check {
+  align-items: center;
+}
+.share-clinics .auth-check__box {
+  margin-top: 0;
+}
+.share-consent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.share-consent p {
+  margin: 0;
+}
+.share-warning {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
 /* ── S6 ─────────────────────────────────────────────────────────── */
 
 .auth-panel {

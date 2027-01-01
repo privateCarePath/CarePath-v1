@@ -62,7 +62,7 @@ public final class ShareFixtures {
     }
 
     public ResultActions agree(long account, String token, List<Long> clinics) throws Exception {
-        return post(account, "/agree", Map.of("token", token, "clinic_ids", clinics, "consent_version", "draft-1",
+        return post(account, "/agree", Map.of("token", token, "clinic_ids", clinics, "consent_version", "draft-2",
                 "language", "AR"));
     }
 

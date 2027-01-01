@@ -119,7 +119,8 @@ With their own phone, a patient can let one doctor read their visits and allergi
 - `on`: the backend refuses to start while the consent text is a draft. It waits for the lawyer's answers in
   [the design](../../docs/superpowers/specs/2026-12-30-record-sharing-design.md) (L1 to L9).
 
-Change the value, then `docker compose up -d backend`.
+Change the value, then `docker compose up -d backend`. To show it with made-up people, on a laptop and a phone, see
+[`deploy/demo`](../demo/README.md).
 
 ## Checking doctors
 

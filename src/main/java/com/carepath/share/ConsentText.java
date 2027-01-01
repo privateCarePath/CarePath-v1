@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 public final class ConsentText {
 
     /** Temporary, until the lawyer has written the text. A draft's name starts with "draft". */
-    public static final String VERSION = "draft-1";
+    public static final String VERSION = "draft-2";
 
     private static final ZoneId CAIRO = ZoneId.of("Africa/Cairo");
     private static final Pattern BLANK = Pattern.compile("\\{(doctor|clinic|time)}");

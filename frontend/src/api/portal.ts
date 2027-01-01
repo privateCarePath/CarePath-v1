@@ -22,6 +22,8 @@ export interface PortalProfile {
   identityVerifiedAt: string | null;
   identityVerifiedClinic: string | null;
   clinics: LinkedClinic[];
+  /** Whether the patient can share their record with a doctor here (D32). */
+  recordSharing: boolean;
 }
 
 /** One clinic's answer. `state` says what the list means: an empty one is not "none". */
@@ -159,6 +161,8 @@ let token: string | null = null;
 let inflight: Promise<boolean> | null = null;
 // A refresh that fails for any reason counts as "no new token", so the caller sees the original 401.
 const auth = { token: () => token, refresh: () => portalApi.refresh().catch(() => false) };
+/** For the patient's other clients. */
+export const portalAuth = auth;
 
 export const portalApi = {
   hasSession: (): boolean => token !== null,
@@ -219,6 +223,7 @@ export const portalApi = {
       identityVerifiedAt: (r.identity_verified_at as string | null) ?? null,
       identityVerifiedClinic: (r.identity_verified_clinic as string | null) ?? null,
       clinics: (r.clinics as LinkedClinic[] | undefined) ?? [],
+      recordSharing: r.record_sharing === true,
     };
   },
 
