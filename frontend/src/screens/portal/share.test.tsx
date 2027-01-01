@@ -22,6 +22,7 @@ const TITLE = 'Mona Adel, Nile Clinic, wants to see your record from your other 
 const INVALID = "This code doesn't work for this account. It may have expired. Ask the doctor for a new one.";
 const UNKNOWN = "The connection dropped, and we don't know whether your answer was saved.";
 const REFUSED = 'Fine. Nothing was shared.';
+const REFUSAL_UNKNOWN = "You didn't agree here, but we couldn't save your answer. To be sure, see who can see your record.";
 
 const OFFER = {
   doctor_name: 'Mona Adel',
@@ -184,10 +185,14 @@ describe('signing in on the way', () => {
       })(),
     });
     await offered();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Delta Clinic' }));
     await press('I agree');
     await signIn();
     await offered();
     expect(requestsTo(fetchMock, AGREE)).toHaveLength(1);
+    // What they left out stays out.
+    expect(screen.getByRole('checkbox', { name: 'Delta Clinic' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'عيادة الجيزة' })).toBeChecked();
   });
 
   it('someone else is signed in on this phone: one general message, and a way to change account', async () => {
@@ -255,11 +260,37 @@ describe('answering', () => {
     expect(screen.queryByRole('button', { name: 'I agree' })).toBeNull();
   });
 
-  it('a "no" that did not arrive is still a no', async () => {
-    scan({ [REFUSE]: offline });
+  it('after a "no", the list is one press away: an older yes to the same doctor may still be open', async () => {
+    scan();
     await offered();
     await press('No');
-    expect(await screen.findByText(REFUSED)).toBeInTheDocument();
+    await screen.findByText(REFUSED);
+    expect(screen.getByRole('link', { name: 'See who can see your record' })).toHaveAttribute('href', '/portal/sharing');
+  });
+
+  // The same code may have had its yes in another tab: a phone opens each scan in a new one.
+  it.each([
+    ['the code was used already', refused(400, 'RECORD_SHARE_REQUEST_INVALID')],
+    ['the connection dropped', offline],
+  ])('a "no" that was not saved, because %s, never says that nothing is shared', async (_why, answer) => {
+    scan({ [REFUSE]: answer });
+    await offered();
+    await press('No');
+    expect(await screen.findByText(REFUSAL_UNKNOWN)).toBeInTheDocument();
+    expect(screen.queryByText(REFUSED)).toBeNull();
+    expect(screen.getByRole('link', { name: 'See who can see your record' })).toHaveAttribute('href', '/portal/sharing');
+  });
+
+  it('"I agree" that could not renew the session says so, and can be pressed again', async () => {
+    let refreshes = 0;
+    scan({
+      [REFRESH]: () => (++refreshes === 1 ? json(200, { token: 'pt-1', expires_in: 900 }) : offline()),
+      [AGREE]: refused(401, 'UNAUTHORIZED'),
+    });
+    await offered();
+    await press('I agree');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again in a moment.');
+    expect(screen.getByRole('button', { name: 'I agree' })).toBeEnabled();
   });
 
   it('the code ended while the patient was still reading', async () => {

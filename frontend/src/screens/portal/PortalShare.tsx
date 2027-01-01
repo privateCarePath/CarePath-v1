@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/http';
 import { portalSharesApi, type PortalShare as Share, type ShareOffer } from '../../api/portalShares';
@@ -36,13 +36,15 @@ export function PortalShare() {
   return <Request key={code} code={code} />;
 }
 
-type Outcome = { is: 'agreed'; share: Share } | { is: 'refused' | 'unknown' | 'invalid' };
+type Outcome = { is: 'agreed'; share: Share } | { is: 'refused' | 'refusalUnknown' | 'unknown' | 'invalid' };
 
 function Request({ code }: { code: string }) {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const { signedIn, restoring, restore, signOut } = usePortalSession();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  /** The clinics whose tick was taken away: kept when the page is read again, and through a second sign-in. */
+  const [without, setWithout] = useState<ReadonlySet<number>>(new Set());
   useEffect(restore, [restore]);
 
   /** It may be someone else's phone. */
@@ -70,9 +72,11 @@ function Request({ code }: { code: string }) {
       </End>
     );
   }
-  if (outcome?.is === 'refused') {
+  if (outcome?.is === 'refused' || outcome?.is === 'refusalUnknown') {
+    // Another yes may stand: an older one to this doctor, or one to the same code in another tab.
     return (
-      <End title="portal.share.refusedTitle" body={<Say k="portal.share.refused" />}>
+      <End title="portal.share.refusedTitle" body={<Say k={`portal.share.${outcome.is}`} />}>
+        {check}
         {leave}
       </End>
     );
@@ -93,6 +97,7 @@ function Request({ code }: { code: string }) {
         <SecondaryButton
           onClick={() => {
             setOutcome(null);
+            setWithout(new Set());
             signOut();
           }}
         >
@@ -101,7 +106,7 @@ function Request({ code }: { code: string }) {
       </End>
     );
   }
-  return <Question code={code} onOutcome={setOutcome} leave={leave} />;
+  return <Question code={code} without={without} setWithout={setWithout} onOutcome={setOutcome} leave={leave} />;
 }
 
 type Load = { state: 'loading' } | { state: 'failed'; why: MessageKey } | { state: 'ready'; offer: ShareOffer };
@@ -109,13 +114,19 @@ type Load = { state: 'loading' } | { state: 'failed'; why: MessageKey } | { stat
 /** True when the server may have saved the answer: no answer came back, or not its own, or only a part. */
 const unsure = (err: unknown) => !(err instanceof ApiError) || err.status === 0 || err.status >= 500;
 
-function Question({ code, onOutcome, leave }: { code: string; onOutcome: (outcome: Outcome) => void; leave: ReactNode }) {
+interface QuestionProps {
+  code: string;
+  without: ReadonlySet<number>;
+  setWithout: Dispatch<SetStateAction<ReadonlySet<number>>>;
+  onOutcome: (outcome: Outcome) => void;
+  leave: ReactNode;
+}
+
+function Question({ code, without, setWithout, onOutcome, leave }: QuestionProps) {
   const { t, locale } = useI18n();
   const { guard } = usePortalSession();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  /** The clinics whose tick was taken away: kept when the page is read again. */
-  const [without, setWithout] = useState<ReadonlySet<number>>(new Set());
   const [notice, setNotice] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   /** A second press in the same moment comes before the page shows that it is busy. */
@@ -180,16 +191,19 @@ function Question({ code, onOutcome, leave }: { code: string; onOutcome: (outcom
         else if (codeOf(err) === 'RECORD_SHARE_TEXT_CHANGED') readAgain('portal.share.textChanged');
         else if (codeOf(err) === 'RECORD_SHARE_CLINICS_CHANGED') readAgain('portal.share.clinicsChanged');
         else if (codeOf(err) === 'RATE_LIMITED') setNotice('portal.error.wait');
-        // A session that ended shows the sign-in, and then this page again.
-        else if ((err as ApiError).status !== 401) onOutcome({ is: 'invalid' });
+        // A session that ended shows the sign-in, and then this page again. One that couldn't be renewed stays here.
+        else if ((err as ApiError).status === 401) setNotice('admin.error.generic');
+        else onOutcome({ is: 'invalid' });
       },
     );
-  // Without a yes nothing is shared, whether or not the "no" arrives.
+  // Only a "no" that the server saved may say that nothing was shared.
   const refuse = () =>
-    answer(async () => {
-      await guard(() => portalSharesApi.refuse(code)).catch(() => undefined);
-      return { is: 'refused' };
-    });
+    answer(() =>
+      guard(() => portalSharesApi.refuse(code)).then(
+        () => ({ is: 'refused' }) as const,
+        () => ({ is: 'refusalUnknown' }) as const,
+      ),
+    );
 
   const toggle = (id: number) =>
     setWithout((now) => {

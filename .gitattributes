@@ -1,0 +1,4 @@
+# The same line endings on every computer. Git on Windows would otherwise write CRLF, and the scripts that run inside
+# the Linux containers, such as deploy/server/db-init, fail with it.
+* text=auto eol=lf
+src/main/resources/pdf/fonts/OFL.txt -text

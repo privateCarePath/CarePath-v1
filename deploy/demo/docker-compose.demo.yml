@@ -1,7 +1,13 @@
 # The demo's changes to the real setup (deploy/server/docker-compose.yml). Used by demo.py, with made-up people only.
+# Nothing starts again by itself after a reboot: the demo is open to the whole network.
 services:
+  db:
+    restart: "no"
+  redis:
+    restart: "no"
   backend:
     image: carepath-backend:demo
+    restart: "no"
     environment:
       # The phone opens the laptop by its address, over http. Every other profile refuses an http address.
       # The passwords are still this demo's own (.env in this folder).
@@ -11,6 +17,7 @@ services:
       RECORD_SHARING: trial
   web:
     image: carepath-web:demo
+    restart: "no"
     ports:
       # On the whole network, so a phone on it gets here.
       - "${DEMO_PORT}:8080"

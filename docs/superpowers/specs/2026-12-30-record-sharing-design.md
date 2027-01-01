@@ -265,6 +265,7 @@ Dr Karim Fathy · Giza Clinic · 2 to 3 December · you stopped it · never open
 | Patient: nothing to share | مفيش عيادات تانية مربوطة بحسابك، فمفيش حاجة تتشارك. | You have no other clinics linked to your account, so there is nothing to share. |
 | Patient: the code is no good | الكود ده مش شغّال على الحساب ده. ممكن يكون وقته خلص. اطلب من الدكتور كود جديد. | This code doesn't work for this account. It may have expired. Ask the doctor for a new one. |
 | Patient: refused | تمام، مفيش حاجة اتشاركت. | Fine. Nothing was shared. |
+| Patient: the "no" was not saved | ماوافقتش من هنا، بس معرفناش نسجّل ردك. عشان تتأكد، شوف مين يقدر يشوف ملفك. | You didn't agree here, but we couldn't save your answer. To be sure, see who can see your record. |
 | Patient: not known | النت قطع، ومش عارفين موافقتك اتسجّلت ولا لأ. | The connection dropped, and we don't know whether your answer was saved. |
 | Patient: check | شوف مين يقدر يشوف ملفك | See who can see your record |
 | Page | مين يقدر يشوف ملفي | Who can see my record |

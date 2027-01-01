@@ -11,6 +11,7 @@ import type { MessageKey } from '../../i18n/messages';
 import { Words } from '../../i18n/Words';
 import { codeOf } from '../../lib/apiErrors';
 import { formatDateTime } from '../../lib/dates';
+import { since } from '../../lib/since';
 import { PatientName } from './PatientName';
 import { useAuthLost } from './shared';
 import { SharedClinicRecord } from './SharedClinics';
@@ -78,32 +79,32 @@ function RecordPage({ patientId }: { patientId: number | null }) {
   useEffect(() => {
     if (patientId === null || until === null) return;
     let current = true;
-    let touched = Date.now();
-    let answered = Date.now();
-    let asked = Date.now();
+    let touched = since();
+    let answered = since();
+    let asked = since();
     const close = (why: Closed) => current && setLoad({ state: 'closed', why });
 
     async function ask() {
-      asked = Date.now();
+      asked = since();
       try {
         const now = await recordShareApi.status(patientId!);
         // Another end is another share, which may have fewer clinics.
         if (now.state !== 'OPEN' || !sameTime(now.until, until!)) close('ended');
-        else answered = Date.now();
+        else answered = since();
       } catch (err) {
         if (!current || onAuthLost(err)) return;
         if (err instanceof ApiError && err.status === 404) close('ended');
       }
     }
-    /** By the clock and not by counting, so a laptop that slept closes the record when it wakes. */
+    /** By the clocks and not by counting, so a laptop that slept closes the record when it wakes. */
     function tick() {
-      if (Date.now() - touched >= IDLE_MS) close('idle');
-      else if (Date.now() - answered >= SILENCE_MS) close('noAnswer');
-      else if (Date.now() - asked >= ASK_MS) void ask();
+      if (touched() >= IDLE_MS) close('idle');
+      else if (answered() >= SILENCE_MS) close('noAnswer');
+      else if (asked() >= ASK_MS) void ask();
     }
     const touch = () => {
       // A touch that wakes a screen left for too long doesn't save it.
-      if (Date.now() - touched < IDLE_MS) touched = Date.now();
+      if (touched() < IDLE_MS) touched = since();
     };
     const timer = setInterval(tick, 1_000);
     for (const kind of TOUCHES) document.addEventListener(kind, touch, { passive: true, capture: true });

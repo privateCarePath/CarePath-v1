@@ -226,6 +226,40 @@ describe('how it leaves the screen', () => {
     expect(requestsTo(fetchMock, RECORD)).toHaveLength(2);
   });
 
+  // The clock of a laptop that ran fast is corrected, or somebody sets it by hand.
+  it('the clock goes back an hour: a stopped record still closes within 15 seconds', async () => {
+    let state = openState();
+    openPage({ [SHARE]: () => state() });
+    await shown(() => screen.getByRole('region', { name: 'Nile Clinic' }));
+    vi.setSystemTime(Date.now() - 60 * 60_000);
+    state = () => json(200, { state: 'NONE' });
+    await wait(16);
+    expect(screen.getByText(ENDED)).toBeInTheDocument();
+    gone();
+  });
+
+  it('the clock goes back an hour: silence and an empty chair still close it', async () => {
+    let down = false;
+    openPage({
+      [SHARE]: () => {
+        if (down) throw new TypeError('offline');
+        return openState()();
+      },
+    });
+    await shown(() => screen.getByRole('region', { name: 'Nile Clinic' }));
+    down = true;
+    vi.setSystemTime(Date.now() - 60 * 60_000);
+    await wait(61);
+    gone();
+    down = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Open it again' }));
+    await shown(() => screen.getByRole('region', { name: 'Nile Clinic' }));
+    vi.setSystemTime(Date.now() - 60 * 60_000);
+    await wait(301);
+    expect(screen.getByText('The record was closed because nobody was using the screen.')).toBeInTheDocument();
+    gone();
+  });
+
   it('a laptop that slept closes it as soon as it wakes', async () => {
     openPage();
     await shown(() => screen.getByRole('region', { name: 'Nile Clinic' }));

@@ -15,6 +15,7 @@ The first "up" builds CarePath and takes some minutes; later ones take about one
 import argparse
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -24,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.join(HERE, "..", "server")
 ENV = os.path.join(HERE, ".env")
 PEOPLE = os.path.join(HERE, "people.json")
+COMPOSE = [os.path.join(SERVER, "docker-compose.yml"), os.path.join(HERE, "docker-compose.demo.yml")]
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(HERE, "..", "check"))
 from journey import Api, Clinic, Wrong, national_id, patient_body, token_in  # noqa: E402
@@ -35,12 +37,30 @@ SECRETS = ["DB_OWNER_PASSWORD", "DB_PASSWORD", "REDIS_PASSWORD", "PLATFORM_ADMIN
 
 
 def compose(*arguments):
-    """Under its own name and with its own settings, so it never touches a real setup on this machine."""
-    command = ["docker", "compose", "-p", "carepath-demo", "--env-file", ENV,
-               "-f", os.path.join(SERVER, "docker-compose.yml"), "-f", os.path.join(HERE, "docker-compose.demo.yml")]
-    # A setting of this terminal wins over the file's.
-    clean = {k: v for k, v in os.environ.items() if k not in read_settings() and not k.startswith("COMPOSE_")}
+    """Under its own name and with its own settings: a terminal set up for a real server would win over the file."""
+    used = set()
+    for path in COMPOSE:
+        with open(path, encoding="utf-8") as text:
+            used.update(re.findall(r"\$\{(\w+)", text.read()))
+    clean = {k: v for k, v in os.environ.items() if k not in used and not k.startswith("COMPOSE_")}
+    command = ["docker", "compose", "-p", "carepath-demo", "--env-file", ENV, "-f", COMPOSE[0], "-f", COMPOSE[1]]
     return subprocess.run(command + list(arguments), env=clean).returncode
+
+
+def check_machine():
+    """What would stop it with a message that helps nobody."""
+    with open(os.path.join(SERVER, "db-init", "01-app-role.sh"), "rb") as script:
+        if b"\r\n" in script.read():
+            sys.exit("Git changed the line endings of these files, and the database can't read them. Clone the repository again.")
+    try:
+        real = subprocess.run(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=carepath"],
+                              capture_output=True, text=True)
+    except FileNotFoundError:
+        sys.exit("Docker isn't installed here.")
+    if real.returncode != 0:
+        sys.exit("Docker doesn't answer. Is it running?")
+    if real.stdout.strip():
+        sys.exit("A real CarePath is set up on this machine, and both use the same Docker network. Run the demo on another one.")
 
 
 def read_settings():
@@ -114,7 +134,7 @@ def steps(people, address, port):
     print("""
 CarePath is ready. Everyone in it is made up.
 
-LAPTOP, before you begin
+LAPTOP, before you begin (Chrome, Edge or Firefox)
   1. Open        http://localhost:%(port)d/staff/login
   2. Clinic      %(clinic)s
      Email       %(email)s
@@ -157,10 +177,11 @@ def main():
         print("The demo and its people are gone.")
         return
 
+    check_machine()
     address = options.ip or own_address()
     settings = write_settings(address, options.port)
     if compose("up", "-d", "--wait", "--no-build" if options.no_build else "--build") != 0:
-        sys.exit("It didn't start. Is Docker running, and is port %d free? (--port 8090)" % options.port)
+        sys.exit("It didn't start: the lines above say why. If port %d is taken, add --port 8090." % options.port)
     if not os.path.exists(PEOPLE):
         people = make_people(Api("http://127.0.0.1:%d" % options.port), settings["PLATFORM_ADMIN_PASSWORD"])
         with open(PEOPLE, "w", encoding="utf-8") as out:
