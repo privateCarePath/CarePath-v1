@@ -35,7 +35,7 @@ export function PortalSharing() {
   const said = useRef<HTMLParagraphElement>(null);
   const latestRead = useRef(0);
 
-  /** `quiet` keeps the list until the new one comes. */
+  /** `quiet` keeps the list until the new one comes, also when it doesn't. */
   const read = useCallback(
     async (quiet = false) => {
       const mine = ++latestRead.current;
@@ -44,7 +44,7 @@ export function PortalSharing() {
       try {
         show({ state: 'ready', shares: await guard(() => portalSharesApi.list()) });
       } catch (err) {
-        show(err instanceof ApiError && err.status === 404 ? { state: 'off' } : { state: 'failed', why: readErrorKey(err) });
+        if (!quiet) show(err instanceof ApiError && err.status === 404 ? { state: 'off' } : { state: 'failed', why: readErrorKey(err) });
       }
     },
     [guard],
@@ -66,8 +66,14 @@ export function PortalSharing() {
     setUnsure(null);
     try {
       await guard(() => portalSharesApi.stop(share.id));
+      // At once, without waiting for the new list.
+      setLoad((now) =>
+        now.state === 'ready'
+          ? { ...now, shares: now.shares.map((one) => (one.id === share.id ? { ...one, open: false, ended: 'STOPPED' } : one)) }
+          : now,
+      );
       setStopped(share.doctorName);
-      await read(true);
+      void read(true);
     } catch {
       setUnsure(share.id);
     } finally {

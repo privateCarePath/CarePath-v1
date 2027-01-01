@@ -75,7 +75,7 @@ Source of truth: the design handoff docs. Every endpoint there is a *proposed* c
 | B3 Patient self-signup + platform consent | S1–S6, new `platform_consent` entity | AUTH-CONTRACT §2 | Q-L1…Q-L5 (legal text, Law 151/2020) |
 | B4 Doctor signup + facility applications | Syndicate card upload, 4-step facility application, status screens | HANDOFF-BASIC §1, §4 | Q-P9, file storage (S3, encrypted, EXIF strip, AV scan) |
 | B5 Attachments | 8 kinds, patient/doctor upload, visibility per item | HANDOFF-BASIC §2, §4 | Storage + virus scan + signed URLs |
-| B6 Patient shares | Done another way (D32): the patient agrees by scanning a QR, read-only, for 24 hours. The server first, then the screens | D32 | The lawyer's answers before real patients use it |
+| B6 Patient shares | Done another way (D32): the patient agrees by scanning a QR, read-only, for 24 hours. The server and the screens are there, switched off | D32 | The lawyer's answers before real patients use it |
 | B7 Settings | Account, sessions, 2FA, notifications, facility users (`LAST_ADMIN`) | HANDOFF-BASIC §1 | — |
 | B8 Appointments, **plan: `2026-12-29-appointments.md`** (done 2026-12-29) | Visits workspace | VISITS-HANDOFF.md | Closed by D30 |
 | B8a The day's queue, split from B8, **plan: `2026-12-30-today-queue.md`**, in two pull requests: the server, then the page | Visits workspace | The owner's prompt of 2026-12-29 | Closed by D31 |

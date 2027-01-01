@@ -29,6 +29,7 @@ export function PortalLayout({ children }: { children: ReactNode }) {
     <div className="admin-shell">
       <AppHeader
         brandSub={t('portal.brandSub')}
+        wrap
         nav={[
           { to: '/portal', label: t('portal.nav.home'), icon: <IconBuilding />, end: true },
           { to: '/portal/access', label: t('portal.access.title'), icon: <IconEye /> },

@@ -69,6 +69,10 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   allergies: what the patient is allergic to, "No known allergies" once somebody asked, or that
   nothing is written, which doesn't mean none. Both add; only a verified doctor corrects or removes, with a
   reason, and nothing written is lost. The window that records a visit shows them too. Patients under 21 are refused in this version.
+  Where sharing is on (`RECORD_SHARING`), a verified doctor can ask for the patient's record from other clinics: the
+  patient scans a code and agrees on their phone, and the record opens by itself at `/staff/patients/{id}/other-clinics`,
+  read-only, for 24 hours. It leaves the screen when the patient stops it, when that can't be checked, or after
+  5 minutes without a touch.
 - `/staff/team`: for a clinic admin, the staff list (active people, open invites and
   former staff; invite by link, WhatsApp or QR code, resend, cancel, remove with a
   reason, invite someone who left again with the same email). `/staff/team/{personId}`
@@ -85,7 +89,9 @@ check, patients and the access log (A3, A4), and the screens a live build serves
   verifying gives each open invite a full 72 hours from then.
 - `/portal`: a patient reads what the clinics linked to their account have written: their visits,
   and their allergies clinic by clinic (without who wrote them or why one changed), and who opened
-  their file. They can confirm or report a visit and download their visits as a PDF.
+  their file. They can confirm or report a visit and download their visits as a PDF. `/portal/share` is
+  behind the doctor's code: who asks, which clinics, until when, and "I agree" or "No". `/portal/sharing` lists who can
+  see their record, when it was opened, and Stop. To show it on a laptop and a phone: [`deploy/demo`](deploy/demo/README.md).
 - Every patient read and write leaves an append-only access-log row; a clinic
   admin reads a file's log, by its number, at `/staff/access`
   (`GET /api/v1/clinic/access-log`).

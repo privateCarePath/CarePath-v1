@@ -99,20 +99,20 @@ reason of a correction stays visible, as in the PDF.
 ### Task 7: The consent text, the doctor's panel, the QR and the shared record
 
 **Files:** `consent/record-share/draft-2.{ar,en}.txt`, `ConsentText.java`; `frontend/src/api/recordShare.ts`,
-`lib/words.tsx`, `screens/patients/{RecordSharePanel,AskRecordDialog,SharedRecordPage,SharedClinics}.tsx`,
+`i18n/Words.tsx`, `screens/patients/{RecordSharePanel,AskRecordDialog,SharedRecordPage,SharedClinics}.tsx`,
 `recordShare.test.tsx`, `sharedRecord.test.tsx`; `PatientFile.tsx`, `App.tsx`, `messages.ts`, `admin.css`.
 
-**Produces:** `recordShareApi.{ask,state,record}`; the route `/staff/patients/:id/other-clinics`, doctors only.
+**Produces:** `recordShareApi.{ask,status,record}`; the route `/staff/patients/:id/other-clinics`, doctors only.
 
 - [x] `draft-2`: the text names the notes, the reports and the answers. The files of `draft-1` stay.
-- [ ] The panel, only for a doctor with a verified licence, on a file with a national ID that isn't linked to another:
+- [x] The panel, only for a doctor with a verified licence, on a file with a national ID that isn't linked to another:
       nothing when the address is a 404; the button; "Open their record … until"; the trial banner.
-- [ ] The QR: the countdown, a question every 3 seconds while the page is visible, the record opens by itself. Tests:
+- [x] The QR: the countdown, a question every 3 seconds while the page is visible, the record opens by itself. Tests:
       the time ran out, no answer from the server, the page hidden, cancelled, too many codes.
-- [ ] The record: by clinic, the fixed sentence, until when, the three answers about allergies, corrections, reports and
+- [x] The record: by clinic, the fixed sentence, until when, the three answers about allergies, corrections, reports and
       answers, never a number for what is missing. Tests: stopped while it is open, 60 seconds without an answer, 5
       minutes without a touch, replaced by a newer one, not loaded, already over. What is closed isn't in the page.
-- [ ] Printing gives one line.
+- [x] Printing gives one line.
 
 ### Task 8: The consent page and "Who can see my record"
 
@@ -121,18 +121,18 @@ reason of a correction stays visible, as in the PDF.
 
 **Produces:** the routes `/portal/share` (outside the portal's frame) and `/portal/sharing`.
 
-- [ ] The code's page: the token leaves the address bar and is kept in memory; signing in on the same page; who asks, the
+- [x] The code's page: the token leaves the address bar and is kept in memory; signing in on the same page; who asks, the
       clinics with their ticks, what is seen, until when, the warning, the consent text marked "temporary, waiting for the
       lawyer's wording".
-- [ ] Tests: the time ended while the patient was reading, the patient refused, the connection dropped after agreeing,
+- [x] Tests: the time ended while the patient was reading, the patient refused, the connection dropped after agreeing,
       nothing to share, not this account, the text changed, a clinic went, every clinic unticked, two presses.
-- [ ] The list with Stop, why each ended, when each was opened; its entry in the top bar only when sharing is on; a line on
+- [x] The list with Stop, why each ended, when each was opened; its entry in the top bar only when sharing is on; a line on
       "Who opened my record" that leads to it.
-- [ ] Both languages and directions, phone first.
+- [x] Both languages and directions, phone first.
 
 ### Task 9: Seen working
 
-- [ ] `journey.py`: the whole scenario with two clinics.
-- [ ] `deploy/demo`: two clinics and one patient with made-up data, laptop and phone on one network, tried first.
+- [x] `journey.py`: the whole scenario with two clinics.
+- [x] `deploy/demo`: two clinics and one patient with made-up data, laptop and phone on one network, tried first.
 - [ ] Screenshots. README, roadmap and spec brought up to date.
 - [ ] The fresh review; its findings dealt with. **Stop: the owner looks at the results.**

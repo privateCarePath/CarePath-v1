@@ -25,16 +25,19 @@ function initials(name: string): string {
 
 /**
  * The bar across the top of every admin screen: brand and nav on the start side; language,
- * the signed-in person and sign-out on the end side. On phones the nav scrolls sideways under it.
+ * the signed-in person and sign-out on the end side. On phones the nav is under it: it scrolls
+ * sideways, or with `wrap`, for a short one, goes on in a second line, so no page is out of sight.
  */
 export function AppHeader({
   brandSub,
   nav,
+  wrap = false,
   person,
   onSignOut,
 }: {
   brandSub?: string;
   nav: NavItem[];
+  wrap?: boolean;
   /** With `to`, the name leads to that person's own page. */
   person: { name: string; detail: string; to?: string } | null;
   onSignOut: () => void;
@@ -61,7 +64,7 @@ export function AppHeader({
         </span>
       </div>
 
-      <nav className="app-nav" aria-label={t('admin.nav.label')}>
+      <nav className={wrap ? 'app-nav app-nav-wrap' : 'app-nav'} aria-label={t('admin.nav.label')}>
         {nav.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} className="app-nav-item">
             {item.icon}

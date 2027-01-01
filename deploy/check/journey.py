@@ -101,9 +101,12 @@ def token_in(link):
 
 
 class Clinic:
-    def __init__(self, api, operator, name):
+    def __init__(self, api, operator, name, address=email):
+        """`address` gives each person's email, from their job."""
         self.api = api
-        self.admin = {"email": email("admin"), "password": "Check-admin-pass-1"}
+        self.name = name
+        self.address = address
+        self.admin = {"email": address("admin"), "password": "Check-admin-pass-1"}
         opened = api.post(201, "/platform/facilities", operator, {
             "type": "CLINIC", "name": name, "phone": "0862" + digits(6), "address": "12 Corniche Street, Rosetta",
             "license_number": "MOH-" + digits(10),
@@ -121,7 +124,7 @@ class Clinic:
                                                         "password": person["password"]})["token"]
 
     def invite(self, name, *types, specialty=None):
-        person = {"email": email(types[0].lower()), "password": "Check-%s-pass-1" % types[0].lower()}
+        person = {"email": self.address(types[0].lower()), "password": "Check-%s-pass-1" % types[0].lower()}
         body = {"full_name": name, "email": person["email"], "staff_types": list(types)}
         if specialty:
             body["specialty"] = specialty
@@ -138,9 +141,9 @@ class Clinic:
         person["person_id"] = next(r["person_id"] for r in roster if r["user_id"] == person["user_id"])
         return person
 
-    def doctor(self, operator, name):
+    def doctor(self, operator, name, specialty="General practice"):
         """A doctor whose licence the operator has checked."""
-        person = self.hire(name, "DOCTOR", specialty="General practice")
+        person = self.hire(name, "DOCTOR", specialty=specialty)
         self.send_licence(person)
         licence = self.waiting(operator, name)
         self.api.get("/platform/doctors/{id}", operator, id=licence)
@@ -359,30 +362,76 @@ def run(api, operator_email, operator_password):
     # --- The other clinic's doctor reads what this clinic wrote, with the patient's yes, until the patient stops it.
     share = "/patients/{patientId}/record-share"
     shares = "/portal/record-shares"
-    asked = api.post(201, share + "/requests", other_doctor["token"], patientId=theirs["id"])
-    code = {"token": token_in(asked["share_link"]), "language": "AR"}
-    if api.get(share, other_doctor["token"], patientId=theirs["id"])["state"] != "WAITING":
-        raise Wrong("a request that nobody answered isn't waiting")
-    api.call(404, "GET", share + "/record", other_doctor["token"], patientId=theirs["id"])
-    offer = api.post(200, shares + "/open", portal["token"], code)
-    if [c["id"] for c in offer["clinics"]] != [clinic.id]:
-        raise Wrong("the clinics that can be shared: %s" % offer["clinics"])
-    agreed = api.post(201, shares + "/agree", portal["token"], dict(
-        code, clinic_ids=[clinic.id], consent_version=offer["consent"]["version"]))
-    record = json.dumps(api.get(share + "/record", other_doctor["token"], patientId=theirs["id"]), ensure_ascii=False)
-    for needle, there in (("Stage 2 hypertension", True), ("صعوبة في التنفس", True), ("Asthma", False), ("Migraine", False)):
+    at_other = dict(who=other_doctor["token"], patientId=theirs["id"])
+
+    def ask():
+        """A new code, as the phone reads it from the doctor's screen."""
+        return {"token": token_in(api.post(201, share + "/requests", **at_other)["share_link"]), "language": "AR"}
+
+    def doctor_sees(state):
+        seen_now = api.get(share, **at_other)["state"]
+        if seen_now != state:
+            raise Wrong("the doctor sees %s, not %s" % (seen_now, state))
+        api.call(200 if state == "OPEN" else 404, "GET", share + "/record", **at_other)
+
+    def answer(code):
+        offer = api.post(200, shares + "/open", portal["token"], code)
+        if [c["id"] for c in offer["clinics"]] != [clinic.id] or "Mona Refaat" not in offer["consent"]["text"]:
+            raise Wrong("what the patient is asked: %s" % offer)
+        return dict(code, clinic_ids=[clinic.id], consent_version=offer["consent"]["version"])
+
+    def listed(*expected):
+        """Each as (open, why it ended, how often it was opened), in the order of the patient's page."""
+        mine = [(s["open"], s.get("ended"), s["openings"]["total"]) for s in api.get(shares, portal["token"])]
+        if mine != list(expected):
+            raise Wrong("who can see my record: %s, not %s" % (mine, list(expected)))
+
+    doctor_sees("NONE")
+    # A no: the doctor isn't told, and the code doesn't work again.
+    code = ask()
+    doctor_sees("WAITING")
+    api.post(204, shares + "/refuse", portal["token"], {"token": code["token"]})
+    doctor_sees("WAITING")
+    api.post(400, shares + "/open", portal["token"], code)
+    # A new code ends the one before it.
+    replaced, code = ask(), ask()
+    api.post(400, shares + "/open", portal["token"], replaced)
+    # A yes names its clinics, and works once.
+    yes = answer(code)
+    api.post(400, shares + "/agree", portal["token"], dict(yes, clinic_ids=[]))
+    listed()
+    agreed = api.post(201, shares + "/agree", portal["token"], yes)
+    api.post(400, shares + "/agree", portal["token"], yes)
+    doctor_sees("OPEN")
+    record = api.get(share + "/record", **at_other)
+    if [c["clinic"] for c in record["clinics"]] != [clinic.name]:
+        raise Wrong("the shared record's clinics: %s" % [c["clinic"] for c in record["clinics"]])
+    record = json.dumps(record, ensure_ascii=False)
+    for needle, there in (("Stage 2 hypertension", True), ("صعوبة في التنفس", True), ("كانت ركبتي اليمين", True),
+                          ("We will look at the X-ray", True), ("Asthma", False), ("Dust", False), ("Migraine", False),
+                          (identity, False)):
         if (needle in record) != there:
             raise Wrong("the shared record %s \"%s\"" % ("doesn't have" if there else "has", needle))
-    listed = api.get(shares, portal["token"])
-    if [(s["open"], s["openings"]["total"]) for s in listed] != [(True, 1)]:
-        raise Wrong("who can see my record: %s" % listed)
-    api.post(204, shares + "/{id}/stop", portal["token"], id=agreed["id"])
-    api.call(404, "GET", share + "/record", other_doctor["token"], patientId=theirs["id"])
-    refused = api.post(201, share + "/requests", other_doctor["token"], patientId=theirs["id"])
-    api.post(204, shares + "/refuse", portal["token"], {"token": token_in(refused["share_link"])})
+    # Only that doctor: not their clinic's other people, and not the clinic that wrote it.
+    api.call(403, "GET", share + "/record", other.admin["token"], patientId=theirs["id"])
+    api.call(404, "GET", share + "/record", doctor["token"], patientId=patient["id"])
+    log = json.dumps(api.get("/clinic/access-log", admin, {"file_no": patient["file_no"]}), ensure_ascii=False)
+    if "Mona Refaat" in log or other.name in log:
+        raise Wrong("the clinic that wrote the record was told who read it")
+    listed((True, None, 2))
+    # A second yes to the same doctor takes the place of the first.
+    second_share = api.post(201, shares + "/agree", portal["token"], answer(ask()))
+    listed((True, None, 0), (False, "REPLACED", 2))
+    doctor_sees("OPEN")
+    for share_id in (second_share["id"], second_share["id"], agreed["id"]):
+        api.post(204, shares + "/{id}/stop", portal["token"], id=share_id)
+    doctor_sees("NONE")
+    listed((False, "STOPPED", 1), (False, "REPLACED", 2))
 
     # Someone whose access the other clinic takes away.
     api.post(200, "/patients/{id}/portal-access/unlink", other.admin["token"], {"reason": "Asked for it"}, id=theirs["id"])
+    # The patient still sees who opened their record there.
+    listed((False, "STOPPED", 1), (False, "REPLACED", 2))
 
     state = {
         "operator": operator_login, "clinic": clinic.id, "patient": patient["id"], "national_id": identity,

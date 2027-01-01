@@ -1,0 +1,16 @@
+# The demo's changes to the real setup (deploy/server/docker-compose.yml). Used by demo.py, with made-up people only.
+services:
+  backend:
+    image: carepath-backend:demo
+    environment:
+      # The phone opens the laptop by its address, over http. Every other profile refuses an http address.
+      # The passwords are still this demo's own (.env in this folder).
+      SPRING_PROFILES_ACTIVE: test
+      # Where the page is opened: on this laptop, and by its address on the network.
+      CORS_ALLOWED_ORIGINS: "http://localhost:${DEMO_PORT:?set by demo.py},${APP_BASE_URL}"
+      RECORD_SHARING: trial
+  web:
+    image: carepath-web:demo
+    ports:
+      # On the whole network, so a phone on it gets here.
+      - "${DEMO_PORT}:8080"

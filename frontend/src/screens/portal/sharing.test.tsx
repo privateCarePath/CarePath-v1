@@ -132,6 +132,18 @@ describe('Stop', () => {
     expect(requestsTo(fetchMock, STOP)).toHaveLength(1);
   });
 
+  it('never says "stopped" beside a share that still looks open, however slow the list is', async () => {
+    let reads = 0;
+    open({
+      [SHARES]: () => (++reads === 1 ? json(200, [OPEN]) : new Promise<Response>(() => {})),
+      [STOP]: () => new Response(null, { status: 204 }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop Mona Adel' }));
+    expect(await screen.findByText(/^Stopped\. /)).toBeInTheDocument();
+    expect(screen.getByText(NOBODY)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Stop Mona Adel' })).toBeNull();
+  });
+
   it('that got no answer says so, and can be pressed again', async () => {
     let down = true;
     open({
