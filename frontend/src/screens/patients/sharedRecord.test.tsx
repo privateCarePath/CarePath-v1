@@ -168,13 +168,24 @@ describe('how it leaves the screen', () => {
     expect(requestsTo(fetchMock, SHARE)).toHaveLength(asked);
   });
 
-  it('was replaced by another one, which may have fewer clinics', async () => {
+  it('the patient agreed to a newer request, which may have fewer clinics: it says so, and opens that only on a press', async () => {
     let until = UNTIL;
-    openPage({ [SHARE]: () => json(200, { state: 'OPEN', until }) });
+    const { fetchMock } = openPage({
+      [SHARE]: () => json(200, { state: 'OPEN', until }),
+      [RECORD]: () => json(200, until === UNTIL ? SHARED : { until, clinics: [SHARED.clinics[2]] }),
+    });
     await shown(() => screen.getByRole('region', { name: 'Nile Clinic' }));
     until = '2026-12-31T20:00:00Z';
     await wait(15);
-    expect(screen.getByText(ENDED)).toBeInTheDocument();
+    expect(screen.getByText('The patient agreed to a newer request, so this record is closed.')).toBeInTheDocument();
+    expect(screen.queryByText(ENDED)).toBeNull();
+    gone();
+    await wait(30);
+    expect(requestsTo(fetchMock, RECORD)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open what they share now' }));
+    await shown(() => screen.getByRole('region', { name: 'Giza Clinic' }));
+    expect(requestsTo(fetchMock, RECORD)).toHaveLength(2);
     gone();
   });
 

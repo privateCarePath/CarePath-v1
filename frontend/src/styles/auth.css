@@ -616,6 +616,12 @@ button.auth-facility:focus-visible {
 .share-clinics .auth-check__box {
   margin-top: 0;
 }
+.share-now {
+  margin: 0;
+  border-inline-start: 4px solid var(--color-accent);
+  padding-inline-start: 12px;
+  overflow-wrap: anywhere;
+}
 .share-consent {
   display: flex;
   flex-direction: column;

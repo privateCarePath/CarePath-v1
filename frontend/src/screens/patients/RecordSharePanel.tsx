@@ -90,7 +90,7 @@ export function RecordSharePanel({ patientId }: { patientId: number }) {
     setTrouble(false);
     let next: Asking;
     try {
-      // What is open now, and not what this page last heard: only another end than this one is a yes to the new code.
+      // What is open now, and not what this page last heard, so that an older share isn't taken for a yes to this code.
       const now = await recordShareApi.status(patientId);
       if (mine !== latestAsk.current) return;
       setStatus(now);

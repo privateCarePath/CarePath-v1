@@ -24,7 +24,7 @@ const SILENCE_MS = 60_000;
 const IDLE_MS = 5 * 60_000;
 const TOUCHES = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
 
-type Closed = 'ended' | 'idle' | 'noAnswer';
+type Closed = 'ended' | 'replaced' | 'idle' | 'noAnswer';
 type Load =
   | { state: 'loading' }
   | { state: 'failed'; why: MessageKey }
@@ -88,8 +88,9 @@ function RecordPage({ patientId }: { patientId: number | null }) {
       asked = since();
       try {
         const now = await recordShareApi.status(patientId!);
-        // Another end is another share, which may have fewer clinics.
-        if (now.state !== 'OPEN' || !sameTime(now.until, until!)) close('ended');
+        if (now.state !== 'OPEN') close('ended');
+        // Another end is another share, which may have fewer clinics. It opens on a press: each opening is a line in the log.
+        else if (!sameTime(now.until, until!)) close('replaced');
         else answered = since();
       } catch (err) {
         if (!current || onAuthLost(err)) return;
@@ -135,7 +136,7 @@ function RecordPage({ patientId }: { patientId: number | null }) {
             <h1 className="empty-title">{t(`sharedRecord.${load.why}`)}</h1>
             {load.why !== 'ended' && (
               <button type="button" className="btn btn-secondary" onClick={() => void open()}>
-                {t('sharedRecord.openAgain')}
+                {t(load.why === 'replaced' ? 'sharedRecord.openNew' : 'sharedRecord.openAgain')}
               </button>
             )}
           </div>

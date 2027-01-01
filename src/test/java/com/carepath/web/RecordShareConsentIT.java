@@ -10,9 +10,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.carepath.domain.StaffType;
 import com.carepath.support.AllergyFixtures;
 import com.carepath.support.PatientFixtures;
 import com.carepath.support.PortalFixtures;
+import com.carepath.support.StaffFixtures.Member;
 
 import tools.jackson.databind.JsonNode;
 
@@ -244,6 +246,23 @@ class RecordShareConsentIT extends SharingIntegrationTest {
         assertThat(texts(record().path("clinics"), "clinic")).containsExactly("Amal Clinic", "Badr Clinic");
     }
 
+    /** A yes takes the older one's place, and every clinic is ticked again, so the phone says what is shared now. */
+    @Test
+    void theCodeShowsWhatIsAlreadySharedWithThisDoctor_andOnlyWhileItIs() throws Exception {
+        assertThat(offer(omar, atNile).has("shared_now")).isFalse();
+        shares.shared(omar, atNile, account, List.of(amal.facilityId()));
+        JsonNode now = offer(omar, atNile).path("shared_now");
+        assertThat(now.path("clinics").valueStream().map(JsonNode::asString)).containsExactly("Amal Clinic");
+        assertThat(at(now, "until")).isEqualTo(at(shares.json(shares.state(omar, atNile), 200), "until"));
+
+        Member rania = staff.active(omar.facilityId(), StaffType.DOCTOR);
+        assertThat(offer(rania, atNile).has("shared_now")).as("with another doctor of the same clinic").isFalse();
+
+        jdbc.update("INSERT INTO record_share_end (share_id, reason) SELECT id, 'STOPPED' FROM record_share WHERE patient_id = ?",
+                atNile);
+        assertThat(offer(omar, atNile).has("shared_now")).as("stopped").isFalse();
+    }
+
     /** The desk's clinic can link the account of a patient who has only that one; there is nothing to share then. */
     @Test
     void withoutAnotherClinic_nothingIsOffered() throws Exception {
@@ -253,6 +272,10 @@ class RecordShareConsentIT extends SharingIntegrationTest {
     }
 
     // ------------------------------------------------------------------
+
+    private JsonNode offer(Member doctor, long file) throws Exception {
+        return shares.json(shares.open(account, shares.code(doctor, file)), 200);
+    }
 
     /** The doctor's answer, with every code ending at the same moment. */
     private String waiting(long file) throws Exception {

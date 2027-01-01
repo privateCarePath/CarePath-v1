@@ -425,7 +425,10 @@ def run(api, operator_email, operator_password):
         raise Wrong("the doctor isn't told that the new code waits")
     doctor_sees("OPEN")
     listed((True, None, 3))
-    # The second yes takes the place of the first.
+    # The second yes takes the place of the first, and the phone says so.
+    now = api.post(200, shares + "/open", portal["token"], code).get("shared_now")
+    if not now or len(now["clinics"]) != 1:
+        raise Wrong("the patient isn't told what they already share with this doctor")
     second_share = api.post(201, shares + "/agree", portal["token"], answer(code))
     if "new_code_waiting" in api.get(share, **at_other):
         raise Wrong("a used code still waits")

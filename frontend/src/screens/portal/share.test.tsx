@@ -117,6 +117,21 @@ describe('reading who asks', () => {
     expect(await screen.findByText('Trial. Made-up data only.')).toBeInTheDocument();
   });
 
+  it('says what the patient already shares with this doctor, and that a yes takes its place', async () => {
+    scan({ [OPEN]: () => json(200, { ...OFFER, shared_now: { clinics: ['Delta Clinic'], until: '2027-01-01T10:00:00Z' } }) });
+    await offered();
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'You already share your record from Delta Clinic with this doctor, until 1 January 2027 at 12:00. ' +
+        'If you agree, the clinics ticked here replace that. If you say no, it stays as it is.',
+    );
+  });
+
+  it('says nothing about an older share when there is none', async () => {
+    scan();
+    await offered();
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
   it('a change of language asks for the text in that language, and keeps the ticks', async () => {
     const { fetchMock } = scan();
     await offered();

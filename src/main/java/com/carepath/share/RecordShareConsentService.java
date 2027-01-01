@@ -24,6 +24,7 @@ import com.carepath.web.dto.PortalRecordShareResponse;
 import com.carepath.web.dto.RecordShareOfferResponse;
 import com.carepath.web.dto.RecordShareOfferResponse.Consent;
 import com.carepath.web.dto.RecordShareOfferResponse.OfferedClinic;
+import com.carepath.web.dto.RecordShareOfferResponse.SharedNow;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -74,7 +75,7 @@ public class RecordShareConsentService {
                     code.offer().getClinic(), offered(patient, code.request()),
                     new Consent(ConsentText.VERSION, language, ConsentText.text(language, code.offer().getDoctorName(),
                             code.offer().getClinic(), until)),
-                    until, utc(code.request().getExpiresAt()), sharing.isTrial() ? true : null);
+                    until, utc(code.request().getExpiresAt()), sharedNow(patient, code.request()), sharing.isTrial() ? true : null);
         });
     }
 
@@ -128,6 +129,14 @@ public class RecordShareConsentService {
     private List<OfferedClinic> offered(PatientPrincipal patient, RecordShareRequest request) {
         return shares.findOffered(patient.patientAccountId(), request.getFacilityId()).stream()
                 .map(row -> new OfferedClinic(row.getId(), row.getName())).toList();
+    }
+
+    /** Only ever the patient's own shares, so the doctor's side learns nothing from it. */
+    private SharedNow sharedNow(PatientPrincipal patient, RecordShareRequest request) {
+        List<SharedNowRow> rows = shares.findSharedNow(patient.patientAccountId(), request.getAppUserId(),
+                request.getPatientId());
+        return rows.isEmpty() ? null : new SharedNow(rows.stream().map(SharedNowRow::getClinic).toList(),
+                rows.getFirst().getExpiresAt().atOffset(ZoneOffset.UTC));
     }
 
     private void spendOne(PatientPrincipal patient) {
