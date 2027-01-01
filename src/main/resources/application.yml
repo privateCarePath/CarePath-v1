@@ -198,6 +198,13 @@ carepath:
       # Comma-separated CIDRs; empty keeps the built-in list (CarePathSecurityProperties).
       ip-ranges: ${CLOUDFLARE_IP_RANGES:}
 
+# Tomcat writes an address, header or cookie that it can't read to the log as it was sent, and a patient's number or
+# somebody's sign-in could be in it.
+logging:
+  level:
+    org.apache.coyote.http11.Http11Processor: WARN
+    org.apache.tomcat.util.http.parser.Cookie: WARN
+
 # Actuator surface (ported from legacy). Restored in A0 Task 5 with the actuator chain.
 management:
   endpoints:
