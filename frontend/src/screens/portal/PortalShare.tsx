@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { Fragment, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/http';
 import { portalSharesApi, type PortalShare as Share, type ShareOffer } from '../../api/portalShares';
@@ -229,6 +229,14 @@ function Question({ code, without, setWithout, onOutcome, leave }: QuestionProps
         </p>
       )}
       {notice && <Alert>{t(notice)}</Alert>}
+      {offer.sharedNow && (
+        <p className="share-now" role="note">
+          <Words
+            k="portal.share.now"
+            names={{ clinics: <Names of={offer.sharedNow.clinics} />, date: formatDateTime(offer.sharedNow.until, locale) }}
+          />
+        </p>
+      )}
       <fieldset className="share-clinics" disabled={busy}>
         <legend>{t('portal.share.clinics')}</legend>
         {offer.clinics.map((clinic) => (
@@ -279,6 +287,16 @@ function Waiting() {
       <Skeleton rows={2} />
     </AuthFrame>
   );
+}
+
+/** Each in its own direction. */
+function Names({ of }: { of: string[] }) {
+  return of.map((name, i) => (
+    <Fragment key={i}>
+      {i > 0 && ' · '}
+      <bdi>{name}</bdi>
+    </Fragment>
+  ));
 }
 
 function Say({ k }: { k: MessageKey }) {

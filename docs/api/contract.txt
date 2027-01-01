@@ -832,6 +832,7 @@ RecordShareOfferResponse
   consent RecordShareOfferResponse.Consent
   share_until datetime
   expires_at datetime
+  shared_now RecordShareOfferResponse.SharedNow
   trial boolean
 RecordShareOfferResponse.Consent
   version string
@@ -840,12 +841,16 @@ RecordShareOfferResponse.Consent
 RecordShareOfferResponse.OfferedClinic
   id integer
   name string
+RecordShareOfferResponse.SharedNow
+  clinics list<string>
+  until datetime
 RecordShareRequestResponse
   share_link string
   expires_at datetime
 RecordShareStateResponse
   state RecordShareState
   until datetime
+  new_code_waiting boolean
   trial boolean
 RecordVisitRequest
   visit_datetime datetime

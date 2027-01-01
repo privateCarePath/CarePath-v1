@@ -11,6 +11,8 @@ export interface ShareStatus {
   /** About this doctor and this file only. A refusal and a wrong person are WAITING until the time is over. */
   state: 'NONE' | 'WAITING' | 'OPEN';
   until: string | null;
+  /** With OPEN: a newer code still waits for the patient. */
+  newCodeWaiting: boolean;
   trial: boolean;
 }
 
@@ -129,7 +131,7 @@ export const recordShareApi = {
   /** No medical data, and no line in the log, so it can be asked again and again. */
   async status(patientId: number): Promise<ShareStatus> {
     const r = await request<Raw>('GET', path(patientId), auth);
-    return { state: r.state as ShareStatus['state'], until: text(r.until), trial: r.trial === true };
+    return { state: r.state as ShareStatus['state'], until: text(r.until), newCodeWaiting: r.new_code_waiting === true, trial: r.trial === true };
   },
 
   /** Each read is a line that the patient sees. */

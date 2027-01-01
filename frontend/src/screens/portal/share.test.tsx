@@ -21,7 +21,7 @@ const ADDRESS = '/portal/share#token=code-1';
 const TITLE = 'Mona Adel, Nile Clinic, wants to see your record from your other clinics';
 const INVALID = "This code doesn't work for this account. It may have expired. Ask the doctor for a new one.";
 const UNKNOWN = "The connection dropped, and we don't know whether your answer was saved.";
-const REFUSED = 'Fine. Nothing was shared.';
+const REFUSED = 'Fine. Nothing new was shared.';
 const REFUSAL_UNKNOWN = "You didn't agree here, but we couldn't save your answer. To be sure, see who can see your record.";
 
 const OFFER = {
@@ -115,6 +115,21 @@ describe('reading who asks', () => {
   it('a trial says so', async () => {
     scan({ [OPEN]: () => json(200, { ...OFFER, trial: true }) });
     expect(await screen.findByText('Trial. Made-up data only.')).toBeInTheDocument();
+  });
+
+  it('says what the patient already shares with this doctor, and that a yes takes its place', async () => {
+    scan({ [OPEN]: () => json(200, { ...OFFER, shared_now: { clinics: ['Delta Clinic'], until: '2027-01-01T10:00:00Z' } }) });
+    await offered();
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'You already share your record from Delta Clinic with this doctor, until 1 January 2027 at 12:00. ' +
+        'If you agree, the clinics ticked here replace that. If you say no, it stays as it is.',
+    );
+  });
+
+  it('says nothing about an older share when there is none', async () => {
+    scan();
+    await offered();
+    expect(screen.queryByRole('note')).toBeNull();
   });
 
   it('a change of language asks for the text in that language, and keeps the ticks', async () => {

@@ -10,8 +10,9 @@ const CODE_SECONDS = 5 * 60;
 
 export type Asking =
   | { step: 'making' }
-  | { step: 'code'; link: string; at: number }
-  | { step: 'over' }
+  /** `before`: the end of the share that was open when the code was made. The same end later isn't a yes to this code. */
+  | { step: 'code'; link: string; at: number; before?: string | null }
+  | { step: 'over'; stillOpen: boolean }
   | { step: 'failed'; why: MessageKey };
 
 interface Props {
@@ -36,7 +37,7 @@ export function AskRecordDialog({ asking, trial, trouble, onAgain, onClose }: Pr
         )}
         {asking.step === 'making' && <Skeleton rows={2} />}
         {asking.step === 'code' && <Code key={asking.at} link={asking.link} at={asking.at} trouble={trouble} />}
-        {asking.step === 'over' && <p role="status">{t('patients.share.over')}</p>}
+        {asking.step === 'over' && <p role="status">{t(asking.stillOpen ? 'patients.share.overStillOpen' : 'patients.share.over')}</p>}
         {asking.step === 'failed' && (
           <p className="form-error" role="alert">
             {t(asking.why)}

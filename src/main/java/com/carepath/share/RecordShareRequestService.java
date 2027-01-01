@@ -104,18 +104,20 @@ public class RecordShareRequestService {
     public RecordShareStateResponse state(long patientId) {
         requirePatient(patientId);
         long doctorId = CurrentStaff.caller().userId();
+        // The code first: a yes that comes between the two reads then shows as the new share. The other way round the
+        // screen would hear that the code is over and that nothing was opened.
+        Optional<Instant> waiting = requests.findWaitingUntil(doctorId, patientId);
         Optional<Instant> open = shared.findOpenUntil(patientId, CurrentStaff.clinicId(), doctorId);
         if (open.isPresent()) {
-            return state(RecordShareState.OPEN, open.get());
+            return state(RecordShareState.OPEN, open.get(), waiting.isPresent());
         }
-        return requests.findWaitingUntil(doctorId, patientId)
-                .map(until -> state(RecordShareState.WAITING, until))
-                .orElseGet(() -> state(RecordShareState.NONE, null));
+        return waiting.map(until -> state(RecordShareState.WAITING, until, false))
+                .orElseGet(() -> state(RecordShareState.NONE, null, false));
     }
 
-    private RecordShareStateResponse state(RecordShareState state, Instant until) {
+    private RecordShareStateResponse state(RecordShareState state, Instant until, boolean newCodeWaiting) {
         return new RecordShareStateResponse(state, until == null ? null : until.atOffset(ZoneOffset.UTC),
-                sharing.isTrial() ? true : null);
+                newCodeWaiting ? true : null, sharing.isTrial() ? true : null);
     }
 
     /** 404 for another clinic's patient: the tenant filter hides the row. */

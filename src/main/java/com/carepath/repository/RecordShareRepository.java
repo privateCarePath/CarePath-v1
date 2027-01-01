@@ -9,6 +9,7 @@ import com.carepath.share.PatientShareRow;
 import com.carepath.share.RecordShare;
 import com.carepath.share.ShareOpeningRow;
 import com.carepath.share.SharedClinicRow;
+import com.carepath.share.SharedNowRow;
 
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.NativeQuery;
@@ -32,6 +33,15 @@ public interface RecordShareRepository extends Repository<RecordShare, Long> {
             WHERE l.patient_account_id = :accountId AND l.unlinked_at IS NULL AND l.facility_id <> :askingClinicId
             ORDER BY f.name, f.id""")
     List<OfferedClinicRow> findOffered(@Param("accountId") long accountId, @Param("askingClinicId") long askingClinicId);
+
+    /** What a yes would replace: the clinics still linked in the share that is open now with this doctor for this file. */
+    @NativeQuery("SELECT k.name AS \"clinic\", o.expires_at AS \"expiresAt\" FROM (SELECT s.id, s.expires_at "
+            + OpenShare.STANDING + " AND s.patient_account_id = :accountId AND s.app_user_id = :doctorId "
+            + "AND s.patient_id = :fileId) o JOIN record_share_clinic c ON c.share_id = o.id "
+            + "JOIN patient_account_link l ON l.id = c.patient_account_link_id AND l.unlinked_at IS NULL "
+            + "JOIN facility k ON k.id = c.facility_id ORDER BY k.name, k.id")
+    List<SharedNowRow> findSharedNow(@Param("accountId") long accountId, @Param("doctorId") long doctorId,
+                                     @Param("fileId") long fileId);
 
     /** Each clinic by the link it has now, so that a later link isn't covered. */
     @Modifying

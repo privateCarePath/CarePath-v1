@@ -33,6 +33,7 @@ export function RecordSharePanel({ patientId }: { patientId: number }) {
   const [trouble, setTrouble] = useState(false);
   const [asking, setAsking] = useState<Asking | null>(null);
   const showsCode = asking?.step === 'code';
+  const before = showsCode ? asking.before : undefined;
   const latestAsk = useRef(0);
   const here = `/staff/patients/${patientId}/other-clinics`;
 
@@ -59,7 +60,7 @@ export function RecordSharePanel({ patientId }: { patientId: number }) {
   }, [off, status === null, look]);
 
   // While a code works: every few seconds, and only on a page that is seen. Only the server says that its time is over.
-  const waiting = !off && (showsCode || status?.state === 'WAITING');
+  const waiting = !off && (showsCode || status?.state === 'WAITING' || status?.newCodeWaiting === true);
   useEffect(() => {
     if (!waiting) return;
     let current = true;
@@ -70,8 +71,8 @@ export function RecordSharePanel({ patientId }: { patientId: number }) {
       const next = await look();
       busy = false;
       if (!current || !next || !showsCode) return;
-      if (next.state === 'OPEN') navigate(here);
-      else if (next.state === 'NONE') setAsking({ step: 'over' });
+      if (next.state === 'OPEN' && next.until !== before) navigate(here);
+      else if (next.state !== 'WAITING' && !next.newCodeWaiting) setAsking({ step: 'over', stillOpen: next.state === 'OPEN' });
     };
     const timer = setInterval(() => void tick(), WAITING_MS);
     const seen = () => void tick();
@@ -81,7 +82,7 @@ export function RecordSharePanel({ patientId }: { patientId: number }) {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', seen);
     };
-  }, [waiting, showsCode, look, navigate, here]);
+  }, [waiting, showsCode, before, look, navigate, here]);
 
   async function ask() {
     const mine = ++latestAsk.current;
@@ -89,7 +90,12 @@ export function RecordSharePanel({ patientId }: { patientId: number }) {
     setTrouble(false);
     let next: Asking;
     try {
-      next = { step: 'code', link: (await recordShareApi.ask(patientId)).shareLink, at: Date.now() };
+      // What is open now, and not what this page last heard, so that an older share isn't taken for a yes to this code.
+      const now = await recordShareApi.status(patientId);
+      if (mine !== latestAsk.current) return;
+      setStatus(now);
+      const { shareLink } = await recordShareApi.ask(patientId);
+      next = { step: 'code', link: shareLink, at: Date.now(), before: now.state === 'OPEN' ? now.until : undefined };
     } catch (err) {
       if (onAuthLost(err)) return;
       next = { step: 'failed', why: REFUSALS[codeOf(err)] ?? genericErrorKey(err) };
@@ -120,7 +126,11 @@ export function RecordSharePanel({ patientId }: { patientId: number }) {
             <Link className="btn btn-primary btn-sm" to={here}>
               {t('patients.share.open')}
             </Link>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void ask()}>
+              {t('patients.share.askAgain')}
+            </button>
           </div>
+          <p className="text-muted">{t('patients.share.askAgainWhy')}</p>
         </>
       ) : (
         <>

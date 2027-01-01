@@ -419,19 +419,30 @@ def run(api, operator_email, operator_password):
     if "Mona Refaat" in log or other.name in log:
         raise Wrong("the clinic that wrote the record was told who read it")
     listed((True, None, 2))
-    # A second yes to the same doctor takes the place of the first.
-    second_share = api.post(201, shares + "/agree", portal["token"], answer(ask()))
-    listed((True, None, 0), (False, "REPLACED", 2))
+    # Asked again while the first is open: nothing changes until the patient agrees.
+    code = ask()
+    if api.get(share, **at_other).get("new_code_waiting") is not True:
+        raise Wrong("the doctor isn't told that the new code waits")
+    doctor_sees("OPEN")
+    listed((True, None, 3))
+    # The second yes takes the place of the first, and the phone says so.
+    now = api.post(200, shares + "/open", portal["token"], code).get("shared_now")
+    if not now or len(now["clinics"]) != 1:
+        raise Wrong("the patient isn't told what they already share with this doctor")
+    second_share = api.post(201, shares + "/agree", portal["token"], answer(code))
+    if "new_code_waiting" in api.get(share, **at_other):
+        raise Wrong("a used code still waits")
+    listed((True, None, 0), (False, "REPLACED", 3))
     doctor_sees("OPEN")
     for share_id in (second_share["id"], second_share["id"], agreed["id"]):
         api.post(204, shares + "/{id}/stop", portal["token"], id=share_id)
     doctor_sees("NONE")
-    listed((False, "STOPPED", 1), (False, "REPLACED", 2))
+    listed((False, "STOPPED", 1), (False, "REPLACED", 3))
 
     # Someone whose access the other clinic takes away.
     api.post(200, "/patients/{id}/portal-access/unlink", other.admin["token"], {"reason": "Asked for it"}, id=theirs["id"])
     # The patient still sees who opened their record there.
-    listed((False, "STOPPED", 1), (False, "REPLACED", 2))
+    listed((False, "STOPPED", 1), (False, "REPLACED", 3))
 
     state = {
         "operator": operator_login, "clinic": clinic.id, "patient": patient["id"], "national_id": identity,

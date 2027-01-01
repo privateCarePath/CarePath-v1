@@ -259,6 +259,119 @@ it('an open share leads to the record, with its end', async () => {
   expect(screen.queryByRole('button', { name: ASK_BUTTON })).toBeNull();
 });
 
+describe('asking again while a share is open', () => {
+  const AGAIN = 'Ask again';
+  const OVER_STILL_OPEN = "The code's time is over. What the patient shared before is still open.";
+  const FIRST = '2026-12-31T18:15:00Z';
+  const SECOND = '2027-01-01T10:00:00Z';
+  /** The server: a code can wait beside the open share. */
+  const server = (now: Record<string, unknown>) => ({
+    [SHARE]: () => json(200, now),
+    [ASK]: () => {
+      if (now.state === 'OPEN') now.new_code_waiting = true;
+      else now.state = 'WAITING';
+      return asked();
+    },
+    [`${SHARE}/record`]: () => json(200, { until: now.until, clinics: [] }),
+  });
+  const askAgain = async () => {
+    fireEvent.click(await shown(() => screen.getByRole('button', { name: AGAIN })));
+    await settle();
+    await settle();
+  };
+
+  it('can be done beside opening the record, and says what a new yes does', async () => {
+    openFile(server({ state: 'OPEN', until: FIRST }));
+    await shown(() => screen.getByRole('button', { name: AGAIN }));
+    expect(screen.getByRole('link', { name: 'Open their record from other clinics' })).toBeInTheDocument();
+    expect(screen.getByText('If a clinic is missing, ask again. What the patient agrees to then replaces this.')).toBeInTheDocument();
+  });
+
+  it('the code stays while the patient decides, and a yes opens the new share', async () => {
+    const now: Record<string, unknown> = { state: 'OPEN', until: FIRST };
+    const { view } = openFile(server(now));
+    await askAgain();
+    await shown(() => screen.getByRole('img'));
+    await wait(30);
+    expect(view.path()).toBe('/staff/patients/41');
+    expect(screen.getByText('Waiting for the patient…')).toBeInTheDocument();
+    Object.assign(now, { until: SECOND, new_code_waiting: undefined });
+    await wait(3);
+    expect(view.path()).toBe('/staff/patients/41/other-clinics');
+  });
+
+  it('without a yes it says that the time is over, and that the older share is still open', async () => {
+    const now: Record<string, unknown> = { state: 'OPEN', until: FIRST };
+    const { view } = openFile(server(now));
+    await askAgain();
+    now.new_code_waiting = undefined;
+    await wait(3);
+    expect(screen.getByText(OVER_STILL_OPEN)).toBeInTheDocument();
+    expect(screen.queryByText(OVER)).toBeNull();
+    expect(view.path()).toBe('/staff/patients/41');
+  });
+
+  it('the patient stopped the older share meanwhile: the code goes on, and nothing opens without a yes', async () => {
+    const now: Record<string, unknown> = { state: 'OPEN', until: FIRST };
+    const { view } = openFile(server(now));
+    await askAgain();
+    Object.assign(now, { state: 'WAITING', new_code_waiting: undefined });
+    await wait(6);
+    expect(screen.getByRole('img')).toBeInTheDocument();
+    now.state = 'NONE';
+    await wait(3);
+    expect(screen.getByText(OVER)).toBeInTheDocument();
+    expect(view.path()).toBe('/staff/patients/41');
+  });
+
+  it('after Cancel the panel follows the code, and shows the new end', async () => {
+    const now: Record<string, unknown> = { state: 'OPEN', until: FIRST };
+    openFile(server(now));
+    await askAgain();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await settle();
+    Object.assign(now, { until: SECOND, new_code_waiting: undefined });
+    await wait(3);
+    expect(screen.getByText('Open until 1 January 2027 at 12:00')).toBeInTheDocument();
+  });
+
+  // The panel doesn't ask while nothing waits, so what it shows may be old.
+  it('a share that was opened from another window is not taken for the yes to this code', async () => {
+    const now: Record<string, unknown> = { state: 'NONE' };
+    const { view } = openFile(server(now));
+    await shown(() => screen.getByRole('button', { name: ASK_BUTTON }));
+    Object.assign(now, { state: 'OPEN', until: FIRST });
+    await ask();
+    await wait(6);
+    expect(view.path()).toBe('/staff/patients/41');
+    expect(screen.getByRole('img')).toBeInTheDocument();
+  });
+
+  it('no code is made when the state before it is not known', async () => {
+    let down = false;
+    const now = { state: 'OPEN', until: FIRST };
+    const handlers = server(now);
+    const { fetchMock } = openFile({
+      ...handlers,
+      [SHARE]: () => {
+        if (down) throw new TypeError('offline');
+        return json(200, now);
+      },
+    });
+    await shown(() => screen.getByRole('button', { name: AGAIN }));
+    down = true;
+    await askAgain();
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent("We couldn't reach the server. Check your connection and try again.");
+    expect(requestsTo(fetchMock, ASK)).toHaveLength(0);
+  });
+
+  it('in Arabic', async () => {
+    openAs(['DOCTOR'], '/staff/patients/41', server({ state: 'OPEN', until: FIRST }), 'ar');
+    await shown(() => screen.getByRole('button', { name: 'اطلب تاني' }));
+    expect(screen.getByText('لو فيه عيادة ناقصة، اطلب تاني. اللي المريض هيوافق عليه ساعتها بيحل محل ده.')).toBeInTheDocument();
+  });
+});
+
 it('a trial says so, in the panel and beside the code', async () => {
   openFile({ [SHARE]: state('NONE', { trial: true }), [ASK]: asked });
   await shown(() => screen.getByText('Trial. Made-up data only.'));

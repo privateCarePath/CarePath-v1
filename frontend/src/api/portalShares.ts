@@ -14,6 +14,8 @@ export interface ShareOffer {
   clinics: LinkedClinic[];
   consent: { version: string; language: string; text: string };
   shareUntil: string;
+  /** What the patient already shares with this doctor. A yes replaces it. */
+  sharedNow: { clinics: string[]; until: string } | null;
   trial: boolean;
 }
 
@@ -65,6 +67,7 @@ export const portalSharesApi = {
       clinics: r.clinics as LinkedClinic[],
       consent: r.consent as ShareOffer['consent'],
       shareUntil: r.share_until as string,
+      sharedNow: (r.shared_now as ShareOffer['sharedNow'] | undefined) ?? null,
       trial: r.trial === true,
     };
   },

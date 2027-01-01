@@ -160,7 +160,12 @@ The numbers are the prompt's. From SHR-15 on they are mine.
   it isn't, or if no answer has come for 60 seconds, the record leaves the screen. This question returns no medical
   data and writes no line. The time is taken from two clocks, the laptop's and the page's own, and the longer counts:
   a laptop that slept closes the record when it wakes, and a clock that is set back keeps nothing open.
-- **SHR-17 One share for each doctor and patient.** Agreeing to a new request ends the older share.
+- **SHR-17 One share for each doctor and patient.** Agreeing to a new request ends the older share. The doctor can ask
+  again while a share is open, for example when a clinic was left out. The open share stays as it is until the patient
+  agrees, and the doctor hears no more about the new code than about a first one: it waits, then its time is over.
+  The patient's page says what they already share with this doctor, that a yes replaces it, and that a no leaves it.
+  A record that is on the screen when they agree is closed, because the new share may have fewer clinics. The page says
+  why, and the new one opens on a press.
 - **SHR-18 A suspended clinic A** stays in the share, as it stays in the portal (POR-12): the history is the patient's.
 
 ## What people see
@@ -172,6 +177,18 @@ A panel beside Portal access, for doctors with a verified licence:
 ```
 Record from other clinics                       [Ask for their record]
 ```
+
+While a share is open:
+
+```
+Record from other clinics
+Open until 31 December, 8:15 pm
+[Open their record from other clinics]  [Ask again]
+If a clinic is missing, ask again. What the patient agrees to then replaces this.
+```
+
+The code, both times:
+
 ```
 Ask the patient to scan this with their phone's camera
               [ QR ]
@@ -253,19 +270,23 @@ Dr Karim Fathy · Giza Clinic · 2 to 3 December · you stopped it · never open
 | Under the QR | المريض هيشوف اسمك وعيادتك، وهو اللي يقرر. | The patient sees your name and your clinic, and decides. |
 | Time is over (always the same) | وقت الكود خلص، ومفيش ملف اتفتح. تقدر تعمل كود جديد. | The code's time is over, and no record was opened. You can make a new one. |
 | Open | افتح ملفه من العيادات التانية · مفتوح لحد {time} | Open their record from other clinics · open until {time} |
+| Ask again, beside an open share | اطلب تاني · لو فيه عيادة ناقصة، اطلب تاني. اللي المريض هيوافق عليه ساعتها بيحل محل ده. | Ask again · If a clinic is missing, ask again. What the patient agrees to then replaces this. |
+| Time over, with an older share | وقت الكود خلص. اللي المريض شاركه قبل كده لسه مفتوح. | The code's time is over. What the patient shared before is still open. |
 | **Fixed sentence** | ده اللي المريض وافق يشاركه، وممكن ميكونش كل تاريخه المرضي. | This is what the patient agreed to share. It may not be their whole medical history. |
 | It stopped | المشاركة وقفت، والملف اتقفل. | The sharing has ended, and the record is closed. |
+| A newer share replaced it | المريض وافق على طلب أحدث، فقفلنا الملف ده. · افتح اللي متشارك دلوقتي | The patient agreed to a newer request, so this record is closed. · Open what they share now |
 | Closed by itself | قفلنا الملف عشان الشاشة كانت سايبة. | The record was closed because nobody was using the screen. |
 | No answer for 60 s | مش قادرين نتأكد إن المشاركة لسه شغّالة، فقفلنا الملف. | We can't check that the sharing is still open, so the record is closed. |
 | Not loaded | الملف ماتحمّلش. ده مش معناه إنه فاضي. | The record couldn't be loaded. That doesn't mean it is empty. |
 | Instead of a printout | الصفحة دي مش للطباعة. | This page can't be printed. |
 | Patient: title | طلب من {doctor}، {clinic}: فتح ملفك من عياداتك التانية | {doctor}, {clinic}, wants to see your record from your other clinics |
+| Patient: already sharing with this doctor | إنت مشارك ملفك من {clinics} مع الدكتور ده، لحد {date}. لو وافقت، العيادات اللي عليها علامة هنا هتحل محل ده. لو قلت لأ، هيفضل زي ما هو. | You already share your record from {clinics} with this doctor, until {date}. If you agree, the clinics ticked here replace that. If you say no, it stays as it is. |
 | Patient: buttons | أوافق · لأ | I agree · No |
 | Patient: warning | وافق بس لو إنت مع الدكتور ده دلوقتي. | Agree only if you are with this doctor now. |
 | Patient: a refusal is quiet | لو قلت لأ، الدكتور مش هيتبلّغ. | If you say no, the doctor isn't told. |
 | Patient: nothing to share | مفيش عيادات تانية مربوطة بحسابك، فمفيش حاجة تتشارك. | You have no other clinics linked to your account, so there is nothing to share. |
 | Patient: the code is no good | الكود ده مش شغّال على الحساب ده. ممكن يكون وقته خلص. اطلب من الدكتور كود جديد. | This code doesn't work for this account. It may have expired. Ask the doctor for a new one. |
-| Patient: refused | تمام، مفيش حاجة اتشاركت. | Fine. Nothing was shared. |
+| Patient: refused | تمام، مفيش حاجة جديدة اتشاركت. | Fine. Nothing new was shared. |
 | Patient: the "no" was not saved | ماوافقتش من هنا، بس معرفناش نسجّل ردك. عشان تتأكد، شوف مين يقدر يشوف ملفك. | You didn't agree here, but we couldn't save your answer. To be sure, see who can see your record. |
 | Patient: not known | النت قطع، ومش عارفين موافقتك اتسجّلت ولا لأ. | The connection dropped, and we don't know whether your answer was saved. |
 | Patient: check | شوف مين يقدر يشوف ملفك | See who can see your record |
@@ -311,9 +332,9 @@ Under `/api/v1`. All are 404 when the setting is off. All answers are `no-store`
 | Method and path | Who | What |
 |---|---|---|
 | `POST /patients/{patientId}/record-share/requests` | doctor, verified | 201 `{share_link, expires_at}`. Ends this doctor's earlier request for the file |
-| `GET /patients/{patientId}/record-share` | doctor | `{state: NONE \| WAITING \| OPEN, until}`, about this doctor only. No medical data, no log line |
+| `GET /patients/{patientId}/record-share` | doctor | `{state: NONE \| WAITING \| OPEN, until, new_code_waiting}`, about this doctor only. `new_code_waiting` is there only when a newer code waits beside an open share. No medical data, no log line |
 | `GET /patients/{patientId}/record-share/record` | doctor with an open share | `{until, clinics: [{clinic, allergies, visits}]}`. One log line |
-| `POST /portal/record-shares/open` | patient | `{token}` → doctor, specialty, clinic, `clinics: [{id, name}]`, `consent: {version, language, text}`, `share_until`, `expires_at`. Changes nothing |
+| `POST /portal/record-shares/open` | patient | `{token}` → doctor, specialty, clinic, `clinics: [{id, name}]`, `consent: {version, language, text}`, `share_until`, `expires_at`, and `shared_now: {clinics, until}` when this patient already shares with this doctor. Changes nothing |
 | `POST /portal/record-shares/agree` | patient | `{token, clinic_ids, consent_version, language}` → 201, the share as in the list |
 | `POST /portal/record-shares/refuse` | patient | `{token}` → 204 |
 | `GET /portal/record-shares` | patient | Open ones first, then ended ones, newest 50. Each with its clinics and when it was opened (newest 20, and how many in all) |
